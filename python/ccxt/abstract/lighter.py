@@ -15,6 +15,7 @@ class ImplicitAPI:
     public_get_orderbookorders = publicGetOrderBookOrders = Entry[_Dict]('orderBookOrders', ['public'], 'GET', {'cost': 1})
     public_get_orderbooks = publicGetOrderBooks = Entry[_Dict]('orderBooks', ['public'], 'GET', {'cost': 1})
     public_get_recenttrades = publicGetRecentTrades = Entry[_Dict]('recentTrades', ['public'], 'GET', {'cost': 1})
+    public_get_trades = publicGetTrades = Entry[_Dict]('trades', ['public'], 'GET', {'cost': 1})
     public_get_blocktxs = publicGetBlockTxs = Entry[_Dict]('blockTxs', ['public'], 'GET', {'cost': 1})
     public_get_nextnonce = publicGetNextNonce = Entry[_Dict]('nextNonce', ['public'], 'GET', {'cost': 1})
     public_get_tx = publicGetTx = Entry[_Dict]('tx', ['public'], 'GET', {'cost': 1})

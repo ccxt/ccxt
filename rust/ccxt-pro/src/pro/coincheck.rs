@@ -64,18 +64,27 @@ impl ExchangeBase for Coincheck {
     {
         match method {
             "watch_order_book" => return Box::pin(async move { IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), Params::from_arg(args, 2)).await) }),
+            "fetch_order_book_snapshot" => return Box::pin(async move { { let __da1 = arg_ref(args, 1).as_text(); self.fetch_order_book_snapshot(ClientHandle::from_value(arg_ref(args, 0)), __da1.as_deref().unwrap_or(""), arg_dict_borrow(args, 2)).await; Value::Null } }),
             "watch_trades" => return Box::pin(async move { IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
             _ => {}
         }
         Box::pin(async move {
             match method {
                 "handle_order_book" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_order_book(&__da0, arg_list_borrow(args, 1)); Value::Null },
+                "handle_book_delta" => { self.handle_book_delta(Option::<Book>::from(arg_val(args, 0)), arg_ref(args, 1)); Value::Null },
+                "handle_delta" => { self.handle_delta(&mut Side::of(arg_val(args, 0)), arg_ref(args, 1)); Value::Null },
                 "handle_trades" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_trades(&__da0, arg_list_borrow(args, 1)); Value::Null },
                 "parse_ws_trade" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_ws_trade(arg_list_borrow(args, 0), __da1.as_ref())) },
                 "handle_list_message" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_list_message(&__da0, arg_list_borrow(args, 1)); Value::Null },
                 _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
+    }
+    fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
+        Coincheck::handle_delta(self, bookside, delta);
+    }
+    fn handle_book_delta(&self, orderbook: &mut Option<Book>, delta: Value) {
+        Coincheck::handle_book_delta(self, orderbook.clone(), &delta);
     }
 }
 
@@ -94,6 +103,9 @@ impl Coincheck {
         match __n {
             "watch_order_book" => enqueue_spawn_refs("watch_order_book", args),
             "handle_order_book" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_order_book(&__da0, arg_list_borrow_ref(args, 1)); },
+            "fetch_order_book_snapshot" => enqueue_spawn_refs("fetch_order_book_snapshot", args),
+            "handle_book_delta" => { self.handle_book_delta(Option::<Book>::from(arg_val_ref(args, 0)), arg_ref_ref(args, 1)); },
+            "handle_delta" => { self.handle_delta(&mut Side::of(arg_val_ref(args, 0)), arg_ref_ref(args, 1)); },
             "watch_trades" => enqueue_spawn_refs("watch_trades", args),
             "handle_trades" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_trades(&__da0, arg_list_borrow_ref(args, 1)); },
             "parse_ws_trade" => { let __da1 = (if matches!(arg_ref_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val_ref(args, 1))) }); self.parse_ws_trade(arg_list_borrow_ref(args, 0), __da1.as_ref()); },
@@ -109,7 +121,7 @@ impl Coincheck {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -117,6 +129,20 @@ impl Coincheck {
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let mut messageHash: String = format!("{}{}", "orderbook:", (market).symbol);
             let mut url: String = { let __v = &(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+            // Let watch create a new client so it applies the reconnect backoff.
+            let mut subscribed: bool = false;
+            if { let __t: &Value = &(self.clients); let __k = (url).clone(); if let Value::Dict(__d) = __t { __d.contains_key(__k.as_str()) } else if let Value::Arr(__a) = __t { if let Ok(__i) = __k.parse::<usize>() { __i < __a.len() } else { false } } else { false } } {
+                let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
+                subscribed = ((client).has_subscription(Some((messageHash).as_str())));
+            }
+            if !(subscribed) {
+                if !(self.orderbooks.has(&((market).symbol))) {
+                    { let __key = &((market).symbol); let __book = self.order_book(&[]); CacheStore::put(&mut self.orderbooks, __key, __book); }
+                }
+                let mut storedOrderBook: Option<Book> = self.orderbooks.lookup(&((market).symbol));
+                storedOrderBook.set_book_meta("nonce", Value::Null);
+                storedOrderBook.set_book_meta("cache", Value::Arr(List::default()));
+            }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("type".to_string(), Value::from("subscribe")); __m.insert("channel".to_string(), Value::from(format!("{}{}", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default(), "-orderbook"))); __m };
             let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
             let mut orderbook: Option<Book> = Option::<Book>::from(self.watch(Some((url).as_str()), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await);
@@ -125,6 +151,8 @@ impl Coincheck {
     }
 
     pub fn handle_order_book(&mut self, client: &ClientHandle, message: &List) {
+        //
+        // initial snapshot is fetched with fetchOrderBook, the feed sends only the deltas
         //
         //     [
         //         "btc_jpy",
@@ -146,20 +174,88 @@ impl Coincheck {
         //     ]
         //
         let mut symbol: String = self.safe_string_k_opt(&({ let __ba0 = (self.safe_string_opt(message, &(0i64), &[])).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "symbol", &[]).unwrap_or_default();
-        let mut data: Dict = self.safe_dict_or(message, &(1i64), Value::Null);
-        let timestamp: Option<i64> = self.safe_timestamp_k(&(data), "last_update_at", &[]).as_i64();
-        let mut snapshot: Dict = self.parse_order_book(data, Value::from((symbol).as_str()), &[Value::from(timestamp)]);
-        let mut orderbook: Book = self.order_book(&[Value::Dict(snapshot)]);
-        { let __key = &(symbol); let __book = (orderbook).clone(); CacheStore::put(&mut self.orderbooks, __key, __book); }
+        if !(self.orderbooks.has(&(symbol))) {
+            return;
+        }
+        let mut storedOrderBook: Option<Book> = self.orderbooks.lookup(&(symbol));
+        let nonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (storedOrderBook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
+        let mut delta: Dict = self.safe_dict_or(message, &(1i64), Value::Null);
         let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
-        { (client).resolve(orderbook, Some((messageHash).as_str())); };
+        if (nonce).is_none() {
+            let mut cache: List = (storedOrderBook).cache_items();
+            let cacheLength: Option<i64> = self.parse_to_int(&(((cache).len() as i64)));
+            let snapshotDelay: Option<i64> = self.parse_to_int(&(self.handle_option(Value::from("watchOrderBook"), Value::from("snapshotDelay"), &[Value::from(6i64)])));
+            if ((cacheLength) == (snapshotDelay)) {
+                let _ = self.spawn(&[Value::from("fetch_order_book_snapshot"), (client).as_value(), Value::from(messageHash), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(symbol)); Arc::new(__m) })]);
+            }
+            storedOrderBook.cache_push(Value::Dict(delta));
+            return;
+        }
+        { let __ca1: Value = Value::Dict(delta); self.handle_book_delta((storedOrderBook).clone(), &(__ca1)) };
+        { (client).resolve(Value::from(storedOrderBook), Some((messageHash).as_str())); };
+    }
+
+    pub async fn fetch_order_book_snapshot(&mut self, mut client: ClientHandle, messageHash: &str, subscription: &Dict) {
+        let mut symbol: String = self.safe_string_k_opt(subscription, "symbol", &[]).unwrap_or_default();
+        let __try_1 = FutureExt::catch_unwind(AssertUnwindSafe(async {
+            let mut snapshot: Dict = <Dict as EndpointBody>::from_body(self.fetch_rest_order_book_safe(Value::from((symbol).as_str()), &[]).await).unwrap_or_default();
+            // Disconnect rejects the pending watch. Its late snapshot must not reset a reconnected book.
+            if !((client).has_future(Some(messageHash))) {
+                return Some(());
+            }
+            if !(self.orderbooks.has(&(symbol))) {
+                // if the orderbook is dropped before the snapshot is received
+                return Some(());
+            }
+            let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
+            { (orderbook).reset(Value::Dict(snapshot)); };
+            // the deltas and the rest snapshot have no sequence numbers, replay the whole cache
+            let mut messages: List = (orderbook).cache_items();
+            orderbook.set_book_meta("cache", Value::Arr(List::default()));
+            {
+                let mut i: i64 = 0i64;
+                let __end_2: i64 = ((messages).len() as i64);
+                let __step_3: i64 = 1i64;
+                let mut __first_4 = true;
+                while { if !__first_4 { i += __step_3; } __first_4 = false; i < __end_2 } {
+                    let mut messageItem: Dict = self.safe_dict_or(&(messages), &(i), Value::Null);
+                    { let __ca1: Value = Value::Dict(messageItem); self.handle_book_delta((orderbook).clone(), &(__ca1)) };
+                }
+            }
+            { let __key = &(symbol); let __book = (orderbook).clone(); CacheStore::put(&mut self.orderbooks, __key, __book); }
+            { (client).resolve(Value::from(orderbook), Some(messageHash)); };
+            #[allow(unreachable_code)]
+            None::<()>
+        })).await;
+        if let Ok(Some(__ret)) = __try_1 {
+            return __ret;
+        } else if let Err(__payload) = __try_1 {
+            let e = CaughtError::from_panic(__payload);
+            client.remove_subscription(Some(messageHash));
+            { (client).reject(e.message(), Some(messageHash)); };
+        }
+    }
+
+    pub fn handle_book_delta(&self, mut orderbook: Option<Book>, delta: &Value) {
+        let timestamp: Option<i64> = self.safe_timestamp_k_i64(delta, "last_update_at");
+        let mut book: Option<Book> = (orderbook).clone();
+        book.set_book_meta("timestamp", Value::from(timestamp));
+        book.set_book_meta("datetime", self.iso8601(&(timestamp)));
+        book.set_book_meta("nonce", Value::from(self.safe_integer_k_i64(delta, "last_update_at")));
+        { let __bsl1 = self.safe_list_k_t(delta, "asks"); self.handle_deltas(Side::of((orderbook).book_field("asks")), __bsl1.as_slice()) };
+        { let __bsl1 = self.safe_list_k_t(delta, "bids"); self.handle_deltas(Side::of((orderbook).book_field("bids")), __bsl1.as_slice()) };
+    }
+
+    pub fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
+        let mut bidAsk: List = self.parse_order_book_bid_ask((delta).clone(), &[Value::from(0i64), Value::from(1i64)]);
+        { (bookside).store_array(Value::Arr(bidAsk)); };
     }
 
     pub async fn watch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -196,7 +292,7 @@ impl Coincheck {
         let mut first: List = self.safe_list_t(message, &(0i64));
         let mut symbol: String = self.safe_string_k_opt(&({ let __ba0 = (self.safe_string_opt(&(first), &(2i64), &[])).unwrap_or_default(); match self.market(__ba0.as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) } }), "symbol", &[]).unwrap_or_default();
         if !(self.trades.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbol); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut stored: Option<Cache> = self.trades.lookup(&(symbol));
@@ -229,7 +325,7 @@ impl Coincheck {
         //     ]
         //
         let mut symbol: String = { let __ba0 = self.safe_string_opt(trade, &(2i64), &[]); self.symbol(__ba0.as_deref()) };
-        let timestamp: Option<i64> = self.safe_timestamp(trade, Value::from(0i64), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_timestamp_i64(trade, Value::from(0i64));
         let mut side: Option<String> = self.safe_string_opt(trade, &(5i64), &[]);
         let mut priceString: Option<String> = self.safe_string_opt(trade, &(3i64), &[]);
         let mut amountString: Option<String> = self.safe_string_opt(trade, &(4i64), &[]);

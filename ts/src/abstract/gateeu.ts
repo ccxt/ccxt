@@ -5,10 +5,46 @@
 
 // -------------------------------------------------------------------------------
 
-import { List, Dict } from '../base/types.js';
+import { Dict, List } from '../base/types.js';
 import _gate from '../gate.js';
 
 abstract class gate extends _gate {
+    override publicStockGetSymbols (params = {}): Promise<Dict> {
+        return this.request ('symbols', [ 'public', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override publicStockGetSymbolsDetail (params = {}): Promise<Dict> {
+        return this.request ('symbols/detail', [ 'public', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override publicStockGetMarketSymbolOrderbook (params = {}): Promise<Dict> {
+        return this.request ('market/{symbol}/orderbook', [ 'public', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override publicStockGetExchanges (params = {}): Promise<Dict> {
+        return this.request ('exchanges', [ 'public', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override publicStockGetFeeRate (params = {}): Promise<Dict> {
+        return this.request ('fee-rate', [ 'public', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override publicCrossexGetRuleSymbols (params = {}): Promise<List> {
+        return this.request ('rule/symbols', [ 'public', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override publicCrossexGetRuleOpenCapacity (params = {}): Promise<List> {
+        return this.request ('rule/open_capacity', [ 'public', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override publicCrossexGetRuleRiskLimits (params = {}): Promise<List> {
+        return this.request ('rule/risk_limits', [ 'public', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override publicCrossexGetTransfersCoin (params = {}): Promise<List> {
+        return this.request ('transfers/coin', [ 'public', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
     override publicWalletGetCurrencyChains (params = {}): Promise<List> {
         return this.request ('currency_chains', [ 'public', 'wallet' ], 'GET', params, { 'cost': 1 });
     }
@@ -287,6 +323,246 @@ abstract class gate extends _gate {
 
     override publicLoanGetMultiCollateralCurrentRate (params = {}): Promise<List> {
         return this.request ('multi_collateral/current_rate', [ 'public', 'loan' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateStockGetUsersAssets (params = {}): Promise<Dict> {
+        return this.request ('users/assets', [ 'private', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override privateStockGetOrders (params = {}): Promise<Dict> {
+        return this.request ('orders', [ 'private', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override privateStockGetOrdersHistory (params = {}): Promise<Dict> {
+        return this.request ('orders/history', [ 'private', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override privateStockGetOrdersDeals (params = {}): Promise<Dict> {
+        return this.request ('orders/deals', [ 'private', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override privateStockGetPositions (params = {}): Promise<Dict> {
+        return this.request ('positions', [ 'private', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override privateStockGetTransactions (params = {}): Promise<Dict> {
+        return this.request ('transactions', [ 'private', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override privateStockGetUsersBalanceRecords (params = {}): Promise<Dict> {
+        return this.request ('users/balance-records', [ 'private', 'stock' ], 'GET', params, { 'cost': 4 });
+    }
+
+    override privateStockPostOrders (params = {}): Promise<Dict> {
+        return this.request ('orders', [ 'private', 'stock' ], 'POST', params, { 'cost': 4 });
+    }
+
+    override privateStockPostPositionsClose (params = {}): Promise<Dict> {
+        return this.request ('positions/close', [ 'private', 'stock' ], 'POST', params, { 'cost': 4 });
+    }
+
+    override privateStockPostTransactions (params = {}): Promise<Dict> {
+        return this.request ('transactions', [ 'private', 'stock' ], 'POST', params, { 'cost': 4 });
+    }
+
+    override privateStockPutUsersMarginFeature (params = {}): Promise<Dict> {
+        return this.request ('users/margin-feature', [ 'private', 'stock' ], 'PUT', params, { 'cost': 4 });
+    }
+
+    override privateStockPutOrdersOrderId (params = {}): Promise<Dict> {
+        return this.request ('orders/{order_id}', [ 'private', 'stock' ], 'PUT', params, { 'cost': 4 });
+    }
+
+    override privateStockDeleteOrders (params = {}): Promise<Dict> {
+        return this.request ('orders', [ 'private', 'stock' ], 'DELETE', params, { 'cost': 4 });
+    }
+
+    override privateStockDeleteOrdersOrderId (params = {}): Promise<Dict> {
+        return this.request ('orders/{order_id}', [ 'private', 'stock' ], 'DELETE', params, { 'cost': 4 });
+    }
+
+    override privateCrossexGetTransfers (params = {}): Promise<List> {
+        return this.request ('transfers', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetOrdersOrderId (params = {}): Promise<Dict> {
+        return this.request ('orders/{order_id}', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetAccounts (params = {}): Promise<Dict> {
+        return this.request ('accounts', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetPositionsLeverage (params = {}): Promise<Dict> {
+        return this.request ('positions/leverage', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetMarginPositionsLeverage (params = {}): Promise<Dict> {
+        return this.request ('margin_positions/leverage', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetPositionsMarginMode (params = {}): Promise<Dict> {
+        return this.request ('positions/margin_mode', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetInterestRate (params = {}): Promise<List> {
+        return this.request ('interest_rate', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetFee (params = {}): Promise<List> {
+        return this.request ('fee', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetPositions (params = {}): Promise<List> {
+        return this.request ('positions', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetSecurityPositions (params = {}): Promise<List> {
+        return this.request ('security_positions', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetMarginPositions (params = {}): Promise<List> {
+        return this.request ('margin_positions', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetAdlRank (params = {}): Promise<List> {
+        return this.request ('adl_rank', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetOpenOrders (params = {}): Promise<List> {
+        return this.request ('open_orders', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetHistoryOrders (params = {}): Promise<List> {
+        return this.request ('history_orders', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetHistoryPositions (params = {}): Promise<List> {
+        return this.request ('history_positions', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetHistoryMarginPositions (params = {}): Promise<List> {
+        return this.request ('history_margin_positions', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetHistoryMarginInterests (params = {}): Promise<List> {
+        return this.request ('history_margin_interests', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetHistoryTrades (params = {}): Promise<List> {
+        return this.request ('history_trades', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetAccountBook (params = {}): Promise<List> {
+        return this.request ('account_book', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetCoinDiscountRate (params = {}): Promise<List> {
+        return this.request ('coin_discount_rate', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetMarketTickers (params = {}): Promise<List> {
+        return this.request ('market/tickers', [ 'private', 'crossex' ], 'GET', params, { 'cost': 20 });
+    }
+
+    override privateCrossexGetMarketFundingInfo (params = {}): Promise<List> {
+        return this.request ('market/funding_info', [ 'private', 'crossex' ], 'GET', params, { 'cost': 20 });
+    }
+
+    override privateCrossexGetPredictionRuleSymbols (params = {}): Promise<Dict | List> {
+        return this.request ('prediction/rule/symbols', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetFundAccounts (params = {}): Promise<Dict | List> {
+        return this.request ('fund_accounts', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetFundAccountBook (params = {}): Promise<Dict | List> {
+        return this.request ('fund_account_book', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetPredictionOrdersOrderId (params = {}): Promise<Dict> {
+        return this.request ('prediction/orders/{order_id}', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetPredictionOpenOrders (params = {}): Promise<Dict | List> {
+        return this.request ('prediction/open_orders', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetPredictionHistoryOrders (params = {}): Promise<Dict | List> {
+        return this.request ('prediction/history_orders', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetPredictionHistoryTrades (params = {}): Promise<Dict | List> {
+        return this.request ('prediction/history_trades', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetPredictionPositions (params = {}): Promise<Dict | List> {
+        return this.request ('prediction/positions', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexGetPredictionHistoryPositions (params = {}): Promise<Dict | List> {
+        return this.request ('prediction/history_positions', [ 'private', 'crossex' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateCrossexPostTransfers (params = {}): Promise<Dict> {
+        return this.request ('transfers', [ 'private', 'crossex' ], 'POST', params, { 'cost': 20 });
+    }
+
+    override privateCrossexPostOrders (params = {}): Promise<Dict> {
+        return this.request ('orders', [ 'private', 'crossex' ], 'POST', params, { 'cost': 2 });
+    }
+
+    override privateCrossexPostBatchCancelOrders (params = {}): Promise<List> {
+        return this.request ('batch_cancel_orders', [ 'private', 'crossex' ], 'POST', params, { 'cost': 2 });
+    }
+
+    override privateCrossexPostConvertQuote (params = {}): Promise<Dict> {
+        return this.request ('convert/quote', [ 'private', 'crossex' ], 'POST', params, { 'cost': 20 });
+    }
+
+    override privateCrossexPostConvertOrders (params = {}): Promise<Dict> {
+        return this.request ('convert/orders', [ 'private', 'crossex' ], 'POST', params, { 'cost': 20 });
+    }
+
+    override privateCrossexPostPositionsLeverage (params = {}): Promise<Dict> {
+        return this.request ('positions/leverage', [ 'private', 'crossex' ], 'POST', params, { 'cost': 2 });
+    }
+
+    override privateCrossexPostMarginPositionsLeverage (params = {}): Promise<Dict> {
+        return this.request ('margin_positions/leverage', [ 'private', 'crossex' ], 'POST', params, { 'cost': 2 });
+    }
+
+    override privateCrossexPostPosition (params = {}): Promise<Dict> {
+        return this.request ('position', [ 'private', 'crossex' ], 'POST', params, { 'cost': 20 });
+    }
+
+    override privateCrossexPostPositionsMarginMode (params = {}): Promise<Dict> {
+        return this.request ('positions/margin_mode', [ 'private', 'crossex' ], 'POST', params, { 'cost': 2 });
+    }
+
+    override privateCrossexPostPositionsMargin (params = {}): Promise<Dict> {
+        return this.request ('positions/margin', [ 'private', 'crossex' ], 'POST', params, { 'cost': 2 });
+    }
+
+    override privateCrossexPostPredictionOrders (params = {}): Promise<Dict> {
+        return this.request ('prediction/orders', [ 'private', 'crossex' ], 'POST', params, { 'cost': 2 });
+    }
+
+    override privateCrossexPutOrdersOrderId (params = {}): Promise<Dict> {
+        return this.request ('orders/{order_id}', [ 'private', 'crossex' ], 'PUT', params, { 'cost': 2 });
+    }
+
+    override privateCrossexPutAccounts (params = {}): Promise<Dict> {
+        return this.request ('accounts', [ 'private', 'crossex' ], 'PUT', params, { 'cost': 12 });
+    }
+
+    override privateCrossexDeleteOrdersOrderId (params = {}): Promise<Dict> {
+        return this.request ('orders/{order_id}', [ 'private', 'crossex' ], 'DELETE', params, { 'cost': 2 });
+    }
+
+    override privateCrossexDeletePredictionOrdersOrderId (params = {}): Promise<Dict> {
+        return this.request ('prediction/orders/{order_id}', [ 'private', 'crossex' ], 'DELETE', params, { 'cost': 2 });
     }
 
     override privateWithdrawalsPostWithdrawals (params = {}): Promise<Dict> {
@@ -1009,6 +1285,10 @@ abstract class gate extends _gate {
         return this.request ('{settle}/orders/{order_id}', [ 'private', 'futures' ], 'PUT', params, { 'cost': 1 });
     }
 
+    override privateFuturesPutSettlePriceOrdersAmendOrderId (params = {}): Promise<Dict | string> {
+        return this.request ('{settle}/price_orders/amend/{order_id}', [ 'private', 'futures' ], 'PUT', params, { 'cost': 1 });
+    }
+
     override privateFuturesPutSettlePriceOrdersOrderId (params = {}): Promise<Dict> {
         return this.request ('{settle}/price_orders/{order_id}', [ 'private', 'futures' ], 'PUT', params, { 'cost': 1 });
     }
@@ -1527,6 +1807,10 @@ abstract class gate extends _gate {
 
     override privateOtcGetOrderList (params = {}): Promise<Dict> {
         return this.request ('order/list', [ 'private', 'otc' ], 'GET', params, { 'cost': 1 });
+    }
+
+    override privateOtcGetStableCoinOrderDetail (params = {}): Promise<Dict> {
+        return this.request ('stable_coin/order/detail', [ 'private', 'otc' ], 'GET', params, { 'cost': 1 });
     }
 
     override privateOtcGetStableCoinOrderList (params = {}): Promise<Dict> {

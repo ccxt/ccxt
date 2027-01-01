@@ -161,7 +161,7 @@ impl Polymarket {
     }
 
     pub fn request_id(&mut self) -> i64 {
-        let requestId: i64 = ((self.safe_integer_k(&(self.options), "requestId", &[]).as_i64().unwrap_or(0i64)) + (1i64));
+        let requestId: i64 = ((self.safe_integer_k_i64(&(self.options), "requestId").unwrap_or(0i64)) + (1i64));
         { let __key = ("requestId").to_string(); let __item = Value::from(requestId); Arc::make_mut(&mut self.options).insert(__key, __item); }
         return requestId;
     }
@@ -201,7 +201,7 @@ impl Polymarket {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -216,7 +216,7 @@ impl Polymarket {
 
     pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -252,9 +252,9 @@ impl Polymarket {
         let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
         let mut data: Dict = self.safe_dict_k_t(message, "data");
-        let timestamp: Option<i64> = self.safe_integer_k(message, "ts", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "ts");
         let mut snapshot: Dict = self.parse_order_book(data, Value::from((symbol).as_str()), &[Value::from(timestamp), Value::from("b"), Value::from("a")]);
-        { let __key = ("nonce").to_string(); let __item = Value::from(self.safe_integer_k(message, "sq", &[]).as_i64()); Arc::make_mut(&mut snapshot).insert(__key, __item); }
+        { let __key = ("nonce").to_string(); let __item = Value::from(self.safe_integer_k_i64(message, "sq")); Arc::make_mut(&mut snapshot).insert(__key, __item); }
         if !(self.orderbooks.has(&(symbol))) {
             let mut ob: Book = self.order_book(&[Value::from(&(snapshot))]);
             { let __key = &(symbol); let __book = ob; CacheStore::put(&mut self.orderbooks, __key, __book); }
@@ -267,7 +267,7 @@ impl Polymarket {
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -281,7 +281,7 @@ impl Polymarket {
 
     pub async fn un_watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -298,7 +298,7 @@ impl Polymarket {
 
     pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); self.market_symbols(&[&__br0]) };
@@ -358,7 +358,7 @@ impl Polymarket {
         let mut marketId: Option<String> = self.safe_string_k_opt(&(data), "iid", &[]);
         let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
-        let timestamp: Option<i64> = self.safe_integer_k(message, "ts", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "ts");
         let mut ticker: Dict = self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("symbol".to_string(), Value::from((symbol).as_str())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("close".to_string(), Value::from(self.safe_string_k_opt(&(data), "last", &[]))); __m.insert("last".to_string(), Value::from(self.safe_string_k_opt(&(data), "last", &[]))); __m.insert("markPrice".to_string(), Value::from(self.safe_string_k_opt(&(data), "mark", &[]))); __m.insert("indexPrice".to_string(), Value::from(self.safe_string_k_opt(&(data), "idx", &[]))); __m.insert("info".to_string(), Value::Dict(data)); Arc::new(__m) }), Some(&(market)));
         { let __key = (symbol).clone(); let __item = Value::from(&(ticker)); Arc::make_mut(&mut self.tickers).insert(__key, __item); }
         { (client).resolve(&(ticker), Some((format!("{}{}", "ticker:", symbol)).as_str())); };
@@ -367,7 +367,7 @@ impl Polymarket {
 
     pub async fn watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
@@ -419,7 +419,7 @@ impl Polymarket {
         let mut marketId: Option<String> = self.safe_string_k_opt(&(data), "iid", &[]);
         let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
-        let timestamp: Option<i64> = self.safe_integer_k(message, "ts", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "ts");
         let mut ticker: Dict = self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("symbol".to_string(), Value::from((symbol).as_str())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("bid".to_string(), Value::from(self.safe_string_k_opt(&(data), "bp", &[]))); __m.insert("bidVolume".to_string(), Value::from(self.safe_string_k_opt(&(data), "bq", &[]))); __m.insert("ask".to_string(), Value::from(self.safe_string_k_opt(&(data), "ap", &[]))); __m.insert("askVolume".to_string(), Value::from(self.safe_string_k_opt(&(data), "aq", &[]))); __m.insert("info".to_string(), Value::Dict(data)); Arc::new(__m) }), Some(&(market)));
         {
             let __val_1 = Value::from(&(ticker));
@@ -442,7 +442,7 @@ impl Polymarket {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -461,7 +461,7 @@ impl Polymarket {
 
     pub async fn un_watch_trades(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -516,7 +516,7 @@ impl Polymarket {
         let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
         if !(self.trades.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             let mut stored: Cache = ArrayCache::new(limit);
             { let __key = &(symbol); let __cache = stored; CacheStore::put(&mut self.trades, __key, __cache); }
         }
@@ -550,7 +550,7 @@ impl Polymarket {
         //
         let mut marketId: Option<String> = self.safe_string_k_opt(trade, "iid", &[]);
         let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(trade, "ts", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(trade, "ts");
         let mut side: Option<String> = self.safe_string_lower_k_opt(trade, "side", &[]);
         if (((side).as_deref()) == Some("long")) {
             side = Some(("buy").to_string());
@@ -565,7 +565,7 @@ impl Polymarket {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -591,7 +591,7 @@ impl Polymarket {
     pub async fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -639,7 +639,7 @@ impl Polymarket {
         }
         CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
         if !(self.ohlcvs.shelf_text(&(symbol)).has(&(timeframe))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
             { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         }
         let mut ohlcv: Option<Cache> = self.ohlcvs.shelf_text(&(symbol)).lookup(&(timeframe));
@@ -678,7 +678,7 @@ impl Polymarket {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
@@ -735,7 +735,7 @@ impl Polymarket {
             return;
         }
         if (self.orders).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
             self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut stored: Option<Cache> = (self.orders).clone();
@@ -773,7 +773,7 @@ impl Polymarket {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
@@ -839,7 +839,7 @@ impl Polymarket {
             return;
         }
         if (self.myTrades).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "myTradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "myTradesLimit").unwrap_or(1000i64);
             self.myTrades = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut stored: Option<Cache> = (self.myTrades).clone();
@@ -877,7 +877,7 @@ impl Polymarket {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
@@ -941,7 +941,7 @@ impl Polymarket {
     }
 
     pub async fn watch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
@@ -1026,7 +1026,7 @@ impl Polymarket {
         //     }
         //
         let mut data: Dict = self.safe_dict_k_t(message, "data");
-        let timestamp: Option<i64> = self.safe_integer_k(&(data), "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(data), "timestamp");
         if (self.positions).is_none() {
             self.positions = Some(ArrayCacheBySymbolBySide::new(Value::Null));
         }
@@ -1102,7 +1102,7 @@ impl Polymarket {
                     }
                 }
             }
-            let _ = self.safe_integer_k(message, "ts", &[]).as_i64().unwrap_or(self.milliseconds());
+            let _ = self.safe_integer_k_i64(message, "ts").unwrap_or(self.milliseconds());
             return;
         }
         if (id).is_none() {

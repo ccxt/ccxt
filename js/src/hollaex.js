@@ -544,6 +544,11 @@ export default class hollaex extends Exchange {
             const networkId = networkIds[j];
             const networkEntry = this.safeDict(rawNetworks, networkId);
             const networkCode = this.networkIdToCode(networkId, code);
+            // tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            let networkFee = undefined;
+            if (this.safeString(networkEntry, 'symbol') === id) {
+                networkFee = this.safeNumber(networkEntry, 'value');
+            }
             if (networkCode !== undefined) {
                 networks[networkCode] = {
                     'id': networkId,
@@ -551,7 +556,7 @@ export default class hollaex extends Exchange {
                     'active': this.safeBool(networkEntry, 'active'),
                     'deposit': undefined,
                     'withdraw': undefined,
-                    'fee': this.safeNumber(networkEntry, 'value'),
+                    'fee': networkFee,
                     'precision': undefined,
                     'limits': {
                         'withdraw': {
@@ -954,7 +959,7 @@ export default class hollaex extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch (max 500)
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] upper timestamp in ms; with since and no limit, the full range is requested
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
@@ -973,16 +978,24 @@ export default class hollaex extends Exchange {
             return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit);
         }
         const now = this.milliseconds();
-        // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        const until = this.safeInteger(paramsPaginate, 'until', now);
-        const timeDelta = this.parseTimeframe(timeframe) * maxLimit * 1000;
+        const until = this.safeInteger(paramsPaginate, 'until');
+        const untilResolved = (until !== undefined) ? until : now;
+        const duration = this.parseTimeframe(timeframe) * 1000;
+        let toSeconds = this.parseToInt(untilResolved / 1000);
         if (since === undefined) {
-            request['from'] = this.parseToInt((until - timeDelta) / 1000); // convert to seconds
+            // without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+            request['from'] = this.parseToInt((untilResolved - duration * maxLimit) / 1000);
         }
         else {
-            request['from'] = this.parseToInt(since / 1000); // convert to seconds
+            request['from'] = this.parseToInt(since / 1000);
+            // preserve an explicit since-until range unless the caller or paginator supplies a limit
+            if ((until === undefined) || (limit !== undefined)) {
+                const limitValue = (limit === undefined) ? maxLimit : Math.min(limit, maxLimit);
+                const windowEnd = this.sum(since, duration * limitValue - 1);
+                toSeconds = this.parseToInt(Math.min(untilResolved, windowEnd) / 1000);
+            }
         }
-        request['to'] = this.parseToInt(until / 1000); // convert to seconds
+        request['to'] = toSeconds;
         const paramsOmitted = this.omit(paramsPaginate, 'until');
         const response = await this.publicGetChart(this.extend(request, paramsOmitted));
         //
@@ -2066,7 +2079,10 @@ export default class hollaex extends Exchange {
                     throw new ArgumentsRequired(this.id + ' requires a networkCode argument');
                 }
                 const networkCodeUpper = networkCode.toUpperCase(); // default to the upper case network code
-                const withdrawalFee = this.safeNumber(value, 'value');
+                let withdrawalFee = undefined;
+                if (currencyId === this.safeString(fee, 'symbol')) {
+                    withdrawalFee = this.safeNumber(value, 'value');
+                }
                 networks[networkCodeUpper] = {
                     'deposit': undefined,
                     'withdraw': withdrawalFee,

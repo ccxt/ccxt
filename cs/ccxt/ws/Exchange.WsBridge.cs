@@ -213,7 +213,8 @@ public partial class BaseExchange
                 (c, message) => routeMessage(c, message),
                 pingHandler,
                 (c, error) => onClose(c, error),
-                (c, error) => onError(c, error),
+                // Always unregister the errored client even if an onError override throws before base.onError.
+                (c, error) => { try { onError(c, error); } finally { CleanupClients(c, error); } },
                 this.verbose, keepAlive, decompressBinary, this.validateServerSsl, compress != 0);
 
             var wsHeaders = this.safeValue(wsOptions, "headers", new Dictionary<string, object>() { });
@@ -236,6 +237,14 @@ public partial class BaseExchange
 
             return client;
         });
+    }
+
+    public virtual async Task sendWsMessage(string url, IDictionary<string, object> message)
+    {
+        var client = this.client(url);
+        var backoffDelay = client.startedConnecting ? 0 : this.calculateWsBackoffDelay(url);
+        await client.connect(backoffDelay);
+        await client.send(message);
     }
 
     public async Task<object> watch(object url2, object messageHash2, object message = null, object subscribeHash2 = null, object subscription = null)

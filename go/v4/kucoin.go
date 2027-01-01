@@ -1196,10 +1196,10 @@ func (this *Kucoin) Describe() map[string]any {
 						"cost": 20,
 					},
 					"market/index-price": map[string]any{
-						"cost": 20,
+						"cost": 4,
 					},
 					"market/position-tiers": map[string]any{
-						"cost": 40,
+						"cost": 30,
 					},
 					"market/open-interest": map[string]any{
 						"cost": 20,
@@ -1293,6 +1293,9 @@ func (this *Kucoin) Describe() map[string]any {
 					"dcp/query": map[string]any{
 						"cost": 4,
 					},
+					"account/get-dcp": map[string]any{
+						"cost": 4,
+					},
 					"unified/account/leverage": map[string]any{
 						"cost": 20,
 					},
@@ -1329,9 +1332,12 @@ func (this *Kucoin) Describe() map[string]any {
 						"cost": 40,
 					},
 					"sub-account/canTransferOut": map[string]any{
-						"cost": 10,
+						"cost": 30,
 					},
 					"dcp/set": map[string]any{
+						"cost": 4,
+					},
+					"account/set-dcp": map[string]any{
 						"cost": 4,
 					},
 					"{accountMode}/account/modify-leverage-margin-cross": map[string]any{
@@ -1490,6 +1496,7 @@ func (this *Kucoin) Describe() map[string]any {
 				"330012": InvalidOrder,
 				"330005": InvalidOrder,
 				"100001": OrderNotFound,
+				"100040": OrderNotFound,
 				"100004": BadRequest,
 				"300003": InsufficientFunds,
 				"300012": InvalidOrder,
@@ -1497,6 +1504,40 @@ func (this *Kucoin) Describe() map[string]any {
 				"300011": InvalidOrder,
 				"300009": InvalidOrder,
 				"330008": InsufficientFunds,
+				// uta v2 errors, see https://www.kucoin.com/docs-new/v2/error-code/uta-api
+				"116052": OrderNotFound,
+				"116101": OrderNotFound,
+				"116102": OrderNotFound,
+				"110179": OrderNotFound,
+				"110103": OrderNotFound,
+				"116150": InsufficientFunds,
+				"116307": InsufficientFunds,
+				"116355": InsufficientFunds,
+				"331035": InsufficientFunds,
+				"331036": InsufficientFunds,
+				"332009": InsufficientFunds,
+				"110126": InvalidOrder,
+				"110130": InvalidOrder,
+				"110148": InvalidOrder,
+				"110184": InvalidOrder,
+				"116206": InvalidOrder,
+				"116190": BadSymbol,
+				"116403": BadSymbol,
+				"138004": BadSymbol,
+				"140100": BadSymbol,
+				"148000": BadSymbol,
+				"148001": BadSymbol,
+				"138003": BadRequest,
+				"138006": BadRequest,
+				"148029": BadRequest,
+				"148011": ExchangeNotAvailable,
+				"330011": ExchangeNotAvailable,
+				"110188": RateLimitExceeded,
+				"111235": RateLimitExceeded,
+				"330003": RateLimitExceeded,
+				"400305": RateLimitExceeded,
+				"429001": RateLimitExceeded,
+				"411400": PermissionDenied,
 			},
 			"broad": map[string]any{
 				"pageSize should not greater than 500": BadRequest,
@@ -1589,7 +1630,7 @@ func (this *Kucoin) Describe() map[string]any {
 			"timeframes": map[string]any{
 				"swap": map[string]any{
 					"1m":  1,
-					"3m":  nil,
+					"3m":  3,
 					"5m":  5,
 					"15m": 15,
 					"30m": 30,
@@ -1601,6 +1642,7 @@ func (this *Kucoin) Describe() map[string]any {
 					"12h": 720,
 					"1d":  1440,
 					"1w":  10080,
+					"1M":  43200,
 				},
 			},
 			// endpoint versions
@@ -2146,7 +2188,7 @@ func (this *Kucoin) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...a
  * @description the latest known information on the availability of the exchange API
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-service-status
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-service-status
- * @see https://www.kucoin.com/docs-new/rest/ua/get-service-status
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-service-status
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.type] spot or swap
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -2255,7 +2297,7 @@ func (this *Kucoin) ParseServerStatus(response map[string]any) map[string]any {
  * @name kucoin#fetchMarkets
  * @description retrieves data on all markets for kucoin
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-symbols
- * @see https://www.kucoin.com/docs-new/rest/ua/get-symbol
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/instrument
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -2832,10 +2874,9 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 	//                     "quoteOrderStep": "0.0001",
 	//                     "tickSize": "0.0001",
 	//                     "feeCurrency": "USDT",
-	//                     "tradingStatus": "1",
-	//                     "marginMode": "2",
+	//                     "tradingStatus": "TradingEnabled",
 	//                     "priceLimitRatio": "0.05",
-	//                     "feeCategory": 1,
+	//                     "feeCategory": "classA",
 	//                     "makerFeeCoefficient": "1.00",
 	//                     "takerFeeCoefficient": "1.00",
 	//                     "st": false
@@ -2859,11 +2900,11 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 	//                     "quoteCurrency": "USDT",
 	//                     "maxBaseOrderSize": "1000000",
 	//                     "tickSize": "0.1",
-	//                     "tradingStatus": "1",
+	//                     "tradingStatus": "Open",
 	//                     "settlementCurrency": "USDT",
 	//                     "contractType": "0",
 	//                     "isInverse": false,
-	//                     "launchTime": 1585555200000,
+	//                     "tradingStartTime": "1585555200000",
 	//                     "expiryTime": null,
 	//                     "settlementTime": null,
 	//                     "maxPrice": "1000000.0",
@@ -2872,7 +2913,7 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 	//                     "makerFeeRate": "0.00020",
 	//                     "takerFeeRate": "0.00060",
 	//                     "settlementFeeRate": null,
-	//                     "maxLeverage": 125,
+	//                     "maxLeverage": "125",
 	//                     "indexSourceExchanges": ["okex","binance","kucoin","bybit","bitmart","gateio"],
 	//                     "k": "490.0",
 	//                     "m": "300.0",
@@ -2913,20 +2954,13 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 			continue
 		}
 		var settle *string = this.SafeCurrencyCode(settleId)
-		var hasMargin *string = this.SafeString(market, "marginMode")
-		var ptr1 bool = false
-		var isMarginable *bool = &ptr1
-		if hasMargin != nil && *hasMargin == "1" {
-			var ptr2 bool = true
-			isMarginable = &ptr2
-		}
 		var symbol string = *base + "/" + *quote
 		if settle != nil {
 			symbol += ":" + *settle
 		}
 		var contractType *string = this.SafeString(market, "contractType")
 		var expiry *int64 = this.SafeInteger(market, "expiryTime")
-		var active *string = this.SafeString(market, "tradingStatus")
+		var tradingStatus *string = this.SafeString(market, "tradingStatus")
 		var typeVar *string = nil
 		var spot bool = false
 		var swap bool = false
@@ -2934,6 +2968,8 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 		var contract bool = false
 		var linear bool = false
 		var inverse bool = false
+		var ptr1 bool = false
+		var isMarginable *bool = &ptr1
 		if contractType != nil {
 			contract = true
 			if (quote == nil && settle == nil) || (quote != nil && settle != nil && *quote == *settle) {
@@ -2942,18 +2978,19 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 				inverse = true
 			}
 			if contractType != nil && *contractType == "0" {
-				var ptr3 string = "swap"
-				typeVar = &ptr3
+				var ptr2 string = "swap"
+				typeVar = &ptr2
 				swap = true
 			} else {
-				var ptr4 string = "future"
-				typeVar = &ptr4
+				var ptr3 string = "future"
+				typeVar = &ptr3
 				future = true
 			}
 		} else {
-			var ptr5 string = "spot"
-			typeVar = &ptr5
+			var ptr4 string = "spot"
+			typeVar = &ptr4
 			spot = true
+			isMarginable = nil // v2 does not tell which spot pairs support margin trading
 		}
 		result = append(result, map[string]any{
 			"id":             id,
@@ -2970,12 +3007,12 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 			"swap":           swap,
 			"future":         future,
 			"option":         false,
-			"active":         (active != nil && *active == "1"),
+			"active":         (tradingStatus != nil && *tradingStatus == "TradingEnabled") || (tradingStatus != nil && *tradingStatus == "Open"),
 			"contract":       contract,
 			"linear":         linear,
 			"inverse":        inverse,
-			"taker":          this.SafeNumber(market, "makerFeeRate"),
-			"maker":          this.SafeNumber(market, "takerFeeRate"),
+			"taker":          this.SafeNumber(market, "takerFeeRate"),
+			"maker":          this.SafeNumber(market, "makerFeeRate"),
 			"contractSize":   this.SafeNumber(market, "unitSize"),
 			"expiry":         expiry,
 			"expiryDatetime": this.Iso8601(expiry),
@@ -3003,7 +3040,7 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 					"max": this.SafeNumber(market, "maxQuoteOrderSize"),
 				},
 			},
-			"created": this.SafeInteger(market, "launchTime"),
+			"created": this.SafeInteger(market, "tradingStartTime"),
 			"info":    market,
 		})
 	}
@@ -3063,7 +3100,7 @@ func (this *Kucoin) HandleHfAndParams(optionalArgs ...any) (*bool, map[string]an
  * @name kucoin#fetchCurrencies
  * @description fetches all available currencies on an exchange
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-currencies
- * @see https://www.kucoin.com/docs-new/rest/ua/get-currencies
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/currencies
  * @param {object} params extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
  * @returns {object} an associative dictionary of currencies
@@ -3157,7 +3194,7 @@ func (this *Kucoin) ParseCurrency(currency any) map[string]any {
 	var id *string = this.SafeString(currency, "currency")
 	var code *string = this.SafeCurrencyCode(id)
 	var networks map[string]any = map[string]any{}
-	var chains []any = SafeList2Typed(currency, "chains", "items", []any{})
+	var chains []any = SafeList2Typed(currency, "chains", "list", []any{})
 	var chainsLength int64 = int64(len(chains))
 	for j := int64(0); j < chainsLength; j++ {
 		var chain map[string]any
@@ -3167,7 +3204,7 @@ func (this *Kucoin) ParseCurrency(currency any) map[string]any {
 		if chain == nil {
 			chain = map[string]any{}
 		}
-		var chainId *string = this.SafeString(chain, "chainId")
+		var chainId *string = this.SafeString2(chain, "chainId", "chain")
 		var networkCode *string = this.NetworkIdToCode(chainId, code)
 		if networkCode != nil {
 			networks[*networkCode] = map[string]any{
@@ -3673,6 +3710,9 @@ func (this *Kucoin) ParseSpotOrUtaTicker(ticker map[string]any, optionalArgs ...
 	var baseVolume *string = this.SafeString2(ticker, "vol", "baseVolume")
 	var quoteVolume *string = this.SafeString2(ticker, "volValue", "quoteVolume")
 	var timestamp *int64 = this.SafeIntegerN(ticker, []any{"time", "datetime", "timePoint"})
+	if timestamp == nil {
+		timestamp = this.SafeIntegerProduct(ticker, "ts", 0.000001) // uta futures tickers have their own time in nanoseconds
+	}
 	return TickerToMap(this.SafeTicker(map[string]any{
 		"symbol":        symbol,
 		"timestamp":     timestamp,
@@ -3845,7 +3885,7 @@ func (this *Kucoin) TypeToTradeType(typeVar string) *string {
  * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-tickers
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-tickers
- * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
  * @param {string[]|undefined} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -3967,8 +4007,14 @@ func (this *Kucoin) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 
 func (this *Kucoin) ParseSpotOrUtaTickers(response map[string]any, symbolsNormalized []string) map[string]any {
 	data, _ := response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 	var tickers []any = SafeList2Typed(data, "ticker", "list", []any{})
-	var time *int64 = this.SafeInteger2(data, "time", "ts")
+	var time *int64 = this.SafeInteger(data, "time")
+	if time == nil {
+		time = this.SafeIntegerProduct(data, "ts", 0.000001) // uta returns nanoseconds
+	}
 	var result map[string]any = map[string]any{}
 	for i := int64(0); i < int64(len(tickers)); i++ {
 		var ticker map[string]any = this.ParseSpotOrUtaTicker(this.Extend(tickers[i], map[string]any{
@@ -4119,7 +4165,7 @@ func (this *Kucoin) fetchMarkPricesBody(ch chan AsyncResult[map[string]Ticker], 
  * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-24hr-stats
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-ticker
- * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
  * @param {string} symbol unified symbol of the market to fetch the ticker for
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -4338,10 +4384,10 @@ func (this *Kucoin) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	//
 	var timestampString *string = this.SafeString(ohlcv, 0)
 	if (timestampString != nil) && (int64(len(*timestampString)) <= 10) {
-		// kucoin spot and uta return seconds timestamps
+		// kucoin spot returns seconds timestamps
 		return OHLCVFromList([]any{this.SafeTimestamp(ohlcv, 0), this.SafeNumber(ohlcv, 1), this.SafeNumber(ohlcv, 3), this.SafeNumber(ohlcv, 4), this.SafeNumber(ohlcv, 2), this.SafeNumber(ohlcv, 5)})
 	} else {
-		// kucoin futures return milliseconds timestamps
+		// kucoin futures and fetchUTAOHLCV () return milliseconds timestamps
 		return OHLCVFromList([]any{this.SafeInteger(ohlcv, 0), this.SafeNumber(ohlcv, 1), this.SafeNumber(ohlcv, 2), this.SafeNumber(ohlcv, 3), this.SafeNumber(ohlcv, 4), this.SafeNumber(ohlcv, 5)})
 	}
 }
@@ -4352,7 +4398,7 @@ func (this *Kucoin) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-klines
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
- * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -4416,7 +4462,7 @@ func (this *Kucoin) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
  * @ignore
  * @name kucoin#fetchUTAOHLCV
  * @description helper method for fetchOHLCV
- * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -4505,15 +4551,15 @@ func (this *Kucoin) fetchUTAOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol strin
 	priceTypePrice, paramsPrice := this.HandleOptionStringAndParams(paramsMarketType, "fetchOHLCV", "price", priceType)
 	if priceTypePrice != nil {
 		var priceTypes map[string]any = map[string]any{
-			"mark":         "mark-price",
-			"index":        "index-price",
-			"premiumIndex": "premium-index",
+			"mark":         "MARK_PRICE",
+			"index":        "INDEX_PRICE",
+			"premiumIndex": "PREMIUM_INDEX",
 		}
-		var suffix *string = this.SafeString(priceTypes, priceTypePrice)
-		if suffix == nil {
+		var klineType *string = this.SafeString(priceTypes, priceTypePrice)
+		if klineType == nil {
 			panic(NotSupported(this.Id + " fetchOHLCV() price parameter must be one of \"mark\", \"index\", or \"premiumIndex\""))
 		}
-		request["symbol"] = *this.SafeString(market, "id", "") + "-" + *suffix
+		request["klineType"] = *klineType
 	}
 	r2 := <-this.UtaGetMarketKline(this.Extend(request, paramsPrice))
 	if r2.Err != nil {
@@ -4527,19 +4573,24 @@ func (this *Kucoin) fetchUTAOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol strin
 	//             "tradeType": "SPOT",
 	//             "symbol": "BTC-USDT",
 	//             "list": [
-	//                 ["1762240200","104581.4","104527.1","104620.1","104526.4","5.57665554","583263.661804122"],
-	//                 ["1762240140","104565.6","104581.3","104601.7","104511.3","6.48505114","677973.775916968"],
-	//                 ["1762240080","104621.5","104571.3","104704.7","104571.3","14.51713618","1519468.954060838"]
+	//                 [1798138800,"48581.3","48618.4","48250","48273.8","93.48112454","4524605.628424288"], // time, open, high, low, close, volume, turnover
+	//                 [1798135200,"49469.6","49474.9","48424.3","48581.3","176.1924524","8599147.526171594"]
 	//             ]
 	//         }
 	//     }
 	//
 	data, _ := response["data"].(map[string]any)
 	result, _ := data["list"].([]any)
-	if result == nil {
-		result = []any{}
+	var candles []any = []any{}
+	for i := int64(0); i < int64(len(result)); i++ {
+		// uta candles are ordered as open, high, low, close, while classic spot candles are ordered as open, close, high, low
+		// so the time is converted to milliseconds and the rows are parsed like the futures candles
+		// uta counts both sides of every trade, so its volume is twice the volume of the classic candles
+		candle, _ := result[i].([]any)
+		var volume *string = this.SafeString(candle, 5)
+		candles = append(candles, []any{this.SafeTimestamp(candle, 0), this.SafeString(candle, 1), this.SafeString(candle, 2), this.SafeString(candle, 3), this.SafeString(candle, 4), Precise.StringDiv(volume, "2")})
 	}
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(result, market, timeframe, sinceResolved, limitResolved, false))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, sinceResolved, limitResolved, false))}
 }
 
 /**
@@ -4824,7 +4875,7 @@ func (this *Kucoin) createDepositAddressBody(ch chan AsyncResult[DepositAddress]
  * @name kucoin#fetchDepositAddress
  * @description fetch the deposit address for a currency associated with this account
  * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
- * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
  * @param {string} code unified currency code
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.network] the blockchain network name
@@ -4982,6 +5033,10 @@ func (this *Kucoin) ParseDepositAddress(depositAddress map[string]any, optionalA
 		}
 	}
 	var chainId *string = this.SafeString(depositAddress, "chainId")
+	if (chainId == nil) && (this.SafeString(depositAddress, "toAccountType") != nil) {
+		// uta returns the chain id as "chain", while classic v2 returns the chain name there
+		chainId = this.SafeString(depositAddress, "chain")
+	}
 	return DepositAddressFromMap(map[string]any{
 		"info":     depositAddress,
 		"currency": code,
@@ -4995,7 +5050,7 @@ func (this *Kucoin) ParseDepositAddress(depositAddress map[string]any, optionalA
  * @method
  * @name kucoin#fetchDepositAddressesByNetwork
  * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
- * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
  * @description fetch the deposit address for a currency associated with this account
  * @param {string} code unified currency code
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -5046,8 +5101,8 @@ func (this *Kucoin) fetchDepositAddressesByNetworkBody(ch chan AsyncResult[map[s
 		//                 "address": "0xf30a9b6968183668dbce515bd6449438ab3252b3",
 		//                 "memo": "",
 		//                 "remark": "",
-		//                 "chainId": "eth",
-		//                 "to": "FUNDING",
+		//                 "chain": "eth",
+		//                 "toAccountType": "FUNDING",
 		//                 "expirationDate": 0,
 		//                 "currency": "USDT",
 		//                 "contractAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7",
@@ -5347,7 +5402,7 @@ func (this *Kucoin) CheckTriggerPrices(params map[string]any) {
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order-test
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-take-profit-and-stop-loss-order
- * @see https://www.kucoin.com/docs-new/rest/ua/place-order
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/place-order
  * @param {string} symbol Unified CCXT market symbol
  * @param {string} type 'limit' or 'market'
  * @param {string} side 'buy' or 'sell'
@@ -6011,7 +6066,7 @@ func (this *Kucoin) CreateContractOrderRequest(symbol *string, typeVar *string, 
  * @method
  * @name kucoin#createUtaOrder
  * @description helper method for creating uta orders
- * @see https://www.kucoin.com/docs-new/rest/ua/place-order
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/place-order
  * @param {string} symbol Unified CCXT market symbol
  * @param {string} type 'limit' or 'market'
  * @param {string} side 'buy' or 'sell'
@@ -6746,7 +6801,7 @@ func (this *Kucoin) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/cancel-stop-order-by-clientoid
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-orderld
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-clientoid
- * @see https://www.kucoin.com/docs-new/rest/ua/cancel-order
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -7138,7 +7193,7 @@ func (this *Kucoin) cancelContractOrderBody(ch chan AsyncResult[Order], id strin
  * @method
  * @name kucoin#cancelUtaOrder
  * @description helper method for cancelling uta orders
- * @see https://www.kucoin.com/docs-new/rest/ua/cancel-order
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -7239,7 +7294,7 @@ func (this *Kucoin) cancelUtaOrderBody(ch chan AsyncResult[Order], id string, op
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/batch-cancel-stop-orders
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-orders
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-stop-orders
- * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
  * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
@@ -7492,7 +7547,7 @@ func (this *Kucoin) cancelAllContractOrdersBody(ch chan AsyncResult[[]Order], op
  * @method
  * @name kucoin#cancelAllUtaOrders
  * @description helper method for cancelling all uta orders
- * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
  * @param {string} symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {bool} [params.trigger] true if cancelling all stop orders
@@ -7579,8 +7634,8 @@ func (this *Kucoin) cancelAllUtaOrdersBody(ch chan AsyncResult[[]Order], optiona
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-list
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
- * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
- * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
  * @param {string} status 'active' or 'closed', only 'active' is valid for stop orders
  * @param {string} symbol unified symbol for the market to retrieve orders from
  * @param {int} [since] timestamp in ms of the earliest order to retrieve
@@ -8036,8 +8091,8 @@ func (this *Kucoin) fetchContractOrdersByStatusBody(ch chan AsyncResult[[]Order]
  * @method
  * @name kucoin#fetchUtaOrdersByStatus
  * @description helper method for fetching orders by status with uta endpoint
- * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
- * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
  * @param {string} status 'active' or 'closed', only 'active' is valid for stop orders
  * @param {string} symbol unified symbol for the market to retrieve orders from
  * @param {int} [since] timestamp in ms of the earliest order to retrieve
@@ -8220,7 +8275,7 @@ func (this *Kucoin) fetchUtaOrdersByStatusBody(ch chan AsyncResult[[]Order], sta
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
- * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -8278,7 +8333,7 @@ func (this *Kucoin) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
- * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch open orders for
  * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -8341,7 +8396,7 @@ func (this *Kucoin) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *st
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-by-clientoid
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-by-orderld
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/get-stop-order-by-clientoid
- * @see https://www.kucoin.com/docs-new/rest/ua/get-order-details
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -8712,7 +8767,7 @@ func (this *Kucoin) fetchContractOrderBody(ch chan AsyncResult[Order], id *strin
  * @method
  * @name kucoin#fetchUtaOrder
  * @description fetch uta order
- * @see https://www.kucoin.com/docs-new/rest/ua/get-order-details
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -9350,7 +9405,7 @@ func (this *Kucoin) ParseOrderStatus(status *string) *string {
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-trade-history
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
  * @param {string} id order id
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
@@ -9387,7 +9442,7 @@ func (this *Kucoin) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string
  * @name kucoin#fetchMyTrades
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
  * @description fetch all trades made by the user
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
@@ -9738,7 +9793,7 @@ func (this *Kucoin) fetchMyContractTradesBody(ch chan AsyncResult[[]Trade], opti
 /**
  * @method
  * @name kucoin#fetchMyUtaTrades
- * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
  * @description fetch all trades made by the user
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
@@ -9869,7 +9924,7 @@ func (this *Kucoin) fetchMyUtaTradesBody(ch chan AsyncResult[[]Trade], optionalA
  * @name kucoin#fetchTrades
  * @description get the list of most recent trades for a particular symbol
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-trade-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-trades
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trades
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-trade-history
  * @param {string} symbol unified symbol of the market to fetch trades for
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
@@ -10131,7 +10186,7 @@ func (this *Kucoin) ParseSpotOrUtaTrade(trade map[string]any, optionalArgs ...an
 	}
 	var priceString *string = this.SafeString2(trade, "price", "dealPrice")
 	var amountString *string = this.SafeString2(trade, "size", "amount")
-	var side *string = this.SafeString(trade, "side")
+	var side *string = this.SafeStringLower(trade, "side") // uta returns BUY or SELL
 	var fee map[string]any = nil
 	var feeCostString *string = this.SafeString(trade, "fee")
 	if feeCostString != nil {
@@ -10271,7 +10326,7 @@ func (this *Kucoin) ParseContractTrade(trade map[string]any, optionalArgs ...any
 	}
 	var priceString *string = this.SafeString2(trade, "price", "dealPrice")
 	var amountString *string = this.SafeString2(trade, "size", "amount")
-	var side *string = this.SafeString(trade, "side")
+	var side *string = this.SafeStringLower(trade, "side") // uta returns BUY or SELL
 	var fee map[string]any = nil
 	var feeCostString *string = this.SafeString(trade, "fee")
 	if feeCostString != nil {
@@ -11197,7 +11252,7 @@ func (this *Kucoin) fetchContractWithdrawalsBody(ch chan AsyncResult[[]Transacti
 
 func (this *Kucoin) ParseBalanceHelper(entry map[string]any) map[string]any {
 	var account map[string]any = this.Account()
-	account["used"] = this.SafeString2(entry, "holdBalance", "hold")
+	account["used"] = this.SafeStringN(entry, []any{"holdBalance", "hold", "locked"})
 	account["free"] = this.SafeString2(entry, "availableBalance", "available")
 	account["total"] = this.SafeString2(entry, "totalBalance", "total")
 	var debt *string = this.SafeString(entry, "liability")
@@ -11214,8 +11269,8 @@ func (this *Kucoin) ParseBalanceHelper(entry map[string]any) map[string]any {
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-cross-margin
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-isolated-margin
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-futures
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {object} [params.marginMode] 'cross' or 'isolated', margin type for fetching margin balance
  * @param {object} [params.type] extra parameters specific to the exchange API endpoint
@@ -11538,8 +11593,8 @@ func (this *Kucoin) fetchContractBalanceBody(ch chan AsyncResult[Balances], opti
  * @method
  * @name kucoin#fetchUtaBalance
  * @description helper method for fetching balance with unified trading account (uta) endpoint
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.type] 'unified', 'spot', 'funding', 'cross', 'isolated' or 'swap' (default is 'unified')
  * @param {string} [params.marginMode] 'cross' or 'isolated', margin type for fetching margin balance, only applicable if type is margin (default is cross)
@@ -11656,7 +11711,7 @@ func (this *Kucoin) fetchUtaBalanceBody(ch chan AsyncResult[Balances], optionalA
  * @name kucoin#transfer
  * @description transfer currency internally between wallets on the same account
  * @see https://www.kucoin.com/docs-new/rest/account-info/transfer/flex-transfer?lang=en_US&
- * @see https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
  * @param {string} code unified currency code
  * @param {float} amount amount to transfer
  * @param {string} fromAccount account to transfer from
@@ -11706,7 +11761,7 @@ func (this *Kucoin) transferBody(ch chan AsyncResult[TransferEntry], code string
  * @method
  * @name kucoin#transferUta
  * @description transfer currency internally between wallets on the same account with uta endpoint
- * @see https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
  * @param {string} code unified currency code
  * @param {float} amount amount to transfer
  * @param {string} fromAccount account to transfer from
@@ -11783,12 +11838,14 @@ func (this *Kucoin) transferUtaBody(ch chan AsyncResult[TransferEntry], code str
 	var exchangeIds []string = tern1
 	var fromIsolated bool = this.InArray(fromId, exchangeIds)
 	var toIsolated bool = this.InArray(toId, exchangeIds)
+	var fromAccountTag string = "DEFAULT"
+	var toAccountTag string = "DEFAULT"
 	if fromIsolated {
-		request["fromAccountSymbol"] = fromId
+		fromAccountTag = fromId
 		fromId = "ISOLATED"
 	}
 	if toIsolated {
-		request["toAccountSymbol"] = toId
+		toAccountTag = toId
 		toId = "ISOLATED"
 	}
 	v2, _ := SafeMapGet(this.Options, "utaAccountsByType").(map[string]any)
@@ -11797,13 +11854,15 @@ func (this *Kucoin) transferUtaBody(ch chan AsyncResult[TransferEntry], code str
 	toId = *this.SafeString(utaAccountsByType, toId, toId)
 	request["fromAccountType"] = strings.ToUpper(fromId)
 	request["toAccountType"] = strings.ToUpper(toId)
-	var types map[string]any = map[string]any{
-		"INTERNAL":      "0",
-		"PARENT_TO_SUB": "1",
-		"SUB_TO_PARENT": "2",
-		"SUB_TO_SUB":    "3",
+	request["fromAccountTag"] = fromAccountTag // required, the market id for isolated margin accounts
+	request["toAccountTag"] = toAccountTag
+	var transferTypes map[string]any = map[string]any{
+		"0": "INTERNAL",
+		"1": "PARENT_TO_SUB",
+		"2": "SUB_TO_PARENT",
+		"3": "SUB_TO_SUB",
 	}
-	request["type"] = this.SafeString(types, transferTypeOption, transferTypeOption)
+	request["transferType"] = this.SafeString(transferTypes, transferTypeOption, transferTypeOption)
 	r1 := <-this.UtaPrivatePostAccountTransfer(this.Extend(request, paramsClientOid))
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -12310,7 +12369,7 @@ func (this *Kucoin) ParseLedgerEntry(item map[string]any, optionalArgs ...any) L
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-tradehf
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-marginhf
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-futures
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-ledger
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/account-ledger
  * @param {string} [code] unified currency code, default is undefined
  * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
  * @param {int} [limit] max number of ledger entries to return, default is undefined
@@ -12554,49 +12613,49 @@ func (this *Kucoin) CalculateRateLimiterCost(api []string, method string, path s
 	methodVersions, _ := apiVersions[method].(map[string]any)
 	var defaultVersion *string = this.SafeString(methodVersions, path, SafeMapGet(this.Options, "version"))
 	var version *string = this.SafeString(params, "version", defaultVersion)
-	cmp2 := this.SafeString(api, 0)
-	if (cmp2 != nil && *cmp2 == "utaV2") && (path == "market/orderbook") {
+	var apiName *string = this.SafeString(api, 0)
+	if ((apiName != nil && *apiName == "utaV2") || (apiName != nil && *apiName == "utaPrivate")) && (path == "market/orderbook") {
 		// https://www.kucoin.com/docs-new/change-log 2026.11.02: weight depends on the requested depth
 		// 5PW <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, doubled like every other cost in this file
 		var depth *int64 = this.SafeInteger(params, "limit") // undefined for 'FULL'
 		if depth == nil {
+			f2 := float64(500)
+			return &f2
+		} else if *depth > 500 {
 			f3 := float64(500)
 			return &f3
-		} else if *depth > 500 {
-			f4 := float64(500)
-			return &f4
 		} else if *depth > 100 {
-			f5 := float64(100)
-			return &f5
+			f4 := float64(100)
+			return &f4
 		} else if *depth > 20 {
-			f6 := float64(40)
-			return &f6
+			f5 := float64(40)
+			return &f5
 		}
-		f7 := float64(10)
-		return &f7
+		f6 := float64(10)
+		return &f6
 	}
-	cond9 := false
+	cond8 := false
 	if version != nil && *version == "v3" {
-		_, ok8 := config["v3"]
-		cond9 = (ok8)
+		_, ok7 := config["v3"]
+		cond8 = (ok7)
 	}
-	if cond9 {
+	if cond8 {
 		return this.SafeNumber(config, "v3")
 	} else {
-		cond13 := false
+		cond12 := false
 		if version != nil && *version == "v2" {
-			_, ok12 := config["v2"]
-			cond13 = (ok12)
+			_, ok11 := config["v2"]
+			cond12 = (ok11)
 		}
-		if cond13 {
+		if cond12 {
 			return this.SafeNumber(config, "v2")
 		} else {
-			cond17 := false
+			cond16 := false
 			if version != nil && *version == "v1" {
-				_, ok16 := config["v1"]
-				cond17 = (ok16)
+				_, ok15 := config["v1"]
+				cond16 = (ok15)
 			}
-			if cond17 {
+			if cond16 {
 				return this.SafeNumber(config, "v1")
 			}
 		}
@@ -13083,7 +13142,7 @@ func (this *Kucoin) ParseBorrowRateHistories(response []any, codes []string, sin
  * @method
  * @name kucoin#fetchCrossBorrowRate
  * @description fetch the rate of interest to borrow a currency for margin trading
- * @see https://www.kucoin.com/docs-new/rest/ua/get-borrowing-rates-and-limits
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-borrowing-rates-and-limits
  * @param {string} code unified currency code
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [borrow rate structure]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
@@ -13546,8 +13605,8 @@ func (this *Kucoin) ParseLeverage(leverage map[string]any, optionalArgs ...any) 
  * @description set the level of leverage for a market
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/debit/modify-leverage // margin
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage // contract
- * @see https://www.kucoin.com/docs-new/rest/ua/modify-cross-margin-leverage-uta // margin uta
- * @see https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta // contract uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-cross-margin-leverage-uta // margin uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta // contract uta
  * @param {int } [leverage] New leverage multiplier. Must be greater than 1 and up to two decimal places, and cannot be less than the user's current debt leverage or greater than the system's maximum leverage
  * @param {string} [symbol] unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -13643,7 +13702,7 @@ func (this *Kucoin) setLeverageBody(ch chan AsyncResult[map[string]any], leverag
  * @name kucoin#setContractLeverage
  * @description set the level of leverage for a market
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage
- * @see https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta
  * @param {float} leverage the rate of leverage
  * @param {string} symbol unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -13725,7 +13784,7 @@ func (this *Kucoin) setContractLeverageBody(ch chan AsyncResult[Leverage], lever
  * @method
  * @name kucoin#fetchFundingInterval
  * @description fetch the current funding rate interval
- * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
  * @param {string} symbol unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -13751,7 +13810,7 @@ func (this *Kucoin) fetchFundingIntervalBody(ch chan AsyncResult[FundingRate], s
  * @method
  * @name kucoin#fetchFundingRate
  * @description fetch the current funding rate
- * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
  * @param {string} symbol unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -13783,16 +13842,18 @@ func (this *Kucoin) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbo
 		//
 		//     {
 		//         "code": "200000",
-		//         "data": {
-		//             "symbol": ".ETHUSDTMFPI8H",
-		//             "nextFundingRate": -3.4E-5,
-		//             "fundingTime": 1776700800000,
-		//             "fundingRateCap": 0.00375,
-		//             "fundingRateFloor": -0.00375,
-		//             "currentGranularity": 28800000,
-		//             "newGranularity": 28800000,
-		//             "newGranularityStartTime": 1750147200000
-		//         }
+		//         "data": [
+		//             {
+		//                 "symbol": "ETHUSDTM",
+		//                 "nextFundingRate": "-0.000034",
+		//                 "fundingTime": 1776700800000,
+		//                 "fundingRateCap": "0.00375",
+		//                 "fundingRateFloor": "-0.00375",
+		//                 "currentGranularity": 28800000,
+		//                 "newGranularity": 28800000,
+		//                 "newGranularityStartTime": 1750147200000
+		//             }
+		//         ]
 		//     }
 		//
 		r1 := <-this.UtaGetMarketFundingRate(this.Extend(request, paramsUta))
@@ -13800,7 +13861,11 @@ func (this *Kucoin) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbo
 			panic(r1.Err)
 		}
 		var response map[string]any = r1.Value
-		data, _ := response["data"].(map[string]any)
+		rates, _ := response["data"].([]any)
+		var data map[string]any
+		if 0 < len(rates) {
+			data, _ = rates[0].(map[string]any)
+		}
 		if data == nil {
 			data = map[string]any{}
 		}
@@ -13905,11 +13970,11 @@ func (this *Kucoin) ParseFundingRate(data map[string]any, optionalArgs ...any) F
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	// uta
 	//     {
-	//         "symbol": ".ETHUSDTMFPI8H",
-	//         "nextFundingRate": -3.4E-5,
+	//         "symbol": "ETHUSDTM",
+	//         "nextFundingRate": "-0.000034",
 	//         "fundingTime": 1776700800000,
-	//         "fundingRateCap": 0.00375,
-	//         "fundingRateFloor": -0.00375,
+	//         "fundingRateCap": "0.00375",
+	//         "fundingRateFloor": "-0.00375",
 	//         "currentGranularity": 28800000,
 	//         "newGranularity": 28800000,
 	//         "newGranularityStartTime": 1750147200000
@@ -13930,7 +13995,6 @@ func (this *Kucoin) ParseFundingRate(data map[string]any, optionalArgs ...any) F
 	//
 	var fundingTimestamp *int64 = this.SafeInteger(data, "fundingTime")
 	var previousFundingTimestamp *int64 = this.SafeInteger(data, "timePoint")
-	var nextFundingTimestamp *int64 = this.SafeInteger(data, "newGranularityStartTime")
 	var marketId *string = this.SafeString(data, "symbol")
 	var granularity *string = this.SafeString2(data, "granularity", "currentGranularity")
 	return FundingRateFromMap(map[string]any{
@@ -13946,8 +14010,8 @@ func (this *Kucoin) ParseFundingRate(data map[string]any, optionalArgs ...any) F
 		"fundingTimestamp":         fundingTimestamp,
 		"fundingDatetime":          this.Iso8601(fundingTimestamp),
 		"nextFundingRate":          nil,
-		"nextFundingTimestamp":     nextFundingTimestamp,
-		"nextFundingDatetime":      this.Iso8601(nextFundingTimestamp),
+		"nextFundingTimestamp":     nil,
+		"nextFundingDatetime":      nil,
 		"previousFundingRate":      nil,
 		"previousFundingTimestamp": previousFundingTimestamp,
 		"previousFundingDatetime":  this.Iso8601(previousFundingTimestamp),
@@ -13971,7 +14035,7 @@ func (this *Kucoin) ParseFundingInterval(interval *string) *string {
  * @name kucoin#fetchFundingRateHistory
  * @description fetches historical funding rate prices
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-public-funding-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-history-funding-rate
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-history-funding-rate
  * @param {string} symbol unified symbol of the market to fetch the funding rate history for
  * @param {int} [since] not used by kucuoinfutures
  * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
@@ -14271,7 +14335,7 @@ func (this *Kucoin) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory
  * @method
  * @name kucoin#fetchPosition
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-details
- * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
  * @description fetch data on an open position
  * @param {string} symbol unified market symbol of the market the position is held in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -14410,7 +14474,7 @@ func (this *Kucoin) fetchPositionBody(ch chan AsyncResult[Position], symbol stri
  * @name kucoin#fetchPositions
  * @description fetch all open positions
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-list
- * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
  * @param {string[]|undefined} symbols list of unified market symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -14443,7 +14507,7 @@ func (this *Kucoin) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 	if utaOption {
 		r2 := <-this.UtaPrivateGetAccountModePositionOpenList(this.Extend(map[string]any{
 			"accountMode": "unified",
-			"limit":       200,
+			"pageSize":    200,
 		}, paramsUta))
 		if r2.Err != nil {
 			panic(r2.Err)
@@ -14515,7 +14579,7 @@ func (this *Kucoin) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
  * @name kucoin#fetchPositionsHistory
  * @description fetches historical positions
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-positions-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-position-history-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-history-uta
  * @param {string[]} [symbols] list of unified market symbols
  * @param {int} [since] the earliest time in ms to fetch position history for
  * @param {int} [limit] the maximum number of entries to retrieve
@@ -14832,7 +14896,7 @@ func (this *Kucoin) ParsePosition(position map[string]any, optionalArgs ...any) 
  * @name kucoin#cancelOrders
  * @description cancel multiple orders for contract markets
  * @see https://www.kucoin.com/docs-new/3470241e0
- * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-id
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-id
  * @param {string[]} ids order ids
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -15624,7 +15688,7 @@ func (this *Kucoin) ParseMarketLeverageTiers(info []any, optionalArgs ...any) []
  * @method
  * @name kucoin#fetchLeverageTiers
  * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
- * @see https://www.kucoin.com/docs-new/rest/ua/get-position-tiers
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-tiers
  * @param {string[]} symbols list of unified market symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
@@ -15716,7 +15780,7 @@ func (this *Kucoin) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], o
  * @method
  * @name kucoin#fetchOpenInterests
  * @description Retrieves the open interest for a list of symbols
- * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
  * @param {string[]} [symbols] Unified CCXT market symbol
  * @param {object} [params] exchange specific parameters
  * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
@@ -15798,7 +15862,7 @@ func (this *Kucoin) ParseOpenInterest(interest any, optionalArgs ...any) OpenInt
  * @method
  * @name kucoin#fetchOpenInterestHistory
  * @description Retrieves the open interest history of a currency
- * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
  * @param {string} symbol Unified CCXT market symbol
  * @param {string} timeframe '5m', '15m', '30m', '1h', '4h' or '1d'
  * @param {int} [since] the time(ms) of the earliest record to retrieve as a unix timestamp
@@ -15974,11 +16038,13 @@ func (this *Kucoin) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var isUtaPrivate bool = false
 	if (apiName == "uta") || (apiName == "utaPrivate") {
+		// these endpoints were not carried over to v2 under the same path
+		var isUtaV1Only bool = this.InArray(path, []string{"market/cross-config", "dcp/query", "dcp/set"})
 		var tern1 string
-		if (apiName == "utaPrivate") && (path == "account/mode") {
-			tern1 = "v2"
-		} else {
+		if isUtaV1Only {
 			tern1 = "v1"
+		} else {
+			tern1 = "v2"
 		}
 		var utaVersion string = tern1
 		endpoint = "/api/ua/" + utaVersion + "/" + this.ImplodeParams(path, paramsOmitted)
@@ -15999,7 +16065,7 @@ func (this *Kucoin) Sign(path string, optionalArgs ...any) map[string]any {
 		if ((method == "GET") || (method == "DELETE")) && (path != "orders/multi-cancel") {
 			endpoint += "?" + this.Rawencode(query)
 		} else {
-			if (((endpoint == "/api/ua/v1/classic/order/place") || (endpoint == "/api/ua/v1/classic/order/place/batch")) || (endpoint == "/api/ua/v1/classic/order/cancel")) || (endpoint == "/api/ua/v1/classic/order/cancel/batch") {
+			if (((endpoint == "/api/ua/v2/classic/order/place") || (endpoint == "/api/ua/v2/classic/order/place/batch")) || (endpoint == "/api/ua/v2/classic/order/cancel")) || (endpoint == "/api/ua/v2/classic/order/cancel/batch") {
 				endpoint += "?tradeType=" + *tradeType
 			}
 			endpart = this.Json(query)
@@ -16390,7 +16456,7 @@ func (this *Kucoin) FetchTime(params ...any) (int64, error) {
  * @description the latest known information on the availability of the exchange API
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-service-status
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-service-status
- * @see https://www.kucoin.com/docs-new/rest/ua/get-service-status
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-service-status
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.type] spot or swap
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -16411,7 +16477,7 @@ func (this *Kucoin) FetchStatus(params ...any) (Status, error) {
  * @name kucoin#fetchMarkets
  * @description retrieves data on all markets for kucoin
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-symbols
- * @see https://www.kucoin.com/docs-new/rest/ua/get-symbol
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/instrument
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -16439,7 +16505,7 @@ func (this *Kucoin) FetchContractMarkets(params ...any) ([]MarketInterface, erro
  * @name kucoin#fetchCurrencies
  * @description fetches all available currencies on an exchange
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-currencies
- * @see https://www.kucoin.com/docs-new/rest/ua/get-currencies
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/currencies
  * @param {object} params extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
  * @returns {object} an associative dictionary of currencies
@@ -16526,7 +16592,7 @@ func (this *Kucoin) FetchDepositWithdrawFee(code string, options ...FetchDeposit
  * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-tickers
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-tickers
- * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
  * @param {string[]|undefined} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -16593,7 +16659,7 @@ func (this *Kucoin) FetchMarkPrices(options ...FetchMarkPricesOptions) (Tickers,
  * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-24hr-stats
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-ticker
- * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
  * @param {string} symbol unified symbol of the market to fetch the ticker for
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -16645,7 +16711,7 @@ func (this *Kucoin) FetchMarkPrice(symbol string, options ...FetchMarkPriceOptio
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-klines
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
- * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -16760,7 +16826,7 @@ func (this *Kucoin) CreateDepositAddress(code string, options ...CreateDepositAd
  * @name kucoin#fetchDepositAddress
  * @description fetch the deposit address for a currency associated with this account
  * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
- * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
  * @param {string} code unified currency code
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.network] the blockchain network name
@@ -16811,7 +16877,7 @@ func (this *Kucoin) FetchContractDepositAddress(code string, options ...FetchCon
  * @method
  * @name kucoin#fetchDepositAddressesByNetwork
  * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
- * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
  * @description fetch the deposit address for a currency associated with this account
  * @param {string} code unified currency code
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -16876,7 +16942,7 @@ func (this *Kucoin) FetchOrderBook(symbol string, options ...FetchOrderBookOptio
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order-test
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-take-profit-and-stop-loss-order
- * @see https://www.kucoin.com/docs-new/rest/ua/place-order
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/place-order
  * @param {string} symbol Unified CCXT market symbol
  * @param {string} type 'limit' or 'market'
  * @param {string} side 'buy' or 'sell'
@@ -17105,7 +17171,7 @@ func (this *Kucoin) EditOrder(id string, symbol string, typeVar string, side str
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/cancel-stop-order-by-clientoid
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-orderld
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-clientoid
- * @see https://www.kucoin.com/docs-new/rest/ua/cancel-order
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -17206,7 +17272,7 @@ func (this *Kucoin) CancelContractOrder(id string, options ...CancelContractOrde
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/batch-cancel-stop-orders
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-orders
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-stop-orders
- * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
  * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
@@ -17308,8 +17374,8 @@ func (this *Kucoin) CancelAllContractOrders(options ...CancelAllContractOrdersOp
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-list
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
- * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
- * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
  * @param {string} status 'active' or 'closed', only 'active' is valid for stop orders
  * @param {string} symbol unified symbol for the market to retrieve orders from
  * @param {int} [since] timestamp in ms of the earliest order to retrieve
@@ -17418,7 +17484,7 @@ func (this *Kucoin) FetchContractOrdersByStatus(status string, options ...FetchC
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
- * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -17462,7 +17528,7 @@ func (this *Kucoin) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]Or
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
- * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch open orders for
  * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -17511,7 +17577,7 @@ func (this *Kucoin) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order,
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-by-clientoid
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-by-orderld
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/get-stop-order-by-clientoid
- * @see https://www.kucoin.com/docs-new/rest/ua/get-order-details
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -17612,7 +17678,7 @@ func (this *Kucoin) FetchContractOrder(id string, options ...FetchContractOrderO
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-trade-history
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
  * @param {string} id order id
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
@@ -17642,7 +17708,7 @@ func (this *Kucoin) FetchOrderTrades(id string, options ...FetchOrderTradesOptio
  * @name kucoin#fetchMyTrades
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
  * @description fetch all trades made by the user
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
@@ -17736,7 +17802,7 @@ func (this *Kucoin) FetchMyContractTrades(options ...FetchMyContractTradesOption
  * @name kucoin#fetchTrades
  * @description get the list of most recent trades for a particular symbol
  * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-trade-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-trades
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trades
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-trade-history
  * @param {string} symbol unified symbol of the market to fetch trades for
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
@@ -17936,8 +18002,8 @@ func (this *Kucoin) FetchContractWithdrawals(options ...FetchContractWithdrawals
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-cross-margin
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-isolated-margin
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-futures
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {object} [params.marginMode] 'cross' or 'isolated', margin type for fetching margin balance
  * @param {object} [params.type] extra parameters specific to the exchange API endpoint
@@ -17985,7 +18051,7 @@ func (this *Kucoin) FetchContractBalance(params ...any) (Balances, error) {
  * @name kucoin#transfer
  * @description transfer currency internally between wallets on the same account
  * @see https://www.kucoin.com/docs-new/rest/account-info/transfer/flex-transfer?lang=en_US&
- * @see https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
  * @param {string} code unified currency code
  * @param {float} amount amount to transfer
  * @param {string} fromAccount account to transfer from
@@ -18048,7 +18114,7 @@ func (this *Kucoin) TransferClassic(code string, amount float64, fromAccount str
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-tradehf
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-marginhf
  * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-futures
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-ledger
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/account-ledger
  * @param {string} [code] unified currency code, default is undefined
  * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
  * @param {int} [limit] max number of ledger entries to return, default is undefined
@@ -18172,7 +18238,7 @@ func (this *Kucoin) FetchBorrowRateHistory(code string, options ...FetchBorrowRa
  * @method
  * @name kucoin#fetchCrossBorrowRate
  * @description fetch the rate of interest to borrow a currency for margin trading
- * @see https://www.kucoin.com/docs-new/rest/ua/get-borrowing-rates-and-limits
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-borrowing-rates-and-limits
  * @param {string} code unified currency code
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [borrow rate structure]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
@@ -18246,8 +18312,8 @@ func (this *Kucoin) FetchLeverage(symbol string, options ...FetchLeverageOptions
  * @description set the level of leverage for a market
  * @see https://www.kucoin.com/docs-new/rest/margin-trading/debit/modify-leverage // margin
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage // contract
- * @see https://www.kucoin.com/docs-new/rest/ua/modify-cross-margin-leverage-uta // margin uta
- * @see https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta // contract uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-cross-margin-leverage-uta // margin uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta // contract uta
  * @param {int } [leverage] New leverage multiplier. Must be greater than 1 and up to two decimal places, and cannot be less than the user's current debt leverage or greater than the system's maximum leverage
  * @param {string} [symbol] unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -18275,7 +18341,7 @@ func (this *Kucoin) SetLeverage(leverage int64, options ...SetLeverageOptions) (
  * @method
  * @name kucoin#fetchFundingInterval
  * @description fetch the current funding rate interval
- * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
  * @param {string} symbol unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -18300,7 +18366,7 @@ func (this *Kucoin) FetchFundingInterval(symbol string, options ...FetchFundingI
  * @method
  * @name kucoin#fetchFundingRate
  * @description fetch the current funding rate
- * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
  * @param {string} symbol unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -18353,7 +18419,7 @@ func (this *Kucoin) FetchFundingRates(options ...FetchFundingRatesOptions) (Fund
  * @name kucoin#fetchFundingRateHistory
  * @description fetches historical funding rate prices
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-public-funding-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-history-funding-rate
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-history-funding-rate
  * @param {string} symbol unified symbol of the market to fetch the funding rate history for
  * @param {int} [since] not used by kucuoinfutures
  * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
@@ -18408,7 +18474,7 @@ func (this *Kucoin) FetchFundingHistory(options ...FetchFundingHistoryOptions) (
  * @method
  * @name kucoin#fetchPosition
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-details
- * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
  * @description fetch data on an open position
  * @param {string} symbol unified market symbol of the market the position is held in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -18437,7 +18503,7 @@ func (this *Kucoin) FetchPosition(symbol string, options ...FetchPositionOptions
  * @name kucoin#fetchPositions
  * @description fetch all open positions
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-list
- * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
  * @param {string[]|undefined} symbols list of unified market symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -18465,7 +18531,7 @@ func (this *Kucoin) FetchPositions(options ...FetchPositionsOptions) ([]Position
  * @name kucoin#fetchPositionsHistory
  * @description fetches historical positions
  * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-positions-history
- * @see https://www.kucoin.com/docs-new/rest/ua/get-position-history-uta
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-history-uta
  * @param {string[]} [symbols] list of unified market symbols
  * @param {int} [since] the earliest time in ms to fetch position history for
  * @param {int} [limit] the maximum number of entries to retrieve
@@ -18495,7 +18561,7 @@ func (this *Kucoin) FetchPositionsHistory(options ...FetchPositionsHistoryOption
  * @name kucoin#cancelOrders
  * @description cancel multiple orders for contract markets
  * @see https://www.kucoin.com/docs-new/3470241e0
- * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-id
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-id
  * @param {string[]} ids order ids
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -18674,7 +18740,7 @@ func (this *Kucoin) FetchMarketLeverageTiers(symbol string, options ...FetchMark
  * @method
  * @name kucoin#fetchLeverageTiers
  * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
- * @see https://www.kucoin.com/docs-new/rest/ua/get-position-tiers
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-tiers
  * @param {string[]} symbols list of unified market symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
@@ -18698,7 +18764,7 @@ func (this *Kucoin) FetchLeverageTiers(options ...FetchLeverageTiersOptions) (Le
  * @method
  * @name kucoin#fetchOpenInterests
  * @description Retrieves the open interest for a list of symbols
- * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
  * @param {string[]} [symbols] Unified CCXT market symbol
  * @param {object} [params] exchange specific parameters
  * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
@@ -18722,7 +18788,7 @@ func (this *Kucoin) FetchOpenInterests(options ...FetchOpenInterestsOptions) (Op
  * @method
  * @name kucoin#fetchOpenInterestHistory
  * @description Retrieves the open interest history of a currency
- * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
  * @param {string} symbol Unified CCXT market symbol
  * @param {string} timeframe '5m', '15m', '30m', '1h', '4h' or '1d'
  * @param {int} [since] the time(ms) of the earliest record to retrieve as a unix timestamp

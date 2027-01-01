@@ -207,6 +207,9 @@ func (this *Lighter) Describe() map[string]any {
 					"recentTrades": map[string]any{
 						"cost": 1,
 					},
+					"trades": map[string]any{
+						"cost": 1,
+					},
 					// transaction
 					"blockTxs": map[string]any{
 						"cost": 1,
@@ -497,19 +500,87 @@ func (this *Lighter) Describe() map[string]any {
 			"default": map[string]any{
 				"sandbox": true,
 				"createOrder": map[string]any{
+					"marginMode":                 false,
+					"triggerPrice":               false,
+					"triggerPriceType":           nil,
+					"triggerDirection":           false,
+					"stopLossPrice":              false,
+					"takeProfitPrice":            false,
+					"attachedStopLossTakeProfit": nil,
 					"timeInForce": map[string]any{
+						// the venue enum is IOC, GTT and post-only, and createOrderRequest maps
+						// only 'ioc' and 'gtt', so a GTC spelling would be dropped on the wire
+						"GTC": false,
 						"IOC": true,
-						"FOK": true,
+						"FOK": false,
 						"PO":  true,
 						"GTD": false,
 					},
+					"hedged":                 false,
 					"leverage":               false,
-					"marketBuyRequiresPrice": false,
+					"marketBuyRequiresPrice": true,
 					"marketBuyByCost":        false,
 					"selfTradePrevention":    false,
 					"trailing":               false,
 					"iceberg":                false,
 				},
+				"createOrders": nil,
+				"fetchMyTrades": map[string]any{
+					"marginMode":     false,
+					"limit":          100,
+					"daysBack":       nil,
+					"untilDays":      nil,
+					"symbolRequired": false,
+				},
+				"fetchOrder": nil,
+				"fetchOpenOrders": map[string]any{
+					"marginMode":     false,
+					"limit":          nil,
+					"trigger":        false,
+					"trailing":       false,
+					"symbolRequired": true,
+				},
+				"fetchOrders": nil,
+				"fetchClosedOrders": map[string]any{
+					"marginMode":       false,
+					"limit":            100,
+					"daysBack":         nil,
+					"daysBackCanceled": nil,
+					"untilDays":        nil,
+					"trigger":          false,
+					"trailing":         false,
+					"symbolRequired":   true,
+				},
+				"fetchOHLCV": map[string]any{
+					"limit": nil,
+				},
+			},
+			"spot": map[string]any{
+				"extends": "default",
+			},
+			"forPerps": map[string]any{
+				"extends": "default",
+				"createOrder": map[string]any{
+					"triggerPrice":    true,
+					"stopLossPrice":   true,
+					"takeProfitPrice": true,
+					"attachedStopLossTakeProfit": map[string]any{
+						"triggerPriceType": map[string]any{
+							"last":  false,
+							"mark":  false,
+							"index": false,
+						},
+						"triggerPrice": true,
+						"type":         true,
+						"price":        true,
+					},
+				},
+			},
+			"swap": map[string]any{
+				"linear": map[string]any{
+					"extends": "forPerps",
+				},
+				"inverse": nil,
 			},
 		},
 	})
@@ -1246,7 +1317,7 @@ func (this *Lighter) CreateOrderRequest(symbol string, typeVar *string, side *st
 	 * @param {string} type 'market' or 'limit'
 	 * @param {string} side 'buy' or 'sell'
 	 * @param {float} amount how much you want to trade in units of the base currency
-	 * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+	 * @param {float} price order price in units of the quote currency, required for both limit and market orders
 	 * @param {object} [params] extra parameters specific to the exchange API endpoint
 	 * @param {int} [params.nonce] nonce for the account
 	 * @param {int} [params.apiKeyIndex] apiKeyIndex
@@ -1598,7 +1669,7 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} price order price in units of the quote currency, required for both limit and market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
  * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number
@@ -2158,8 +2229,9 @@ func (this *Lighter) ParseCurrency(rawCurrency any) map[string]any {
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
  * @see https://apidocs.lighter.xyz/reference/orderbookorders
  * @param {string} symbol unified symbol of the market to fetch the order book for
- * @param {int} [limit] the maximum amount of order book entries to return
+ * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Lighter) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBook] {
@@ -2189,7 +2261,8 @@ func (this *Lighter) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	if limit != nil {
 		request["limit"] = min(*limit, 250)
 	}
-	r1 := <-this.PublicGetOrderBookOrders(this.Extend(request, params))
+	var query map[string]any = this.Extend(request, params)
+	r1 := <-this.PublicGetOrderBookOrders(query)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2223,8 +2296,69 @@ func (this *Lighter) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	//         ]
 	//     }
 	//
-	var result map[string]any = this.ParseOrderBook(response, market["symbol"], nil, "bids", "asks", "price", "remaining_base_amount")
+	var requestedLimit *int64 = this.SafeInteger(query, "limit")
+	rows1, _ := response["bids"].([]any)
+	if rows1 == nil {
+		rows1 = []any{}
+	}
+	rows2, _ := response["asks"].([]any)
+	if rows2 == nil {
+		rows2 = []any{}
+	}
+	var aggregated map[string]any = map[string]any{
+		"bids": this.AggregateBookSide(rows1, requestedLimit),
+		"asks": this.AggregateBookSide(rows2, requestedLimit),
+	}
+	var result map[string]any = this.ParseOrderBook(aggregated, market["symbol"], nil, "bids", "asks", "price", "remaining_base_amount")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(result)}
+}
+
+/**
+ * @method
+ * @ignore
+ * @name lighter#aggregateBookSide
+ * @description sums the resting orders of one book side into unified price levels
+ * @param {object[]} orders resting orders as returned by orderBookOrders
+ * @param {int} requestedLimit the number of orders the request asked for
+ * @returns {object[]} one entry per price, holding the summed remaining amount
+ */
+func (this *Lighter) AggregateBookSide(orders []any, requestedLimit *int64) []any {
+	var amountByPrice map[string]any = map[string]any{}
+	var prices []any = []any{}
+	for i := int64(0); i < int64(len(orders)); i++ {
+		var price *string = this.SafeString(orders[i], "price")
+		var amount *string = this.SafeString(orders[i], "remaining_base_amount")
+		if (price == nil) || (amount == nil) {
+			continue
+		}
+		var stored *string = this.SafeString(amountByPrice, price)
+		if stored == nil {
+			amountByPrice[*price] = *amount
+			prices = append(prices, price)
+		} else {
+			amountByPrice[*price] = Precise.StringAdd(stored, amount)
+		}
+	}
+	var levels []any = []any{}
+	for i := int64(0); i < int64(len(prices)); i++ {
+		var price any = prices[i]
+		levels = append(levels, map[string]any{
+			"price":                 price,
+			"remaining_base_amount": this.SafeString(amountByPrice, price),
+		})
+	}
+	var levelsLength int64 = int64(len(levels))
+	var ordersLength int64 = int64(len(orders))
+	// the venue caps resting ORDERS, so a side that filled the quota is cut
+	// inside its deepest price and that level would report a partial size
+	if ((requestedLimit != nil) && (ordersLength >= *requestedLimit)) && (levelsLength > 1) {
+		var pos1 int64 = levelsLength - 1
+		if pos1 < 0 {
+			pos1 = max(0, int64(len(levels))+pos1)
+		}
+		return append([]any{}, levels[:min(pos1, int64(len(levels)))]...)
+	}
+	return levels
 }
 
 func (this *Lighter) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -4292,13 +4426,6 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	}
 	var accountIndex int64 = r2.Value.V
 	var paramsAccountIndex map[string]any = r2.Value.P
-	apiKeyIndex, paramsApiKeyIndex := this.HandleApiKeyIndex(paramsAccountIndex, "fetchMyTrades", "apiKeyIndex", "api_key_index")
-	var strAccountIndex *string = this.NumberToString(accountIndex)
-	var strApiKeyIndex *string = this.NumberToString(apiKeyIndex)
-	r3 := <-this.LoadAccountAsync(this.SafeInteger(this.Options, "chainId"), this.GetLighterPrivateKey(*strAccountIndex, *strApiKeyIndex), *strApiKeyIndex, *strAccountIndex, paramsApiKeyIndex)
-	if r3.Err != nil {
-		panic(r3.Err)
-	}
 	var request map[string]any = map[string]any{
 		"sort_by":       "timestamp",
 		"limit":         100,
@@ -4307,7 +4434,8 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	if limit != nil {
 		request["limit"] = min(*limit, 100)
 	}
-	destr1 := this.HandleOptionIntegerAndParams2Nullable(paramsApiKeyIndex, "fetchMyTrades", "until", "from")
+	var paramsOmitted map[string]any = this.OmitDict(paramsAccountIndex, []string{"apiKeyIndex", "api_key_index"})
+	destr1 := this.HandleOptionIntegerAndParams2Nullable(paramsOmitted, "fetchMyTrades", "until", "from")
 	until, _ := destr1[0].(*int64)
 	paramsUntil, _ := destr1[1].(map[string]any)
 	if until != nil {
@@ -4322,11 +4450,11 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 		market = this.Market(symbol)
 		request["market_id"] = market["id"]
 	}
-	r4 := <-this.PrivateGetTrades(this.Extend(request, paramsUntil))
-	if r4.Err != nil {
-		panic(r4.Err)
+	r3 := <-this.PublicGetTrades(this.Extend(request, paramsUntil))
+	if r3.Err != nil {
+		panic(r3.Err)
 	}
-	var response map[string]any = r4.Value
+	var response map[string]any = r3.Value
 	//
 	//     {
 	//         "code": 200,
@@ -5179,7 +5307,7 @@ func (this *Lighter) FetchNonce(accountIndex int64, apiKeyIndex int64, options .
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} price order price in units of the quote currency, required for both limit and market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
  * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number
@@ -5313,8 +5441,9 @@ func (this *Lighter) FetchCurrencies(params ...any) (Currencies, error) {
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
  * @see https://apidocs.lighter.xyz/reference/orderbookorders
  * @param {string} symbol unified symbol of the market to fetch the order book for
- * @param {int} [limit] the maximum amount of order book entries to return
+ * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Lighter) FetchOrderBook(symbol string, options ...FetchOrderBookOptions) (OrderBook, error) {

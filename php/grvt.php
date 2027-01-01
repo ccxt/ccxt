@@ -2531,7 +2531,7 @@ class grvt extends Exchange {
             }
             $sizeParts = explode('.', $size);
             $sizeDec = $this->safe_string($sizeParts, 1, '');
-            $sizeDecLength = strlen($sizeDec) + 0; // php tr
+            $sizeDecLength = mb_strlen($sizeDec) + 0; // php tr
             $sizeDigits = $this->parse_to_int(str_replace('.', '', $size));
             $sizeDenominator = pow(10, $sizeDecLength);
             $sizeInteger = $sizeDigits * $sizeMultiplier / $sizeDenominator;
@@ -2545,7 +2545,7 @@ class grvt extends Exchange {
                 $price = $limitPrice;
                 $limitParts = explode('.', $price);
                 $limitDec = $this->safe_string($limitParts, 1, '');
-                $limitDecLength = strlen($limitDec) + 0; // php tr
+                $limitDecLength = mb_strlen($limitDec) + 0; // php tr
                 $priceDigits = $this->parse_to_int(str_replace('.', '', $price));
                 $priceDenominator = pow(10, $limitDecLength);
                 $priceInteger = $priceDigits * $priceMultiplier / $priceDenominator;

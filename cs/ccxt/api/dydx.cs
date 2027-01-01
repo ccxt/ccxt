@@ -7,7 +7,7 @@
 
 namespace ccxt;
 
-public partial class dydx : Exchange
+public partial class dydx : DydxExchange
 {
     public dydx (object args = null): base(args) {}
 

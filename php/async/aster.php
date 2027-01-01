@@ -1717,7 +1717,7 @@ class aster extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular symbol
+         * fetches recent trades or aggregate trades for a historical range
          *
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
          * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
@@ -1728,6 +1728,8 @@ class aster extends Exchange {
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params.until] timestamp in ms of the latest trade to fetch
+         * @param {int} [$params.fromId] inclusive aggregate trade ID to start from
          * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
@@ -1740,19 +1742,16 @@ class aster extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        $sinceDefined = $since !== null;
-        $untilDefined = (is_array($params) && array_key_exists('until', $params));
-        if ($sinceDefined) {
+        if ($since !== null) {
             $request['startTime'] = $since;
         }
-        $paramsUntil = $params;
-        if ($untilDefined) {
-            list($request, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
-        }
-        $query = $this->extend($request, $paramsUntil);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
+        $query = $this->extend($requestUntil, $paramsUntil);
+        $hasTimeRange = ($this->safe_integer_2($query, 'startTime', 'endTime') !== null);
+        $fromId = $this->safe_string($query, 'fromId');
         $swap = $market['swap'];
         // use historical endpoint for targeted requests
-        if ($sinceDefined) {
+        if ($hasTimeRange || ($fromId !== null)) {
             $trades = ($swap) ? Async\await($this->fapiPublicGetV3AggTrades($query)) : Async\await($this->sapiPublicGetV3AggTrades($query));
             //
             // both FAPI and SAPI have same response format
@@ -2409,7 +2408,7 @@ class aster extends Exchange {
          * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
          * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] timestamp in ms of the latest funding rate
+         * @param {int} [$params.until] inclusive timestamp in ms of the latest funding rate, returns the last rates up to this time when since is omitted
          * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($this->markets === null) {
@@ -2428,7 +2427,41 @@ class aster extends Exchange {
             $request['limit'] = min($limit, 1000);
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
-        $response = Async\await($this->fapiPublicGetV3FundingRate($this->extend($requestUntil, $paramsUntil)));
+        $query = $this->extend($requestUntil, $paramsUntil);
+        $startTime = $this->safe_integer($query, 'startTime');
+        $endTime = $this->number_to_string($this->safe_integer($query, 'endTime'));
+        $resultLimit = Precise::string_min($this->number_to_string($this->safe_integer($query, 'limit', 100)), '1000');
+        if (($startTime === null) && Precise::string_ge($endTime, '0') && Precise::string_gt($resultLimit, '0')) {
+            // Aster returns the earliest rows in a bounded window. Scan windows backwards.
+            $eightHours = '28800000';
+            $window = Precise::string_mul(Precise::string_add($resultLimit, '1'), $eightHours);
+            $rows = array();
+            // Aster treats endTime=0 as unbounded and would return the most recent rates.
+            while (Precise::string_gt($endTime, '0')) {
+                $windowStart = Precise::string_max('0', Precise::string_sub($endTime, $window));
+                $query['limit'] = 1000;
+                $query['startTime'] = $this->parse_to_int($windowStart);
+                $query['endTime'] = $this->parse_to_int($endTime);
+                $page = Async\await($this->fapiPublicGetV3FundingRate($query));
+                $pageLength = count($page);
+                if (($pageLength >= 1000) && Precise::string_lt($windowStart, $endTime)) {
+                    // A capped page may omit later rows. Retry a smaller window at the same end.
+                    $window = Precise::string_div(Precise::string_sub($endTime, $windowStart), '2', 0);
+                } else {
+                    $rows = array_merge($page, $rows);
+                    $rowsLength = count($rows);
+                    $excess = Precise::string_sub($this->number_to_string($rowsLength), $resultLimit);
+                    if (Precise::string_ge($excess, '0')) {
+                        $rows = array_slice($rows, $this->parse_to_int($excess));
+                        break;
+                    }
+                    $endTime = Precise::string_sub($windowStart, '1');
+                    $window = Precise::string_max('1', Precise::string_mul($window, '2'));
+                }
+            }
+            return $this->parse_funding_rate_histories($rows, $market);
+        }
+        $response = Async\await($this->fapiPublicGetV3FundingRate($query));
         //
         //     [
         //         {
@@ -5056,7 +5089,7 @@ class aster extends Exchange {
             }
             return false;
         }
-        if (strlen($this->privateKey) > 66) {
+        if (mb_strlen($this->privateKey) > 66) {
             throw new NotSupported($this->id . ' after the latest update (v4.5.52), CCXT now expects the l1 private key to be provided in the credentials.');
         }
         Async\await($this->initialize_client($params));

@@ -25,6 +25,8 @@ export declare class BaseExchange {
     static ccxtVersion: string;
     options: Dict;
     isSandboxModeEnabled: boolean;
+    sandbox: boolean;
+    testnet: boolean;
     api: Dictionary<Dict>;
     certified: boolean;
     pro: boolean;
@@ -226,6 +228,7 @@ export declare class BaseExchange {
     } | undefined;
     socksProxyAgentModuleChecked: boolean;
     proxyDictionaries: Dict;
+    proxyAgentDictionaries: Dict;
     proxyDictionariesMaxSize: number;
     proxiesModulesLoading?: Promise<void>;
     alias: boolean;
@@ -270,7 +273,7 @@ export declare class BaseExchange {
     milliseconds: () => int;
     binaryToBase16: (data: Uint8Array) => string;
     numberToBE: typeof functions.numberToBE;
-    base16ToBinary: (str: string) => Uint8Array;
+    base16ToBinary: (str: string) => Uint8Array<ArrayBuffer>;
     decryptPrivateKey: typeof decryptPrivateKey;
     iso8601: typeof functions.iso8601;
     omit: typeof functions.omit;
@@ -281,10 +284,10 @@ export declare class BaseExchange {
     implodeParams: typeof functions.implodeParams;
     extractParams: typeof functions.extractParams;
     json: typeof functions.json;
-    binaryConcat: (...arrays: import("@noble/curves/utils.js").TArg<Uint8Array[]>) => import("@noble/curves/utils.js").TRet<Uint8Array>;
+    binaryConcat: (...arrays: Uint8Array[]) => Uint8Array<ArrayBuffer>;
     hash: typeof functions.hash;
     arrayConcat: typeof functions.arrayConcat;
-    encode: (str: string) => Uint8Array;
+    encode: (str: string) => Uint8Array<ArrayBuffer>;
     urlencode: typeof functions.urlencode;
     hmac: typeof functions.hmac;
     numberToString: typeof functions.numberToString;
@@ -304,8 +307,8 @@ export declare class BaseExchange {
     safeIntegerProduct2: typeof functions.safeIntegerProduct2;
     safeIntegerProduct: typeof functions.safeIntegerProduct;
     binaryToBase58: (data: Uint8Array) => string;
-    base58ToBinary: (str: string) => Uint8Array;
-    base64ToBinary: (str: string) => Uint8Array;
+    base58ToBinary: (str: string) => Uint8Array<ArrayBuffer>;
+    base64ToBinary: (str: string) => Uint8Array<ArrayBuffer>;
     safeTimestamp2: typeof functions.safeTimestamp2;
     rawencode: typeof functions.rawencode;
     keysort: {
@@ -351,7 +354,6 @@ export declare class BaseExchange {
      * @param {boolean} validate false skips certificate and hostname verification
      */
     setValidateServerSsl(validate: boolean): void;
-    loadExchangeSpecificFiles(): Promise<void>;
     uuid5(namespace: string, name: string): string;
     encodeURIComponent(...args: List): string;
     /**
@@ -373,7 +375,6 @@ export declare class BaseExchange {
     isBinaryMessage(msg: unknown): boolean;
     stringToBinary(content: string): Uint8Array;
     binaryToString(binary: Uint8Array): string;
-    decodeProtoMsg(data: any): Dict;
     /**
      * @ignore
      * @method
@@ -412,25 +413,26 @@ export declare class BaseExchange {
      * @ignore
      * @method
      * @name Exchange#cacheProxyDictionary
-     * @description stores a per-proxy-url transport handle (undici dispatcher or legacy node-style agent) in this.proxyDictionaries, evicting the oldest entry beyond proxyDictionariesMaxSize so rotating-proxy setups cannot grow the cache without bound - evicted or replaced undici dispatchers are closed gracefully (in-flight requests finish first), legacy agents are just dropped because live ws connections may still hold them
+     * @description stores a per-proxy-url transport handle in the cache of its kind (an undici dispatcher in this.proxyDictionaries, a legacy node-style agent in this.proxyAgentDictionaries), evicting the oldest entry of that cache beyond proxyDictionariesMaxSize so rotating-proxy setups cannot grow it without bound - evicted or replaced undici dispatchers are closed gracefully (in-flight requests finish first), legacy agents are just dropped because live ws connections may still hold them
+     * @param {object} cache this.proxyDictionaries for an undici dispatcher, this.proxyAgentDictionaries for a node-style agent
      * @param {string} proxyUrl the proxy url the handle serves
      * @param {any} value an undici dispatcher or a node-style agent
      * @returns {any} the cached value
      */
-    cacheProxyDictionary<T extends object>(proxyUrl: string, value: T): T;
+    cacheProxyDictionary<T extends object>(cache: Dict, proxyUrl: string, value: T): T;
     /**
      * @ignore
      * @method
      * @name Exchange#releaseProxyDictionaryEntry
-     * @description closes an undici dispatcher that left this.proxyDictionaries - close () drains in-flight requests before releasing sockets, and any close failure is irrelevant because the dispatcher is already unreferenced; legacy node-style agents are left untouched (never destroyed, matching the long-standing behavior, because live ws connections may still use them)
-     * @param {any} entry the evicted or replaced proxyDictionaries value
+     * @description closes an undici dispatcher that left this.proxyDictionaries - close () drains in-flight requests before releasing sockets, and any close failure is irrelevant because the dispatcher is already unreferenced; legacy node-style agents that left this.proxyAgentDictionaries are left untouched (never destroyed, matching the long-standing behavior, because live ws connections may still use them)
+     * @param {any} entry the evicted or replaced cache value
      */
     releaseProxyDictionaryEntry(entry: NullableDict | null): void;
     /**
      * @ignore
      * @method
      * @name Exchange#getFetchProxyDispatcher
-     * @description returns a cached undici ProxyAgent dispatcher for the given proxy url - undici handles http, https, socks5 and socks schemes natively; dispatchers share this.proxyDictionaries with the legacy node-style agents (entries are distinguished by the 'dispatch' method) and the cache is FIFO-capped at proxyDictionariesMaxSize entries so rotating-proxy setups cannot grow it without bound
+     * @description returns a cached undici ProxyAgent dispatcher for the given proxy url - undici handles http, https, socks5 and socks schemes natively; dispatchers are cached in this.proxyDictionaries, FIFO-capped at proxyDictionariesMaxSize entries so rotating-proxy setups cannot grow it without bound
      * @param {string} proxyUrl the proxy url, e.g. http://user:pass@host:port or socks5://host:port
      * @returns {any} an undici dispatcher
      */
@@ -521,6 +523,7 @@ export declare class BaseExchange {
     client(url: Str): WsClient;
     calculateWsBackoffDelay(url: string): number;
     watchMultiple(url: Str, messageHashes: string[], message?: unknown, subscribeHashes?: Strings, subscription?: unknown): FutureInterface;
+    sendWsMessage(url: string, message: Dict): Promise<void>;
     watch(url: Str, messageHash: Str, message?: unknown, subscribeHash?: Str | int | boolean, subscription?: unknown): FutureInterface;
     onConnected(client: Client, message?: unknown): void;
     onError(client: Client, error: unknown): void;
@@ -539,20 +542,6 @@ export declare class BaseExchange {
     ethAbiEncode(types: List, args: List): Uint8Array;
     ethEncodeStructuredData(domain: Dict, messageTypes: Dict, messageData: NullableDict): Uint8Array;
     ethGetAddressFromPrivateKey(privateKey: string): string;
-    retrieveStarkAccount(signature: string, accountClassHash: Str, accountProxyClassHash: Str): Dict;
-    starknetEncodeStructuredData(domain: Dict, messageTypes: Dict, messageData: Dict, address: Str): string;
-    starknetSign(msgHash: string, pri: string): string;
-    extendedStarknetSign(msgHash: string, pri: string): string;
-    extendedStarknetGetSelectorFromName(name: string): string;
-    extendedStarknetComputePoseidonHashOnElements(data: List): string;
-    getZKContractSignatureObj(seed: string, params?: Dict): Promise<unknown>;
-    getZKTransferSignatureObj(seed: string, params?: Dict): Promise<unknown>;
-    loadDydxProtos(): Promise<void>;
-    toDydxLong(numStr: Str): object;
-    retrieveDydxCredentials(privateKey: Str): object;
-    encodeDydxTxForSimulation(message: Dict, memo: Str, sequence: Str, publicKey: Dict): string;
-    encodeDydxTxForSigning(message: Dict, memo: Str, chainId: Str, account: Dict, authenticators: NullableList, fee?: NullableDict): [string, Dict];
-    encodeDydxTxRaw(signDoc: Dict, signature: string): string;
     initFileSystem(): Promise<void>;
     intToBase16(elem: Int | bigint): string;
     extendExchangeOptions(newOptions: Dict): void;

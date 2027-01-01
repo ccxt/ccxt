@@ -173,6 +173,14 @@ class poloniex extends poloniex$1["default"] {
             if (symbols === undefined) {
                 throw new errors.ArgumentsRequired(this.id + ' subscribe() symbols is required');
             }
+            if (!isPrivate) {
+                for (let i = 0; i < symbols.length; i++) {
+                    const market = this.market(symbols[i]);
+                    if (!market['spot']) {
+                        throw new errors.NotSupported(this.id + ' ' + name + ' websocket channel does not support ' + market['type'] + ' markets');
+                    }
+                }
+            }
             marketIds = this.marketIds(symbols);
         }
         const symbolsSuffix = (symbols === undefined) ? '' : symbols.join(',');
@@ -517,6 +525,10 @@ class poloniex extends poloniex$1["default"] {
         const messageHashes = [];
         if (symbolsNormalized !== undefined) {
             for (let i = 0; i < symbolsNormalized.length; i++) {
+                const market = this.market(symbolsNormalized[i]);
+                if (!market['spot']) {
+                    throw new errors.NotSupported(this.id + ' ' + name + ' websocket channel does not support ' + market['type'] + ' markets');
+                }
                 messageHashes.push(name + '::' + symbolsNormalized[i]);
             }
         }

@@ -123,7 +123,7 @@ impl Independentreserve {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -167,7 +167,7 @@ impl Independentreserve {
         let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), None::<&Market>, &[Value::from("-")]).as_text().map(Cow::into_owned);
         let mut messageHash: String = format!("{}{}", "trades:", (symbol).as_deref().unwrap_or(""));
         if !(self.trades.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbol); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut stored: Option<Cache> = self.trades.lookup(&(symbol));
@@ -197,7 +197,7 @@ impl Independentreserve {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -262,7 +262,7 @@ impl Independentreserve {
         let mut messageHash: String = format!("{}{}{}{}", "orderbook:", symbol, ":", depth);
         let mut subscription: Dict = self.safe_dict_or(&((client).subscriptions), &(messageHash), Value::Null);
         let receivedSnapshot: bool = self.safe_bool_k_opt(&(subscription), "receivedSnapshot", &[]).unwrap_or(false);
-        let timestamp: Option<i64> = self.safe_integer_k(message, "Time", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "Time");
         if !(self.orderbooks.has(&(symbol))) {
             { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(Dict::default())]); CacheStore::put(&mut self.orderbooks, __key, __book); }
         }
@@ -297,7 +297,7 @@ impl Independentreserve {
                     if ((i) >= (10i64)) {
                         break;
                     }
-                    payload = format!("{}{}{}", payload, self.value_to_checksum(self.safe_number(&(KeyRead::read(&(Value::from((storedBids).clone())), &(Value::from(i)))), Value::from(0i64), &[]).as_f64()), self.value_to_checksum(self.safe_number(&(KeyRead::read(&(Value::from((storedBids).clone())), &(Value::from(i)))), Value::from(1i64), &[]).as_f64()));
+                    payload = format!("{}{}{}", payload, self.value_to_checksum(self.safe_number_f64(&(KeyRead::read(&(Value::from((storedBids).clone())), &(Value::from(i)))), Value::from(0i64))), self.value_to_checksum(self.safe_number_f64(&(KeyRead::read(&(Value::from((storedBids).clone())), &(Value::from(i)))), Value::from(1i64))));
                 }
             }
             {
@@ -309,11 +309,11 @@ impl Independentreserve {
                     if ((i) >= (10i64)) {
                         break;
                     }
-                    payload = format!("{}{}{}", payload, self.value_to_checksum(self.safe_number(&(KeyRead::read(&(Value::from((storedAsks).clone())), &(Value::from(i)))), Value::from(0i64), &[]).as_f64()), self.value_to_checksum(self.safe_number(&(KeyRead::read(&(Value::from((storedAsks).clone())), &(Value::from(i)))), Value::from(1i64), &[]).as_f64()));
+                    payload = format!("{}{}{}", payload, self.value_to_checksum(self.safe_number_f64(&(KeyRead::read(&(Value::from((storedAsks).clone())), &(Value::from(i)))), Value::from(0i64))), self.value_to_checksum(self.safe_number_f64(&(KeyRead::read(&(Value::from((storedAsks).clone())), &(Value::from(i)))), Value::from(1i64))));
                 }
             }
             let calculatedChecksum: i64 = self.crc32((payload).as_str(), false);
-            let responseChecksum: Option<i64> = self.safe_integer_k(&(orderBook), "Crc32", &[]).as_i64();
+            let responseChecksum: Option<i64> = self.safe_integer_k_i64(&(orderBook), "Crc32");
             if (Some(calculatedChecksum) != (responseChecksum)) {
                 let mut error: ExchangeError = checksum_error(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = &(self.orderbook_checksum_message(Value::from((symbol).as_str()))); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }));
                 client.remove_subscription(Some((messageHash).as_str()));
@@ -334,7 +334,7 @@ impl Independentreserve {
         let mut padded: String = { let __v = &({ let __br0 = Value::from(DECIMAL_PLACES); let __br1 = Value::from(PAD_WITH_ZERO); self.decimal_to_precision(&(value), &(ROUND), &(8i64), &[&__br0, &__br1]) }); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
         let mut digits: String = ((padded).as_str()).replacen(".", "", 1);
         // remove leading zeros
-        let mut result: Option<String> = self.number_to_string(&(self.parse_number(&(digits), &[]).as_f64()));
+        let mut result: Option<String> = self.number_to_string(&(self.parse_number_f64(&(digits))));
         if (result).is_none() {
             return ("").to_string();
         }

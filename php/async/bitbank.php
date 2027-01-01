@@ -306,6 +306,7 @@ class bitbank extends Exchange {
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
                 'exact' => array(
+                    '10010' => '\\ccxt\\PermissionDenied',
                     '20001' => '\\ccxt\\AuthenticationError',
                     '20002' => '\\ccxt\\AuthenticationError',
                     '20003' => '\\ccxt\\AuthenticationError',
@@ -1291,6 +1292,7 @@ class bitbank extends Exchange {
                 '10002' => 'Invalid JSON format. Please check the contents of transmission',
                 '10003' => 'A system error occurred. Please contact support',
                 '10005' => 'A timeout error occurred. Please wait for a while and try again',
+                '10010' => 'Access denied, the request comes from a blocked IP address or region',
                 '20001' => 'API authentication failed',
                 '20002' => 'Illegal API key',
                 '20003' => 'API key does not exist',

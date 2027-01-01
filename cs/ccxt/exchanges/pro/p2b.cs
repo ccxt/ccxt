@@ -201,7 +201,7 @@ public partial class p2b : ccxt.p2b
     * @param {string} symbol unified symbol of the market to fetch the order book for
     * @param {int} [limit] 1-100, default=100
     * @param {object} [params] extra parameters specific to the exchange API endpoint
-    * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+    * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
     */
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -214,10 +214,11 @@ public partial class p2b : ccxt.p2b
         Dictionary<string, object> market = this.market(symbol);
         string name = "depth.subscribe";
         string messageHash = ("orderbook::" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string interval = this.safeString(parameters, "interval", "0.001");
+        (object intervalOption, IDictionary<string, object> paramsOmitted) = this.handleOptionAndParams(parameters, "watchOrderBook", "interval");
+        string interval = ((((intervalOption == null))) ? "0" : this.numberToString(intervalOption));
         Int64? limitResolved = ((((limit == null))) ? 100L : limit);
         List<object> request = new List<object>() { (market != null && market.ContainsKey("id") ? market["id"] : null), limitResolved, interval };
-        ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>(name, messageHash, request, parameters);
+        ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>(name, messageHash, request, paramsOmitted);
         return orderbook.limit().Copy();
     }
 

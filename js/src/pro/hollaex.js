@@ -23,6 +23,7 @@ export default class hollaex extends hollaexRest {
                 'watchTicker': false,
                 'watchTickers': false, // for now
                 'watchTrades': true,
+                'unWatchTrades': true,
                 'watchTradesForSymbols': false,
             },
             'urls': {
@@ -149,6 +150,29 @@ export default class hollaex extends hollaexRest {
             limitResolved = trades.getLimit(symbolValue, limit);
         }
         return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
+    }
+    /**
+     * @method
+     * @name hollaex#unWatchTrades
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://apidocs.hollaex.com/#sending-receiving-messages
+     * @see https://apidocs.hollaex.com/#public-events
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    async unWatchTrades(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const marketId = this.safeString(market, 'id', '');
+        const subMessageHash = 'trade' + ':' + marketId;
+        const subscription = {
+            'topic': 'trades',
+            'symbols': [market['symbol']],
+        };
+        return await this.unWatchPublic(subMessageHash, subscription, params);
     }
     handleTrades(client, message) {
         //
@@ -464,6 +488,50 @@ export default class hollaex extends hollaexRest {
         const message = this.extend(request, params);
         return await this.watch(url, messageHash, message, messageHash);
     }
+    /**
+     * @ignore
+     * @method
+     * @name hollaex#unWatchPublic
+     * @description unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+     * @param {string} subMessageHash the channel the watch method subscribed with, like trade:btc-usdt
+     * @param {object} subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    async unWatchPublic(subMessageHash, subscription, params = {}) {
+        const url = this.urls['api']['ws'];
+        const messageHash = 'unsubscribe:' + subMessageHash;
+        const request = {
+            'op': 'unsubscribe',
+            'args': [subMessageHash],
+        };
+        const unsubscription = this.extend(subscription, {
+            'unsubscribe': true,
+            'subMessageHash': subMessageHash,
+            'messageHash': messageHash,
+        });
+        const message = this.extend(request, params);
+        return await this.watch(url, messageHash, message, messageHash, unsubscription);
+    }
+    handleUnSubscription(client, message) {
+        //
+        //     { "message": "Unsubscribed from channel trade:btc-usdt" }
+        //
+        // a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+        //
+        //     { "error": "Not subscribed to channel trade:btc-usdt" }
+        //
+        const text = this.safeString2(message, 'message', 'error', '');
+        const parts = text.split(' channel ');
+        const subMessageHash = this.safeString(parts, 1, '');
+        const messageHash = 'unsubscribe:' + subMessageHash;
+        const subscription = this.safeDict(client.subscriptions, messageHash);
+        if (subscription === undefined) {
+            return;
+        }
+        this.cleanUnsubscription(client, subMessageHash, messageHash);
+        this.cleanCache(subscription);
+    }
     async watchPrivate(messageHash, params = {}) {
         this.checkRequiredCredentials();
         let expires = this.safeString(this.options, 'ws-expires', '');
@@ -602,6 +670,12 @@ export default class hollaex extends hollaexRest {
         const content = this.safeString(message, 'message');
         if (content === 'pong') {
             this.handlePong(client, message);
+            return;
+        }
+        // an unsubscribe is answered in plain text naming the channel, without a request id
+        const text = this.safeString2(message, 'message', 'error', '');
+        if (text.startsWith('Unsubscribed from channel ') || text.startsWith('Not subscribed to channel ')) {
+            this.handleUnSubscription(client, message);
             return;
         }
         const topic = this.safeString(message, 'topic');

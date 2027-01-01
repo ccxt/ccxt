@@ -938,6 +938,7 @@ impl Exchange {
         // dict, or `false` to send none; `userAgents` replaces the base table.
         assign(&mut self.userAgent, get("userAgent"));
         if let Value::Dict(m) = get("userAgents") { self.userAgents = m; }
+        assign(&mut self.headers, get("headers"));
         let rate_limit = get("rateLimit");
         if matches!(rate_limit, Value::Int(_) | Value::Float(_)) {
             self.rateLimit = rate_limit;
@@ -1644,6 +1645,38 @@ impl Exchange {
     }
 }
 
+/// The header set one REST request sends: `exchange.headers`, then
+/// `internals.headers`, then the per-request (`sign()`) headers, later layers
+/// winning, as TS `fetch` does with `this.extend (this.headers, headers)`.
+/// Names are matched case-insensitively because reqwest's `header()` appends,
+/// so a name present in two layers would otherwise go out twice. Numbers and
+/// booleans in `exchange.headers` are sent as text, as TS does.
+fn request_headers(
+    exchange_headers: &Value,
+    internal_headers: &HashMap<String, String>,
+    signed_headers:   HashMap<String, String>,
+) -> HashMap<String, String> {
+    let exchange_headers = match exchange_headers {
+        Value::Dict(m) => m.iter()
+            .filter_map(|(k, v)| match v {
+                Value::Str(_) | Value::Int(_) | Value::Float(_) | Value::Bool(_) =>
+                    Some((k.clone(), v.to_string())),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let mut merged: HashMap<String, (String, String)> = HashMap::new();
+    for (k, v) in exchange_headers.into_iter()
+        .chain(internal_headers.iter().map(|(k, v)| (k.clone(), v.clone())))
+        .chain(signed_headers)
+    {
+        merged.insert(k.to_ascii_lowercase(), (k, v));
+    }
+    merged.into_values().collect()
+}
+
+
 // ── ExchangeRuntime: base methods that reach derived overrides ───────────────
 //
 // A handful of hand-written base methods must call a derived override
@@ -1683,7 +1716,42 @@ fn implicit_params(args: &[&Value]) -> Value {
     args.first().map_or_else(|| Value::Map(HashMap::new()), |v| (*v).clone())
 }
 
+/// Runs a transpiled precision helper and turns its outcome into a `Result`.
+/// Those helpers follow the transpiled error convention (`panic!("[Kind] message")`,
+/// e.g. `[InvalidOrder]` for an amount below the market's step) and, being sync, are
+/// not wrapped by `call_typed`, so a direct call would unwind into the caller.
+fn checked_precision(f: impl FnOnce() -> Option<String>) -> Result<String> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(Some(rounded)) => Ok(rounded),
+        Ok(None) => Err(ExchangeError::new("ArgumentsRequired", "a value to round is required")),
+        Err(payload) => Err(crate::CaughtError::from_panic(payload).to_exchange_error()),
+    }
+}
+
 pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
+    // ── checked precision helpers ───────────────────────────────────────────
+    //
+    // `amount_to_precision` / `price_to_precision` / `cost_to_precision` panic on a value
+    // the market cannot represent (an amount smaller than the amount step, an unknown
+    // symbol). These variants return that as an `Err` instead, for use in caller code.
+
+    /// `amount_to_precision` as a `Result`: `Err(InvalidOrder)` when `amount` is smaller
+    /// than the market's amount step, `Err(BadSymbol)` when the symbol is not loaded.
+    fn checked_amount_to_precision(&self, symbol: &str, amount: f64) -> Result<String> {
+        checked_precision(|| self.amount_to_precision(Some(symbol), amount))
+    }
+
+    /// `price_to_precision` as a `Result`: `Err(InvalidOrder)` when `price` rounds to
+    /// zero at the market's price tick, `Err(BadSymbol)` when the symbol is not loaded.
+    fn checked_price_to_precision(&self, symbol: &str, price: f64) -> Result<String> {
+        checked_precision(|| self.price_to_precision(Some(symbol), price))
+    }
+
+    /// `cost_to_precision` as a `Result`: `Err(BadSymbol)` when the symbol is not loaded.
+    fn checked_cost_to_precision(&self, symbol: &str, cost: f64) -> Result<String> {
+        checked_precision(|| self.cost_to_precision(Some(symbol), cost))
+    }
+
     fn fetch(&mut self, url: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let url_str = url.to_string();
         let method_str = optional_args.first().and_then(Value::as_str).unwrap_or("GET").to_string();
@@ -1718,15 +1786,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     // on the *same* socket via join is a known limitation — each drive loop
     // pulls from the shared frame queue.)
 
-    /// Shared drive loop for `watch` / `watch_multiple`.
-    fn ws_run<T: crate::pro::ws_client::Settled>(
-        &mut self,
-        url: String,
-        hashes: Vec<String>,
-        message: Value,
-        subscribe_hashes: Vec<String>,
-        subscription: Value,
-    ) -> impl ::std::future::Future<Output = T> + Send { async move {
+    fn ws_connect(&mut self, url: &str) -> impl ::std::future::Future<Output = Arc<crate::pro::ws_client::ClientState>> + Send { async move {
         let __ws_proxy = [&self.wsProxy, &self.ws_proxy, &self.wssProxy]
             .iter()
             .find_map(|v| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned));
@@ -1742,10 +1802,38 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             }).collect(),
             _ => Vec::new(),
         };
-        let client = match crate::pro::ws_client::ensure_client_with_options(&url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
+        match crate::pro::ws_client::ensure_client_with_options(url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
             Ok(c) => c,
             Err(e) => panic!("{}", e),
-        };
+        }
+    } }
+
+    fn send_ws_message<'a>(
+        &mut self, url: impl Into<Option<&'a str>>, message: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = ()> + Send {
+        let url = url.into().expect("sendWsMessage requires a url").to_owned();
+        let payload = serde_json::Value::from(&message.into()).to_string();
+        async move {
+            let client = self.ws_connect(&url).await;
+            if let Value::Dict(m) = &mut self.clients {
+                Arc::make_mut(m).insert(url.clone(), crate::pro::ws_client::client_value(&url));
+            }
+            if !client.send_text_and_wait(payload).await {
+                panic!("[NetworkError] ws {url} send failed");
+            }
+        }
+    }
+
+    /// Shared drive loop for `watch` / `watch_multiple`.
+    fn ws_run<T: crate::pro::ws_client::Settled>(
+        &mut self,
+        url: String,
+        hashes: Vec<String>,
+        message: Value,
+        subscribe_hashes: Vec<String>,
+        subscription: Value,
+    ) -> impl ::std::future::Future<Output = T> + Send { async move {
+        let client = self.ws_connect(&url).await;
         if std::env::var("CCXT_WS_DEBUG").is_ok() {
             eprintln!("[wswait] {:?}", hashes);
         }
@@ -2036,7 +2124,12 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         method:  &str,
         headers: HashMap<String, String>,
         body:    Option<String>,
-    ) -> impl ::std::future::Future<Output = Result<Value>> + Send { async move {
+    ) -> impl ::std::future::Future<Output = Result<Value>> + Send {
+        // Merged outside the async block so the future holds one header map, as it
+        // did before: a larger future overflows the default test stack in
+        // ccxt-base's dynamic dispatch tests, which reach this through `call_dynamic`.
+        let headers = request_headers(&self.headers, &self.internals.headers, headers);
+        async move {
         timings_add(1, 0, 0);
         self.flush_request_bookkeeping();
         self.last_request_url     = Value::Str(url.to_string().into());
@@ -2080,12 +2173,10 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let method_parsed = reqwest::Method::from_bytes(method.as_bytes())
             .map_err(|_| ExchangeError::new("BadRequest", format!("invalid HTTP method: {method}")))?;
         let mut req = client.request(method_parsed, url);
-        for (k, v) in &self.internals.headers { req = req.header(k, v); }
-        for (k, v) in &headers                { req = req.header(k, v); }
+        for (k, v) in &headers { req = req.header(k, v); }
         if self.is_verbose() {
             eprintln!("[ccxt] {method} {url}");
-            for (k, v) in &self.internals.headers { eprintln!("[ccxt]   {k}: {v}"); }
-            for (k, v) in &headers                { eprintln!("[ccxt]   {k}: {v}"); }
+            for (k, v) in &headers { eprintln!("[ccxt]   {k}: {v}"); }
             if let Some(b) = &body {
                 eprintln!("[ccxt]   request body: {b}");
             }
@@ -3172,6 +3263,34 @@ fn take_cached_currencies(options: &mut crate::value::Dict) -> Option<Value> {
     Arc::make_mut(options).shift_remove("cachedCurrencies")
 }
 
+/// The checked precision helpers turn the transpiled panic convention into `Err`.
+#[cfg(test)]
+mod checked_precision_tests {
+    use super::checked_precision;
+
+    #[test]
+    fn rounded_value_is_ok() {
+        assert_eq!(checked_precision(|| Some("0.001".to_string())).unwrap(), "0.001");
+    }
+
+    #[test]
+    fn transpiled_panic_becomes_a_typed_error() {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let result = checked_precision(|| panic!("[InvalidOrder] x amount of BTC/USDT must be greater than minimum amount precision of 0.001"));
+        std::panic::set_hook(previous);
+        let error = result.unwrap_err();
+        assert_eq!(error.kind, "InvalidOrder");
+        assert!(error.is("ExchangeError"));
+        assert!(error.message.contains("minimum amount precision"));
+    }
+
+    #[test]
+    fn missing_value_is_an_error() {
+        assert_eq!(checked_precision(|| None).unwrap_err().kind, "ArgumentsRequired");
+    }
+}
+
 /// `options['cachedCurrencies']` lives only around fetchMarkets.
 #[cfg(test)]
 mod cached_currencies_tests {
@@ -3556,6 +3675,101 @@ mod http_error_tests {
         let mut core = BaseCore::new(Exchange::new(None));
         let error = fetch_error(&mut core, url).await;
         assert!(error.contains("ExchangeError"), "{error}");
+    }
+}
+
+/// `fetch_typed` sends `exchange.headers` (TS `this.extend (this.headers, headers)`),
+/// lets the per-request headers override them, and sends each name once.
+#[cfg(test)]
+mod request_headers_tests {
+    use super::{BaseCore, Exchange, ExchangeRuntime, HashMap};
+    use crate::Value;
+    use std::io::{Read, Write};
+    use std::time::Duration;
+
+    // Answers one request with `{}` and hands back the request head as it went out.
+    fn capture_once() -> (String, std::sync::mpsc::Receiver<String>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut head = Vec::new();
+            let mut buf = [0u8; 1024];
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut buf).unwrap();
+                if n == 0 { break; }
+                head.extend_from_slice(&buf[..n]);
+            }
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}").unwrap();
+            let _ = tx.send(String::from_utf8_lossy(&head).into_owned());
+        });
+        (url, rx)
+    }
+
+    fn header_values(head: &str, name: &str) -> Vec<String> {
+        head.lines()
+            .filter_map(|line| line.split_once(':'))
+            .filter(|(k, _)| k.trim().eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.trim().to_string())
+            .collect()
+    }
+
+    fn str_dict(pairs: &[(&str, &str)]) -> Value {
+        Value::Map(pairs.iter().map(|(k, v)| (k.to_string(), Value::Str(v.to_string().into()))).collect())
+    }
+
+    async fn send(exchange_headers: Value, signed: &[(&str, &str)]) -> (String, Value) {
+        let (url, sent) = capture_once();
+        let mut core = BaseCore::new(Exchange::new(None));
+        core.headers = exchange_headers;
+        let signed = signed.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        core.fetch_typed(&url, "GET", signed, None).await.expect("fetch");
+        let head = sent.recv_timeout(Duration::from_secs(10)).expect("request reached the server");
+        (head, core.last_request_headers.clone())
+    }
+
+    #[tokio::test]
+    async fn exchange_headers_are_sent_and_signed_headers_win() {
+        let (head, recorded) = send(
+            str_dict(&[("x-simulated-trading", "1"), ("X-Shared", "exchange")]),
+            &[("X-Shared", "signed")],
+        ).await;
+        assert_eq!(header_values(&head, "x-simulated-trading"), ["1"], "{head}");
+        assert_eq!(header_values(&head, "X-Shared"), ["signed"], "{head}");
+        assert_eq!(recorded.at("x-simulated-trading").as_str(), Some("1"));
+        assert_eq!(recorded.at("X-Shared").as_str(), Some("signed"));
+    }
+
+    #[tokio::test]
+    async fn scalar_exchange_headers_are_sent_as_text() {
+        let headers = Value::Map([
+            ("X-Number".to_string(), Value::Int(7)),
+            ("X-Float".to_string(), Value::Float(1.25)),
+            ("X-Flag".to_string(), Value::Bool(true)),
+        ].into_iter().collect());
+        let (head, _) = send(headers, &[]).await;
+        assert_eq!(header_values(&head, "X-Number"), ["7"], "{head}");
+        assert_eq!(header_values(&head, "X-Float"), ["1.25"], "{head}");
+        assert_eq!(header_values(&head, "X-Flag"), ["true"], "{head}");
+    }
+
+    #[tokio::test]
+    async fn a_name_in_two_layers_is_sent_once_whatever_its_case() {
+        let (head, _) = send(str_dict(&[("Content-Type", "text/plain")]), &[("content-type", "application/json")]).await;
+        assert_eq!(header_values(&head, "content-type"), ["application/json"], "{head}");
+    }
+
+    #[test]
+    fn describe_and_config_headers_are_loaded() {
+        let mut config = HashMap::new();
+        config.insert("headers".to_string(), str_dict(&[("X-User", "u")]));
+        let mut ex = Exchange::new(Some(Value::Map(config)));
+        let mut described = HashMap::new();
+        described.insert("headers".to_string(), str_dict(&[("X-Gate-Channel-Id", "ccxt")]));
+        ex.initialize_properties(Value::Map(described));
+        assert_eq!(ex.headers.at("X-Gate-Channel-Id").as_str(), Some("ccxt"));
+        assert_eq!(ex.headers.at("X-User").as_str(), Some("u"));
     }
 }
 

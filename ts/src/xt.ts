@@ -856,11 +856,17 @@ export default class xt extends Exchange {
                         'createOrder': {
                             'trailing': true,
                         },
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivatives',
                         'createOrder': {
                             'trailing': true,
+                        },
+                        'fetchOHLCV': {
+                            'volume': 'base',
                         },
                     },
                 },
@@ -1185,7 +1191,7 @@ export default class xt extends Exchange {
         //                 "minStepPrice": "0.0001",
         //                 "minPrice": null,
         //                 "maxPrice": null,
-        //                 "deliveryDate": 1669879634000,
+        //                 "deliveryDate": null,
         //                 "deliveryPrice": null,
         //                 "deliveryCompletion": false,
         //                 "cnDesc": null,
@@ -1319,7 +1325,7 @@ export default class xt extends Exchange {
         //         "minStepPrice": "0.0001",
         //         "minPrice": null,
         //         "maxPrice": null,
-        //         "deliveryDate": 1669879634000,
+        //         "deliveryDate": null,
         //         "deliveryPrice": null,
         //         "deliveryCompletion": false,
         //         "cnDesc": null,

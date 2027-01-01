@@ -1,0 +1,55 @@
+---
+title: "How to reconcile balances, margin and PnL on Bybit in TypeScript"
+description: "Use CCXT fetchBalance in TypeScript on Bybit. Keep each coin in native units and show the account totals in USD."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, balances, portfolio, derivatives]
+---
+
+Keep each coin in native units and show the account totals in USD. An empty margin field can indicate an unavailable account metric and must stay distinct from zero.
+
+In CCXT, `fetchBalance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.bybit({
+  apiKey: process.env.BYBIT_API_KEY,
+  secret: process.env.BYBIT_SECRET,
+})
+const wallet = await e.fetchBalance({ accountType: 'UNIFIED' })
+console.table(wallet.total)
+const row = wallet.info.result.list.find(
+  (x: { accountType: string }) => x.accountType === 'UNIFIED',
+)
+if (!row) throw Error('Check unified account')
+for (const key of [
+  'totalEquity',
+  'totalInitialMargin',
+  'totalMaintenanceMargin',
+  'totalPerpUPL',
+])
+  console.log(key, row[key] || 'unavailable')
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+For a simple cash balance, 0.2 BTC available and 0.1 BTC reserved gives 0.3 BTC total. Margin accounts may also include debt and collateral adjustments.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

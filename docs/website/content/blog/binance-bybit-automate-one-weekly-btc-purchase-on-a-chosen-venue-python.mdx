@@ -1,0 +1,62 @@
+---
+title: "How to automate a weekly Bitcoin purchase on Binance or Bybit in Python"
+description: "Use CCXT create_market_buy_order_with_cost in Python on Binance and Bybit. Use an ISO week as the scheduling key."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, bybit, strategies, orders]
+---
+
+Use an ISO week as the scheduling key. A local reservation prevents retries from submitting the same weekly intent on a second exchange.
+
+In CCXT, `create_market_buy_order_with_cost` expresses the purchase budget in the quote currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY`, `BINANCE_SECRET`, `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Set `VENUE` and `BUDGET_USDT` in the environment. Both are required and have no defaults. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+binance = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+bybit = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+symbol = "BTC/USDT"
+now = datetime.now(timezone.utc)
+slot = now.strftime("%G-%V")
+client = {binance.id: binance, bybit.id: bybit}[os.environ["VENUE"]]
+cost = float(os.environ["BUDGET_USDT"])
+if cost <= 0:
+    raise ValueError("Budget")
+with Path(f"purchase-{slot}.lock").open("x") as f:
+    order = client.create_market_buy_order_with_cost(symbol, cost)
+    print(order["id"], file=f)
+    print(order["id"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Set `VENUE` to `binance` or `bybit` and schedule a weekly invocation. The lock belongs to the week across both accounts. If the call times out, check order history before clearing it.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

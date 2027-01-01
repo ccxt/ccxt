@@ -3,6 +3,110 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "fetchIndexOHLCV": [
+            {
+                "description": "fetchIndexOHLCV",
+                "method": "fetchIndexOHLCV",
+                "input": [
+                    "LTC/USDT:USDT",
+                    "1h",
+                    null,
+                    2
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "msg": "success",
+                    "data": [
+                        [
+                            "1795341600000",
+                            "39.89",
+                            "39.98",
+                            "39.74",
+                            "39.96",
+                            "0"
+                        ],
+                        [
+                            "1795338000000",
+                            "39.39",
+                            "40.01",
+                            "39.32",
+                            "39.89",
+                            "1"
+                        ]
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1795338000000,
+                        39.39,
+                        40.01,
+                        39.32,
+                        39.89,
+                        null
+                    ],
+                    [
+                        1795341600000,
+                        39.89,
+                        39.98,
+                        39.74,
+                        39.96,
+                        null
+                    ]
+                ]
+            }
+        ],
+        "fetchMarkOHLCV": [
+            {
+                "description": "fetchMarkOHLCV",
+                "method": "fetchMarkOHLCV",
+                "input": [
+                    "LTC/USDT:USDT",
+                    "1h",
+                    null,
+                    2
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "msg": "success",
+                    "data": [
+                        [
+                            "1795341600000",
+                            "39.86",
+                            "39.95",
+                            "39.7",
+                            "39.92",
+                            "0"
+                        ],
+                        [
+                            "1795338000000",
+                            "39.35",
+                            "39.98",
+                            "39.29",
+                            "39.86",
+                            "1"
+                        ]
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1795338000000,
+                        39.35,
+                        39.98,
+                        39.29,
+                        39.86,
+                        null
+                    ],
+                    [
+                        1795341600000,
+                        39.86,
+                        39.95,
+                        39.7,
+                        39.92,
+                        null
+                    ]
+                ]
+            }
+        ],
         "editOrder": [
             {
                 "description": "edit tpsl order",
@@ -3089,6 +3193,72 @@
                         "volCurrency24h": "50493.822",
                         "vol24h": "50493822",
                         "ts": "1710328244013"
+                    }
+                }
+            },
+            {
+                "description": "public spot ticker",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "msg": "success",
+                    "data": [
+                        {
+                            "instId": "BTC-USDT",
+                            "last": "45504.98",
+                            "lastSize": "0.12781",
+                            "askPrice": "45505.76",
+                            "askSize": "0.00035",
+                            "bidPrice": "45503.65",
+                            "bidSize": "0.00152",
+                            "high24h": "47265.73",
+                            "open24h": "46797.6",
+                            "low24h": "43680.33",
+                            "volCurrency24h": "47942.51872",
+                            "vol24h": null,
+                            "ts": "1797336700259"
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USDT",
+                    "timestamp": 1797336700259,
+                    "datetime": "2026-12-15T12:11:40.259Z",
+                    "high": 47265.73,
+                    "low": 43680.33,
+                    "bid": 45503.65,
+                    "bidVolume": 0.00152,
+                    "ask": 45505.76,
+                    "askVolume": 0.00035,
+                    "vwap": null,
+                    "open": 46797.6,
+                    "close": 45504.98,
+                    "last": 45504.98,
+                    "previousClose": null,
+                    "change": -1292.62,
+                    "percentage": -2.7621501957365333,
+                    "average": 46151.29,
+                    "baseVolume": 47942.51872,
+                    "quoteVolume": null,
+                    "markPrice": null,
+                    "indexPrice": null,
+                    "info": {
+                        "instId": "BTC-USDT",
+                        "last": "45504.98",
+                        "lastSize": "0.12781",
+                        "askPrice": "45505.76",
+                        "askSize": "0.00035",
+                        "bidPrice": "45503.65",
+                        "bidSize": "0.00152",
+                        "high24h": "47265.73",
+                        "open24h": "46797.6",
+                        "low24h": "43680.33",
+                        "volCurrency24h": "47942.51872",
+                        "vol24h": null,
+                        "ts": "1797336700259"
                     }
                 }
             }

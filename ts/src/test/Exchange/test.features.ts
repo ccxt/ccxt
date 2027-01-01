@@ -2,7 +2,7 @@ import { Exchange } from "../../../ccxt.js";
 import testSharedMethods from './base/test.sharedMethods.js';
 
 async function testFeatures (exchange: Exchange, skippedProperties: object) {
-    const marketTypes = [ 'spot', 'swap', 'future', 'option' ];
+    const marketTypes = [ 'spot', 'swap', 'cfd', 'future', 'option' ];
     const subTypes = [ 'linear', 'inverse' ];
     const features = exchange.features;
     const keys = Object.keys (features);
@@ -120,6 +120,11 @@ function testFeaturesInner (exchange: Exchange, skippedProperties: object, featu
     for (let i = 0; i < featureKeys.length; i++) {
         testSharedMethods.assertInArray (exchange, skippedProperties, 'features', featureKeys, i, allMethods);
         testSharedMethods.assertStructure (exchange, skippedProperties, 'features', featureObj, format, undefined, true); // deep structure check
+    }
+    const fetchOHLCV = exchange.safeDict (featureObj, 'fetchOHLCV');
+    if (fetchOHLCV !== undefined) {
+        const allowedVolumeUnits = [ 'base', 'quote', 'contracts' ];
+        testSharedMethods.assertInArray (exchange, skippedProperties, 'features', fetchOHLCV, 'volume', allowedVolumeUnits);
     }
     // return true;
 }

@@ -7,7 +7,7 @@
 
 namespace ccxt;
 
-public partial class mexc : Exchange
+public partial class mexc : MexcExchange
 {
     public mexc (object args = null): base(args) {}
 

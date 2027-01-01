@@ -14,7 +14,7 @@ public class TestFeatures extends BaseTest {
 
     public CompletableFuture<Object> testFeatures(BaseExchange exchange, Map<String, Object> skippedProperties) {
         return BaseExchange.supplyAsync(() -> {
-            List<Object> marketTypes = new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option"));
+            List<Object> marketTypes = new ArrayList<Object>(Arrays.asList("spot", "swap", "cfd", "future", "option"));
             List<Object> subTypes = new ArrayList<Object>(Arrays.asList("linear", "inverse"));
             Map<String, Object> features = exchange.features;
             List<String> keys = new ArrayList<>(features.keySet());
@@ -127,6 +127,11 @@ public class TestFeatures extends BaseTest {
         for (int i = 0; i < featureKeys.size(); i += 1) {
             TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", featureKeys, i, allMethods);
             TestSharedMethods.AssertStructure(exchange, skippedProperties, "features", featureObj, format, null, true);
+        }
+        Object fetchOHLCV = exchange.safeDict(featureObj, "fetchOHLCV", null);
+        if (!Objects.isNull(fetchOHLCV)) {
+            List<Object> allowedVolumeUnits = new ArrayList<Object>(Arrays.asList("base", "quote", "contracts"));
+            TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", fetchOHLCV, "volume", allowedVolumeUnits);
         }
     }
 }

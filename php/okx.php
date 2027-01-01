@@ -4539,6 +4539,7 @@ class okx extends Exchange {
          * @param {bool} [$params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
          * @param {bool} [$params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
          * @param {string} [$params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+         * @param {int} [$params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
          * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
@@ -4582,6 +4583,7 @@ class okx extends Exchange {
          *
          * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
          * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
@@ -4772,6 +4774,7 @@ class okx extends Exchange {
          * @param {float} [$params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
          * @param {string} [$params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
          * @param {string} [$params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
+         * @param {int} [$params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
          * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
@@ -4816,6 +4819,7 @@ class okx extends Exchange {
          *
          * @param {Array} $orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
          * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
@@ -5409,7 +5413,41 @@ class okx extends Exchange {
         $filled = $this->safe_string($order, 'accFillSz');
         $price = $this->safe_string_2($order, 'px', 'ordPx');
         $average = $this->safe_string($order, 'avgPx');
-        $status = $this->parse_order_status($this->safe_string($order, 'state'));
+        $rawState = $this->safe_string($order, 'state');
+        $status = $this->parse_order_status($rawState);
+        // Algo orders carry a nonempty algoId and omit accFillSz. "effective" only
+        // closes the algo lifecycle, so safeOrder must not treat that as a child fill.
+        // ordPx "-1" is the market-child placeholder. actualSz, actualPx and child ids
+        // are not fills. A live, canceled or order_failed trigger is zero-filled only
+        // when actualSz is 0 and no child order was created.
+        $algoId = $this->safe_string($order, 'algoId');
+        $isAlgoOrder = ($algoId !== null);
+        if ($isAlgoOrder && ($price === '-1')) {
+            $price = null;
+        }
+        $statusForSafeOrder = $status;
+        $restoreAlgoStatus = false;
+        if ($isAlgoOrder && ($filled === null)) {
+            if ($rawState === 'effective') {
+                $statusForSafeOrder = null;
+                $restoreAlgoStatus = true;
+            }
+            if (($type === 'trigger') && (($rawState === 'live') || ($rawState === 'canceled') || ($rawState === 'order_failed'))) {
+                $actualSz = $this->safe_string($order, 'actualSz');
+                $childOrderId = $this->safe_string($order, 'ordId');
+                $ordIdList = $this->safe_list($order, 'ordIdList');
+                // Assign length on its own so it transpiles as an array count.
+                // A missing ordIdList stays unknown.
+                $ordIdListLength = null;
+                if ($ordIdList !== null) {
+                    $ordIdListLength = count($ordIdList);
+                }
+                $noChildOrders = ($childOrderId === null) && ($ordIdListLength === 0);
+                if ($noChildOrders && ($actualSz !== null) && Precise::string_equals($actualSz, '0')) {
+                    $filled = '0';
+                }
+            }
+        }
         $feeCostString = $this->safe_string($order, 'fee');
         $amount = null;
         $cost = null;
@@ -5435,7 +5473,7 @@ class okx extends Exchange {
             );
         }
         $clientOrderId = $this->safe_string($order, 'clOrdId');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null; // fix empty clientOrderId string
         }
         $stopLossPrice = $this->safe_number_2($order, 'slTriggerPx', 'slOrdPx');
@@ -5456,7 +5494,7 @@ class okx extends Exchange {
         if ($reduceOnlyRaw !== null) {
             $reduceOnly = ($reduceOnlyRaw === 'true');
         }
-        return $this->safe_order(array(
+        $parsed = $this->safe_order(array(
             'info' => $order,
             'id' => $id,
             'clientOrderId' => $clientOrderId,
@@ -5478,11 +5516,15 @@ class okx extends Exchange {
             'amount' => $amount,
             'filled' => $filled,
             'remaining' => null,
-            'status' => $status,
+            'status' => $statusForSafeOrder,
             'fee' => $fee,
             'trades' => null,
             'reduceOnly' => $reduceOnly,
         ), $marketResolved);
+        if ($restoreAlgoStatus) {
+            $parsed['status'] = $status;
+        }
+        return $parsed;
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -7775,7 +7817,6 @@ class okx extends Exchange {
         $privateHeaders = null;
         $hasJsonBody = false;
         $jsonBody = '';
-        $batchBody = '';
         // const type = this.getPathAuthenticationType (path);
         if ($apiName === 'public') {
             if (!$this->is_empty($query)) {
@@ -7783,40 +7824,51 @@ class okx extends Exchange {
             }
         } elseif ($apiName === 'private') {
             $this->check_required_credentials();
-            // inject id in implicit api call
-            if ($method === 'POST' && ($path === 'trade/batch-orders' || $path === 'trade/order-algo' || $path === 'trade/order')) {
+            // expTime is a request header, not a body field, for non-algo order placement and amendment
+            // https://www.okx.com/docs-v5/en/#overview-transaction-timeouts-rest-api
+            $expTime = null;
+            $isPlacement = ($path === 'trade/order') || ($path === 'trade/batch-orders') || ($path === 'trade/order-algo');
+            $isAmendment = ($path === 'trade/amend-order') || ($path === 'trade/amend-batch-orders');
+            $hasJsonBody = ($method !== 'GET') && ($isArray || (!$this->is_empty($query)));
+            if (($method === 'POST') && ($isPlacement || $isAmendment)) {
+                $supportsExpTime = $path !== 'trade/order-algo';
                 $brokerId = $this->safe_string($this->options, 'brokerId', '6b9ad766b55dBCDE');
                 if (gettype($params) === 'array' && array_is_list($params)) {
-                    $taggedOrders = array();
+                    $orders = array();
                     for ($i = 0; $i < count($params); $i++) {
                         $entry = $params[$i];
-                        $clientOrderId = $this->safe_string($entry, 'clOrdId');
-                        if ($clientOrderId === null) {
-                            $taggedEntry = $this->extend(array(), $entry);
-                            $taggedEntry['clOrdId'] = $brokerId . $this->uuid16();
-                            $taggedEntry['tag'] = $brokerId;
-                            $taggedOrders[] = $taggedEntry;
-                        } else {
-                            $taggedOrders[] = $entry;
+                        if ($supportsExpTime) {
+                            $entryExpTime = $this->safe_string($entry, 'expTime');
+                            if ($entryExpTime !== null) {
+                                if (($expTime !== null) && ($expTime !== $entryExpTime)) {
+                                    throw new BadRequest($this->id . ' sign() requires the same expTime for every order in a batch request');
+                                }
+                                $expTime = $entryExpTime;
+                            }
                         }
+                        $order = ($supportsExpTime) ? $this->omit($entry, 'expTime') : $this->extend(array(), $entry);
+                        $clientOrderId = $this->safe_string($entry, 'clOrdId');
+                        if ($isPlacement && ($clientOrderId === null)) {
+                            $order['clOrdId'] = $brokerId . $this->uuid16();
+                            $order['tag'] = $brokerId;
+                        }
+                        $orders[] = $order;
                     }
-                    $batchBody = $this->json($taggedOrders);
+                    $jsonBody = $this->json($orders);
                 } else {
-                    $clientOrderId = $this->safe_string($params, 'clOrdId');
-                    if ($clientOrderId === null) {
-                        $taggedOrder = $this->extend(array(), $query);
-                        $taggedOrder['clOrdId'] = $brokerId . $this->uuid16();
-                        $taggedOrder['tag'] = $brokerId;
-                        $batchBody = $this->json($taggedOrder);
+                    if ($supportsExpTime) {
+                        $expTime = $this->safe_string($params, 'expTime');
                     }
+                    $singleOrder = ($supportsExpTime) ? $this->omit($query, 'expTime') : $this->extend(array(), $query);
+                    $clientOrderId = $this->safe_string($params, 'clOrdId');
+                    if ($isPlacement && ($clientOrderId === null)) {
+                        $singleOrder['clOrdId'] = $brokerId . $this->uuid16();
+                        $singleOrder['tag'] = $brokerId;
+                    }
+                    $jsonBody = $this->json($singleOrder);
                 }
-            }
-            $hasJsonBody = ($method !== 'GET') && ($isArray || (!$this->is_empty($query)));
-            if ($hasJsonBody) {
+            } elseif ($hasJsonBody) {
                 $jsonBody = $this->json($query);
-                if ($batchBody !== '') {
-                    $jsonBody = $batchBody;
-                }
             }
             $timestamp = $this->iso8601($this->nonce());
             if ($timestamp === null) {
@@ -7827,6 +7879,9 @@ class okx extends Exchange {
                 'OK-ACCESS-PASSPHRASE' => $this->password,
                 'OK-ACCESS-TIMESTAMP' => $timestamp,
             );
+            if ($expTime !== null) {
+                $privateHeaders['expTime'] = $expTime;
+            }
             $auth = $timestamp . $method . $request;
             if ($method === 'GET') {
                 if (!$this->is_empty($query)) {

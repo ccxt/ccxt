@@ -1268,11 +1268,17 @@ class xt(Exchange, ImplicitAPI):
                         'createOrder': {
                             'trailing': True,
                         },
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivatives',
                         'createOrder': {
                             'trailing': True,
+                        },
+                        'fetchOHLCV': {
+                            'volume': 'base',
                         },
                     },
                 },
@@ -1585,7 +1591,7 @@ class xt(Exchange, ImplicitAPI):
         #                 "minStepPrice": "0.0001",
         #                 "minPrice": null,
         #                 "maxPrice": null,
-        #                 "deliveryDate": 1669879634000,
+        #                 "deliveryDate": null,
         #                 "deliveryPrice": null,
         #                 "deliveryCompletion": false,
         #                 "cnDesc": null,
@@ -1715,7 +1721,7 @@ class xt(Exchange, ImplicitAPI):
         #         "minStepPrice": "0.0001",
         #         "minPrice": null,
         #         "maxPrice": null,
-        #         "deliveryDate": 1669879634000,
+        #         "deliveryDate": null,
         #         "deliveryPrice": null,
         #         "deliveryCompletion": false,
         #         "cnDesc": null,

@@ -13,6 +13,51 @@ use super::gate::Gate;
 use crate::exchange::ExchangeRuntime;
 
 impl Gate {
+    /// Auto-generated wrapper for the `publicStockGetSymbols` implicit endpoint.
+    pub async fn public_stock_get_symbols(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_stock_get_symbols".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `publicStockGetSymbolsDetail` implicit endpoint.
+    pub async fn public_stock_get_symbols_detail(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_stock_get_symbols_detail".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `publicStockGetMarketSymbolOrderbook` implicit endpoint.
+    pub async fn public_stock_get_market_symbol_orderbook(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_stock_get_market_symbol_orderbook".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `publicStockGetExchanges` implicit endpoint.
+    pub async fn public_stock_get_exchanges(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_stock_get_exchanges".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `publicStockGetFeeRate` implicit endpoint.
+    pub async fn public_stock_get_fee_rate(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_stock_get_fee_rate".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `publicCrossexGetRuleSymbols` implicit endpoint.
+    pub async fn public_crossex_get_rule_symbols(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("public_crossex_get_rule_symbols", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `publicCrossexGetRuleOpenCapacity` implicit endpoint.
+    pub async fn public_crossex_get_rule_open_capacity(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("public_crossex_get_rule_open_capacity", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `publicCrossexGetRuleRiskLimits` implicit endpoint.
+    pub async fn public_crossex_get_rule_risk_limits(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("public_crossex_get_rule_risk_limits", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `publicCrossexGetTransfersCoin` implicit endpoint.
+    pub async fn public_crossex_get_transfers_coin(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("public_crossex_get_transfers_coin", optional_args).await
+    }
+
     /// Auto-generated wrapper for the `publicWalletGetCurrencyChains` implicit endpoint.
     pub async fn public_wallet_get_currency_chains(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_wallet_get_currency_chains", optional_args).await
@@ -361,6 +406,306 @@ impl Gate {
     /// Auto-generated wrapper for the `publicLoanGetMultiCollateralCurrentRate` implicit endpoint.
     pub async fn public_loan_get_multi_collateral_current_rate(&mut self, optional_args: &[&Value]) -> Option<List> {
         self.call_method_as("public_loan_get_multi_collateral_current_rate", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockGetUsersAssets` implicit endpoint.
+    pub async fn private_stock_get_users_assets(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_get_users_assets".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockGetOrders` implicit endpoint.
+    pub async fn private_stock_get_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_get_orders".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockGetOrdersHistory` implicit endpoint.
+    pub async fn private_stock_get_orders_history(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_get_orders_history".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockGetOrdersDeals` implicit endpoint.
+    pub async fn private_stock_get_orders_deals(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_get_orders_deals".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockGetPositions` implicit endpoint.
+    pub async fn private_stock_get_positions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_get_positions".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockGetTransactions` implicit endpoint.
+    pub async fn private_stock_get_transactions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_get_transactions".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockGetUsersBalanceRecords` implicit endpoint.
+    pub async fn private_stock_get_users_balance_records(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_get_users_balance_records".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockPostOrders` implicit endpoint.
+    pub async fn private_stock_post_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_post_orders".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockPostPositionsClose` implicit endpoint.
+    pub async fn private_stock_post_positions_close(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_post_positions_close".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockPostTransactions` implicit endpoint.
+    pub async fn private_stock_post_transactions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_post_transactions".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockPutUsersMarginFeature` implicit endpoint.
+    pub async fn private_stock_put_users_margin_feature(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_put_users_margin_feature".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockPutOrdersOrderId` implicit endpoint.
+    pub async fn private_stock_put_orders_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_put_orders_order_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockDeleteOrders` implicit endpoint.
+    pub async fn private_stock_delete_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_delete_orders".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateStockDeleteOrdersOrderId` implicit endpoint.
+    pub async fn private_stock_delete_orders_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_stock_delete_orders_order_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetTransfers` implicit endpoint.
+    pub async fn private_crossex_get_transfers(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_transfers", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetOrdersOrderId` implicit endpoint.
+    pub async fn private_crossex_get_orders_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_orders_order_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetAccounts` implicit endpoint.
+    pub async fn private_crossex_get_accounts(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_accounts".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPositionsLeverage` implicit endpoint.
+    pub async fn private_crossex_get_positions_leverage(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_positions_leverage".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetMarginPositionsLeverage` implicit endpoint.
+    pub async fn private_crossex_get_margin_positions_leverage(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_margin_positions_leverage".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPositionsMarginMode` implicit endpoint.
+    pub async fn private_crossex_get_positions_margin_mode(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_positions_margin_mode".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetInterestRate` implicit endpoint.
+    pub async fn private_crossex_get_interest_rate(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_interest_rate", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetFee` implicit endpoint.
+    pub async fn private_crossex_get_fee(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_fee", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPositions` implicit endpoint.
+    pub async fn private_crossex_get_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_positions", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetSecurityPositions` implicit endpoint.
+    pub async fn private_crossex_get_security_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_security_positions", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetMarginPositions` implicit endpoint.
+    pub async fn private_crossex_get_margin_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_margin_positions", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetAdlRank` implicit endpoint.
+    pub async fn private_crossex_get_adl_rank(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_adl_rank", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetOpenOrders` implicit endpoint.
+    pub async fn private_crossex_get_open_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_open_orders", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetHistoryOrders` implicit endpoint.
+    pub async fn private_crossex_get_history_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_history_orders", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetHistoryPositions` implicit endpoint.
+    pub async fn private_crossex_get_history_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_history_positions", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetHistoryMarginPositions` implicit endpoint.
+    pub async fn private_crossex_get_history_margin_positions(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_history_margin_positions", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetHistoryMarginInterests` implicit endpoint.
+    pub async fn private_crossex_get_history_margin_interests(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_history_margin_interests", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetHistoryTrades` implicit endpoint.
+    pub async fn private_crossex_get_history_trades(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_history_trades", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetAccountBook` implicit endpoint.
+    pub async fn private_crossex_get_account_book(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_account_book", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetCoinDiscountRate` implicit endpoint.
+    pub async fn private_crossex_get_coin_discount_rate(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_coin_discount_rate", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetMarketTickers` implicit endpoint.
+    pub async fn private_crossex_get_market_tickers(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_market_tickers", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetMarketFundingInfo` implicit endpoint.
+    pub async fn private_crossex_get_market_funding_info(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_get_market_funding_info", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPredictionRuleSymbols` implicit endpoint.
+    pub async fn private_crossex_get_prediction_rule_symbols(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_prediction_rule_symbols".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetFundAccounts` implicit endpoint.
+    pub async fn private_crossex_get_fund_accounts(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_fund_accounts".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetFundAccountBook` implicit endpoint.
+    pub async fn private_crossex_get_fund_account_book(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_fund_account_book".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPredictionOrdersOrderId` implicit endpoint.
+    pub async fn private_crossex_get_prediction_orders_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_prediction_orders_order_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPredictionOpenOrders` implicit endpoint.
+    pub async fn private_crossex_get_prediction_open_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_prediction_open_orders".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPredictionHistoryOrders` implicit endpoint.
+    pub async fn private_crossex_get_prediction_history_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_prediction_history_orders".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPredictionHistoryTrades` implicit endpoint.
+    pub async fn private_crossex_get_prediction_history_trades(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_prediction_history_trades".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPredictionPositions` implicit endpoint.
+    pub async fn private_crossex_get_prediction_positions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_prediction_positions".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexGetPredictionHistoryPositions` implicit endpoint.
+    pub async fn private_crossex_get_prediction_history_positions(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_get_prediction_history_positions".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostTransfers` implicit endpoint.
+    pub async fn private_crossex_post_transfers(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_transfers".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostOrders` implicit endpoint.
+    pub async fn private_crossex_post_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_orders".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostBatchCancelOrders` implicit endpoint.
+    pub async fn private_crossex_post_batch_cancel_orders(&mut self, optional_args: &[&Value]) -> Option<List> {
+        self.call_method_as("private_crossex_post_batch_cancel_orders", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostConvertQuote` implicit endpoint.
+    pub async fn private_crossex_post_convert_quote(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_convert_quote".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostConvertOrders` implicit endpoint.
+    pub async fn private_crossex_post_convert_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_convert_orders".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostPositionsLeverage` implicit endpoint.
+    pub async fn private_crossex_post_positions_leverage(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_positions_leverage".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostMarginPositionsLeverage` implicit endpoint.
+    pub async fn private_crossex_post_margin_positions_leverage(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_margin_positions_leverage".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostPosition` implicit endpoint.
+    pub async fn private_crossex_post_position(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_position".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostPositionsMarginMode` implicit endpoint.
+    pub async fn private_crossex_post_positions_margin_mode(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_positions_margin_mode".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostPositionsMargin` implicit endpoint.
+    pub async fn private_crossex_post_positions_margin(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_positions_margin".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPostPredictionOrders` implicit endpoint.
+    pub async fn private_crossex_post_prediction_orders(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_post_prediction_orders".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPutOrdersOrderId` implicit endpoint.
+    pub async fn private_crossex_put_orders_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_put_orders_order_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexPutAccounts` implicit endpoint.
+    pub async fn private_crossex_put_accounts(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_put_accounts".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexDeleteOrdersOrderId` implicit endpoint.
+    pub async fn private_crossex_delete_orders_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_delete_orders_order_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateCrossexDeletePredictionOrdersOrderId` implicit endpoint.
+    pub async fn private_crossex_delete_prediction_orders_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_crossex_delete_prediction_orders_order_id".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateWithdrawalsPostWithdrawals` implicit endpoint.
@@ -1263,6 +1608,11 @@ impl Gate {
         self.call_method(Value::Str("private_futures_put_settle_orders_order_id".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `privateFuturesPutSettlePriceOrdersAmendOrderId` implicit endpoint.
+    pub async fn private_futures_put_settle_price_orders_amend_order_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_futures_put_settle_price_orders_amend_order_id".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `privateFuturesPutSettlePriceOrdersOrderId` implicit endpoint.
     pub async fn private_futures_put_settle_price_orders_order_id(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_futures_put_settle_price_orders_order_id".into()), optional_args).await
@@ -1911,6 +2261,11 @@ impl Gate {
     /// Auto-generated wrapper for the `privateOtcGetOrderList` implicit endpoint.
     pub async fn private_otc_get_order_list(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_otc_get_order_list".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateOtcGetStableCoinOrderDetail` implicit endpoint.
+    pub async fn private_otc_get_stable_coin_order_detail(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_otc_get_stable_coin_order_detail".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateOtcGetStableCoinOrderList` implicit endpoint.

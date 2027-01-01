@@ -1804,7 +1804,7 @@ public class Cryptocom extends CryptocomApi {
         Double low = this.safeNumber(ticker, "l", null);
         Double bid = this.safeNumber(ticker, "b", null);
         Double ask = this.safeNumber(ticker, "k", null);
-        String percentage = this.safeString(ticker, "c");
+        String percentage = Precise.stringMul(this.safeString(ticker, "c"), "100");
         String baseVolume = this.safeString(ticker, "v");
         String quoteVolume = (((java.util.Objects.equals(((marketResolved) == null ? null : (marketResolved).get("quote")), "USD"))) ? (this.safeString(ticker, "vv")) : (null));
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -2590,7 +2590,7 @@ public class Cryptocom extends CryptocomApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
-        request.put("valuation_type", "estimated_funding_rate");
+        request.put("valuation_type", "funding_rate");
         request.put("count", 1L);
         Map<String, Object> response = (this.v1PublicGetPublicGetValuations(this.extend(request, params))).join();
         //

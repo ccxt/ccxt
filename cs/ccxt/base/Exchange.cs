@@ -1,12 +1,8 @@
-using Google.Protobuf;
 using System.Collections;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Globalization;
 using System.Net;
-using StarkSharp.StarkCurve.Signature;
-using StarkSharp.Rpc.Utils;
-using StarkSharp.StarkSharp.Base.StarkSharp.Hash;
 using System.IO.Compression;
 using System.Numerics;
 namespace ccxt;
@@ -56,6 +52,8 @@ public partial class BaseExchange
         {
             this.httpClient = new HttpClient(handler);
         }
+        // each request is bound by this.timeout instead (see fetch), which may be longer than HttpClient's 100 s
+        this.httpClient.Timeout = System.Threading.Timeout.InfiniteTimeSpan;
     }
 
     private void transformApiNew(Dictionary<string, object> api, List<string> paths = null)
@@ -124,12 +122,12 @@ public partial class BaseExchange
                     // create unified endpoint name
                     var listKey = new List<string>() { key };
                     var pathParts = paths.Concat(listKey).Concat(result.Where(x => x.Length > 0));
-                    var completePaths = pathParts.Select(x => char.ToUpper(x[0]) + x.Substring(1)).ToList();
+                    var completePaths = pathParts.Select(x => char.ToUpperInvariant(x[0]) + x.Substring(1)).ToList();
                     var path = string.Join("", completePaths);
-                    path = char.ToLower(path[0]) + path.Substring(1); // lowercase first letter
+                    path = char.ToLowerInvariant(path[0]) + path.Substring(1); // lowercase first letter
                     var apiObj = new List<object>(paths);
                     this.transformedApi[path] = new dict {
-                            { "method", key.ToUpper() },
+                            { "method", key.ToUpperInvariant() },
                             { "path",   endpoint },
                             { "api",    apiObj},
                             { "cost",  cost}
@@ -262,7 +260,7 @@ public partial class BaseExchange
         // set headers
         foreach (string key in headersList)
         {
-            if (key.ToLower() != "content-type")
+            if (key.ToLowerInvariant() != "content-type")
             {
                 request.Headers.TryAddWithoutValidation(key, headers[key].ToString());
             }
@@ -276,12 +274,16 @@ public partial class BaseExchange
         var result = "";
         HttpResponseMessage response = null;
         object responseBody = null;
+        // the request, its response read whole, within this.timeout, as in the other languages
+        var timeoutMs = Convert.ToInt32(this.timeout);
+        using var timeoutSource = timeoutMs > 0 ? new System.Threading.CancellationTokenSource(timeoutMs) : new System.Threading.CancellationTokenSource();
+        var timeoutToken = timeoutSource.Token;
         try
         {
             if (method == "GET")
             {
                 request.Method = HttpMethod.Get;
-                response = await httpClient.SendAsync(request);
+                response = await httpClient.SendAsync(request, timeoutToken);
                 result = await response.Content.ReadAsStringAsync();
             }
             else
@@ -314,25 +316,25 @@ public partial class BaseExchange
                 {
                     // response = await this.httpClient.PostAsync(url, stringContent);
                     request.Method = HttpMethod.Post;
-                    response = await this.httpClient.SendAsync(request);
+                    response = await this.httpClient.SendAsync(request, timeoutToken);
                 }
                 else if (method == "PUT")
                 {
                     request.Method = HttpMethod.Put;
-                    response = await this.httpClient.SendAsync(request);
+                    response = await this.httpClient.SendAsync(request, timeoutToken);
                     // response = await this.httpClient.PutAsync(url, stringContent);
                 }
                 else if (method == "DELETE")
                 {
                     request.Method = HttpMethod.Delete;
-                    response = await this.httpClient.SendAsync(request);
+                    response = await this.httpClient.SendAsync(request, timeoutToken);
                     // response = await this.httpClient.DeleteAsync(url);
                 }
                 else if (method == "PUT")
                 {
                     // response = await this.httpClient.PutAsync(url, stringContent);
                     request.Method = HttpMethod.Put;
-                    response = await this.httpClient.SendAsync(request);
+                    response = await this.httpClient.SendAsync(request, timeoutToken);
                 }
                 else if (method == "PATCH")
                 {
@@ -345,7 +347,7 @@ public partial class BaseExchange
                     // };
                     request.Method = new HttpMethod("PATCH");
                     // response = await httpClient.SendAsync(patchRequest);
-                    response = await httpClient.SendAsync(request);
+                    response = await httpClient.SendAsync(request, timeoutToken);
                 }
 
                 var responseEncoding = response.Content.Headers.ContentEncoding;
@@ -365,6 +367,10 @@ public partial class BaseExchange
         }
         catch (Exception e)
         {
+            if (e is OperationCanceledException && timeoutToken.IsCancellationRequested)
+            {
+                throw new RequestTimeout(this.id + " " + method + " " + url + " request timed out (" + this.timeout + " ms)");
+            }
             if (e is HttpRequestException || e is WebException || e is HttpListenerException) // add more exceptions here
             {
                 var errorMessage = this.id + ' ' + method + ' ' + url + ' ' + e.Message;
@@ -1114,188 +1120,6 @@ public partial class BaseExchange
         return false;
     }
 
-    public object retrieveStarkAccount(object signature, object accountClassHash, object accountProxyClassHash)
-    {
-        var signatureStr = signature.ToString();
-        var accountClassHashStr = accountClassHash.ToString();
-        var accountProxyClassHashStr = accountProxyClassHash.ToString();
-        BigInteger privatekey = ECDSA.EthSigToPrivate(signatureStr);
-        BigInteger publicKey = ECDSA.PrivateToStarkKey(privatekey);
-        // compute address
-        List<string> calldata = new List<string>{
-            accountClassHash.ToString(),
-            StarknetOps.CalculateFunctionSelector("initialize"),
-            "2",
-            publicKey.ToString("x"),
-            "0",
-        };
-        BigInteger accountAddress = Address.ComputeStarknetAddress(
-            accountProxyClassHash.ToString(),
-            calldata,
-            publicKey.ToString("x")
-        );
-        var account = createSafeDictionary();
-        account["privateKey"] = privatekey.ToString("x");
-        account["publicKey"] = "0x" + publicKey.ToString("x");
-        account["address"] = "0x" + accountAddress.ToString("x");
-        return account;
-    }
-
-    public object starknetSign(object msgHash, object privateKey)
-    {
-        var privateKeyString = privateKey.ToString().Replace("0x", "");
-        var msgHashStr = msgHash.ToString().Replace("0x", "");
-        var bigIntHash = BigInteger.Parse(msgHashStr, System.Globalization.NumberStyles.HexNumber);
-        var bigIntKey = BigInteger.Parse(privateKeyString, System.Globalization.NumberStyles.HexNumber); ;
-        var res = ECDSA.Sign(bigIntHash, bigIntKey);
-        return this.json(new List<string> { res.R.ToString(), res.S.ToString() });
-    }
-
-    public string extendedStarknetSign(object msgHash, object privateKey)
-    {
-        var privateKeyString = privateKey.ToString();
-        var msgHashStr = msgHash.ToString();
-        var bigIntHash = extendedParseStarknetBigInteger(msgHashStr);
-        var bigIntKey = extendedParseStarknetBigInteger(privateKeyString);
-        var res = ECDSA.Sign(bigIntHash, bigIntKey);
-        return this.json(new List<string> { res.R.ToString(), res.S.ToString() });
-    }
-
-    public BigInteger extendedParseStarknetBigInteger(string value)
-    {
-        if (value.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-        {
-            return BigInteger.Parse("00" + value[2..], System.Globalization.NumberStyles.AllowHexSpecifier);
-        }
-        for (var i = 0; i < value.Length; i++)
-        {
-            var c = value[i];
-            if ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
-            {
-                return BigInteger.Parse("00" + value, System.Globalization.NumberStyles.AllowHexSpecifier);
-            }
-        }
-        return BigInteger.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
-    }
-
-    public object extendedStarknetGetSelectorFromName(object name)
-    {
-        return StarknetOps.CalculateFunctionSelector(name.ToString());
-    }
-
-    public object extendedStarknetComputePoseidonHashOnElements(object data)
-    {
-        return StarknetPoseidon.HashMany(data).ToString();
-    }
-
-    public string starknetEncodeStructuredData(object domain2, object messageTypes2, object messageData2, object address)
-    {
-        var domain = domain2 as IDictionary<string, object>;
-        var messageTypes = messageTypes2 as IDictionary<string, object>;
-        var messageTypesKeys = messageTypes.Keys.ToArray();
-        var domainValues = domain.Values.ToArray();
-        var domainTypes = new Dictionary<string, string>();
-        var messageData = messageData2 as IDictionary<string, object>;
-
-        var typeRaw = new TypedDataRaw(); // contains all domain + message info
-
-        // infer types from values
-        foreach (var key in domain.Keys)
-        {
-            // var type = domainValue.GetType();
-            var domainValue = domain[key];
-            if (domainValue is string && (domainValue as string).StartsWith("0x"))
-                domainTypes.Add(key, "address");
-            else if (domainValue is string)
-                domainTypes.Add(key, "string");
-            else
-                domainTypes.Add(key, "uint256"); // handle other use cases later
-        }
-
-        var types = new Dictionary<string, MemberDescription[]>();
-
-        // fill in domain types
-        var domainTypesDescription = new List<MemberDescription> { };
-        var domainValuesArray = new List<MemberValue> { };
-        var sip12Domain = new List<object[]> { };
-        sip12Domain.Add(new object[]{
-                "name",
-                "felt"
-        });
-        sip12Domain.Add(new object[]{
-                "chainId",
-                "felt"
-        });
-        sip12Domain.Add(new object[]{
-                "version",
-                "felt"
-        });
-        foreach (var d in sip12Domain)
-        {
-            var key = d[0] as string;
-            var type = d[1] as string;
-            for (var i = 0; i < domain.Count; i++)
-            {
-                if (String.Equals(key, domain.Keys.ElementAt(i)))
-                {
-                    var value = domainValues[i];
-                    var memberDescription = new MemberDescription();
-                    memberDescription.Name = key;
-                    memberDescription.Type = type;
-                    domainTypesDescription.Add(memberDescription);
-
-                    var memberValue = new MemberValue();
-                    memberValue.TypeName = type;
-                    memberValue.Value = value;
-                    domainValuesArray.Add(memberValue);
-                }
-            }
-        }
-        types["StarkNetDomain"] = domainTypesDescription.ToArray();
-        typeRaw.DomainRawValues = domainValuesArray.ToArray();
-
-        // fill in message types
-        var messageTypesDict = new Dictionary<string, string>();
-        var typeName = messageTypesKeys[0];
-        var messageTypesContent = messageTypes[typeName] as IList<object>;
-        var messageTypesDescription = new List<MemberDescription> { };
-        for (var i = 0; i < messageTypesContent.Count; i++)
-        {
-            var elem = messageTypesContent[i] as IDictionary<string, object>; // {\"name\":\"source\",\"type\":\"string\"}
-            var name = elem["name"] as string;
-            var type = elem["type"] as string;
-            messageTypesDict[name] = type;
-            // var key = messageTypesContent.Keys.ElementAt(i);
-            // var value = messageTypesContent.Values.ElementAt(i);
-            var member = new MemberDescription();
-            member.Name = name;
-            member.Type = type;
-            messageTypesDescription.Add(member);
-        }
-        types[typeName] = messageTypesDescription.ToArray();
-
-        // fill in message values
-        var messageValues = new List<MemberValue> { };
-        for (var i = 0; i < messageData.Count; i++)
-        {
-
-            var key = messageData.Keys.ElementAt(i);// for instance source
-            var type = messageTypesDict[key];
-            var value = messageData.Values.ElementAt(i); // 1
-            var member = new MemberValue();
-            member.TypeName = type;
-            member.Value = value;
-            messageValues.Add(member);
-        }
-        typeRaw.Message = messageValues.ToArray();
-        typeRaw.Types = types;
-        typeRaw.PrimaryType = typeName;
-
-        var encodedFromRaw = new TypedData().EncodeTypedDataRaw((typeRaw), address);
-
-        return encodedFromRaw;
-    }
-
     public object spawn(object action, object[] args = null)
     {
         // stub to implement later
@@ -1700,59 +1524,6 @@ public partial class BaseExchange
         }
     }
 
-    public async Task<object> getZKContractSignatureObj(object seed, object parameters)
-    {
-        throw new Exception("Apex currently does not support create order in C# language");
-    }
-
-    public async Task<object> getZKTransferSignatureObj(object seed, object parameters)
-    {
-        throw new Exception("Apex currently does not support create order in C# language");
-    }
-
-    public async Task<object> loadDydxProtos()
-    {
-        throw new Exception("Dydx currently does not support create order / transfer asset in C# language");
-    }
-
-    public Int64 toDydxLong(object numStr)
-    {
-        throw new Exception("Dydx currently does not support create order / transfer asset in C# language");
-    }
-
-    // The body is a single throw (no return path), so the declared type is free; the
-    // Dictionary spelling is what lets dydx#retrieveCredentials's `credentials` local join
-    // its safeDict initializer (IDictionary) with this write.
-    public Dictionary<string, object> retrieveDydxCredentials(object entropy)
-    {
-        throw new Exception("Dydx currently does not support create order / transfer asset in C# language");
-    }
-
-    public object encodeDydxTxForSimulation(
-        object message,
-        object memo,
-        object sequence,
-        object publicKey)
-    {
-        throw new Exception("Dydx currently does not support create order / transfer asset in C# language");
-    }
-
-    public object encodeDydxTxForSigning(
-        object message,
-        object memo,
-        object chainId,
-        object account,
-        object authenticators,
-        object fee)
-    {
-        throw new Exception("Dydx currently does not support create order / transfer asset in C# language");
-    }
-
-    public object encodeDydxTxRaw(object signDoc, object signature)
-    {
-        throw new Exception("Dydx currently does not support create order / transfer asset in C# language");
-    }
-
     public bool isBinaryMessage(object msg)
     {
         if (msg is byte[] bytes)
@@ -1764,25 +1535,6 @@ public partial class BaseExchange
             return str.StartsWith("0x") && str.Length > 2;
         }
         return false;
-    }
-
-    public object decodeProtoMsg(object data)
-    {
-        if (data is byte[] bytes)
-        {
-            try
-            {
-                var message = PushDataV3ApiWrapper.Parser.ParseFrom(bytes);
-                string json = Google.Protobuf.JsonFormatter.Default.Format(message);
-                var dict = JsonHelper.Deserialize(json);
-                return dict;
-            }
-            catch (Exception e)
-            {
-                throw new Exception("Failed to decode protobuf message: " + e.Message);
-            }
-        }
-        throw new Exception("Data is not a valid byte array for protobuf decoding.");
     }
 
     public void lockId()

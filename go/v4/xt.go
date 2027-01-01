@@ -1205,11 +1205,17 @@ func (this *Xt) Describe() map[string]any {
 					"createOrder": map[string]any{
 						"trailing": true,
 					},
+					"fetchOHLCV": map[string]any{
+						"volume": "contracts",
+					},
 				},
 				"inverse": map[string]any{
 					"extends": "forDerivatives",
 					"createOrder": map[string]any{
 						"trailing": true,
+					},
+					"fetchOHLCV": map[string]any{
+						"volume": "base",
 					},
 				},
 			},
@@ -1610,7 +1616,7 @@ func (this *Xt) fetchSwapAndFutureMarketsBody(ch chan AsyncResult[[]MarketInterf
 	//                 "minStepPrice": "0.0001",
 	//                 "minPrice": null,
 	//                 "maxPrice": null,
-	//                 "deliveryDate": 1669879634000,
+	//                 "deliveryDate": null,
 	//                 "deliveryPrice": null,
 	//                 "deliveryCompletion": false,
 	//                 "cnDesc": null,
@@ -1752,7 +1758,7 @@ func (this *Xt) ParseMarket(market any) map[string]any {
 	//         "minStepPrice": "0.0001",
 	//         "minPrice": null,
 	//         "maxPrice": null,
-	//         "deliveryDate": 1669879634000,
+	//         "deliveryDate": null,
 	//         "deliveryPrice": null,
 	//         "deliveryCompletion": false,
 	//         "cnDesc": null,

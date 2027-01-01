@@ -215,7 +215,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
         String channelName = this.safeString(arg, "channel");
         Map<String, Object> data = this.safeDict(message, "data", null);
         String marketId = this.safeString(arg, "instId");
-        Map<String, Object> market = this.safeMarket(marketId, null, null, null);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, "swap");
         String symbol = (String) (((market) == null ? null : (market).get("symbol")));
         if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
             (this.orderbooks).put(symbol, this.orderBook());
@@ -329,12 +329,15 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        List<String> symbolsList = this.marketSymbols(symbols, null, false, false, false);
+        List<String> symbolsList = this.marketSymbols(symbols, null, false, true, false);
         Map<String, Object> firstMarket = this.market(((symbolsList) == null || (0) < 0 || (0) >= (symbolsList).size() ? null : (symbolsList).get(0)));
         String channel = "tickers";
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
+        if ((((!java.util.Objects.equals(marketType, "swap"))) || (Boolean.TRUE.equals(((firstMarket) == null ? null : (firstMarket).get("spot")))))) {
+            throw new NotSupported((this.id + " watchBidsAsks() only supports swap markets"));
+        }
         Map<String, Object> typeUrls = this.safeDict(((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null), marketType, new HashMap<String, Object>());
         String url = this.safeString(typeUrls, "public");
         List<Object> messageHashes = new ArrayList<Object>();
@@ -373,7 +376,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
 
     public Ticker parseWsBidAsk(Map<String, Object> ticker, Map<String, Object> market) {
         String marketId = this.safeString(ticker, "instId");
-        Map<String, Object> marketResolved = this.safeMarket(marketId, market, "-", null);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, "-", "swap");
         String symbol = this.safeString(marketResolved, "symbol");
         Long timestamp = this.safeInteger(ticker, "ts");
         Map<String, Object> _m0 = new HashMap<String, Object>();
@@ -490,7 +493,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
         String channelName = this.safeString(arg, "channel");
         List<Object> data = this.safeList(message, "data", null);
         String marketId = this.safeString(arg, "instId");
-        Map<String, Object> market = this.safeMarket(marketId, null, null, null);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, "swap");
         String symbol = this.safeString(market, "symbol", "");
         String interval = ((channelName)).replaceFirst(java.util.regex.Pattern.quote("candle"), java.util.regex.Matcher.quoteReplacement(""));
         String unifiedTimeframe = this.findTimeframe(interval, null);
@@ -746,6 +749,9 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
                 (client).resolve(new ArrayList<Object>(Arrays.asList(position)), ((channelName + ":") + this.safeString(position, "symbol", "")));
             }
         }
+        if (((channelName) != null)) {
+            (client).resolve(newPositions, channelName);
+        }
     }
 
     /**
@@ -765,6 +771,9 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
         Pair<String, Map<String, Object>> _arr0 = this.handleMarketTypeAndParams("watchFundingRate", market, params, null);
         String marketType = _arr0.first();
         Map<String, Object> paramsMarketType = _arr0.second();
+        if ((((!java.util.Objects.equals(marketType, "swap"))) || (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))))) {
+            throw new NotSupported((this.id + " watchFundingRate() only supports swap markets"));
+        }
         String messageHash = ("fundingRate:" + ((market) == null ? null : (market).get("symbol")));
         Map<String, Object> requestParams = new HashMap<String, Object>();
         requestParams.put("channel", "funding-rate");
@@ -821,6 +830,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
         String firstSymbol = this.safeString(symbols, 0L);
         if (((firstSymbol) != null)) {
             firstMarket = this.market(firstSymbol);
+            this.checkSpotMarket(firstMarket, callerMethodNameOption);
         }
         Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName, null);
         String marketType = _arr1.first();
@@ -896,6 +906,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
             symbols = this.marketSymbols(symbolsArray, null, false, true, false);
         }
         Map<String, Object> firstMarket = this.market(this.safeString(symbols, 0L));
+        this.checkSpotMarket(firstMarket, callerMethodNameOption);
         Pair<String, Map<String, Object>> _arr1 = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName, null);
         String marketType = _arr1.first();
         Map<String, Object> paramsMarketType = _arr1.second();
@@ -938,7 +949,7 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
         Map<String, Object> arg = this.safeDict(message, "arg", new HashMap<String, Object>());
         String channel = this.safeString(arg, "channel", "");
         String marketId = this.safeString(arg, "instId");
-        Map<String, Object> market = this.safeMarket(marketId, null, null, null);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, "swap");
         String symbol = (String) (((market) == null ? null : (market).get("symbol")));
         String subMessageHash = ((channel + ":") + symbol);
         if (java.util.Objects.equals(channel, "trades")) {
@@ -1056,8 +1067,8 @@ public class Blofin extends io.github.ccxt.exchanges.Blofin {
         if (((authenticated) == null)) {
             Long milliseconds = this.milliseconds();
             String timestamp = String.valueOf(milliseconds);
-            String nonce = ("n_" + timestamp);
-            String auth = (((("/users/self/verify" + "GET") + timestamp) + "") + nonce);
+            String nonce = this.uuid();
+            String auth = ((("/users/self/verify" + "GET") + timestamp) + nonce);
             String signature = this.stringToBase64(this.hmac(this.encode(auth), this.encode(this.secret), sha256()));
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("op", "login");

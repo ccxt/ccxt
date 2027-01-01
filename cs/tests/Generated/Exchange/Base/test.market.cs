@@ -68,6 +68,15 @@ public partial class testMainClass : BaseTest
         {
             format["quanto"] = false;
         }
+        // Only validate these optional fields when the exchange supplies them.
+        if ((market?.ContainsKey("cfd") == true))
+        {
+            format["cfd"] = false;
+        }
+        if ((market?.ContainsKey("product") == true))
+        {
+            format["product"] = "crypto";
+        }
         // define locals
         object spot = (market?.TryGetValue("spot", out var item1) == true ? item1 : null);
         object contract = (market?.TryGetValue("contract", out var item2) == true ? item2 : null);
@@ -142,13 +151,13 @@ public partial class testMainClass : BaseTest
         List<object> validSubTypes = new List<object> {"linear", "inverse", "quanto", null};
         testSharedMethods.assertInArray(exchange, skippedProperties, method, market, "subType", validSubTypes);
         // check if 'type' is consistent
-        List<object> checkedTypes = new List<object> {"spot", "swap", "future", "option"};
+        List<object> checkedTypes = new List<object> {"spot", "swap", "cfd", "future", "option"};
         for (int i = 0; i < (checkedTypes?.Count ?? 0); i++)
         {
             object type = checkedTypes?.ElementAtOrDefault(i);
-            if (((type is string key10 && market?.TryGetValue(key10, out var item11) == true ? item11 : null) is true))
+            if ((exchange.safeBool(market, type, false) is true))
             {
-                assert(EqualityComparer<object>.Default.Equals(type, (market?.TryGetValue("type", out var item12) == true ? item12 : null)), ((((("market.type (" + (market?.TryGetValue("type", out var item13) == true ? item13 : null)) + ") not equal to \"") + type) + "\"") + logText));
+                assert(EqualityComparer<object>.Default.Equals(type, (market?.TryGetValue("type", out var item10) == true ? item10 : null)), ((((("market.type (" + (market?.TryGetValue("type", out var item11) == true ? item11 : null)) + ") not equal to \"") + type) + "\"") + logText));
             }
         }
         // check if 'subType' is consistent
@@ -158,9 +167,9 @@ public partial class testMainClass : BaseTest
             for (int i = 0; i < (checkedSubTypes?.Count ?? 0); i++)
             {
                 object subType = checkedSubTypes?.ElementAtOrDefault(i);
-                if (((subType is string key14 && market?.TryGetValue(key14, out var item15) == true ? item15 : null) is true))
+                if (((subType is string key12 && market?.TryGetValue(key12, out var item13) == true ? item13 : null) is true))
                 {
-                    assert(EqualityComparer<object>.Default.Equals(subType, (market?.TryGetValue("subType", out var item16) == true ? item16 : null)), ((((("market.subType (" + (market?.TryGetValue("subType", out var item17) == true ? item17 : null)) + ") not equal to \"") + subType) + "\"") + logText));
+                    assert(EqualityComparer<object>.Default.Equals(subType, (market?.TryGetValue("subType", out var item14) == true ? item14 : null)), ((((("market.subType (" + (market?.TryGetValue("subType", out var item15) == true ? item15 : null)) + ") not equal to \"") + subType) + "\"") + logText));
                 }
             }
         }
@@ -176,7 +185,7 @@ public partial class testMainClass : BaseTest
             testSharedMethods.assertInArray(exchange, skippedProperties, method, market, "margin", new List<object> {false, null});
         }
         // check mutually exclusive fields
-        bool isPrediction = ((market?.TryGetValue("type", out var item18) == true ? item18 : null) is "prediction");
+        bool isPrediction = ((market?.TryGetValue("type", out var item16) == true ? item16 : null) is "prediction");
         if (isPrediction)
         {
             // prediction markets trade outcome shares — neither spot nor a derivative contract
@@ -215,7 +224,7 @@ public partial class testMainClass : BaseTest
             // contract size should be above zero
             assert(((skippedProperties?.ContainsKey("contractSize") == true) || Precise.stringGt(contractSize, "0")), ("\"contractSize\" must be > 0 when \"contract\" is true" + logText));
             // settle should be defined
-            assert(((skippedProperties?.ContainsKey("settle") == true) || (((market?.TryGetValue("settle", out var item19) == true ? item19 : null) != null) && ((market?.TryGetValue("settleId", out var item20) == true ? item20 : null) != null))), ("\"settle\" & \"settleId\" must be defined when \"contract\" is true" + logText));
+            assert(((skippedProperties?.ContainsKey("settle") == true) || (((market?.TryGetValue("settle", out var item17) == true ? item17 : null) != null) && ((market?.TryGetValue("settleId", out var item18) == true ? item18 : null) != null))), ("\"settle\" & \"settleId\" must be defined when \"contract\" is true" + logText));
         }
         else
         {
@@ -226,25 +235,25 @@ public partial class testMainClass : BaseTest
                 // contract size should be undefined
                 assert((contractSize == null), ("\"contractSize\" must be undefined when \"contract\" is false" + logText));
                 // settle should be undefined
-                assert((((market?.TryGetValue("settle", out var item21) == true ? item21 : null) == null) && ((market?.TryGetValue("settleId", out var item22) == true ? item22 : null) == null)), ("\"settle\" must be undefined when \"contract\" is false" + logText));
+                assert((((market?.TryGetValue("settle", out var item19) == true ? item19 : null) == null) && ((market?.TryGetValue("settleId", out var item20) == true ? item20 : null) == null)), ("\"settle\" must be undefined when \"contract\" is false" + logText));
             }
         }
-        // future, swap and option should be mutually exclusive
-        if (((market?.TryGetValue("future", out var item23) == true ? item23 : null) is true))
+        // future, swap, option and cfd should be mutually exclusive
+        if ((future is true))
         {
-            assert(((!((market?.TryGetValue("swap", out var item24) == true ? item24 : null) is true) && !((market?.TryGetValue("option", out var item25) == true ? item25 : null) is true)) && !(isIndex)), ("market swap and option must be false when \"future\" is true" + logText));
+            assert((((!((swap is true)) && !((option is true))) && !(isIndex)) && !(isCfd)), ("market swap, option, index and cfd must be false when \"future\" is true" + logText));
         }
         else
         {
-            if (((market?.TryGetValue("swap", out var item26) == true ? item26 : null) is true))
+            if ((swap is true))
             {
-                assert((!(future is true) && !(option is true)), ("market future and option must be false when \"swap\" is true" + logText));
+                assert(((!((future is true)) && !((option is true))) && !(isCfd)), ("market future, option and cfd must be false when \"swap\" is true" + logText));
             }
             else
             {
-                if (((market?.TryGetValue("option", out var item27) == true ? item27 : null) is true))
+                if ((option is true))
                 {
-                    assert((!(future is true) && !(swap is true)), ("market future and swap must be false when \"option\" is true" + logText));
+                    assert(((!((future is true)) && !((swap is true))) && !(isCfd)), ("market future, swap and cfd must be false when \"option\" is true" + logText));
                 }
             }
         }
@@ -252,26 +261,26 @@ public partial class testMainClass : BaseTest
         if (((option is true) || (future is true)))
         {
             // future or option markets need 'expiry' and 'expiryDatetime'
-            assert(((market?.TryGetValue("expiry", out var item28) == true ? item28 : null) != null), ("\"expiry\" must be defined when \"future\" is true" + logText));
-            assert(((market?.TryGetValue("expiryDatetime", out var item29) == true ? item29 : null) != null), ("\"expiryDatetime\" must be defined when \"future\" is true" + logText));
+            assert(((market?.TryGetValue("expiry", out var item21) == true ? item21 : null) != null), ("\"expiry\" must be defined when \"future\" is true" + logText));
+            assert(((market?.TryGetValue("expiryDatetime", out var item22) == true ? item22 : null) != null), ("\"expiryDatetime\" must be defined when \"future\" is true" + logText));
             // expiry datetime should be correct
-            string isoString = exchange.iso8601((market?.TryGetValue("expiry", out var item30) == true ? item30 : null));
-            assert(EqualityComparer<object>.Default.Equals((market?.TryGetValue("expiryDatetime", out var item31) == true ? item31 : null), isoString), ((((("expiryDatetime (\"" + (market?.TryGetValue("expiryDatetime", out var item32) == true ? item32 : null)) + "\") must be equal to expiry in iso8601 format \"") + isoString) + "\"") + logText));
+            string isoString = exchange.iso8601((market?.TryGetValue("expiry", out var item23) == true ? item23 : null));
+            assert(EqualityComparer<object>.Default.Equals((market?.TryGetValue("expiryDatetime", out var item24) == true ? item24 : null), isoString), ((((("expiryDatetime (\"" + (market?.TryGetValue("expiryDatetime", out var item25) == true ? item25 : null)) + "\") must be equal to expiry in iso8601 format \"") + isoString) + "\"") + logText));
             testSharedMethods.assertGreater(exchange, skippedProperties, method, market, "expiry", "0");
             if ((option is true))
             {
                 // strike should be defined
-                assert(((skippedProperties?.ContainsKey("strike") == true) || ((market?.TryGetValue("strike", out var item33) == true ? item33 : null) != null)), ("\"strike\" must be defined when \"option\" is true" + logText));
+                assert(((skippedProperties?.ContainsKey("strike") == true) || ((market?.TryGetValue("strike", out var item26) == true ? item26 : null) != null)), ("\"strike\" must be defined when \"option\" is true" + logText));
                 testSharedMethods.assertGreater(exchange, skippedProperties, method, market, "strike", "0");
                 // optionType should be defined
-                assert(((skippedProperties?.ContainsKey("optionType") == true) || ((market?.TryGetValue("optionType", out var item34) == true ? item34 : null) != null)), ("\"optionType\" must be defined when \"option\" is true" + logText));
+                assert(((skippedProperties?.ContainsKey("optionType") == true) || ((market?.TryGetValue("optionType", out var item27) == true ? item27 : null) != null)), ("\"optionType\" must be defined when \"option\" is true" + logText));
                 testSharedMethods.assertInArray(exchange, skippedProperties, method, market, "optionType", new List<object> {"put", "call"});
             }
             else
             {
                 // if not option, then strike and optionType should be undefined
-                assert(((market?.TryGetValue("strike", out var item35) == true ? item35 : null) == null), ("\"strike\" must be undefined when \"option\" is false" + logText));
-                assert(((market?.TryGetValue("optionType", out var item36) == true ? item36 : null) == null), ("\"optionType\" must be undefined when \"option\" is false" + logText));
+                assert(((market?.TryGetValue("strike", out var item28) == true ? item28 : null) == null), ("\"strike\" must be undefined when \"option\" is false" + logText));
+                assert(((market?.TryGetValue("optionType", out var item29) == true ? item29 : null) == null), ("\"optionType\" must be undefined when \"option\" is false" + logText));
             }
         }
         else
@@ -279,28 +288,29 @@ public partial class testMainClass : BaseTest
             if ((spot is true))
             {
                 // otherwise, expiry needs to be undefined
-                assert((((market?.TryGetValue("expiry", out var item37) == true ? item37 : null) == null) && ((market?.TryGetValue("expiryDatetime", out var item38) == true ? item38 : null) == null)), ("\"expiry\" and \"expiryDatetime\" must be undefined when it is not future|option market" + logText));
+                assert((((market?.TryGetValue("expiry", out var item30) == true ? item30 : null) == null) && ((market?.TryGetValue("expiryDatetime", out var item31) == true ? item31 : null) == null)), ("\"expiry\" and \"expiryDatetime\" must be undefined when it is not future|option market" + logText));
             }
         }
+        // todo: check for cfd & swap, there should be no expiry unless skipped
         // check precisions
-        List<object> precisionKeys = new List<object>(((IDictionary<string, object>)(market?.TryGetValue("precision", out var item39) == true ? item39 : null)).Keys);
+        List<object> precisionKeys = new List<object>(((IDictionary<string, object>)(market?.TryGetValue("precision", out var item32) == true ? item32 : null)).Keys);
         int precisionKeysLen = (precisionKeys?.Count ?? 0);
         assert((precisionKeysLen >= 2), ("precision should have \"amount\" and \"price\" keys at least" + logText));
         for (int i = 0; i < (precisionKeys?.Count ?? 0); i++)
         {
             object priceOrAmountKey = precisionKeys?.ElementAtOrDefault(i);
             // only allow very high priced markets (wher coin costs around 100k) to have a 5$ price tickSize
-            bool isExclusivePair = ((market?.TryGetValue("baseId", out var item40) == true ? item40 : null) is "BTC");
+            bool isExclusivePair = ((market?.TryGetValue("baseId", out var item33) == true ? item33 : null) is "BTC");
             bool isNonSpot = !(spot is true);
             bool isPrice = (priceOrAmountKey is "price");
-            bool isTickSize5 = Precise.stringEq("5", exchange.safeString((market?.TryGetValue("precision", out var item41) == true ? item41 : null), priceOrAmountKey));
+            bool isTickSize5 = Precise.stringEq("5", exchange.safeString((market?.TryGetValue("precision", out var item34) == true ? item34 : null), priceOrAmountKey));
             if ((((isNonSpot && isPrice) && isExclusivePair) && isTickSize5))
             {
                 continue;
             }
             if (!((skippedProperties?.ContainsKey("precision") == true)))
             {
-                testSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, (market?.TryGetValue("precision", out var item42) == true ? item42 : null), priceOrAmountKey);
+                testSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, (market?.TryGetValue("precision", out var item35) == true ? item35 : null), priceOrAmountKey);
             }
         }
         // check limits
@@ -311,7 +321,7 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < (limitsKeys?.Count ?? 0); i++)
         {
             object key = limitsKeys?.ElementAtOrDefault(i);
-            object limitEntry = (key is string key43 && limits?.TryGetValue(key43, out var item44) == true ? item44 : null);
+            object limitEntry = (key is string key36 && limits?.TryGetValue(key36, out var item37) == true ? item37 : null);
             if (isInactiveMarket)
             {
                 // for inactive markets, there might be `0` for min & max values, so we skip
@@ -335,9 +345,9 @@ public partial class testMainClass : BaseTest
         // not a currency, so baseId is the market/outcome id and won't map to a currency code)
         if ((!(isInactiveMarket) && !(isPrediction)))
         {
-            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, (market?.TryGetValue("baseId", out var item45) == true ? item45 : null), (market?.TryGetValue("base", out var item46) == true ? item46 : null));
-            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, (market?.TryGetValue("quoteId", out var item47) == true ? item47 : null), (market?.TryGetValue("quote", out var item48) == true ? item48 : null));
-            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, (market?.TryGetValue("settleId", out var item49) == true ? item49 : null), (market?.TryGetValue("settle", out var item50) == true ? item50 : null));
+            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, (market?.TryGetValue("baseId", out var item38) == true ? item38 : null), (market?.TryGetValue("base", out var item39) == true ? item39 : null));
+            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, (market?.TryGetValue("quoteId", out var item40) == true ? item40 : null), (market?.TryGetValue("quote", out var item41) == true ? item41 : null));
+            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, (market?.TryGetValue("settleId", out var item42) == true ? item42 : null), (market?.TryGetValue("settle", out var item43) == true ? item43 : null));
         }
         // check ts
         testSharedMethods.assertTimestamp(exchange, skippedProperties, method, market, null, "created");

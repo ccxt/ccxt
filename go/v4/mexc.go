@@ -9,7 +9,7 @@ import (
 )
 
 type Mexc struct {
-	Exchange
+	MexcExchange
 }
 
 func newMexc() *Mexc {
@@ -1206,6 +1206,9 @@ func (this *Mexc) Describe() map[string]any {
 			"swap": map[string]any{
 				"linear": map[string]any{
 					"extends": "forDerivs",
+					"fetchOHLCV": map[string]any{
+						"volume": "contracts",
+					},
 				},
 				"inverse": map[string]any{
 					"extends": "forDerivs",

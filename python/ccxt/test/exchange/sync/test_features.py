@@ -15,7 +15,7 @@ sys.path.append(root)
 from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 
 def test_features(exchange, skipped_properties):
-    market_types = ['spot', 'swap', 'future', 'option']
+    market_types = ['spot', 'swap', 'cfd', 'future', 'option']
     sub_types = ['linear', 'inverse']
     features = exchange.features
     keys = list(features.keys())
@@ -122,3 +122,7 @@ def test_features_inner(exchange, skipped_properties, feature_obj):
     for i in range(0, len(feature_keys)):
         test_shared_methods.assert_in_array(exchange, skipped_properties, 'features', feature_keys, i, all_methods)
         test_shared_methods.assert_structure(exchange, skipped_properties, 'features', feature_obj, format, None, True)  # deep structure check
+    fetch_ohlcv = exchange.safe_dict(feature_obj, 'fetchOHLCV')
+    if fetch_ohlcv is not None:
+        allowed_volume_units = ['base', 'quote', 'contracts']
+        test_shared_methods.assert_in_array(exchange, skipped_properties, 'features', fetch_ohlcv, 'volume', allowed_volume_units)

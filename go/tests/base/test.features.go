@@ -10,7 +10,7 @@ func TestFeaturesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string
 	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
-		marketTypes := []string{"spot", "swap", "future", "option"}
+		marketTypes := []string{"spot", "swap", "cfd", "future", "option"}
 		subTypes := []string{"linear", "inverse"}
 		features := exchange.GetFeatures()
 		keys1 := []string{}
@@ -127,5 +127,10 @@ func TestFeaturesInner(exchange ccxt.ICoreExchange, skippedProperties map[string
 	for i := 0; i < len(featureKeys); i++ {
 		AssertInArray(exchange, skippedProperties, "features", featureKeys, i, allMethods, true)
 		AssertStructure(exchange, skippedProperties, "features", featureObj, format, nil, true)
+	}
+	fetchOHLCV := exchange.SafeDict(featureObj, "fetchOHLCV")
+	if !IsEqual(fetchOHLCV, nil) {
+		allowedVolumeUnits := []string{"base", "quote", "contracts"}
+		AssertInArray(exchange, skippedProperties, "features", fetchOHLCV, "volume", allowedVolumeUnits, true)
 	}
 }

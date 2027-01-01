@@ -305,7 +305,7 @@ function declaredReturnTypes(source: string): Map<string, string> {
 }
 
 let baseExchangeReturnCache: Map<string, string> | undefined;
-/** Declared returns of the on-disk BaseExchange.java (single-spelling names only), read once. */
+/** Declared returns of the on-disk BaseExchange.java and base/exchanges/*.java (single-spelling names only), read once. */
 function baseExchangeDeclaredReturns(): Map<string, string> {
     if (baseExchangeReturnCache === undefined) {
         let content = '';
@@ -313,6 +313,16 @@ function baseExchangeDeclaredReturns(): Map<string, string> {
             content = fs.readFileSync('./java/lib/src/main/java/io/github/ccxt/BaseExchange.java', 'utf8');
         } catch (e) {
             content = '';
+        }
+        const subDir = './java/lib/src/main/java/io/github/ccxt/base/exchanges';
+        try {
+            for (const entry of fs.readdirSync(subDir)) {
+                if (entry.endsWith('.java')) {
+                    content += '\n' + fs.readFileSync(path.join(subDir, entry), 'utf8');
+                }
+            }
+        } catch (e) {
+            // ignore if directory absent
         }
         baseExchangeReturnCache = declaredReturnTypes(content);
     }

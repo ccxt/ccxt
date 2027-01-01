@@ -8,6 +8,7 @@ namespace ccxt\pro;
 use Exception; // a common import
 use ccxt\ArgumentsRequired;
 use ccxt\ExchangeError;
+use ccxt\NetworkError;
 use ccxt\InvalidNonce;
 use ccxt\BadRequest;
 use ccxt\Precise;
@@ -27,6 +28,7 @@ class cex extends \ccxt\async\cex {
                 'watchTickers' => true,
                 'watchTrades' => true,
                 'watchTradesForSymbols' => false,
+                'unWatchTrades' => true,
                 'watchMyTrades' => true,
                 'watchOrders' => true,
                 'watchOrderBook' => true,
@@ -196,6 +198,63 @@ class cex extends \ccxt\async\cex {
         return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
     }
 
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
+        /**
+         * unWatches the list of most recent trades for a particular symbol
+         *
+         * @see https://cex.io/websocket-api#old-pair-room
+         *
+         * @param {string} $symbol unified symbol of the market to unwatch the trades for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true once the unsubscribe request has been sent (cex does not acknowledge it)
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
+        $client = $this->client($url);
+        $subscriptionHash = 'old:' . $symbolValue;
+        if (is_array($client->subscriptions) && array_key_exists($subscriptionHash ?? '', $client->subscriptions)) {
+            // leaves the same room watchTrades joined
+            $baseId = $this->safe_string($market, 'base', '');
+            $quoteId = $this->safe_string($market, 'quote', '');
+            $message = array(
+                'e' => 'unsubscribe',
+                'rooms' => array('pair-' . $baseId . '-' . $quoteId),
+            );
+            try {
+                // use the same connection and throttle as watchTrades so we cannot overtake a queued subscribe
+                Async\await($this->send_ws_message($url, $this->deep_extend($message, $params)));
+            } catch (Exception $e) {
+                throw new NetworkError($this->id . ' could not unsubscribe ' . $subscriptionHash);
+            }
+        }
+        // cex does not acknowledge an unsubscribe, it just stops sending the room's messages,
+        // so the subscription is cleaned up as soon as the request is sent
+        $currentSymbol = $this->safe_string($this->options['watchTrades'], 'symbol');
+        if ($currentSymbol === $symbol) {
+            // one symbol is watched at a time, its trades resolve the shared 'trades' hash
+            $watchTradesDict = $this->extend(array(), $this->safe_dict($this->options, 'watchTrades', array()));
+            $watchTradesDict['symbol'] = null;
+            $this->options['watchTrades'] = $watchTradesDict;
+            $this->clean_unsubscription($client, 'trades', 'unsubscribe:trades');
+        }
+        $subscription = array(
+            'topic' => 'trades',
+            'symbols' => array($symbol),
+        );
+        $this->clean_cache($subscription);
+        $unsubHash = 'unsubscribe:' . $subscriptionHash;
+        $this->clean_unsubscription($client, $subscriptionHash, $unsubHash);
+        return true;
+    }
+
     public function handle_trades_snapshot(Client $client, array $message): void {
         //
         //     {
@@ -254,6 +313,12 @@ class cex extends \ccxt\async\cex {
         //         ]
         //     }
         //
+        $symbol = $this->safe_string($this->options['watchTrades'], 'symbol');
+        if (($symbol === null) || !(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+            // the room sends its history snapshot first, an update before it is a late frame of
+            // a room left by unWatchTrades, which cex does not acknowledge (trade frames carry no pair)
+            return;
+        }
         $this->handle_trades_inner($client, $message);
     }
 

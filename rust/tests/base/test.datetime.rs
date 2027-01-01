@@ -149,13 +149,17 @@ pub fn testYmd() {
     let testMs = ((nowMs - nowMs) + 1750123456789i64);
     let value = exchange.ymd(Value::Int(testMs), &[Value::Str("_".into())]);
     assert!((value.as_str() == Some("2025_06_17")));
+    let endOfDayMs = ((nowMs - nowMs) + 1750204799999i64);
+    assert!((exchange.ymd(Value::Int(endOfDayMs), &[Value::Str("_".into())]) == Value::Str("2025_06_17".into())));
 }
 pub fn testYmdhms() {
     let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
     let nowMs = exchange.milliseconds();
     let testMs = ((nowMs - nowMs) + 1750123456789i64);
     let value = exchange.ymdhms(Value::Int(testMs), &[Value::Str("_".into())]);
-    assert!(((value.as_str() == Some("2025-06-17_01:24:16")) || (value.as_str() == Some("2025-06-17_01:24:17"))));
+    assert!((value.as_str() == Some("2025-06-17_01:24:16")));
+    let endOfDayMs = ((nowMs - nowMs) + 1750204799999i64);
+    assert!((exchange.ymdhms(Value::Int(endOfDayMs), &[]) == Value::Str("2025-06-17 23:59:59".into())));
 }
 pub fn testDatetime() {
     testIso8601();

@@ -1,0 +1,95 @@
+---
+title: "How to place a limit sell order on Bitget in Rust"
+description: "Place a SOL/USDT limit sell on Bitget with CCXT in Rust, with the price rounded to the tick size and a check against the best bid."
+author: CCXT Team
+date: 2026-11-15T08:16:00Z
+tags: [tutorials, rust, bitget, orders]
+---
+
+A limit sell fills at your price or higher, or it waits. This program places one for SOL/USDT on Bitget.
+
+It rounds the price with `price_to_precision`, then compares it with the best bid to tell you whether the order will rest or fill straight away.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the SOL amount and `PRICE` to the limit price; both are required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE`.
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "SOL/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let price: f64 = env::var("PRICE").expect("set PRICE").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE"));
+    }
+    let mut exchange = Bitget::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let price: f64 = exchange
+        .price_to_precision(Some(symbol), price)
+        .ok_or("cannot round the price")?
+        .parse()?;
+    let bid = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .bid
+        .ok_or("ticker has no bid")?;
+    println!("Limit sell {amount} {symbol} at {price} = {:.2} USDT", amount * price);
+    if price <= bid {
+        println!("note: {price} is at or below the best bid {bid}, so this fills at once like a market order");
+    } else {
+        println!("the price has to rise {:.2}% from the best bid {bid} to reach it", (price / bid - 1.0) * 100.0);
+    }
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    let order = exchange
+        .create_limit_sell_order(symbol, amount, price, Params::none())
+        .await?;
+    println!("order {:?} status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+SIZE=1 PRICE=65 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and stops:
+
+```text
+Limit sell 1 SOL/USDT at 65.12 = 65.12 USDT
+the price has to rise 7.18% from the best bid 60.76 to reach it
+Dry run: set SUBMIT=yes to place the order
+```
+
+A price typed as 65.123456 becomes 65.12, because this market's tick is 0.01. An unrounded price would be rejected.
+
+A limit sell priced at or below the best bid fills immediately against that bid, and the program says so. With `SUBMIT=yes` the coins are reserved while the order rests: they move from the free balance to the used balance until the order fills or is canceled.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

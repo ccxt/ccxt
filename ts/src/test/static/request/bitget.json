@@ -54,7 +54,7 @@
             {
                 "description": "fetchFundingIntervals with params",
                 "method": "fetchFundingIntervals",
-                "url": "https://api.bitget.com/api/v2/mix/market/current-fund-rate?productType=COIN-FUTURES",
+                "url": "https://api.bitget.com/api/v3/market/current-fund-rate?category=COIN-FUTURES",
                 "input": [
                     null,
                     {
@@ -605,6 +605,22 @@
                     }
                 ],
                 "output": { "category": "SPOT", "symbol": "BTCUSDT", "orderType": "limit", "qty": "0.001", "price": "50000", "timeInForce": "gtc", "side": "buy" }
+            },
+            {
+                "description": "uta coin-futures createOrder",
+                "method": "createOrder",
+                "url": "https://api.bitget.com/api/v3/trade/place-order",
+                "input": [
+                    "BTC/USD:BTC",
+                    "limit",
+                    "buy",
+                    10,
+                    50000,
+                    {
+                        "uta": true
+                    }
+                ],
+                "output": { "category": "COIN-FUTURES", "symbol": "BTCUSD_CM", "orderType": "limit", "qty": "10", "price": "50000", "timeInForce": "gtc", "side": "buy" }
             },
             {
                 "description": "uta swap createOrder with posSide param",
@@ -1699,17 +1715,18 @@
                 "output": { "symbol": "ADAUSDT", "marginCoin": "USDT", "leverage": "15", "productType": "USDT-FUTURES" }
             },
             {
-                "description": "Set inverse isolated leverage",
+                "description": "uta inverse isolated leverage",
                 "method": "setLeverage",
-                "url": "https://api.bitget.com/api/v2/mix/account/set-leverage",
+                "url": "https://api.bitget.com/api/v3/account/set-leverage",
                 "input": [
                     20,
                     "BTC/USD:BTC",
                     {
-                        "holdSide": "long"
+                        "holdSide": "long",
+                        "uta": true
                     }
                 ],
-                "output": { "symbol": "BTCUSD", "marginCoin": "BTC", "leverage": "20", "productType": "COIN-FUTURES", "holdSide": "long" }
+                "output": { "symbol": "BTCUSD_CM", "leverage": "20", "coin": "BTC", "category": "COIN-FUTURES", "holdSide": "long" }
             },
             {
                 "description": "uta swap setLeverage",
@@ -2315,7 +2332,7 @@
             {
                 "description": "+1d +since +limit +until (abnormal, limit more than permitted)",
                 "method": "fetchOHLCV",
-                "url": "https://api.bitget.com/api/v2/spot/market/history-candles?symbol=BTCUSDT&granularity=1Dutc&startTime=1672720000000&endTime=1690000000000&limit=200",
+                "url": "https://api.bitget.com/api/v2/spot/market/history-candles?symbol=BTCUSDT&granularity=1Dutc&startTime=1428640000000&endTime=1445920000000&limit=200",
                 "input": [
                     "BTC/USDT",
                     "1d",
@@ -2325,12 +2342,16 @@
                         "until": 1690000000000
                     }
                 ],
-                "output": null
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
             },
             {
                 "description": "+1d +since +limit +until (abnormal, limit more than permitted)",
                 "method": "fetchOHLCV",
-                "url": "https://api.bitget.com/api/v2/mix/market/history-candles?symbol=BTCUSDT&granularity=1Dutc&startTime=1682224000000&endTime=1690000000000&limit=90&productType=USDT-FUTURES",
+                "url": "https://api.bitget.com/api/v2/mix/market/history-candles?symbol=BTCUSDT&granularity=1Dutc&startTime=1420000000000&endTime=1427776000000&limit=90&productType=USDT-FUTURES",
                 "input": [
                     "BTC/USDT:USDT",
                     "1d",
@@ -2340,7 +2361,11 @@
                         "until": 1690000000000
                     }
                 ],
-                "output": null
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
             },
             {
                 "description": "+1d +since +limit +until (abnormal, limit more than permitted)",
@@ -2375,7 +2400,7 @@
             {
                 "description": "+1d +since +limit +until (normal, but limit less than until)",
                 "method": "fetchOHLCV",
-                "url": "https://api.bitget.com/api/v2/spot/market/history-candles?symbol=BTCUSDT&granularity=1Dutc&startTime=1420913600000&endTime=1421000000000&limit=1",
+                "url": "https://api.bitget.com/api/v2/spot/market/history-candles?symbol=BTCUSDT&granularity=1Dutc&startTime=1420000000000&endTime=1420086400000&limit=1",
                 "input": [
                     "BTC/USDT",
                     "1d",
@@ -2385,12 +2410,16 @@
                         "until": 1421000000000
                     }
                 ],
-                "output": null
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
             },
             {
                 "description": "+1d +since +limit +until (normal, but limit less than until)",
                 "method": "fetchOHLCV",
-                "url": "https://api.bitget.com/api/v2/mix/market/history-candles?symbol=BTCUSDT&granularity=1Dutc&startTime=1420913600000&endTime=1421000000000&limit=1&productType=USDT-FUTURES",
+                "url": "https://api.bitget.com/api/v2/mix/market/history-candles?symbol=BTCUSDT&granularity=1Dutc&startTime=1420000000000&endTime=1420086400000&limit=1&productType=USDT-FUTURES",
                 "input": [
                     "BTC/USDT:USDT",
                     "1d",
@@ -2400,7 +2429,11 @@
                         "until": 1421000000000
                     }
                 ],
-                "output": null
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
             },
             {
                 "description": "+1d +since +until",
@@ -2511,7 +2544,7 @@
             {
                 "description": "+1m +since +limit +until (abnormal; limit & until more than permitted)",
                 "method": "fetchOHLCV",
-                "url": "https://api.bitget.com/api/v2/spot/market/history-candles?symbol=BTCUSDT&granularity=1min&startTime=1420988000000&endTime=1421000000000&limit=200",
+                "url": "https://api.bitget.com/api/v2/spot/market/history-candles?symbol=BTCUSDT&granularity=1min&startTime=1420048000000&endTime=1420060000000&limit=200",
                 "input": [
                     "BTC/USDT",
                     "1m",
@@ -2521,12 +2554,16 @@
                         "until": 1421000000000
                     }
                 ],
-                "output": null
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
             },
             {
                 "description": "+1m +since +limit +until (abnormal; limit & until more than permitted)",
                 "method": "fetchOHLCV",
-                "url": "https://api.bitget.com/api/v2/mix/market/history-candles?symbol=BTCUSDT&granularity=1m&startTime=1420988000000&endTime=1421000000000&limit=200&productType=USDT-FUTURES",
+                "url": "https://api.bitget.com/api/v2/mix/market/history-candles?symbol=BTCUSDT&granularity=1m&startTime=1420048000000&endTime=1420060000000&limit=200&productType=USDT-FUTURES",
                 "input": [
                     "BTC/USDT:USDT",
                     "1m",
@@ -2536,7 +2573,87 @@
                         "until": 1421000000000
                     }
                 ],
-                "output": null
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
+            },
+            {
+                "description": "+1h +since +limit +until (until after the window, as in a paginate call): the window starts at since",
+                "method": "fetchOHLCV",
+                "url": "https://api.bitget.com/api/v2/spot/market/history-candles?symbol=BTCUSDT&granularity=1h&startTime=1420000000000&endTime=1420720000000&limit=200",
+                "input": [
+                    "BTC/USDT",
+                    "1h",
+                    1420000000000,
+                    200,
+                    {
+                        "until": 1421000000000
+                    }
+                ],
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
+            },
+            {
+                "description": "+1h +since +limit +until (until after the window, as in a paginate call): the window starts at since",
+                "method": "fetchOHLCV",
+                "url": "https://api.bitget.com/api/v2/mix/market/history-candles?symbol=BTCUSDT&granularity=1H&startTime=1420000000000&endTime=1420720000000&limit=200&productType=USDT-FUTURES",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h",
+                    1420000000000,
+                    200,
+                    {
+                        "until": 1421000000000
+                    }
+                ],
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
+            },
+            {
+                "description": "+1w +since +until, no limit (recent endpoint): the window ends at until",
+                "method": "fetchOHLCV",
+                "url": "https://api.bitget.com/api/v2/spot/market/candles?symbol=BTCUSDT&granularity=1Wutc&startTime=1577836800000&endTime=1704067200000&limit=1000",
+                "input": [
+                    "BTC/USDT",
+                    "1w",
+                    1577836800000,
+                    null,
+                    {
+                        "until": 1704067200000
+                    }
+                ],
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
+            },
+            {
+                "description": "+1w +since +until, no limit (recent endpoint): the window ends at until",
+                "method": "fetchOHLCV",
+                "url": "https://api.bitget.com/api/v2/mix/market/candles?symbol=BTCUSDT&granularity=1Wutc&startTime=1577836800000&endTime=1704067200000&limit=1000&productType=USDT-FUTURES",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1w",
+                    1577836800000,
+                    null,
+                    {
+                        "until": 1704067200000
+                    }
+                ],
+                "output": null,
+                "forceCheckKeys": [
+                    "startTime",
+                    "endTime"
+                ]
             },
             {
                 "description": "uta spot fetchOHLCV",
@@ -3343,6 +3460,15 @@
                 ]
             },
             {
+                "description": "coin-futures ticker uses v3 endpoint in default mode",
+                "method": "fetchTicker",
+                "url": "https://api.bitget.com/api/v3/market/tickers?symbol=BTCUSD_CM&category=COIN-FUTURES",
+                "input": [
+                    "BTC/USD:BTC"
+                ],
+                "output": null
+            },
+            {
                 "description": "tokenized stock fetchTicker",
                 "method": "fetchTicker",
                 "url": "https://api.bitget.com/api/v3/market/tickers?symbol=RGOOGLUSDT&category=SPOT",
@@ -3422,13 +3548,38 @@
                 ]
             },
             {
+                "description": "spot tickers with inverse as the default contract subtype",
+                "method": "fetchTickers",
+                "url": "https://api.bitget.com/api/v2/spot/market/tickers",
+                "input": [
+                    null,
+                    {
+                        "type": "spot"
+                    }
+                ],
+                "options": {
+                    "defaultSubType": "inverse"
+                }
+            },
+            {
                 "description": "subType inverse",
                 "method": "fetchTickers",
-                "url": "https://api.bitget.com/api/v2/mix/market/tickers?productType=COIN-FUTURES",
+                "url": "https://api.bitget.com/api/v3/market/tickers?category=COIN-FUTURES",
                 "input": [
                     null,
                     {
                         "subType": "inverse"
+                    }
+                ]
+            },
+            {
+                "description": "explicit coin-futures product type without symbols",
+                "method": "fetchTickers",
+                "url": "https://api.bitget.com/api/v3/market/tickers?category=COIN-FUTURES",
+                "input": [
+                    null,
+                    {
+                        "productType": "COIN-FUTURES"
                     }
                 ]
             },

@@ -236,7 +236,7 @@ class p2b extends p2b$1["default"] {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] 1-100, default=100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+     * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async watchOrderBook(symbol, limit = undefined, params = {}) {
@@ -246,14 +246,15 @@ class p2b extends p2b$1["default"] {
         const market = this.market(symbol);
         const name = 'depth.subscribe';
         const messageHash = 'orderbook::' + market['symbol'];
-        const interval = this.safeString(params, 'interval', '0.001');
+        const [intervalOption, paramsOmitted] = this.handleOptionAndParams(params, 'watchOrderBook', 'interval');
+        const interval = (intervalOption === undefined) ? '0' : this.numberToString(intervalOption);
         const limitResolved = (limit === undefined) ? 100 : limit;
         const request = [
             market['id'],
             limitResolved,
             interval,
         ];
-        const orderbook = await this.subscribe(name, messageHash, request, params);
+        const orderbook = await this.subscribe(name, messageHash, request, paramsOmitted);
         return orderbook.limit();
     }
     handleOHLCV(client, message) {

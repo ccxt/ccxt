@@ -297,7 +297,6 @@ public partial class alpaca : ccxt.alpaca
     * @param {int} [since] the earliest time in ms to fetch trades for
     * @param {int} [limit] the maximum number of trade structures to retrieve
     * @param {object} [params] extra parameters specific to the exchange API endpoint
-    * @param {boolean} [params.unifiedMargin] use unified margin account
     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
     */
     public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -325,7 +324,7 @@ public partial class alpaca : ccxt.alpaca
         {
             limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
 
     /**
@@ -489,18 +488,17 @@ public partial class alpaca : ccxt.alpaca
         {
             return;
         }
-        IDictionary<string, object> rawOrder = this.safeDict(data, "order", new Dictionary<string, object>() {});
-        ccxt.pro.ArrayCache myTrades = this.myTrades;
-        if ((myTrades == null))
-        {
-            Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
-            myTrades = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolById(limit));
-        }
-        ccxt.Trade trade = this.parseMyTrade(rawOrder);
+        ccxt.Trade trade = this.parseMyTrade(data);
         if (EqualityComparer<ccxt.Trade>.Default.Equals(trade, default(ccxt.Trade)))
         {
             return;
         }
+        if ((this.myTrades == null))
+        {
+            Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
+            this.myTrades = ((ccxt.pro.ArrayCache)new ccxt.pro.ArrayCacheBySymbolById(limit));
+        }
+        ccxt.pro.ArrayCache myTrades = this.myTrades;
         myTrades.append(ccxt.BaseExchange.FromTrade(trade));
         string tradeSymbol = (trade.symbol is { Length: > 0 } _text25 ? _text25 : "");
         string messageHash = ("myTrades:" + tradeSymbol);
@@ -512,45 +510,37 @@ public partial class alpaca : ccxt.alpaca
     public virtual ccxt.Trade parseMyTrade(IDictionary<string, object> trade, IDictionary<string, object> market = null)
     {
         //
+        // the fill event envelope, the order snapshot is nested
+        //
         //    {
-        //        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
-        //        "client_order_id": "0f1f3764-107a-4d09-8b9a-d75a11738f5c",
-        //        "created_at": "2022-12-16T02:28:51.673531798-05:00",
-        //        "updated_at": "2022-12-16T02:28:51.678736847-05:00",
-        //        "submitted_at": "2022-12-16T02:28:51.673015558-05:00",
-        //        "filled_at": null,
-        //        "expired_at": null,
-        //        "cancel_requested_at": null,
-        //        "canceled_at": null,
-        //        "failed_at": null,
-        //        "replaced_at": null,
-        //        "replaced_by": null,
-        //        "replaces": null,
-        //        "asset_id": "276e2673-764b-4ab6-a611-caf665ca6340",
-        //        "symbol": "BTC/USD",
-        //        "asset_class": "crypto",
-        //        "notional": null,
-        //        "qty": "0.01",
-        //        "filled_qty": "0",
-        //        "filled_avg_price": null,
-        //        "order_class": '',
-        //        "order_type": "market",
-        //        "type": "market",
-        //        "side": "buy",
-        //        "time_in_force": "gtc",
-        //        "limit_price": null,
-        //        "stop_price": null,
-        //        "status": "new",
-        //        "extended_hours": false,
-        //        "legs": null,
-        //        "trail_percent": null,
-        //        "trail_price": null,
-        //        "hwm": null
+        //        "at": "2026-09-18T13:19:45.035521Z",
+        //        "event_id": "01M2TARJCBBPGJ4TG85D0VRCKF",
+        //        "event": "fill",
+        //        "timestamp": "2026-09-18T13:19:45.018819297Z",
+        //        "price": "0.08518",
+        //        "qty": "130",
+        //        "position_qty": "259.025",
+        //        "execution_id": "f3af83c1-4855-41f7-aa1a-40a7d248637c",
+        //        "swap_rate": "1",
+        //        "settle_date": "2026-09-18",
+        //        "order": {
+        //            "id": "9e09dabb-c49a-4531-b895-54247a336467",
+        //            "symbol": "DOGE/USD",
+        //            "qty": "130",
+        //            "filled_qty": "130",
+        //            "filled_avg_price": "0.08518",
+        //            "filled_at": "2026-09-18T13:19:45.018819297Z",
+        //            "type": "market",
+        //            "side": "sell",
+        //            "status": "filled",
+        //            ...
+        //        }
         //    }
         //
-        string marketId = this.safeString(trade, "symbol");
-        string datetime = this.safeString(trade, "filled_at");
-        string type = this.safeString(trade, "type");
+        IDictionary<string, object> order = this.safeDict(trade, "order", new Dictionary<string, object>() {});
+        string marketId = this.safeString(order, "symbol");
+        Int64? timestamp = this.parse8601(this.safeString(trade, "timestamp"));
+        string type = this.safeString(order, "type");
         if ((type == null))
         {
             return default(ccxt.Trade);
@@ -560,8 +550,7 @@ public partial class alpaca : ccxt.alpaca
             // might be limit or stop-limit
             type = "limit";
         }
-        string takerOrMaker = ((((type == "market"))) ? "taker" : "maker");
-        return this.safeTrade(new Dictionary<string, object>() { { "id", this.safeString(trade, "i") }, { "info", trade }, { "timestamp", this.parse8601(datetime) }, { "datetime", datetime }, { "symbol", this.safeSymbol(marketId, null, "/") }, { "order", this.safeString(trade, "id") }, { "type", type }, { "side", this.safeString(trade, "side") }, { "takerOrMaker", takerOrMaker }, { "price", this.safeString(trade, "filled_avg_price") }, { "amount", this.safeString(trade, "filled_qty") }, { "cost", null }, { "fee", null } }, market);
+        return this.safeTrade(new Dictionary<string, object>() { { "id", this.safeString(trade, "execution_id") }, { "info", trade }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "symbol", this.safeSymbol(marketId, null, "/") }, { "order", this.safeString(order, "id") }, { "type", type }, { "side", this.safeString(order, "side") }, { "takerOrMaker", null }, { "price", this.safeString(trade, "price") }, { "amount", this.safeString(trade, "qty") }, { "cost", null }, { "fee", null } }, market);
     }
 
     public async virtual Task<IDictionary<string, object>> authenticate(string url, IDictionary<string, object> parameters = null)

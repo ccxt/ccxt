@@ -31,7 +31,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchTicker", true); put("watchTickers", true); put("watchTrades", true); put("watchTradesForSymbols", false); put("watchMyTrades", true); put("watchOrders", true); put("watchOrderBook", true); put("watchOHLCV", true); put("watchPosition", null); put("createOrderWs", true); put("editOrderWs", true); put("cancelOrderWs", true); put("cancelOrdersWs", true); put("fetchOrderWs", true); put("fetchOpenOrdersWs", true); put("fetchTickerWs", true); put("fetchBalanceWs", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://ws.cex.io/ws"); }}); }}); put("options", new HashMap<String, Object>() {{ put("orderbook", new HashMap<String, Object>()); put("watchTrades", new HashMap<String, Object>() {{ put("symbol", null); }}); }}); put("streaming", new HashMap<String, Object>()); put("exceptions", new HashMap<String, Object>()); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchTicker", true); put("watchTickers", true); put("watchTrades", true); put("watchTradesForSymbols", false); put("unWatchTrades", true); put("watchMyTrades", true); put("watchOrders", true); put("watchOrderBook", true); put("watchOHLCV", true); put("watchPosition", null); put("createOrderWs", true); put("editOrderWs", true); put("cancelOrderWs", true); put("cancelOrdersWs", true); put("fetchOrderWs", true); put("fetchOpenOrdersWs", true); put("fetchTickerWs", true); put("fetchBalanceWs", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://ws.cex.io/ws"); }}); }}); put("options", new HashMap<String, Object>() {{ put("orderbook", new HashMap<String, Object>()); put("watchTrades", new HashMap<String, Object>() {{ put("symbol", null); }}); }}); put("streaming", new HashMap<String, Object>()); put("exceptions", new HashMap<String, Object>()); }});
     }
 
     public Long requestId() {
@@ -159,6 +159,61 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limit, "timestamp", true), Trade.class, Trade::new);
     }
 
+    /**
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://cex.io/websocket-api#old-pair-room
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @returns {boolean} true once the unsubscribe request has been sent (cex does not acknowledge it)
+     */
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
+    }
+
+    private Boolean unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = this.safeString(market, "symbol", "");
+        String url = this.safeString(((this.urls) == null ? null : (this.urls).get("api")), "ws", "");
+        Client client = this.client(url);
+        String subscriptionHash = ("old:" + symbolValue);
+        Map<String, Object> _m0 = client.subscriptions;
+        if (((_m0) != null && (_m0).containsKey(subscriptionHash))) {
+            // leaves the same room watchTrades joined
+            String baseId = this.safeString(market, "base", "");
+            String quoteId = this.safeString(market, "quote", "");
+            Map<String, Object> message = new HashMap<String, Object>();
+            message.put("e", "unsubscribe");
+            message.put("rooms", new ArrayList<String>(Arrays.asList(((("pair-" + baseId) + "-") + quoteId))));
+            try {
+                // use the same connection and throttle as watchTrades so we cannot overtake a queued subscribe
+                (this.sendWsMessage(url, this.deepExtend(message, params))).join();
+            } catch (Throwable _ex1) {
+                Throwable e = (_ex1 instanceof java.util.concurrent.CompletionException && _ex1.getCause() != null) ? _ex1.getCause() : _ex1;
+                throw new NetworkError(((this.id + " could not unsubscribe ") + subscriptionHash));
+            }
+        }
+        // cex does not acknowledge an unsubscribe, it just stops sending the room's messages,
+        // so the subscription is cleaned up as soon as the request is sent
+        String currentSymbol = this.safeString(((this.options) == null ? null : (this.options).get("watchTrades")), "symbol");
+        if (java.util.Objects.equals(currentSymbol, symbol)) {
+            // one symbol is watched at a time, its trades resolve the shared 'trades' hash
+            Map<String, Object> watchTradesDict = this.extend(new HashMap<String, Object>(), this.safeDict(this.options, "watchTrades", new HashMap<String, Object>()));
+            (watchTradesDict).put("symbol", null);
+            (this.options).put("watchTrades", watchTradesDict);
+            this.cleanUnsubscription(client, "trades", "unsubscribe:trades", false);
+        }
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "trades");
+        subscription.put("symbols", new ArrayList<String>(Arrays.asList(symbol)));
+        this.cleanCache(subscription);
+        String unsubHash = ("unsubscribe:" + subscriptionHash);
+        this.cleanUnsubscription(client, subscriptionHash, unsubHash, false);
+        return true;
+    }
+
     public void handleTradesSnapshot(Client client, Map<String, Object> message) {
         //
         //     {
@@ -217,6 +272,12 @@ public class Cex extends io.github.ccxt.exchanges.Cex {
         //         ]
         //     }
         //
+        String symbol = this.safeString(((this.options) == null ? null : (this.options).get("watchTrades")), "symbol");
+        if ((((((symbol) == null))) || (!((((this.trades) != null && (this.trades).containsKey(symbol))))))) {
+            // the room sends its history snapshot first, an update before it is a late frame of
+            // a room left by unWatchTrades, which cex does not acknowledge (trade frames carry no pair)
+            return;
+        }
         this.handleTradesInner(client, message);
     }
 

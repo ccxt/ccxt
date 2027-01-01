@@ -5,6 +5,7 @@ package ccxtpro
 
 import (
 	"maps"
+	"strconv"
 	"strings"
 
 	ccxt "github.com/ccxt/ccxt/go/v4"
@@ -26,19 +27,30 @@ func newDeribit() *Deribit {
 func (this *Deribit) Describe() map[string]any {
 	return this.DeepExtend(this.base.Describe(), map[string]any{
 		"has": map[string]any{
-			"ws":                       true,
-			"watchBalance":             true,
-			"watchTicker":              true,
-			"watchTickers":             true,
-			"watchBidsAsks":            true,
-			"watchTrades":              true,
-			"watchTradesForSymbols":    true,
-			"watchMyTrades":            true,
-			"watchOrders":              true,
-			"watchOrderBook":           true,
-			"watchOrderBookForSymbols": true,
-			"watchOHLCV":               true,
-			"watchOHLCVForSymbols":     true,
+			"ws":                         true,
+			"watchBalance":               true,
+			"watchTicker":                true,
+			"watchTickers":               true,
+			"watchBidsAsks":              true,
+			"unWatchTicker":              true,
+			"unWatchTickers":             true,
+			"unWatchBidsAsks":            true,
+			"watchTrades":                true,
+			"watchTradesForSymbols":      true,
+			"unWatchTrades":              true,
+			"unWatchTradesForSymbols":    true,
+			"watchMyTrades":              true,
+			"unWatchMyTrades":            true,
+			"watchOrders":                true,
+			"unWatchOrders":              true,
+			"watchOrderBook":             true,
+			"watchOrderBookForSymbols":   true,
+			"unWatchOrderBook":           true,
+			"unWatchOrderBookForSymbols": true,
+			"watchOHLCV":                 true,
+			"watchOHLCVForSymbols":       true,
+			"unWatchOHLCV":               true,
+			"unWatchOHLCVForSymbols":     true,
 		},
 		"urls": map[string]any{
 			"test": map[string]any{
@@ -326,6 +338,61 @@ func (this *Deribit) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
 }
 
+/**
+ * @method
+ * @name deribit#unWatchTicker
+ * @description unsubscribes from the ticker channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchTickerAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTickerBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	r := <-this.UnWatchTickersAsync([]string{symbol}, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name deribit#unWatchTickers
+ * @description unsubscribes from the ticker channel for a list of symbols
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTickersBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	var interval *string = this.SafeString(params, "interval", "100ms")
+	var paramsOmitted map[string]any = this.OmitDict(params, "interval")
+	r := <-this.UnsubscribeMultipleWrapperAsync("ticker", "ticker", interval, ccxt.StringSliceToList(symbols), paramsOmitted)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
 func (this *Deribit) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//     {
@@ -426,6 +493,32 @@ func (this *Deribit) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 		return
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks.ToMap(), symbolsNormalized)}
+}
+
+/**
+ * @method
+ * @name deribit#unWatchBidsAsks
+ * @description unsubscribes from the best bid & ask channel for a list of symbols
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchBidsAsksAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchBidsAsksBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	r := <-this.UnsubscribeMultipleWrapperAsync("bidsasks", "quote", nil, ccxt.StringSliceToList(symbols), params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
 }
 
 func (this *Deribit) HandleBidAsk(client ccxt.ClientInterface, message map[string]any) {
@@ -606,6 +699,59 @@ func (this *Deribit) HandleTrades(client ccxt.ClientInterface, message map[strin
 
 /**
  * @method
+ * @name deribit#unWatchTrades
+ * @description unsubscribes from the trades channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	r := <-this.UnWatchTradesForSymbolsAsync([]string{symbol}, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name deribit#unWatchTradesForSymbols
+ * @description unsubscribes from the trades channel for a list of symbols
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchTradesForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTradesForSymbolsBody(ch, symbols, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	interval, paramsInterval := this.HandleOptionStringAndParams(params, "watchTradesForSymbols", "interval", "100ms")
+	r := <-this.UnsubscribeMultipleWrapperAsync("trades", "trades", interval, ccxt.StringSliceToList(symbols), paramsInterval)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
+/**
+ * @method
  * @name deribit#watchMyTrades
  * @description get the list of trades associated with the user
  * @see https://docs.deribit.com/subscriptions/user/usertradesinstrument_nameinterval
@@ -665,6 +811,35 @@ func (this *Deribit) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
 	}
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r2.Value)
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limit, true))}
+}
+
+/**
+ * @method
+ * @name deribit#unWatchMyTrades
+ * @description unsubscribes from the user trades channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+ * @param {string} [symbol] not used by deribit.unWatchMyTrades, the channel covers all markets
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchMyTradesBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	var interval *string = this.SafeString(params, "interval", "raw")
+	var paramsOmitted map[string]any = this.OmitDict(params, "interval")
+	var channel string = "user.trades.any.any." + *interval
+	r := <-this.UnsubscribePrivateChannelAsync("myTrades", channel, paramsOmitted)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
 }
 
 func (this *Deribit) HandleMyTrades(client ccxt.ClientInterface, message map[string]any) {
@@ -796,6 +971,76 @@ func (this *Deribit) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.
 	v2, _ := r2.Value.(ccxt.OrderBookInterface)
 	var orderbook ccxt.OrderBookInterface = v2
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
+}
+
+/**
+ * @method
+ * @name deribit#unWatchOrderBook
+ * @description unsubscribes from the orderbook channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+ * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+ * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOrderBookBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	r := <-this.UnWatchOrderBookForSymbolsAsync([]string{symbol}, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name deribit#unWatchOrderBookForSymbols
+ * @description unsubscribes from the orderbook channel for a list of symbols
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+ * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+ * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOrderBookForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	interval, paramsInterval := this.HandleOptionStringAndParams(params, "watchOrderBookForSymbols", "interval", "100ms")
+	useDepthEndpoint, paramsUseDepthEndpoint := this.HandleOptionBoolAndParams(paramsInterval, "watchOrderBookForSymbols", "useDepthEndpoint", false)
+	depth, paramsDepth := this.HandleOptionStringAndParams(paramsUseDepthEndpoint, "watchOrderBookForSymbols", "depth", "20")
+	group, paramsGroup := this.HandleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none")
+	var descriptor string = *interval
+	if useDepthEndpoint {
+		descriptor = *group + "." + *depth + "." + *interval
+	}
+	var paramsResolved map[string]any = paramsUseDepthEndpoint
+	if useDepthEndpoint {
+		paramsResolved = paramsGroup
+	}
+	r := <-this.UnsubscribeMultipleWrapperAsync("orderbook", "book", &descriptor, ccxt.StringSliceToList(symbols), paramsResolved)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
 }
 
 func (this *Deribit) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
@@ -985,6 +1230,39 @@ func (this *Deribit) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opt
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true))}
 }
 
+/**
+ * @method
+ * @name deribit#unWatchOrders
+ * @description unsubscribes from the user orders channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+ * @param {string} [symbol] not used by deribit.unWatchOrders, the channel covers all markets
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+ * @param {str} [params.currency] the currency the subscription was opened with, default is any
+ * @param {str} [params.kind] the instrument kind the subscription was opened with, default is any
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOrdersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOrdersBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	var currency *string = this.SafeString(params, "currency", "any")
+	var interval *string = this.SafeString(params, "interval", "raw")
+	var kind *string = this.SafeString(params, "kind", "any")
+	var paramsOmitted map[string]any = this.OmitDict(params, "interval", "currency", "kind")
+	var channel string = "user.orders." + *kind + "." + *currency + "." + *interval
+	r := <-this.UnsubscribePrivateChannelAsync("orders", channel, paramsOmitted)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
 func (this *Deribit) HandleOrders(client ccxt.ClientInterface, message map[string]any) {
 	// Does not return a snapshot of current orders
 	//
@@ -1126,6 +1404,62 @@ func (this *Deribit) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 	}
 	var filtered []any = this.FilterBySinceLimit(candles, since, limitResolved, 0, true)
 	ch <- ccxt.AsyncResult[map[string]map[string][]ccxt.OHLCV]{Value: ccxt.OHLCVForSymbolsMapFromMap(this.CreateOHLCVObject(symbol, timeframe, filtered))}
+}
+
+/**
+ * @method
+ * @name deribit#unWatchOHLCV
+ * @description unsubscribes from the candlestick channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {string} timeframe the length of time each candle represents
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	r := <-this.UnWatchOHLCVForSymbolsAsync([][]any{{symbol, timeframe}}, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name deribit#unWatchOHLCVForSymbols
+ * @description unsubscribes from the candlestick channel for a list of symbols and timeframes
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOHLCVForSymbolsAsync(symbolsAndTimeframes [][]any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOHLCVForSymbolsBody(ch, symbolsAndTimeframes, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbolsAndTimeframes [][]any, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	var symbolsLength int64 = int64(len(symbolsAndTimeframes))
+	if (symbolsLength == 0) || (!(symbolsAndTimeframes[0] != nil)) {
+		panic(ccxt.ArgumentsRequired(this.Id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]"))
+	}
+	r := <-this.UnsubscribeMultipleWrapperAsync("ohlcv", "chart.trades", nil, ccxt.AnyMatrixToList(symbolsAndTimeframes), params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
 }
 
 func (this *Deribit) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
@@ -1282,6 +1616,219 @@ func (this *Deribit) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], cha
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
 }
 
+/**
+ * @ignore
+ * @method
+ * @name deribit#unsubscribeMultipleWrapper
+ * @description sends a public/unsubscribe request for a list of symbols and registers the pending unsubscription under the request id
+ * @param {string} topic unified cache topic: trades, orderbook, ticker, bidsasks, ohlcv
+ * @param {string} channelName exchange channel name
+ * @param {string} channelDescriptor exchange channel suffix, the interval the subscription was opened with, not used for bidsasks and ohlcv
+ * @param {string[]|string[][]} symbolsArray unified symbols of the markets to unsubscribe from, for ohlcv an array of [symbol, timeframe] pairs
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnsubscribeMultipleWrapperAsync(topic string, channelName string, channelDescriptor *string, symbolsArray []any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unsubscribeMultipleWrapperBody(ch, topic, channelName, channelDescriptor, symbolsArray, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unsubscribeMultipleWrapperBody(ch chan ccxt.AsyncResult[bool], topic string, channelName string, channelDescriptor *string, symbolsArray []any, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	if symbolsArray == nil {
+		panic(ccxt.ArgumentsRequired(this.Id + " unsubscribeMultipleWrapper() requires a symbols argument"))
+	}
+	var url *string = this.UrlsApiStrings["ws"]
+	var isOHLCV bool = (topic == "ohlcv")
+	// ticker and quote futures are keyed by the raw channel name, the other ones by channel|symbol|descriptor
+	var hashIsChannel bool = (topic == "ticker") || (topic == "bidsasks")
+	var tern1 []any
+	if isOHLCV {
+		tern1 = this.GetListFromArrayIndex(symbolsArray, 0)
+	} else {
+		tern1 = symbolsArray
+	}
+	var symbols []any = tern1
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
+	var tern2 []any
+	if isOHLCV {
+		tern2 = symbolsArray
+	} else {
+		tern2 = ccxt.StringSliceToList(symbolsNormalized)
+	}
+	var entries []any = tern2
+	var entriesLength int64 = int64(len(entries))
+	wsOptions, _ := ccxt.SafeMapGet(this.Options, "ws").(map[string]any)
+	wsTimeframes, _ := wsOptions["timeframes"].(map[string]any)
+	if wsTimeframes == nil {
+		wsTimeframes = map[string]any{}
+	}
+	var symbolsAndTimeframes []any = []any{}
+	var rawSubscriptions []string = []string{}
+	var subMessageHashes []string = []string{}
+	var messageHashes []string = []string{}
+	for i := int64(0); i < entriesLength; i++ {
+		var market map[string]any = nil
+		var currentDescriptor *string = channelDescriptor
+		if isOHLCV {
+			var currentPair []any
+			if i >= 0 && i < int64(len(entries)) {
+				currentPair, _ = entries[i].([]any)
+			}
+			market = this.Market(this.SafeString(currentPair, 0))
+			var unifiedTimeframe *string = this.SafeString(currentPair, 1)
+			currentDescriptor = this.SafeString(this.Timeframes, unifiedTimeframe, unifiedTimeframe)
+			// the candles are cached under the timeframe the message handler resolves from the raw resolution
+			var cacheTimeframe *string = this.FindTimeframe(currentDescriptor, wsTimeframes)
+			if cacheTimeframe == nil {
+				cacheTimeframe = unifiedTimeframe
+			}
+			symbolsAndTimeframes = append(symbolsAndTimeframes, []any{this.SafeString(market, "symbol", ""), cacheTimeframe})
+		} else {
+			market = this.Market(this.SafeString(entries, i))
+		}
+		var marketId *string = this.SafeString(market, "id", "")
+		var symbol *string = this.SafeString(market, "symbol", "")
+		var rawSubscription string = channelName + "." + *marketId
+		var subMessageHash string = channelName + "|" + *symbol
+		if currentDescriptor != nil {
+			rawSubscription = rawSubscription + "." + *currentDescriptor
+			subMessageHash = subMessageHash + "|" + *currentDescriptor
+		}
+		if hashIsChannel {
+			subMessageHash = rawSubscription
+		}
+		rawSubscriptions = append(rawSubscriptions, rawSubscription)
+		subMessageHashes = append(subMessageHashes, subMessageHash)
+		messageHashes = append(messageHashes, "unsubscribe:"+subMessageHash)
+	}
+	var requestId int64 = this.RequestId()
+	var requestIdString string = strconv.FormatInt(requestId, 10)
+	var channels map[string]any = map[string]any{
+		"channels": rawSubscriptions,
+	}
+	var request map[string]any = map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "public/unsubscribe",
+		"params":  channels,
+		"id":      requestId,
+	}
+	// the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+	var subscription map[string]any = map[string]any{
+		"unsubscribe":          true,
+		"id":                   requestIdString,
+		"topic":                topic,
+		"symbols":              symbolsNormalized,
+		"symbolsAndTimeframes": symbolsAndTimeframes,
+		"messageHashes":        messageHashes,
+		"subMessageHashes":     subMessageHashes,
+		"subscribeHashes":      rawSubscriptions,
+	}
+	var extendedRequest map[string]any = this.DeepExtend(request, params)
+	r1 := <-this.WatchMultiple(url, messageHashes, extendedRequest, []string{requestIdString}, subscription)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
+}
+
+/**
+ * @ignore
+ * @method
+ * @name deribit#unsubscribePrivateChannel
+ * @description sends a private/unsubscribe request for a single user channel and registers the pending unsubscription under the request id
+ * @param {string} topic unified cache topic: orders, myTrades
+ * @param {string} channel exchange channel name, also the message hash of the subscription
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnsubscribePrivateChannelAsync(topic string, channel string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unsubscribePrivateChannelBody(ch, topic, channel, optionalArgs...)
+	return ch
+}
+func (this *Deribit) unsubscribePrivateChannelBody(ch chan ccxt.AsyncResult[bool], topic string, channel string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	r := <-this.AuthenticateAsync()
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var url *string = this.UrlsApiStrings["ws"]
+	var unsubHash string = "unsubscribe:" + channel
+	var requestId int64 = this.RequestId()
+	var requestIdString string = strconv.FormatInt(requestId, 10)
+	var channelsList []string = []string{channel}
+	var channels map[string]any = map[string]any{
+		"channels": channelsList,
+	}
+	var request map[string]any = map[string]any{
+		"jsonrpc": "2.0",
+		"method":  "private/unsubscribe",
+		"params":  channels,
+		"id":      requestId,
+	}
+	var messageHashes []string = []string{unsubHash}
+	var symbols []string = []string{}
+	// the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+	var subscription map[string]any = map[string]any{
+		"unsubscribe":      true,
+		"id":               requestIdString,
+		"topic":            topic,
+		"symbols":          symbols,
+		"messageHashes":    messageHashes,
+		"subMessageHashes": channelsList,
+		"subscribeHashes":  channelsList,
+	}
+	var extendedRequest map[string]any = this.DeepExtend(request, params)
+	r1 := <-this.Watch(url, unsubHash, extendedRequest, requestIdString, subscription)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: ccxt.WatchResolved[bool](r1.Value)}
+}
+
+func (this *Deribit) HandleUnSubscription(client ccxt.ClientInterface, subscription map[string]any) {
+	//
+	//     {
+	//         "jsonrpc": "2.0",
+	//         "id": 3,
+	//         "result": ["trades.BTC_USDC-PERPETUAL.100ms"],
+	//         "usIn": "1655393625889396",
+	//         "usOut": "1655393625889518",
+	//         "usDiff": 122,
+	//         "testnet": false
+	//     }
+	//
+	var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
+	var subMessageHashes any = this.SafeList(subscription, "subMessageHashes", []any{})
+	var subscribeHashes any = this.SafeList(subscription, "subscribeHashes", []any{})
+	for i := int64(0); i < int64(len(messageHashes)); i++ {
+		var unsubHash *string = this.SafeString(messageHashes, i)
+		var subHash *string = this.SafeString(subMessageHashes, i)
+		var subscribeHash *string = this.SafeString(subscribeHashes, i, "")
+		// subscriptions are keyed by the raw channel name, which differs from the message hash
+		if client.SubscriptionHas(subscribeHash) {
+			client.SubscriptionDel(subscribeHash)
+		}
+		this.CleanUnsubscription(ccxt.AsClient(client), subHash, unsubHash, false)
+	}
+	this.CleanCache(subscription)
+	var requestId *string = this.SafeString(subscription, "id", "")
+	if client.SubscriptionHas(requestId) {
+		client.SubscriptionDel(requestId)
+	}
+}
+
 func (this *Deribit) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
 	//
 	// error
@@ -1344,7 +1891,20 @@ func (this *Deribit) HandleMessage(client ccxt.ClientInterface, message map[stri
 	//
 	errorVar, _ := message["error"].(map[string]any)
 	if errorVar != nil {
-		panic(ccxt.ExchangeError(this.Id + " " + this.Json(errorVar)))
+		var exception error = ccxt.ExchangeError(this.Id + " " + this.Json(errorVar))
+		// an error reply to an unsubscribe request rejects the pending unWatch call
+		var errorId *string = this.SafeString(message, "id", "")
+		var pending map[string]any = client.SubscriptionDict(errorId)
+		if (pending != nil) && (*this.SafeBool(pending, "unsubscribe", false)) {
+			var pendingHashes []string = this.SafeStringList(pending, []any{"messageHashes"})
+			for i := int64(0); i < int64(len(pendingHashes)); i++ {
+				var pendingHash *string = this.SafeString(pendingHashes, i, "")
+				client.Reject(exception, pendingHash)
+			}
+			client.SubscriptionDel(errorId)
+			return
+		}
+		panic(exception)
 	}
 	params, _ := message["params"].(map[string]any)
 	var channel *string = this.SafeString(params, "channel")
@@ -1378,6 +1938,14 @@ func (this *Deribit) HandleMessage(client ccxt.ClientInterface, message map[stri
 			panic(ccxt.NotSupported(this.Id + " no handler found for this message " + this.Json(message)))
 		}
 		return
+	}
+	var messageId *string = this.SafeString(message, "id")
+	if (messageId != nil) && (client.SubscriptionHas(messageId)) {
+		var subscription map[string]any = client.SubscriptionDict(messageId)
+		if (subscription != nil) && (*this.SafeBool(subscription, "unsubscribe", false)) {
+			this.HandleUnSubscription(client, subscription)
+			return
+		}
 	}
 	result, _ := message["result"].(map[string]any)
 	var accessToken *string = this.SafeString(result, "access_token")
@@ -1536,6 +2104,54 @@ func (this *Deribit) WatchTickers(options ...ccxt.WatchTickersOptions) (ccxt.Tic
 
 /**
  * @method
+ * @name deribit#unWatchTicker
+ * @description unsubscribes from the ticker channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchTicker(symbol string, options ...ccxt.UnWatchTickerOptions) (any, error) {
+
+	opts := ccxt.UnWatchTickerOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTickerAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
+ * @name deribit#unWatchTickers
+ * @description unsubscribes from the ticker channel for a list of symbols
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchTickers(options ...ccxt.UnWatchTickersOptions) (any, error) {
+
+	opts := ccxt.UnWatchTickersOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTickersAsync(opts.Symbols, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
  * @name deribit#watchBidsAsks
  * @see https://docs.deribit.com/subscriptions/market-data/quoteinstrument_name
  * @description watches best bid & ask for symbols
@@ -1556,6 +2172,29 @@ func (this *Deribit) WatchBidsAsks(options ...ccxt.WatchBidsAsksOptions) (ccxt.T
 	}
 	var res ccxt.Tickers = ccxt.Tickers{Tickers: r.Value}
 	return res, nil
+}
+
+/**
+ * @method
+ * @name deribit#unWatchBidsAsks
+ * @description unsubscribes from the best bid & ask channel for a list of symbols
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchBidsAsks(options ...ccxt.UnWatchBidsAsksOptions) (any, error) {
+
+	opts := ccxt.UnWatchBidsAsksOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchBidsAsksAsync(opts.Symbols, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**
@@ -1613,6 +2252,54 @@ func (this *Deribit) WatchTradesForSymbols(symbols []string, options ...ccxt.Wat
 
 /**
  * @method
+ * @name deribit#unWatchTrades
+ * @description unsubscribes from the trades channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchTrades(symbol string, options ...ccxt.UnWatchTradesOptions) (any, error) {
+
+	opts := ccxt.UnWatchTradesOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTradesAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
+ * @name deribit#unWatchTradesForSymbols
+ * @description unsubscribes from the trades channel for a list of symbols
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchTradesForSymbols(symbols []string, options ...ccxt.UnWatchTradesForSymbolsOptions) (any, error) {
+
+	opts := ccxt.UnWatchTradesForSymbolsOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTradesForSymbolsAsync(symbols, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
  * @name deribit#watchMyTrades
  * @description get the list of trades associated with the user
  * @see https://docs.deribit.com/subscriptions/user/usertradesinstrument_nameinterval
@@ -1636,6 +2323,30 @@ func (this *Deribit) WatchMyTrades(options ...ccxt.WatchMyTradesOptions) ([]ccxt
 	}
 	var res []ccxt.Trade = r.Value
 	return res, nil
+}
+
+/**
+ * @method
+ * @name deribit#unWatchMyTrades
+ * @description unsubscribes from the user trades channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+ * @param {string} [symbol] not used by deribit.unWatchMyTrades, the channel covers all markets
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchMyTrades(options ...ccxt.UnWatchMyTradesOptions) (any, error) {
+
+	opts := ccxt.UnWatchMyTradesOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchMyTradesAsync(opts.Symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**
@@ -1691,6 +2402,60 @@ func (this *Deribit) WatchOrderBookForSymbols(symbols []string, options ...ccxt.
 
 /**
  * @method
+ * @name deribit#unWatchOrderBook
+ * @description unsubscribes from the orderbook channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+ * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+ * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOrderBook(symbol string, options ...ccxt.UnWatchOrderBookOptions) (any, error) {
+
+	opts := ccxt.UnWatchOrderBookOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOrderBookAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
+ * @name deribit#unWatchOrderBookForSymbols
+ * @description unsubscribes from the orderbook channel for a list of symbols
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+ * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+ * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+ * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOrderBookForSymbols(symbols []string, options ...ccxt.UnWatchOrderBookForSymbolsOptions) (any, error) {
+
+	opts := ccxt.UnWatchOrderBookForSymbolsOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOrderBookForSymbolsAsync(symbols, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
  * @name deribit#watchOrders
  * @see https://docs.deribit.com/subscriptions/user/userordersinstrument_nameraw
  * @description watches information on multiple orders made by the user
@@ -1713,6 +2478,32 @@ func (this *Deribit) WatchOrders(options ...ccxt.WatchOrdersOptions) ([]ccxt.Ord
 	}
 	var res []ccxt.Order = r.Value
 	return res, nil
+}
+
+/**
+ * @method
+ * @name deribit#unWatchOrders
+ * @description unsubscribes from the user orders channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+ * @param {string} [symbol] not used by deribit.unWatchOrders, the channel covers all markets
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+ * @param {str} [params.currency] the currency the subscription was opened with, default is any
+ * @param {str} [params.kind] the instrument kind the subscription was opened with, default is any
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOrders(options ...ccxt.UnWatchOrdersOptions) (any, error) {
+
+	opts := ccxt.UnWatchOrdersOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOrdersAsync(opts.Symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**
@@ -1766,4 +2557,51 @@ func (this *Deribit) WatchOHLCVForSymbols(symbolsAndTimeframes [][]string, optio
 	}
 	var res map[string]map[string][]ccxt.OHLCV = r.Value
 	return res, nil
+}
+
+/**
+ * @method
+ * @name deribit#unWatchOHLCV
+ * @description unsubscribes from the candlestick channel
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {string} timeframe the length of time each candle represents
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOHLCV(symbol string, options ...ccxt.UnWatchOHLCVOptions) (any, error) {
+
+	opts := ccxt.UnWatchOHLCVOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOHLCVAsync(symbol, opts.Timeframe, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
+ * @name deribit#unWatchOHLCVForSymbols
+ * @description unsubscribes from the candlestick channel for a list of symbols and timeframes
+ * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+ * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} status of the unwatch request
+ */
+func (this *Deribit) UnWatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...ccxt.UnWatchOHLCVForSymbolsOptions) (any, error) {
+
+	opts := ccxt.UnWatchOHLCVForSymbolsOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOHLCVForSymbolsAsync(ccxt.ConvertStringMatrixToArray(symbolsAndTimeframes), opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }

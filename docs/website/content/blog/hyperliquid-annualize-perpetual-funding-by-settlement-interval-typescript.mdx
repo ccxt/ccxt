@@ -1,0 +1,50 @@
+---
+title: "How to annualize Hyperliquid funding rates in TypeScript"
+description: "Use CCXT fetchFundingRates in TypeScript on Hyperliquid. Simple annualization assumes a constant rate and excludes compounding."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, hyperliquid, funding, derivatives]
+---
+
+Simple annualization assumes a constant rate and excludes compounding. Read the interval from each record rather than imposing a fixed eight-hour schedule. CCXT reports Hyperliquid funding as hourly. A record without a readable interval is flagged instead of annualized.
+
+In CCXT, `fetchFundingRates` retrieves funding quotes for multiple contracts.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.hyperliquid({})
+for (const r of Object.values(await e.fetchFundingRates())) {
+  const match = r.interval?.match(/^(\d+)h$/)
+  const hours = match ? Number(match[1]) : 0
+  if (hours && r.fundingRate != null)
+    console.log(
+      r.symbol,
+      (100 * r.fundingRate * 24 * 365) / hours,
+      '% simple annualized',
+    )
+  else console.warn(r.symbol, 'check interval')
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+A funding rate of 0.0001 equals 0.01% per interval. Multiply by position notional and check the position side to estimate the transfer. Actual cash flows come from account history.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

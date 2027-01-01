@@ -64,6 +64,7 @@ class aster extends \ccxt\async\aster {
                 ),
             ),
             'options' => array(
+                'requestId' => $this->create_safe_dictionary(),
                 'listenKey' => array(
                     'spot' => null,
                     'swap' => null,
@@ -96,6 +97,18 @@ class aster extends \ccxt\async\aster {
             return 'swap';
         }
         return 'spot';
+    }
+
+    public function request_id(string $url): int {
+        $this->lock_id();
+        $previousIds = $this->safe_dict($this->options, 'requestId', array());
+        $previousValue = $this->safe_integer($previousIds, $url, 0);
+        $newValue = ($previousValue + 1);
+        $options = $this->extend($previousIds, array());
+        $options[$url] = $newValue;
+        $this->options['requestId'] = $options;
+        $this->unlock_id();
+        return $newValue;
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -175,14 +188,15 @@ class aster extends \ccxt\async\aster {
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         list($methodName, $paramsCallerMethodName) = $this->handle_param_string($params, 'callerMethodName', 'watchTickers');
-        $symbolsLength = 0;
-        if ($symbolsNormalized !== null) {
-            $symbolsLength = count($symbolsNormalized);
-        }
-        if (($symbolsNormalized === null) || ($symbolsLength === 0)) {
+        if ($symbolsNormalized === null) {
             throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a non-empty array of symbols');
         }
-        $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
+        $symbolsList = $symbolsNormalized;
+        $numSymbols = count($symbolsList);
+        if ($numSymbols === 0) {
+            throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a non-empty array of symbols');
+        }
+        $firstMarket = $this->get_market_from_symbols($symbolsList);
         $type = $this->safe_string($firstMarket, 'type', 'swap');
         $url = $this->safe_string($this->urls['api']['ws']['public'], $type);
         if ($url === null) {
@@ -190,16 +204,17 @@ class aster extends \ccxt\async\aster {
         }
         $subscriptionArgs = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbolsNormalized); $i++) {
-            $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
+        for ($i = 0; $i < $numSymbols; $i++) {
+            $market = $this->market($this->safe_string($symbolsList, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@ticker';
             $messageHashes[] = 'ticker:' . $market['symbol'];
         }
         $request = array(
             'method' => 'SUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $this->request_id($url),
         );
-        $newTicker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, 'callerMethodName')), $messageHashes));
+        $newTicker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'))), $messageHashes));
         if ($this->newUpdates) {
             $result = array();
             $newTickerSymbol = $this->safe_string($newTicker, 'symbol');
@@ -233,31 +248,44 @@ class aster extends \ccxt\async\aster {
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         list($methodName, $paramsCallerMethodName) = $this->handle_param_string($params, 'callerMethodName', 'unWatchTickers');
-        $symbolsLength = 0;
-        if ($symbolsNormalized !== null) {
-            $symbolsLength = count($symbolsNormalized);
-        }
-        if (($symbolsNormalized === null) || ($symbolsLength === 0)) {
+        if ($symbolsNormalized === null) {
             throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a non-empty array of symbols');
         }
-        $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
+        $symbolsList = $symbolsNormalized;
+        $numSymbols = count($symbolsList);
+        if ($numSymbols === 0) {
+            throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a non-empty array of symbols');
+        }
+        $firstMarket = $this->get_market_from_symbols($symbolsList);
         $type = $this->safe_string($firstMarket, 'type', 'swap');
         $url = $this->safe_string($this->urls['api']['ws']['public'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
+        $requestId = $this->request_id($url);
         $subscriptionArgs = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbolsNormalized); $i++) {
-            $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
+        $subMessageHashes = array();
+        for ($i = 0; $i < $numSymbols; $i++) {
+            $market = $this->market($this->safe_string($symbolsList, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@ticker';
             $messageHashes[] = 'unsubscribe:ticker:' . $market['symbol'];
+            $subMessageHashes[] = 'ticker:' . $market['symbol'];
         }
+        $subscription = array(
+            'id' => $this->number_to_string($requestId),
+            'unsubscribe' => true,
+            'symbols' => $symbolsList,
+            'topic' => 'ticker',
+            'messageHashes' => $messageHashes,
+            'subMessageHashes' => $subMessageHashes,
+        );
         $request = array(
             'method' => 'UNSUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $requestId,
         );
-        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, 'callerMethodName')), $messageHashes));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'))), $messageHashes, $subscription));
     }
 
     public function watch_mark_price(string $symbol, $params = array()): PromiseInterface {
@@ -326,16 +354,17 @@ class aster extends \ccxt\async\aster {
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         list($methodName, $paramsCallerMethodName) = $this->handle_param_string($params, 'callerMethodName', 'watchMarkPrices');
-        $symbolsLength = 0;
-        if ($symbolsNormalized !== null) {
-            $symbolsLength = count($symbolsNormalized);
-        }
-        if (($symbolsNormalized === null) || ($symbolsLength === 0)) {
+        if ($symbolsNormalized === null) {
             throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a non-empty array of symbols');
         }
-        $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
+        $symbolsList = $symbolsNormalized;
+        $numSymbols = count($symbolsList);
+        if ($numSymbols === 0) {
+            throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a non-empty array of symbols');
+        }
+        $firstMarket = $this->get_market_from_symbols($symbolsList);
         $type = $this->safe_string($firstMarket, 'type', 'swap');
-        $paramsOmitted = $this->omit($paramsCallerMethodName, 'callerMethodName');
+        $paramsOmitted = $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'));
         $url = $this->safe_string($this->urls['api']['ws']['public'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
@@ -343,8 +372,8 @@ class aster extends \ccxt\async\aster {
         $subscriptionArgs = array();
         $messageHashes = array();
         $use1sFreq = $this->safe_bool($paramsOmitted, 'use1sFreq', true);
-        for ($i = 0; $i < count($symbolsNormalized); $i++) {
-            $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
+        for ($i = 0; $i < $numSymbols; $i++) {
+            $market = $this->market($this->safe_string($symbolsList, $i, ''));
             $suffix = '';
             if ($use1sFreq) {
                 $suffix = '@1s';
@@ -355,6 +384,7 @@ class aster extends \ccxt\async\aster {
         $request = array(
             'method' => 'SUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $this->request_id($url),
         );
         $newTicker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsOmitted), $messageHashes));
         if ($this->newUpdates) {
@@ -389,37 +419,50 @@ class aster extends \ccxt\async\aster {
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         list($methodName, $paramsCallerMethodName) = $this->handle_param_string($params, 'callerMethodName', 'unWatchMarkPrices');
-        $symbolsLength = 0;
-        if ($symbolsNormalized !== null) {
-            $symbolsLength = count($symbolsNormalized);
-        }
-        if (($symbolsNormalized === null) || ($symbolsLength === 0)) {
+        if ($symbolsNormalized === null) {
             throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a non-empty array of symbols');
         }
-        $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
+        $symbolsList = $symbolsNormalized;
+        $numSymbols = count($symbolsList);
+        if ($numSymbols === 0) {
+            throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a non-empty array of symbols');
+        }
+        $firstMarket = $this->get_market_from_symbols($symbolsList);
         $type = $this->safe_string($firstMarket, 'type', 'swap');
-        $paramsOmitted = $this->omit($paramsCallerMethodName, 'callerMethodName');
+        $paramsOmitted = $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'));
         $url = $this->safe_string($this->urls['api']['ws']['public'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
+        $requestId = $this->request_id($url);
         $subscriptionArgs = array();
         $messageHashes = array();
+        $subMessageHashes = array();
         $use1sFreq = $this->safe_bool($paramsOmitted, 'use1sFreq', true);
-        for ($i = 0; $i < count($symbolsNormalized); $i++) {
-            $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
+        for ($i = 0; $i < $numSymbols; $i++) {
+            $market = $this->market($this->safe_string($symbolsList, $i, ''));
             $suffix = '';
             if ($use1sFreq) {
                 $suffix = '@1s';
             }
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@markPrice' . $suffix;
             $messageHashes[] = 'unsubscribe:ticker:' . $market['symbol'];
+            $subMessageHashes[] = 'ticker:' . $market['symbol'];
         }
+        $subscription = array(
+            'id' => $this->number_to_string($requestId),
+            'unsubscribe' => true,
+            'symbols' => $symbolsList,
+            'topic' => 'ticker',
+            'messageHashes' => $messageHashes,
+            'subMessageHashes' => $subMessageHashes,
+        );
         $request = array(
             'method' => 'UNSUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $requestId,
         );
-        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsOmitted), $messageHashes));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsOmitted), $messageHashes, $subscription));
     }
 
     public function handle_ticker(Client $client, array $message): void {
@@ -526,14 +569,15 @@ class aster extends \ccxt\async\aster {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
-        $symbolsLength = 0;
-        if ($symbolsNormalized !== null) {
-            $symbolsLength = count($symbolsNormalized);
-        }
-        if (($symbolsNormalized === null) || ($symbolsLength === 0)) {
+        if ($symbolsNormalized === null) {
             throw new ArgumentsRequired($this->id . ' watchBidsAsks() requires a non-empty array of symbols');
         }
-        $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
+        $symbolsList = $symbolsNormalized;
+        $numSymbols = count($symbolsList);
+        if ($numSymbols === 0) {
+            throw new ArgumentsRequired($this->id . ' watchBidsAsks() requires a non-empty array of symbols');
+        }
+        $firstMarket = $this->get_market_from_symbols($symbolsList);
         $type = $this->safe_string($firstMarket, 'type', 'swap');
         $url = $this->safe_string($this->urls['api']['ws']['public'], $type);
         if ($url === null) {
@@ -541,16 +585,17 @@ class aster extends \ccxt\async\aster {
         }
         $subscriptionArgs = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbolsNormalized); $i++) {
-            $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
+        for ($i = 0; $i < $numSymbols; $i++) {
+            $market = $this->market($this->safe_string($symbolsList, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@bookTicker';
             $messageHashes[] = 'bidask:' . $market['symbol'];
         }
         $request = array(
             'method' => 'SUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $this->request_id($url),
         );
-        $newTicker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $params), $messageHashes));
+        $newTicker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($params, 'id')), $messageHashes));
         if ($this->newUpdates) {
             $result = array();
             $newTickerSymbol = $this->safe_string($newTicker, 'symbol');
@@ -583,31 +628,44 @@ class aster extends \ccxt\async\aster {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
-        $symbolsLength = 0;
-        if ($symbolsNormalized !== null) {
-            $symbolsLength = count($symbolsNormalized);
-        }
-        if (($symbolsNormalized === null) || ($symbolsLength === 0)) {
+        if ($symbolsNormalized === null) {
             throw new ArgumentsRequired($this->id . ' unWatchBidsAsks() requires a non-empty array of symbols');
         }
-        $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
+        $symbolsList = $symbolsNormalized;
+        $numSymbols = count($symbolsList);
+        if ($numSymbols === 0) {
+            throw new ArgumentsRequired($this->id . ' unWatchBidsAsks() requires a non-empty array of symbols');
+        }
+        $firstMarket = $this->get_market_from_symbols($symbolsList);
         $type = $this->safe_string($firstMarket, 'type', 'swap');
         $url = $this->safe_string($this->urls['api']['ws']['public'], $type);
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
+        $requestId = $this->request_id($url);
         $subscriptionArgs = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbolsNormalized); $i++) {
-            $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
+        $subMessageHashes = array();
+        for ($i = 0; $i < $numSymbols; $i++) {
+            $market = $this->market($this->safe_string($symbolsList, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@bookTicker';
             $messageHashes[] = 'unsubscribe:bidask:' . $market['symbol'];
+            $subMessageHashes[] = 'bidask:' . $market['symbol'];
         }
+        $subscription = array(
+            'id' => $this->number_to_string($requestId),
+            'unsubscribe' => true,
+            'symbols' => $symbolsList,
+            'topic' => 'bidsasks',
+            'messageHashes' => $messageHashes,
+            'subMessageHashes' => $subMessageHashes,
+        );
         $request = array(
             'method' => 'UNSUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $requestId,
         );
-        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $params), $messageHashes));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($params, 'id')), $messageHashes, $subscription));
     }
 
     public function handle_bid_ask(Client $client, array $message): void {
@@ -743,9 +801,9 @@ class aster extends \ccxt\async\aster {
         $request = array(
             'method' => 'SUBSCRIBE',
             'params' => $subscriptionArgs,
-            'id' => 1,
+            'id' => $this->request_id($url),
         );
-        $trades = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, 'callerMethodName')), $messageHashes));
+        $trades = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'))), $messageHashes));
         $first = $this->safe_dict($trades, 0);
         $tradeSymbol = $this->safe_string($first, 'symbol');
         $limitResolved = $limit;
@@ -785,18 +843,30 @@ class aster extends \ccxt\async\aster {
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
+        $requestId = $this->request_id($url);
         $subscriptionArgs = array();
         $messageHashes = array();
+        $subMessageHashes = array();
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@aggTrade';
             $messageHashes[] = 'unsubscribe:trade:' . $market['symbol'];
+            $subMessageHashes[] = 'trade::' . $market['symbol'];
         }
+        $subscription = array(
+            'id' => $this->number_to_string($requestId),
+            'unsubscribe' => true,
+            'symbols' => $symbolsNormalized,
+            'topic' => 'trades',
+            'messageHashes' => $messageHashes,
+            'subMessageHashes' => $subMessageHashes,
+        );
         $request = array(
             'method' => 'UNSUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $requestId,
         );
-        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, 'callerMethodName')), $messageHashes));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'))), $messageHashes, $subscription));
     }
 
     public function handle_trade(Client $client, array $message): void {
@@ -1079,8 +1149,9 @@ class aster extends \ccxt\async\aster {
         $request = array(
             'method' => 'SUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $this->request_id($url),
         );
-        $orderbook = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, 'callerMethodName')), $messageHashes));
+        $orderbook = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'))), $messageHashes));
         return $orderbook->limit();
     }
 
@@ -1110,7 +1181,7 @@ class aster extends \ccxt\async\aster {
         $type = $this->safe_string($firstMarket, 'type', 'swap');
         $symbolsLength = count($symbolsNormalized);
         list($methodName, $paramsCallerMethodName) = $this->handle_param_string($params, 'callerMethodName', 'unWatchOrderBookForSymbols');
-        $paramsOmitted = $this->omit($paramsCallerMethodName, 'callerMethodName');
+        $paramsOmitted = $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'));
         if ($symbolsLength === 0) {
             throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a non-empty array of symbols');
         }
@@ -1118,8 +1189,10 @@ class aster extends \ccxt\async\aster {
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
+        $requestId = $this->request_id($url);
         $subscriptionArgs = array();
         $messageHashes = array();
+        $subMessageHashes = array();
         $limit = $this->safe_number($paramsOmitted, 'limit');
         $depthSuffix = '@depth20';
         if ($limit === 5) {
@@ -1131,12 +1204,22 @@ class aster extends \ccxt\async\aster {
             $market = $this->market($this->safe_string($symbolsNormalized, $i, ''));
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . $depthSuffix;
             $messageHashes[] = 'unsubscribe:orderbook:' . $market['symbol'];
+            $subMessageHashes[] = 'orderbook:' . $market['symbol'];
         }
+        $subscription = array(
+            'id' => $this->number_to_string($requestId),
+            'unsubscribe' => true,
+            'symbols' => $symbolsNormalized,
+            'topic' => 'orderbook',
+            'messageHashes' => $messageHashes,
+            'subMessageHashes' => $subMessageHashes,
+        );
         $request = array(
             'method' => 'UNSUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $requestId,
         );
-        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsOmitted, 'limit')), $messageHashes));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsOmitted, 'limit')), $messageHashes, $subscription));
     }
 
     public function handle_order_book(Client $client, array $message): void {
@@ -1282,8 +1365,9 @@ class aster extends \ccxt\async\aster {
         $request = array(
             'method' => 'SUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $this->request_id($url),
         );
-        list($symbol, $timeframe, $stored) = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, 'callerMethodName')), $messageHashes));
+        list($symbol, $timeframe, $stored) = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'))), $messageHashes));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $stored->getLimit($symbol, $limit);
@@ -1323,8 +1407,11 @@ class aster extends \ccxt\async\aster {
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
+        $requestId = $this->request_id($url);
         $subscriptionArgs = array();
         $messageHashes = array();
+        $subMessageHashes = array();
+        $symbolsAndTimeframesResolved = array();
         for ($i = 0; $i < $symbolsLength; $i++) {
             $data = $this->safe_list($symbolsAndTimeframes, $i);
             $symbolString = $this->safe_string($data, 0);
@@ -1337,12 +1424,24 @@ class aster extends \ccxt\async\aster {
             $timeframeId = $this->safe_string($this->timeframes, $unfiedTimeframe, $unfiedTimeframe);
             $subscriptionArgs[] = $this->safe_string_lower($market, 'id', '') . '@kline_' . $timeframeId;
             $messageHashes[] = 'unsubscribe:ohlcv:' . $market['symbol'] . ':' . $unfiedTimeframe;
+            $subMessageHashes[] = 'ohlcv:' . $market['symbol'] . ':' . $unfiedTimeframe;
+            $symbolsAndTimeframesResolved[] = array($symbolString, $unfiedTimeframe);
         }
+        $subscription = array(
+            'id' => $this->number_to_string($requestId),
+            'unsubscribe' => true,
+            'symbols' => $marketSymbols,
+            'symbolsAndTimeframes' => $symbolsAndTimeframesResolved,
+            'topic' => 'ohlcv',
+            'messageHashes' => $messageHashes,
+            'subMessageHashes' => $subMessageHashes,
+        );
         $request = array(
             'method' => 'UNSUBSCRIBE',
             'params' => $subscriptionArgs,
+            'id' => $requestId,
         );
-        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, 'callerMethodName')), $messageHashes));
+        return Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $this->omit($paramsCallerMethodName, array('callerMethodName', 'id'))), $messageHashes, $subscription));
     }
 
     public function handle_ohlcv(Client $client, array $message): void {
@@ -1723,13 +1822,31 @@ class aster extends \ccxt\async\aster {
         $cache = $this->positions;
         if (($fetchPositionsSnapshot === true) && ($awaitPositionsSnapshot === true) && ($cache === null)) {
             $snapshot = Async\await($client->future('fetchPositionsSnapshot'));
+            if ($this->newUpdates) {
+                // the snapshot rows are returned here, so the next call counts later pushes only
+                $snapshot->getLimit(null, null);
+            }
             return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
         }
         $newPositions = Async\await($this->watch_multiple($url, $messageHashes, null, array($type)));
-        if ($this->newUpdates) {
-            return $newPositions;
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        $positionsCache = $this->positions;
+        if ($this->newUpdates && ($positionsCache !== null)) {
+            if ($this->is_empty($newPositions)) {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return $newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            $newRowsCount = $positionsCache->getLimit(null, null);
+            $newRows = $this->filter_by_since_limit($positionsCache, null, $newRowsCount, 'timestamp', true);
+            $symbolRows = $this->filter_by_array($newRows, 'symbol', $symbolsNormalized, false);
+            return $this->filter_by_since_limit($symbolRows, $since, $limit, 'timestamp', true);
         }
-        return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($positionsCache, $symbolsNormalized, $since, $limit, true);
     }
 
     public function set_positions_cache(Client $client): void {
@@ -2202,7 +2319,7 @@ class aster extends \ccxt\async\aster {
         $rawStatus = $this->safe_string($order, 'X');
         $status = $this->parse_order_status($rawStatus);
         $clientOrderId = $this->safe_string_2($order, 'C', 'caid');
-        if (($clientOrderId === null) || (strlen($clientOrderId) === 0)) {
+        if (($clientOrderId === null) || (mb_strlen($clientOrderId) === 0)) {
             $clientOrderId = $this->safe_string($order, 'c');
         }
         $stopPrice = $this->safe_string_n($order, array('P', 'sp', 'tp'));
@@ -2268,6 +2385,54 @@ class aster extends \ccxt\async\aster {
         if (($event !== null) && (is_array($methods) && array_key_exists($event ?? '', $methods))) {
             $method = $methods[$event];
             $method($client, $messageInner);
+        } elseif (($event === null) && ($this->safe_string($message, 'id') !== null)) {
+            $this->handle_subscription_status($client, $message);
         }
+    }
+
+    public function handle_subscription_status(Client $client, array $message): void {
+        //
+        // every SUBSCRIBE and UNSUBSCRIBE request is answered with its id
+        //
+        //     {
+        //         "result": null,
+        //         "id": 2
+        //     }
+        //
+        $messageId = $this->safe_string($message, 'id');
+        $subscriptionHashes = (is_array($client->subscriptions) ? array_keys($client->subscriptions) : array());
+        for ($i = 0; $i < count($subscriptionHashes); $i++) {
+            // the subscriptions of the watch* methods are stored as `true`, safeDict skips them
+            $subscription = $this->safe_dict($client->subscriptions, $subscriptionHashes[$i]);
+            if ($subscription !== null) {
+                $subscriptionId = $this->safe_string($subscription, 'id');
+                $isUnSubscription = $this->safe_bool($subscription, 'unsubscribe', false);
+                if ($isUnSubscription && ($subscriptionId === $messageId)) {
+                    if ((is_array($message) && array_key_exists('code', $message)) || (is_array($message) && array_key_exists('error', $message))) {
+                        // A rejected unsubscribe leaves the original streams and their caches active.
+                        $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+                        for ($j = 0; $j < count($messageHashes); $j++) {
+                            $messageHash = $messageHashes[$j];
+                            unset($client->subscriptions[$messageHash]);
+                            $client->reject(new ExchangeError($this->id . ' ' . $this->json($message)), $messageHash);
+                        }
+                    } elseif ((is_array($message) && array_key_exists('result', $message)) && ($message['result'] === null)) {
+                        $this->handle_un_subscription($client, $subscription);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    public function handle_un_subscription(Client $client, array $subscription): void {
+        $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+        $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
+        for ($i = 0; $i < count($messageHashes); $i++) {
+            $unsubHash = $messageHashes[$i];
+            $subHash = $this->safe_string($subMessageHashes, $i);
+            $this->clean_unsubscription($client, $subHash, $unsubHash);
+        }
+        $this->clean_cache($subscription);
     }
 }

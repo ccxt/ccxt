@@ -209,7 +209,7 @@ public partial class blofin : ccxt.blofin
         string channelName = this.safeString(arg, "channel");
         IDictionary<string, object> data = this.safeDict(message, "data");
         string marketId = this.safeString(arg, "instId");
-        Dictionary<string, object> market = this.safeMarket(marketId);
+        Dictionary<string, object> market = this.safeMarket(marketId, null, null, "swap");
         string symbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         if (!(((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
         {
@@ -339,10 +339,14 @@ public partial class blofin : ccxt.blofin
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsList = this.marketSymbols(symbols, null, false);
+        IList<object> symbolsList = this.marketSymbols(symbols, null, false, true);
         Dictionary<string, object> firstMarket = this.market(((string)symbolsList[0]));
         string channel = "tickers";
         (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters);
+        if ((((marketType != "swap")) || ((firstMarket != null && firstMarket.ContainsKey("spot") ? firstMarket["spot"] : null) is true)))
+        {
+            throw new NotSupported((this.id + " watchBidsAsks() only supports swap markets"));
+        }
         IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi?.TryGetValue("ws", out var _item5) == true ? _item5 : null), marketType, new Dictionary<string, object>() {});
         string url = this.safeString(typeUrls, "public");
         List<object> messageHashes = new List<object>();
@@ -385,7 +389,7 @@ public partial class blofin : ccxt.blofin
     public virtual ccxt.Ticker parseWsBidAsk(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         string marketId = this.safeString(ticker, "instId");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-");
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-", "swap");
         string symbol = this.safeString(marketResolved, "symbol");
         Int64? timestamp = this.safeInteger(ticker, "ts");
         return this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "ask", this.safeString(ticker, "askPrice") }, { "askVolume", this.safeString(ticker, "askSize") }, { "bid", this.safeString(ticker, "bidPrice") }, { "bidVolume", this.safeString(ticker, "bidSize") }, { "info", ticker } }, marketResolved);
@@ -505,7 +509,7 @@ public partial class blofin : ccxt.blofin
         string channelName = this.safeString(arg, "channel");
         List<object> data = this.safeList(message, "data");
         string marketId = this.safeString(arg, "instId");
-        Dictionary<string, object> market = this.safeMarket(marketId);
+        Dictionary<string, object> market = this.safeMarket(marketId, null, null, "swap");
         string symbol = this.safeString(market, "symbol", "");
         string interval = ((channelName)).Replace("candle", "");
         string unifiedTimeframe = this.findTimeframe(interval);
@@ -798,6 +802,10 @@ public partial class blofin : ccxt.blofin
                 client.resolve(new List<object>() { position }, ((channelName + ":") + this.safeString(position, "symbol", "")));
             }
         }
+        if ((channelName != null))
+        {
+            client.resolve(newPositions, channelName);
+        }
     }
 
     /**
@@ -818,6 +826,10 @@ public partial class blofin : ccxt.blofin
         }
         Dictionary<string, object> market = this.market(symbol);
         (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams("watchFundingRate", market, parameters);
+        if ((((marketType != "swap")) || ((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)))
+        {
+            throw new NotSupported((this.id + " watchFundingRate() only supports swap markets"));
+        }
         string messageHash = ("fundingRate:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
         Dictionary<string, object> requestParams = new Dictionary<string, object>() { { "channel", "funding-rate" }, { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> request = this.getSubscriptionRequest(new List<object>() { requestParams });
@@ -870,6 +882,7 @@ public partial class blofin : ccxt.blofin
         if ((firstSymbol != null))
         {
             firstMarket = this.market(firstSymbol);
+            this.checkSpotMarket(firstMarket, callerMethodNameOption);
         }
         (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
         if ((marketType == null))
@@ -947,6 +960,7 @@ public partial class blofin : ccxt.blofin
             symbols = this.marketSymbols(symbolsArray, null, false, true);
         }
         Dictionary<string, object> firstMarket = this.market(this.safeString(symbols, 0));
+        this.checkSpotMarket(firstMarket, callerMethodNameOption);
         (string marketType, IDictionary<string, object> paramsMarketType) = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
         if ((marketType != "swap"))
         {
@@ -987,7 +1001,7 @@ public partial class blofin : ccxt.blofin
         IDictionary<string, object> arg = this.safeDict(message, "arg", new Dictionary<string, object>() {});
         string channel = this.safeString(arg, "channel", "");
         string marketId = this.safeString(arg, "instId");
-        Dictionary<string, object> market = this.safeMarket(marketId);
+        Dictionary<string, object> market = this.safeMarket(marketId, null, null, "swap");
         string symbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
         string subMessageHash = ((channel + ":") + symbol);
         if ((channel == "trades"))
@@ -1093,8 +1107,8 @@ public partial class blofin : ccxt.blofin
         {
             Int64 milliseconds = this.milliseconds();
             string timestamp = milliseconds.ToString();
-            string nonce = ("n_" + timestamp);
-            string auth = (((("/users/self/verify" + "GET") + timestamp) + "") + nonce);
+            string nonce = this.uuid();
+            string auth = ((("/users/self/verify" + "GET") + timestamp) + nonce);
             string signature = this.stringToBase64(this.hmac(System.Text.Encoding.UTF8.GetBytes((auth) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256));
             Dictionary<string, object> request = new Dictionary<string, object>() { { "op", "login" }, { "args", new List<object>() { new Dictionary<string, object>() { { "apiKey", this.apiKey }, { "passphrase", this.password }, { "timestamp", timestamp }, { "nonce", nonce }, { "sign", signature } } } } };
             this.watch<object>(url, messageHash, this.deepExtend(request, parameters), messageHash);

@@ -40,12 +40,20 @@
 * [fetchPositions](#fetchpositions)
 * [watchTrades](#watchtrades)
 * [watchTradesForSymbols](#watchtradesforsymbols)
+* [unWatchTrades](#unwatchtrades)
+* [unWatchTradesForSymbols](#unwatchtradesforsymbols)
 * [watchOHLCV](#watchohlcv)
 * [watchOHLCVForSymbols](#watchohlcvforsymbols)
+* [unWatchOHLCV](#unwatchohlcv)
+* [unWatchOHLCVForSymbols](#unwatchohlcvforsymbols)
 * [watchTicker](#watchticker)
 * [watchTickers](#watchtickers)
+* [unWatchTicker](#unwatchticker)
+* [unWatchTickers](#unwatchtickers)
 * [watchOrderBook](#watchorderbook)
 * [watchOrderBookForSymbols](#watchorderbookforsymbols)
+* [unWatchOrderBook](#unwatchorderbook)
+* [unWatchOrderBookForSymbols](#unwatchorderbookforsymbols)
 * [watchBalance](#watchbalance)
 * [watchOrders](#watchorders)
 * [watchMyTrades](#watchmytrades)
@@ -895,6 +903,48 @@ toobit.watchTradesForSymbols (symbols, since?, limit?, params?)
 ```
 
 
+<a name="unWatchTrades" id="unwatchtrades"></a>
+
+### unWatchTrades{docsify-ignore}
+unsubscribes from the trades channel
+
+**Kind**: instance method of [<code>toobit</code>](#toobit)  
+**Returns**: <code>boolean</code> - true after sending the cancel request or if there is no connection and nothing to cancel
+
+**See**: https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+toobit.unWatchTrades (symbol, params?)
+```
+
+
+<a name="unWatchTradesForSymbols" id="unwatchtradesforsymbols"></a>
+
+### unWatchTradesForSymbols{docsify-ignore}
+unsubscribes from the trades channel for a list of symbols
+
+**Kind**: instance method of [<code>toobit</code>](#toobit)  
+**Returns**: <code>boolean</code> - true after sending the cancel request or if there is no connection and nothing to cancel
+
+**See**: https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbols of the markets to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+toobit.unWatchTradesForSymbols (symbols, params?)
+```
+
+
 <a name="watchOHLCV" id="watchohlcv"></a>
 
 ### watchOHLCV{docsify-ignore}
@@ -950,6 +1000,57 @@ toobit.watchOHLCVForSymbols (symbolsAndTimeframes, since?, limit?, params?)
 ```
 
 
+<a name="unWatchOHLCV" id="unwatchohlcv"></a>
+
+### unWatchOHLCV{docsify-ignore}
+unsubscribes from the candlestick channel
+
+**Kind**: instance method of [<code>toobit</code>](#toobit)  
+**Returns**: <code>boolean</code> - true after sending the cancel request or if there is no connection and nothing to cancel
+
+**See**
+
+- https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+- https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| timeframe | <code>string</code> | Yes | the length of time each candle represents |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+toobit.unWatchOHLCV (symbol, timeframe, params?)
+```
+
+
+<a name="unWatchOHLCVForSymbols" id="unwatchohlcvforsymbols"></a>
+
+### unWatchOHLCVForSymbols{docsify-ignore}
+unsubscribes from the candlestick channel for a list of symbols
+
+**Kind**: instance method of [<code>toobit</code>](#toobit)  
+**Returns**: <code>boolean</code> - true after sending the cancel request or if there is no connection and nothing to cancel
+
+**See**
+
+- https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+- https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbolsAndTimeframes | <code>Array&lt;Array&lt;string&gt;&gt;</code> | Yes | array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+toobit.unWatchOHLCVForSymbols (symbolsAndTimeframes, params?)
+```
+
+
 <a name="watchTicker" id="watchticker"></a>
 
 ### watchTicker{docsify-ignore}
@@ -997,6 +1098,56 @@ watches a price ticker, a statistical calculation with the information calculate
 
 ```javascript
 toobit.watchTickers (symbols, params?)
+```
+
+
+<a name="unWatchTicker" id="unwatchticker"></a>
+
+### unWatchTicker{docsify-ignore}
+unsubscribes from the ticker channel
+
+**Kind**: instance method of [<code>toobit</code>](#toobit)  
+**Returns**: <code>boolean</code> - true after sending the cancel request or if there is no connection and nothing to cancel
+
+**See**
+
+- https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+- https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+toobit.unWatchTicker (symbol, params?)
+```
+
+
+<a name="unWatchTickers" id="unwatchtickers"></a>
+
+### unWatchTickers{docsify-ignore}
+unsubscribes from the ticker channel for a list of symbols
+
+**Kind**: instance method of [<code>toobit</code>](#toobit)  
+**Returns**: <code>boolean</code> - true after sending the cancel request or if there is no connection and nothing to cancel
+
+**See**
+
+- https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+- https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbols of the markets to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+toobit.unWatchTickers (symbols, params?)
 ```
 
 
@@ -1053,6 +1204,62 @@ watches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 ```javascript
 toobit.watchOrderBookForSymbols (symbols, limit?, params?)
+```
+
+
+<a name="unWatchOrderBook" id="unwatchorderbook"></a>
+
+### unWatchOrderBook{docsify-ignore}
+unsubscribes from the order book channel
+
+**Kind**: instance method of [<code>toobit</code>](#toobit)  
+**Returns**: <code>boolean</code> - true after sending the cancel request or if there is no connection and nothing to cancel
+
+**See**
+
+- https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+- https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+- https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+- https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.channel | <code>string</code> | No | the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth' |
+
+
+```javascript
+toobit.unWatchOrderBook (symbol, params?)
+```
+
+
+<a name="unWatchOrderBookForSymbols" id="unwatchorderbookforsymbols"></a>
+
+### unWatchOrderBookForSymbols{docsify-ignore}
+unsubscribes from the order book channel for a list of symbols
+
+**Kind**: instance method of [<code>toobit</code>](#toobit)  
+**Returns**: <code>boolean</code> - true after sending the cancel request or if there is no connection and nothing to cancel
+
+**See**
+
+- https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+- https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+- https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+- https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbols of the markets to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.channel | <code>string</code> | No | the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth' |
+
+
+```javascript
+toobit.unWatchOrderBookForSymbols (symbols, params?)
 ```
 
 

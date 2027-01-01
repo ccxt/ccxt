@@ -1711,7 +1711,12 @@ public class Phemex extends io.github.ccxt.exchanges.Phemex {
         String status = this.safeString(result, "status");
         String messageHash = "authenticated";
         if (java.util.Objects.equals(status, "success")) {
-            (client).resolve(message, messageHash);
+            Map<String, io.github.ccxt.ws.Future> _m0 = client.futures;
+            if (((_m0) != null && (_m0).containsKey(messageHash))) {
+                Map<String, io.github.ccxt.ws.Future> _d1 = client.futures;
+                io.github.ccxt.ws.Future future = ((_d1) == null ? null : (_d1).get(messageHash));
+                (future).resolve(true);
+            }
         } else {
             AuthenticationError error = new AuthenticationError(((this.id + " ") + this.json(message)));
             (client).reject(error, messageHash);
@@ -1760,32 +1765,25 @@ public class Phemex extends io.github.ccxt.exchanges.Phemex {
         this.checkRequiredCredentials(true);
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
         Client client = this.client(url);
-        Long requestId = this.requestId();
         String messageHash = "authenticated";
+        io.github.ccxt.ws.Future future = (client).reusableFuture(messageHash);
         Map<String, Object> subscriptions = client.subscriptions;
-        if (((subscriptions) != null && (subscriptions).containsKey(messageHash))) {
-            Object existingFuture = ((subscriptions) == null ? null : (subscriptions).get(messageHash));
-            if (((existingFuture) != null)) {
-                return existingFuture;
-            }
-        }
-        Long expiryDelta = this.safeInteger(this.options, "expires", 120L);
-        Long expiration = this.sum(this.seconds(), expiryDelta);
-        String payload = (this.apiKey + String.valueOf(expiration));
-        String signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256());
-        String method = "user.auth";
-        Map<String, Object> request = new HashMap<String, Object>();
-        request.put("method", method);
-        request.put("params", new ArrayList<Object>(Arrays.asList("API", this.apiKey, signature, expiration)));
-        request.put("id", requestId);
-        String subscriptionHash = String.valueOf(requestId);
-        Map<String, Object> message = this.extend(request, params);
         if (!((((subscriptions) != null && (subscriptions).containsKey(messageHash))))) {
+            Long requestId = this.requestId();
+            Long expiryDelta = this.safeInteger(this.options, "expires", 120L);
+            Long expiration = this.sum(this.seconds(), expiryDelta);
+            String payload = (this.apiKey + String.valueOf(expiration));
+            String signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256());
+            String method = "user.auth";
+            Map<String, Object> request = new HashMap<String, Object>();
+            request.put("method", method);
+            request.put("params", new ArrayList<Object>(Arrays.asList("API", this.apiKey, signature, expiration)));
+            request.put("id", requestId);
+            String subscriptionHash = String.valueOf(requestId);
+            Map<String, Object> message = this.extend(request, params);
             (subscriptions).put(subscriptionHash, "handleAuthenticate");
+            this.<Object>watch(url, messageHash, message, messageHash, null);
         }
-        Object future = (this.<Object>watch(url, messageHash, message, messageHash, null)).join();
-        Map<String, Object> updatedSubscriptions = client.subscriptions;
-        (updatedSubscriptions).put(messageHash, future);
-        return future;
+        return (future).getFuture().join();
     }
 }

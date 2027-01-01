@@ -1425,17 +1425,26 @@ class kalshi(PredictionExchange, ImplicitAPI):
         """
         id = self.safe_string(trade, 'trade_id')
         ts = self.parse8601(self.safe_string(trade, 'created_time'))
+        outcomeObj = self.safe_outcome(self.safe_string(market, 'outcome'), market)
+        marketInfo = self.safe_dict(outcomeObj, 'info', {})
+        requestedOutcomeLabel = self.safe_string_lower(outcomeObj, 'label', self.safe_string_lower(marketInfo, 'outcomeLabel'))
         priceCents = self.safe_number_2(trade, 'yes_price', 'price')
         centsPrice = None
         if priceCents is not None:
             centsPrice = priceCents / 100
         price = self.safe_number_2(trade, 'yes_price_dollars', 'price_dollars', centsPrice)
+        # every trade carries both legs' prices — report the no price for a NO outcome, the same
+        # way the ticker, the order book and fetchMyTrades quote the NO leg
+        if requestedOutcomeLabel == 'no':
+            noPrice = self.safe_number(trade, 'no_price_dollars')
+            if noPrice is not None:
+                price = noPrice
+            elif price is not None:
+                price = self.parse_number(Precise.string_sub('1', self.number_to_string(price)))
         amountFp = self.safe_number_2(trade, 'count_fp', 'size_fp')
         amount = self.safe_number(trade, 'count', amountFp)
-        rawSide = self.safe_string_lower(trade, 'taker_side')
-        outcomeObj = self.safe_outcome(self.safe_string(market, 'outcome'), market)
-        marketInfo = self.safe_dict(outcomeObj, 'info', {})
-        requestedOutcomeLabel = self.safe_string_lower(outcomeObj, 'label', self.safe_string_lower(marketInfo, 'outcomeLabel'))
+        # taker_side is deprecated in favour of taker_outcome_side, which carries the same 'yes' | 'no' values
+        rawSide = self.safe_string_lower_2(trade, 'taker_outcome_side', 'taker_side')
         outcomeSymbol = self.safe_string(outcomeObj, 'outcome')
         outcomeId = self.safe_string_2(outcomeObj, 'outcomeId', 'id')
         side = None

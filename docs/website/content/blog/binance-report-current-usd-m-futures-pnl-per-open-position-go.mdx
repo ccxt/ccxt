@@ -1,0 +1,65 @@
+---
+title: "How to track futures PnL per position on Binance in Go"
+description: "Use CCXT FetchPositions in Go on Binance USD-M. Skip flat contracts and keep side separate from the unsigned quantity."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, portfolio]
+---
+
+Skip flat contracts and keep side separate from the unsigned quantity. An unrealized loss is still part of the current open position.
+
+In CCXT, `FetchPositions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `main.go`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewBinanceusdm(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BINANCE_API_KEY"), "secret": os.Getenv("BINANCE_SECRET")})
+	for _, p := range must(e.FetchPositions()) {
+		if p.Contracts != nil && *p.Contracts != 0 {
+			fmt.Println(val(p.Symbol), val(p.Side), val(p.UnrealizedPnl))
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance USD-M methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

@@ -1,0 +1,98 @@
+---
+title: "How to place a limit buy order on Binance in Rust"
+description: "Place a BTC/USDT limit buy on Binance with CCXT in Rust: round the price to the tick, check the minimum order value and see whether the order rests or fills at once."
+author: CCXT Team
+date: 2026-10-04T10:41:00Z
+tags: [tutorials, rust, binance, orders]
+---
+
+A limit order names the worst price you accept. A limit buy fills at that price or lower, or it waits in the order book. This program places one for BTC/USDT on Binance.
+
+`create_order` takes the symbol, the type (`"limit"`), the side, the amount in BTC and the price. Before sending, the program rounds the price to the market's tick size and checks the minimum order value.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the BTC amount and `PRICE` to the limit price; both are required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BINANCE_API_KEY` and `BINANCE_SECRET`.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let price: f64 = env::var("PRICE").expect("set PRICE").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET"));
+    }
+    let mut exchange = Binance::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let price: f64 = exchange
+        .price_to_precision(Some(symbol), price)
+        .ok_or("cannot round the price")?
+        .parse()?;
+    if market.limits.cost.min.is_some_and(|min| amount * price < min) {
+        return Err(format!("order value {:.2} USDT is below the minimum", amount * price).into());
+    }
+    let ask = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .ask
+        .ok_or("ticker has no ask")?;
+    println!("Limit buy {amount} {symbol} at {price} = {:.2} USDT", amount * price);
+    if price >= ask {
+        println!("note: {price} is at or above the best ask {ask}, so this fills at once like a market order");
+    } else {
+        println!("the order rests {:.2}% below the best ask {ask}", (1.0 - price / ask) * 100.0);
+    }
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    let order = exchange
+        .create_order(symbol, "limit", "buy", amount, Some(price), Params::none())
+        .await?;
+    println!("order {:?} status {:?} filled {:?}", order.id, order.status, order.filled);
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.001 PRICE=49000 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and stops:
+
+```text
+Limit buy 0.001 BTC/USDT at 49000.12 = 49.00 USDT
+the order rests 3.71% below the best ask 50886.12
+Dry run: set SUBMIT=yes to place the order
+```
+
+Where the price sits relative to the best ask decides what happens. Below the ask, the order rests and waits. At or above the ask, it fills immediately like a market order, and the program warns you: try `PRICE=99999`.
+
+An order under the minimum value is stopped locally: `SIZE=0.00001` ends with "order value 0.49 USDT is below the minimum". With `SUBMIT=yes` the reply carries the order id and a status of `open`, or `closed` if it filled at once.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

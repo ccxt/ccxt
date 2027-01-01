@@ -11,6 +11,7 @@ from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderS
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import AuthenticationError
@@ -174,6 +175,11 @@ class poloniex(ccxt.async_support.poloniex):
         if not self.is_empty(symbols):
             if symbols is None:
                 raise ArgumentsRequired(self.id + ' subscribe() symbols is required')
+            if not isPrivate:
+                for i in range(0, len(symbols)):
+                    market = self.market(symbols[i])
+                    if not market['spot']:
+                        raise NotSupported(self.id + ' ' + name + ' websocket channel does not support ' + market['type'] + ' markets')
             marketIds = self.market_ids(symbols)
         symbolsSuffix = '' if (symbols is None) else ','.join(symbols)
         symbolsHash = messageHash
@@ -481,6 +487,9 @@ class poloniex(ccxt.async_support.poloniex):
         messageHashes = []
         if symbolsNormalized is not None:
             for i in range(0, len(symbolsNormalized)):
+                market = self.market(symbolsNormalized[i])
+                if not market['spot']:
+                    raise NotSupported(self.id + ' ' + name + ' websocket channel does not support ' + market['type'] + ' markets')
                 messageHashes.append(name + '::' + symbolsNormalized[i])
         trades = await self.watch_multiple(url, messageHashes, request, messageHashes)
         first = self.safe_dict(trades, 0)

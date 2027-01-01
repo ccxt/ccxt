@@ -558,8 +558,9 @@ public class Bit2me extends Bit2meApi {
     /**
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/candle/get
+     * @param {int} [since] inclusive lower timestamp in ms
      * @param {int} [limit] the maximum amount of candles to fetch, default 1000, max 1000
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] exclusive upper timestamp in ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -576,8 +577,14 @@ public class Bit2me extends Bit2meApi {
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         Long maxLimit = 1000L;
+        Long duration = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
         if (Boolean.TRUE.equals(paginate)) {
-            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, maxLimit)).join()), OHLCV.class, OHLCV::new);
+            Long firstCandle = since;
+            if (((since) != null)) {
+                // Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                firstCandle = Long.valueOf((java.util.Objects.requireNonNullElse(this.parseToInt((long) Math.ceil((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / java.util.Objects.requireNonNullElse(duration, 0L).doubleValue()))), 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
+            }
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, firstCandle, limit, timeframe, paramsPaginate, maxLimit)).join()), OHLCV.class, OHLCV::new);
         }
         Long requestLimit = (((((limit) == null))) ? (maxLimit) : (Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue()))));
         List<?> _arr1 = (List<?>) (this.handleParamInteger(paramsPaginate, "until", null));
@@ -587,19 +594,20 @@ public class Bit2me extends Bit2meApi {
         request.put("symbol", ((market) == null ? null : (market).get("id")));
         request.put("interval", this.safeString(this.timeframes, timeframe, timeframe));
         request.put("limit", requestLimit);
+        Long window = Long.valueOf((java.util.Objects.requireNonNullElse(requestLimit, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
+        // Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+        // Bit2Me excludes startTime, while CCXT includes the lower bound.
         if (((since) != null)) {
-            (request).put("startTime", since);
+            (request).put("startTime", Math.max(1L, (java.util.Objects.requireNonNullElse(since, 0L).longValue() - 1L)));
+            (request).put("endTime", (((((until) == null))) ? (this.sum(since, window)) : (until)));
+        } else if (((until) != null)) {
+            Long endTime = this.parseToInt(until);
+            (request).put("startTime", ((java.util.Objects.requireNonNullElse(endTime, 0L).longValue() - java.util.Objects.requireNonNullElse(window, 0L).longValue()) - 1L));
+            (request).put("endTime", endTime);
         } else {
-            // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-            Long duration = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
-            if (((until) != null)) {
-                (request).put("startTime", (java.util.Objects.requireNonNullElse(until, 0L).longValue() - (java.util.Objects.requireNonNullElse(requestLimit, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue())));
-            } else {
-                (request).put("startTime", (java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() - (java.util.Objects.requireNonNullElse(requestLimit, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue())));
-            }
-        }
-        if (((until) != null)) {
-            (request).put("endTime", until);
+            Long now = this.milliseconds();
+            (request).put("startTime", ((java.util.Objects.requireNonNullElse(now, 0L).longValue() - java.util.Objects.requireNonNullElse(window, 0L).longValue()) - 1L));
+            (request).put("endTime", now);
         }
         List<Object> response = (this.publicGetV1TradingCandle(this.extend(request, paramsUntil))).join();
         //

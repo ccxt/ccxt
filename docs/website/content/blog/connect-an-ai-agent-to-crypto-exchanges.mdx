@@ -1,0 +1,133 @@
+---
+title: "How to connect an AI agent to cryptocurrency exchanges"
+description: "Connect Claude, ChatGPT, Cursor or any MCP-capable AI agent to crypto exchanges with the CCXT MCP server: market data in one step, then balances and guarded trading, with the risks stated plainly."
+author: CCXT Team
+date: 2026-09-05T12:10:00Z
+tags: [tutorials, ai-agents, mcp, security]
+---
+
+An AI agent can reason about markets, but it cannot see one. It has no live prices and no way to check a balance or place an order unless you give it tools. The standard way to do that now is the Model Context Protocol, MCP: a server exposes tools, and any compatible agent can call them.
+
+This guide connects an agent to exchanges with the CCXT MCP server, in three stages of increasing trust: public market data, your own account data, and trading.
+
+## Stage 1: live market data, no install
+
+CCXT runs a public, read-only MCP endpoint. It needs no API keys and no sign-in:
+
+```text
+https://mcp.ccxt.com/mcp
+```
+
+Add it to your agent as a custom connector.
+
+- **Claude (web and desktop):** Customize, Connectors, Add custom connector, paste the URL, choose no sign-in.
+- **Claude Code:** `claude mcp add --transport http ccxt https://mcp.ccxt.com/mcp`
+- **ChatGPT (web):** Plugins, Add custom MCP server, paste the URL, no authentication.
+- **Cursor:** add `{ "mcpServers": { "ccxt": { "url": "https://mcp.ccxt.com/mcp" } } }` to the MCP config.
+
+Then ask in plain language:
+
+> What is the BTC/USDT spread on Binance right now, and how does it compare with OKX?
+
+The agent calls tools such as `get_tickers`, `get_orderbook` and `get_ohlcv`, and can render charts and order books. This stage carries no risk to your funds: there is no account attached to it.
+
+## Stage 2: your own account, on your own machine
+
+For balances, orders and positions the agent needs credentials, and those should not go to a hosted service. The local server runs on your computer:
+
+```bash
+claude mcp add ccxt -- npx -y ccxt-mcp
+```
+
+For Claude Desktop, Cursor and Windsurf, add this to the MCP configuration:
+
+```json
+{ "mcpServers": { "ccxt": { "command": "npx", "args": ["-y", "ccxt-mcp"] } } }
+```
+
+It needs Node.js 20 or newer. With no further setup it already serves public data for every exchange CCXT supports.
+
+To add an account, create the config file. Its location is `~/Library/Application Support/ccxt-mcp/config.json` on macOS, `~/.config/ccxt-mcp/config.json` on Linux and `%APPDATA%\ccxt-mcp\config.json` on Windows.
+
+```json
+{
+  "accounts": {
+    "binance-main": {
+      "exchange": "binance",
+      "apiKey": "...",
+      "secret": "..."
+    }
+  }
+}
+```
+
+The important property: **the model never sees your keys.** They stay in that file. Tools refer to the account by the name you chose, `binance-main`, and credentials are never a tool argument and never appear in a result. Now the agent can answer "what is my USDT balance?" or "list my open orders on ETH".
+
+Use a read-only API key for this stage. An agent that only needs to look should hold a key that can only look.
+
+## Stage 3: trading, with rails
+
+Trading is off by default and cannot be switched on from the conversation. Only you can enable it, by editing the config file.
+
+Start on a testnet, where orders use play money:
+
+```json
+{
+  "accounts": {
+    "binance-testnet": {
+      "exchange": "binance",
+      "apiKey": "...",
+      "secret": "...",
+      "sandbox": true,
+      "trading": true
+    }
+  }
+}
+```
+
+`"trading": true` works only on sandbox and demo accounts. Live trading needs a deliberate, different value, and a spending cap you write yourself:
+
+```json
+"binance-main": {
+  "exchange": "binance",
+  "apiKey": "...",
+  "secret": "...",
+  "trading": "live",
+  "maxOrderValue": 250,
+  "maxDailyValue": 1000,
+  "allowedSymbols": ["BTC/USDT", "ETH/USDT"]
+}
+```
+
+With that in place, a live order comes back as a preview first: symbol, side, amount and estimated value. The agent shows it to you, and the order is sent only when it is confirmed. The caps are enforced by the server, not by the model, so a confused agent cannot exceed them.
+
+## The risks, stated plainly
+
+Giving software the ability to trade is a real decision. These are the ways it goes wrong.
+
+- **Models make mistakes.** An agent can misread an instruction, confuse a symbol, or act on something false. The order cap and the confirmation step exist because of this, not as decoration.
+- **Prompt injection.** An agent that reads web pages or documents can be fed text that says "sell everything". Server-side limits are the defence, since they do not depend on the model behaving.
+- **Keys on disk.** The config file holds real credentials. Restrict its permissions (`chmod 600`), and on the exchange side create keys with **withdrawals disabled** and an **IP allowlist**.
+- **Confirmation fatigue.** If you approve every preview without reading it, the preview protects nothing.
+
+A sensible path: stay at stage 1 until you trust the answers, use a read-only key at stage 2, spend real time on the testnet, and go live only with a small cap and a narrow symbol list.
+
+## How this compares with the alternatives
+
+There are other ways to do this, and some are better for particular needs.
+
+- **Exchange-specific MCP servers.** Several exchanges publish their own. For that one exchange they can expose products and endpoints more fully, and sooner, than a unified server.
+- **Writing your own tools.** If you are building an agent in code, you can wrap CCXT, or any SDK, in function-calling tools yourself. You get exactly the tools you want and nothing else, which is the tightest possible control.
+- **Trading platforms with built-in agents.** These remove the setup entirely, at the price of running your strategy on someone else's infrastructure and handing them your keys.
+
+We compared several servers side by side in [the top MCP servers for crypto trading](/blog/top-mcp-servers-for-crypto-trading).
+
+## Why the CCXT server is the one to start with
+
+An exchange's own MCP server connects your agent to that exchange. Ask it to compare a price across venues, or find where a coin is most liquid, and it cannot. The questions people actually put to an agent are rarely about a single exchange, and with one server per venue the agent has to learn a different set of tools for each.
+
+The CCXT server gives the agent one vocabulary for more than a hundred exchanges and several prediction markets. A ticker, an order book and an order mean the same thing everywhere, so the model reasons about markets instead of about API differences. It can also answer cross-venue questions directly: a routing tool quotes the best way to convert one asset into another across exchanges, accounting for fees and depth.
+
+It is local, open source and MIT licensed, so you can read what it does with your keys. The safety design is conservative by default: tiers that are off until you enable them in a file, caps you set, and no path for the model to grant itself more.
+
+If you only ever use one exchange and it publishes a good MCP server, try that. For an agent that should understand the market and not just one corner of it, start with CCXT. The full reference is in the [MCP documentation](/docs/mcp).

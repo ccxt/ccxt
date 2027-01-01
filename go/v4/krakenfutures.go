@@ -634,8 +634,13 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 				symbol = &ptr15
 			}
 		}
-		m16, _ := this.Fees["trading"].(map[string]any)
+		// tradeable stays true on contracts that already stopped trading
+		var suspended *bool = this.SafeBool(market, "suspended", false)
+		var expired *bool = this.SafeBool(market, "isExpired", false)
+		flag16 := this.SafeBool(market, "tradeable")
+		var active bool = ((flag16 != nil && *flag16) && (!(suspended != nil && *suspended))) && (!(expired != nil && *expired))
 		m17, _ := this.Fees["trading"].(map[string]any)
+		m18, _ := this.Fees["trading"].(map[string]any)
 		result = append(result, map[string]any{
 			"id":                    id,
 			"symbol":                symbol,
@@ -652,13 +657,13 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 			"future":                future,
 			"option":                false,
 			"index":                 index,
-			"active":                this.SafeBool(market, "tradeable"),
+			"active":                active,
 			"contract":              contract,
 			"linear":                linear,
 			"inverse":               inverse,
 			"contractSize":          this.SafeNumber(market, "contractSize"),
-			"taker":                 m16["taker"],
-			"maker":                 m17["maker"],
+			"taker":                 m17["taker"],
+			"maker":                 m18["maker"],
 			"maintenanceMarginRate": nil,
 			"expiry":                expiry,
 			"expiryDatetime":        this.Iso8601(expiry),
@@ -675,7 +680,8 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 				},
 				"amount": map[string]any{
 					"min": nil,
-					"max": nil,
+					// the venue caps the position size, it has no per-order maximum
+					"max": this.SafeNumber(market, "maxPositionSize"),
 				},
 				"price": map[string]any{
 					"min": nil,

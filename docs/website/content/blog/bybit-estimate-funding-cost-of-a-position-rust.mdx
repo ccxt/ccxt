@@ -1,0 +1,74 @@
+---
+title: "How to calculate funding fees on Bybit in Rust"
+description: "Fetch the BTC/USDT perpetual funding rate on Bybit with CCXT in Rust and estimate what a position of a given size pays per settlement, per day and per year."
+author: CCXT Team
+date: 2026-09-19T18:38:00Z
+tags: [tutorials, rust, bybit, funding, derivatives]
+---
+
+Holding a perpetual position costs or earns funding at every settlement. A rate of 0.01% sounds like nothing until you multiply it out. This program estimates the funding on a position of a given size on Bybit.
+
+The payment is the position value times the funding rate.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `NOTIONAL_USDT` defaults to 10000. Public market data needs no API key.
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let notional: f64 = env::var("NOTIONAL_USDT").unwrap_or("10000".into()).parse()?;
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+    let funding = exchange.fetch_funding_rate(symbol, Params::none()).await?;
+    let rate = funding.funding_rate.ok_or("no funding rate published")?;
+    // The interval is not a typed field: read it from the raw structure ("8h"), default eight hours.
+    let hours = ccxt::safe_string(&funding.raw, "interval", None)
+        .and_then(|text| text.trim_end_matches('h').parse::<f64>().ok())
+        .unwrap_or(8.0);
+
+    let payment = notional * rate;
+    let per_day = payment * 24.0 / hours;
+    println!("{symbol} funding rate {:+.4}% every {hours} hours", rate * 100.0);
+    println!("on a {notional} USDT position a long pays {payment:+.2} USDT per settlement");
+    println!("that is {per_day:+.2} USDT per day, {:+.2}% a year if the rate held", rate * 24.0 / hours * 365.0 * 100.0);
+    println!("next settlement {}", funding.funding_datetime.as_deref().unwrap_or("unknown"));
+    println!("a short receives what a long pays, and the reverse when the rate is negative");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT:USDT funding rate +0.0100% every 8 hours
+on a 10000 USDT position a long pays +1.00 USDT per settlement
+that is +3.00 USDT per day, +10.95% a year if the rate held
+next settlement 2026-12-31T16:00:00.000Z
+```
+
+A positive rate is paid by longs to shorts. One USDT per settlement becomes three a day and about 11% of the position value over a year.
+
+The yearly figure assumes the rate stays the same, which it does not: it is reset every interval and can turn negative. The interval is not a typed field on the result, so the program reads it from the raw structure and falls back to eight hours. Funding is charged on the position value, not on your margin, so with leverage it is a much larger share of the money you put up.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

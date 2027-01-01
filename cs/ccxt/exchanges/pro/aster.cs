@@ -8,7 +8,7 @@ public partial class aster : ccxt.aster
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchBidsAsks", true }, { "watchMarkPrice", true }, { "watchMarkPrices", true }, { "watchTrades", true }, { "watchTradesForSymbols", true }, { "watchOrders", true }, { "watchOrderBook", true }, { "watchOrderBookForSymbols", true }, { "watchOHLCV", true }, { "watchOHLCVForSymbols", true }, { "watchPositions", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchMyTrades", true }, { "unWatchTicker", true }, { "unWatchTickers", true }, { "unWatchMarkPrice", true }, { "unWatchMarkPrices", true }, { "unWatchBidsAsks", true }, { "unWatchTrades", true }, { "unWatchTradesForSymbols", true }, { "unWatchOrderBook", true }, { "unWatchOrderBookForSymbols", true }, { "unWatchOHLCV", true }, { "unWatchOHLCVForSymbols", true } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "spot", "wss://sstream.asterdex.com/stream" }, { "swap", "wss://fstream.asterdex.com/stream" } } }, { "private", new Dictionary<string, object>() { { "spot", "wss://sstream.asterdex.com/ws" }, { "swap", "wss://fstream.asterdex.com/ws" } } } } } } } } }, { "options", new Dictionary<string, object>() { { "listenKey", new Dictionary<string, object>() { { "spot", null }, { "swap", null } } }, { "lastAuthenticatedTime", new Dictionary<string, object>() { { "spot", 0 }, { "swap", 0 } } }, { "listenKeyRefreshRate", new Dictionary<string, object>() { { "spot", 3600000 }, { "swap", 3600000 } } }, { "watchBalance", new Dictionary<string, object>() { { "fetchBalanceSnapshot", false }, { "awaitBalanceSnapshot", true } } }, { "wallet", "wb" }, { "watchPositions", new Dictionary<string, object>() { { "fetchPositionsSnapshot", true }, { "awaitPositionsSnapshot", true } } } } }, { "streaming", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() {} } });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchBidsAsks", true }, { "watchMarkPrice", true }, { "watchMarkPrices", true }, { "watchTrades", true }, { "watchTradesForSymbols", true }, { "watchOrders", true }, { "watchOrderBook", true }, { "watchOrderBookForSymbols", true }, { "watchOHLCV", true }, { "watchOHLCVForSymbols", true }, { "watchPositions", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchMyTrades", true }, { "unWatchTicker", true }, { "unWatchTickers", true }, { "unWatchMarkPrice", true }, { "unWatchMarkPrices", true }, { "unWatchBidsAsks", true }, { "unWatchTrades", true }, { "unWatchTradesForSymbols", true }, { "unWatchOrderBook", true }, { "unWatchOrderBookForSymbols", true }, { "unWatchOHLCV", true }, { "unWatchOHLCVForSymbols", true } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "spot", "wss://sstream.asterdex.com/stream" }, { "swap", "wss://fstream.asterdex.com/stream" } } }, { "private", new Dictionary<string, object>() { { "spot", "wss://sstream.asterdex.com/ws" }, { "swap", "wss://fstream.asterdex.com/ws" } } } } } } } } }, { "options", new Dictionary<string, object>() { { "requestId", this.createSafeDictionary() }, { "listenKey", new Dictionary<string, object>() { { "spot", null }, { "swap", null } } }, { "lastAuthenticatedTime", new Dictionary<string, object>() { { "spot", 0 }, { "swap", 0 } } }, { "listenKeyRefreshRate", new Dictionary<string, object>() { { "spot", 3600000 }, { "swap", 3600000 } } }, { "watchBalance", new Dictionary<string, object>() { { "fetchBalanceSnapshot", false }, { "awaitBalanceSnapshot", true } } }, { "wallet", "wb" }, { "watchPositions", new Dictionary<string, object>() { { "fetchPositionsSnapshot", true }, { "awaitPositionsSnapshot", true } } } } }, { "streaming", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() {} } });
     }
 
     public virtual string getAccountTypeFromUrl(string url)
@@ -18,6 +18,19 @@ public partial class aster : ccxt.aster
             return "swap";
         }
         return "spot";
+    }
+
+    public virtual Int64 requestId(string url)
+    {
+        this.lockId();
+        IDictionary<string, object> previousIds = this.safeDict(this.options, "requestId", new Dictionary<string, object>() {});
+        Int64? previousValue = this.safeInteger(previousIds, url, 0);
+        Int64 newValue = this.sum(previousValue, 1);
+        Dictionary<string, object> options = this.extend(previousIds, new Dictionary<string, object>() {});
+        options[url] = newValue;
+        this.options["requestId"] = options;
+        this.unlockId();
+        return newValue;
     }
 
     /**
@@ -93,16 +106,17 @@ public partial class aster : ccxt.aster
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "watchTickers");
-        Int64? symbolsLength = 0L;
-        if ((symbolsNormalized != null))
-        {
-            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        }
-        if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
+        if ((symbolsNormalized == null))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
         }
-        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
+        IList<object> symbolsList = symbolsNormalized;
+        Int64 numSymbols = ((symbolsList)?.Count ?? 0);
+        if ((numSymbols == 0L))
+        {
+            throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
+        }
+        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsList);
         string type = this.safeString(firstMarket, "type", "swap");
         string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("public", out var _item4) == true ? _item4 : null), type);
         if ((url == null))
@@ -111,14 +125,14 @@ public partial class aster : ccxt.aster
         }
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        for (int i = 0; i < ((int)numSymbols); i++)
         {
-            Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
+            Dictionary<string, object> market = this.market(this.safeString(symbolsList, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@ticker"));
             messageHashes.Add(("ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs } };
-        IDictionary<string, object> newTicker = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs }, { "id", this.requestId(url) } };
+        IDictionary<string, object> newTicker = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" })), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -153,32 +167,37 @@ public partial class aster : ccxt.aster
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "unWatchTickers");
-        Int64? symbolsLength = 0L;
-        if ((symbolsNormalized != null))
-        {
-            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        }
-        if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
+        if ((symbolsNormalized == null))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
         }
-        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
+        IList<object> symbolsList = symbolsNormalized;
+        Int64 numSymbols = ((symbolsList)?.Count ?? 0);
+        if ((numSymbols == 0L))
+        {
+            throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
+        }
+        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsList);
         string type = this.safeString(firstMarket, "type", "swap");
         string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("public", out var _item6) == true ? _item6 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
+        Int64 requestId = this.requestId(url);
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        List<object> subMessageHashes = new List<object>();
+        for (int i = 0; i < ((int)numSymbols); i++)
         {
-            Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
+            Dictionary<string, object> market = this.market(this.safeString(symbolsList, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@ticker"));
             messageHashes.Add(("unsubscribe:ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
+            subMessageHashes.Add(("ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs } };
-        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", this.numberToString(requestId) }, { "unsubscribe", true }, { "symbols", symbolsList }, { "topic", "ticker" }, { "messageHashes", messageHashes }, { "subMessageHashes", subMessageHashes } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs }, { "id", requestId } };
+        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" })), messageHashes, subscription);
     }
 
     /**
@@ -243,18 +262,19 @@ public partial class aster : ccxt.aster
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "watchMarkPrices");
-        Int64? symbolsLength = 0L;
-        if ((symbolsNormalized != null))
-        {
-            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        }
-        if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
+        if ((symbolsNormalized == null))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
         }
-        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
+        IList<object> symbolsList = symbolsNormalized;
+        Int64 numSymbols = ((symbolsList)?.Count ?? 0);
+        if ((numSymbols == 0L))
+        {
+            throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
+        }
+        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsList);
         string type = this.safeString(firstMarket, "type", "swap");
-        Dictionary<string, object> paramsOmitted = this.omit(paramsCallerMethodName, "callerMethodName");
+        Dictionary<string, object> paramsOmitted = this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" });
         string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item9) == true ? _item9 : null)?.TryGetValue("public", out var _item10) == true ? _item10 : null), type);
         if ((url == null))
         {
@@ -263,9 +283,9 @@ public partial class aster : ccxt.aster
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
         bool? use1sFreq = this.safeBool(paramsOmitted, "use1sFreq", true);
-        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        for (int i = 0; i < ((int)numSymbols); i++)
         {
-            Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
+            Dictionary<string, object> market = this.market(this.safeString(symbolsList, i, ""));
             string suffix = "";
             if ((use1sFreq == true))
             {
@@ -274,7 +294,7 @@ public partial class aster : ccxt.aster
             subscriptionArgs.Add(((this.safeStringLower(market, "id", "") + "@markPrice") + suffix));
             messageHashes.Add(("ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs }, { "id", this.requestId(url) } };
         IDictionary<string, object> newTicker = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, paramsOmitted), messageHashes);
         if (this.newUpdates)
         {
@@ -309,29 +329,32 @@ public partial class aster : ccxt.aster
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "unWatchMarkPrices");
-        Int64? symbolsLength = 0L;
-        if ((symbolsNormalized != null))
-        {
-            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        }
-        if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
+        if ((symbolsNormalized == null))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
         }
-        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
+        IList<object> symbolsList = symbolsNormalized;
+        Int64 numSymbols = ((symbolsList)?.Count ?? 0);
+        if ((numSymbols == 0L))
+        {
+            throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
+        }
+        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsList);
         string type = this.safeString(firstMarket, "type", "swap");
-        Dictionary<string, object> paramsOmitted = this.omit(paramsCallerMethodName, "callerMethodName");
+        Dictionary<string, object> paramsOmitted = this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" });
         string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item11) == true ? _item11 : null)?.TryGetValue("public", out var _item12) == true ? _item12 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
+        Int64 requestId = this.requestId(url);
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
+        List<object> subMessageHashes = new List<object>();
         bool? use1sFreq = this.safeBool(paramsOmitted, "use1sFreq", true);
-        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        for (int i = 0; i < ((int)numSymbols); i++)
         {
-            Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
+            Dictionary<string, object> market = this.market(this.safeString(symbolsList, i, ""));
             string suffix = "";
             if ((use1sFreq == true))
             {
@@ -339,9 +362,11 @@ public partial class aster : ccxt.aster
             }
             subscriptionArgs.Add(((this.safeStringLower(market, "id", "") + "@markPrice") + suffix));
             messageHashes.Add(("unsubscribe:ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
+            subMessageHashes.Add(("ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs } };
-        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, paramsOmitted), messageHashes);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", this.numberToString(requestId) }, { "unsubscribe", true }, { "symbols", symbolsList }, { "topic", "ticker" }, { "messageHashes", messageHashes }, { "subMessageHashes", subMessageHashes } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs }, { "id", requestId } };
+        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, paramsOmitted), messageHashes, subscription);
     }
 
     public virtual void handleTicker(WebSocketClient client, IDictionary<string, object> message)
@@ -423,16 +448,17 @@ public partial class aster : ccxt.aster
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
-        Int64? symbolsLength = 0L;
-        if ((symbolsNormalized != null))
-        {
-            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        }
-        if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
+        if ((symbolsNormalized == null))
         {
             throw new ArgumentsRequired((this.id + " watchBidsAsks() requires a non-empty array of symbols"));
         }
-        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
+        IList<object> symbolsList = symbolsNormalized;
+        Int64 numSymbols = ((symbolsList)?.Count ?? 0);
+        if ((numSymbols == 0L))
+        {
+            throw new ArgumentsRequired((this.id + " watchBidsAsks() requires a non-empty array of symbols"));
+        }
+        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsList);
         string type = this.safeString(firstMarket, "type", "swap");
         string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item13) == true ? _item13 : null)?.TryGetValue("public", out var _item14) == true ? _item14 : null), type);
         if ((url == null))
@@ -441,14 +467,14 @@ public partial class aster : ccxt.aster
         }
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        for (int i = 0; i < ((int)numSymbols); i++)
         {
-            Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
+            Dictionary<string, object> market = this.market(this.safeString(symbolsList, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@bookTicker"));
             messageHashes.Add(("bidask:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs } };
-        IDictionary<string, object> newTicker = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, parameters), messageHashes);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs }, { "id", this.requestId(url) } };
+        IDictionary<string, object> newTicker = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, this.omit(parameters, "id")), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -482,32 +508,37 @@ public partial class aster : ccxt.aster
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
-        Int64? symbolsLength = 0L;
-        if ((symbolsNormalized != null))
-        {
-            symbolsLength = ((symbolsNormalized)?.Count ?? 0);
-        }
-        if ((((symbolsNormalized == null)) || ((symbolsLength == 0L))))
+        if ((symbolsNormalized == null))
         {
             throw new ArgumentsRequired((this.id + " unWatchBidsAsks() requires a non-empty array of symbols"));
         }
-        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
+        IList<object> symbolsList = symbolsNormalized;
+        Int64 numSymbols = ((symbolsList)?.Count ?? 0);
+        if ((numSymbols == 0L))
+        {
+            throw new ArgumentsRequired((this.id + " unWatchBidsAsks() requires a non-empty array of symbols"));
+        }
+        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsList);
         string type = this.safeString(firstMarket, "type", "swap");
         string url = this.safeString(((this.urlsApiSections?.TryGetValue("ws", out var _item15) == true ? _item15 : null)?.TryGetValue("public", out var _item16) == true ? _item16 : null), type);
         if ((url == null))
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
+        Int64 requestId = this.requestId(url);
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
-        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        List<object> subMessageHashes = new List<object>();
+        for (int i = 0; i < ((int)numSymbols); i++)
         {
-            Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
+            Dictionary<string, object> market = this.market(this.safeString(symbolsList, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@bookTicker"));
             messageHashes.Add(("unsubscribe:bidask:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
+            subMessageHashes.Add(("bidask:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs } };
-        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, parameters), messageHashes);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", this.numberToString(requestId) }, { "unsubscribe", true }, { "symbols", symbolsList }, { "topic", "bidsasks" }, { "messageHashes", messageHashes }, { "subMessageHashes", subMessageHashes } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs }, { "id", requestId } };
+        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, this.omit(parameters, "id")), messageHashes, subscription);
     }
 
     public virtual void handleBidAsk(WebSocketClient client, IDictionary<string, object> message)
@@ -634,8 +665,8 @@ public partial class aster : ccxt.aster
             subscriptionArgs.Add((marketId + "@aggTrade"));
             messageHashes.Add(("trade::" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs }, { "id", 1 } };
-        ccxt.pro.ArrayCache trades = await this.watchMultiple<ccxt.pro.ArrayCache>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs }, { "id", this.requestId(url) } };
+        ccxt.pro.ArrayCache trades = await this.watchMultiple<ccxt.pro.ArrayCache>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" })), messageHashes);
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
@@ -677,16 +708,20 @@ public partial class aster : ccxt.aster
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
+        Int64 requestId = this.requestId(url);
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
+        List<object> subMessageHashes = new List<object>();
         for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + "@aggTrade"));
             messageHashes.Add(("unsubscribe:trade:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
+            subMessageHashes.Add(("trade::" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs } };
-        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", this.numberToString(requestId) }, { "unsubscribe", true }, { "symbols", symbolsNormalized }, { "topic", "trades" }, { "messageHashes", messageHashes }, { "subMessageHashes", subMessageHashes } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs }, { "id", requestId } };
+        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" })), messageHashes, subscription);
     }
 
     public virtual void handleTrade(WebSocketClient client, IDictionary<string, object> message)
@@ -965,8 +1000,8 @@ public partial class aster : ccxt.aster
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + depthSuffix));
             messageHashes.Add(("orderbook:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs } };
-        ccxt.pro.IOrderBook orderbook = await this.watchMultiple<ccxt.pro.IOrderBook>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs }, { "id", this.requestId(url) } };
+        ccxt.pro.IOrderBook orderbook = await this.watchMultiple<ccxt.pro.IOrderBook>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" })), messageHashes);
         return orderbook.limit().Copy();
     }
 
@@ -995,7 +1030,7 @@ public partial class aster : ccxt.aster
         string type = this.safeString(firstMarket, "type", "swap");
         Int64 symbolsLength = ((symbolsNormalized)?.Count ?? 0);
         (string methodName, IDictionary<string, object> paramsCallerMethodName) = this.handleParamString(parameters, "callerMethodName", "unWatchOrderBookForSymbols");
-        Dictionary<string, object> paramsOmitted = this.omit(paramsCallerMethodName, "callerMethodName");
+        Dictionary<string, object> paramsOmitted = this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" });
         if ((symbolsLength == 0L))
         {
             throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a non-empty array of symbols"));
@@ -1005,8 +1040,10 @@ public partial class aster : ccxt.aster
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
+        Int64 requestId = this.requestId(url);
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
+        List<object> subMessageHashes = new List<object>();
         double? limit = this.safeNumber(paramsOmitted, "limit");
         string depthSuffix = "@depth20";
         if ((limit == 5.0))
@@ -1022,9 +1059,11 @@ public partial class aster : ccxt.aster
             Dictionary<string, object> market = this.market(this.safeString(symbolsNormalized, i, ""));
             subscriptionArgs.Add((this.safeStringLower(market, "id", "") + depthSuffix));
             messageHashes.Add(("unsubscribe:orderbook:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
+            subMessageHashes.Add(("orderbook:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs } };
-        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, this.omit(paramsOmitted, "limit")), messageHashes);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", this.numberToString(requestId) }, { "unsubscribe", true }, { "symbols", symbolsNormalized }, { "topic", "orderbook" }, { "messageHashes", messageHashes }, { "subMessageHashes", subMessageHashes } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs }, { "id", requestId } };
+        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, this.omit(paramsOmitted, "limit")), messageHashes, subscription);
     }
 
     public virtual void handleOrderBook(WebSocketClient client, IDictionary<string, object> message)
@@ -1167,8 +1206,8 @@ public partial class aster : ccxt.aster
             subscriptionArgs.Add(((this.safeStringLower(market, "id", "") + "@kline_") + timeframeId));
             messageHashes.Add(((("ohlcv:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) + ":") + unfiedTimeframe));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs } };
-        IList<object> _tuple29 = await this.watchMultiple<IList<object>>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIBE" }, { "params", subscriptionArgs }, { "id", this.requestId(url) } };
+        IList<object> _tuple29 = await this.watchMultiple<IList<object>>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" })), messageHashes);
         string symbol = ((string)_tuple29[0]);
         string timeframe = ((string)_tuple29[1]);
         ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)_tuple29[2]);
@@ -1213,8 +1252,11 @@ public partial class aster : ccxt.aster
         {
             throw new ExchangeError((this.id + " has no websocket url for this endpoint"));
         }
+        Int64 requestId = this.requestId(url);
         List<object> subscriptionArgs = new List<object>();
         List<object> messageHashes = new List<object>();
+        List<object> subMessageHashes = new List<object>();
+        List<object> symbolsAndTimeframesResolved = new List<object>();
         for (int i = 0; i < ((int)symbolsLength); i++)
         {
             List<object> data = this.safeList(symbolsAndTimeframes, i);
@@ -1229,9 +1271,12 @@ public partial class aster : ccxt.aster
             string timeframeId = this.safeString(this.timeframes, unfiedTimeframe, unfiedTimeframe);
             subscriptionArgs.Add(((this.safeStringLower(market, "id", "") + "@kline_") + timeframeId));
             messageHashes.Add(((("unsubscribe:ohlcv:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) + ":") + unfiedTimeframe));
+            subMessageHashes.Add(((("ohlcv:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) + ":") + unfiedTimeframe));
+            symbolsAndTimeframesResolved.Add(new List<object>() { symbolString, unfiedTimeframe });
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs } };
-        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, "callerMethodName")), messageHashes);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "id", this.numberToString(requestId) }, { "unsubscribe", true }, { "symbols", marketSymbols }, { "symbolsAndTimeframes", symbolsAndTimeframesResolved }, { "topic", "ohlcv" }, { "messageHashes", messageHashes }, { "subMessageHashes", subMessageHashes } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "UNSUBSCRIBE" }, { "params", subscriptionArgs }, { "id", requestId } };
+        return await this.watchMultiple<object>(url, messageHashes, this.extend(request, this.omit(paramsCallerMethodName, new List<object>() { "callerMethodName", "id" })), messageHashes, subscription);
     }
 
     public virtual void handleOHLCV(WebSocketClient client, IDictionary<string, object> message)
@@ -1630,14 +1675,34 @@ public partial class aster : ccxt.aster
         if (((((fetchPositionsSnapshot == true)) && ((awaitPositionsSnapshot == true))) && ((cache == null))))
         {
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future("fetchPositionsSnapshot"));
+            if (this.newUpdates)
+            {
+                // the snapshot rows are returned here, so the next call counts later pushes only
+                snapshot.getLimit(null, null);
+            }
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
         IList<object> newPositions = await this.watchMultiple<IList<object>>(url, messageHashes, null, new List<object>() { type });
-        if (this.newUpdates)
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        ccxt.pro.ArrayCache positionsCache = this.positions;
+        if ((this.newUpdates && ((positionsCache != null))))
         {
-            return ccxt.BaseExchange.ToPositionList(newPositions);
+            if (this.isEmpty(newPositions))
+            {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return ccxt.BaseExchange.ToPositionList(newPositions);
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            Int64? newRowsCount = positionsCache.getLimit(null, null);
+            List<object> newRows = this.filterBySinceLimit(positionsCache, null, newRowsCount, "timestamp", true);
+            IList<object> symbolRows = ((IList<object>)this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true));
         }
-        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true));
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true));
     }
 
     public virtual void setPositionsCache(WebSocketClient client)
@@ -2180,5 +2245,65 @@ public partial class aster : ccxt.aster
             Delegate method = ((Delegate)(methods != null && eventVar != null && methods.ContainsKey(eventVar) ? methods[eventVar] : null));
             DynamicInvoker.InvokeMethod(method, new object[] { client, messageInner });
         }
+        else if ((((eventVar == null)) && ((this.safeString(message, "id") != null))))
+        {
+            this.handleSubscriptionStatus(client, message);
+        }
+    }
+
+    public virtual void handleSubscriptionStatus(WebSocketClient client, IDictionary<string, object> message)
+    {
+        //
+        // every SUBSCRIBE and UNSUBSCRIBE request is answered with its id
+        //
+        //     {
+        //         "result": null,
+        //         "id": 2
+        //     }
+        //
+        string messageId = this.safeString(message, "id");
+        List<object> subscriptionHashes = new List<object>(client.subscriptions.Keys);
+        for (int i = 0; i < (subscriptionHashes).Count; i++)
+        {
+            // the subscriptions of the watch* methods are stored as `true`, safeDict skips them
+            IDictionary<string, object> subscription = this.safeDict(client.subscriptions, subscriptionHashes[i]);
+            if ((subscription != null))
+            {
+                string subscriptionId = this.safeString(subscription, "id");
+                bool? isUnSubscription = this.safeBool(subscription, "unsubscribe", false);
+                if (((isUnSubscription == true) && ((subscriptionId == messageId))))
+                {
+                    if ((((message != null && message.ContainsKey("code"))) || ((message != null && message.ContainsKey("error")))))
+                    {
+                        // A rejected unsubscribe leaves the original streams and their caches active.
+                        List<object> messageHashes = this.safeList(subscription, "messageHashes", new List<object>() {});
+                        for (int j = 0; j < (messageHashes).Count; j++)
+                        {
+                            string messageHash = ((string)messageHashes[j]);
+                            client.subscriptions.Remove(messageHash);
+                            client.reject(new ExchangeError(((this.id + " ") + this.json(message))), messageHash);
+                        }
+                    }
+                    else if ((((message != null && message.ContainsKey("result"))) && (((message != null && message.ContainsKey("result") ? message["result"] : null) == null))))
+                    {
+                        this.handleUnSubscription(client, subscription);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    public virtual void handleUnSubscription(WebSocketClient client, IDictionary<string, object> subscription)
+    {
+        List<object> messageHashes = this.safeList(subscription, "messageHashes", new List<object>() {});
+        List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
+        for (int i = 0; i < (messageHashes).Count; i++)
+        {
+            string unsubHash = ((string)messageHashes[i]);
+            string subHash = this.safeString(subMessageHashes, i);
+            this.cleanUnsubscription(client, subHash, unsubHash);
+        }
+        this.cleanCache(subscription);
     }
 }

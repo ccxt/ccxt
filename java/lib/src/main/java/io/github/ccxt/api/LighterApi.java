@@ -33,6 +33,7 @@ public class LighterApi extends Exchange
     public CompletableFuture<Map<String, Object>> publicGetOrderBookOrders (Object... optionalArgs) { return this.callAsync ("publicGetOrderBookOrders", optionalArgs); }
     public CompletableFuture<Map<String, Object>> publicGetOrderBooks (Object... optionalArgs) { return this.callAsync ("publicGetOrderBooks", optionalArgs); }
     public CompletableFuture<Map<String, Object>> publicGetRecentTrades (Object... optionalArgs) { return this.callAsync ("publicGetRecentTrades", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetTrades (Object... optionalArgs) { return this.callAsync ("publicGetTrades", optionalArgs); }
     public CompletableFuture<Map<String, Object>> publicGetBlockTxs (Object... optionalArgs) { return this.callAsync ("publicGetBlockTxs", optionalArgs); }
     public CompletableFuture<Map<String, Object>> publicGetNextNonce (Object... optionalArgs) { return this.callAsync ("publicGetNextNonce", optionalArgs); }
     public CompletableFuture<Map<String, Object>> publicGetTx (Object... optionalArgs) { return this.callAsync ("publicGetTx", optionalArgs); }

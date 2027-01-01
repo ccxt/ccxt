@@ -8,7 +8,7 @@ public partial class testMainClass : BaseTest
 {
     public static async Task<object> testFeatures(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
-        List<object> marketTypes = new List<object> {"spot", "swap", "future", "option"};
+        List<object> marketTypes = new List<object> {"spot", "swap", "cfd", "future", "option"};
         List<object> subTypes = new List<object> {"linear", "inverse"};
         Dictionary<string, object> features = exchange.features;
         List<object> keys = new List<object>(features.Keys);
@@ -129,6 +129,12 @@ public partial class testMainClass : BaseTest
         {
             testSharedMethods.assertInArray(exchange, skippedProperties, "features", featureKeys, i, allMethods);
             testSharedMethods.assertStructure(exchange, skippedProperties, "features", featureObj, format, null, true);
+        }
+        IDictionary<string, object> fetchOHLCV = exchange.safeDict(featureObj, "fetchOHLCV");
+        if ((fetchOHLCV != null))
+        {
+            List<object> allowedVolumeUnits = new List<object> {"base", "quote", "contracts"};
+            testSharedMethods.assertInArray(exchange, skippedProperties, "features", fetchOHLCV, "volume", allowedVolumeUnits);
         }
     }
 }

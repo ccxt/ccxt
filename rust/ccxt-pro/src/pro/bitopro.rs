@@ -135,7 +135,7 @@ impl Bitopro {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (limit).is_some() {
                 if ((((((((((((((limit) != Some(5i64))) && (((limit) != Some(10i64))))) && (((limit) != Some(20i64))))) && (((limit) != Some(50i64))))) && (((limit) != Some(100i64))))) && (((limit) != Some(500i64))))) && (((limit) != Some(1000i64)))) {
@@ -189,7 +189,7 @@ impl Bitopro {
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
         let mut event: Option<String> = self.safe_string_k_opt(message, "event", &[]);
         let mut orderbook: Option<Book> = Some(self.order_book(&[Value::Dict(Dict::default())]));
-        let timestamp: Option<i64> = self.safe_integer_k(message, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "timestamp");
         let mut snapshot: Dict = self.parse_order_book(message, Value::from((symbol).as_str()), &[Value::from(timestamp), Value::from("bids"), Value::from("asks"), Value::from("price"), Value::from("amount")]);
         { (orderbook).reset(Value::Dict(snapshot)); };
         if (event).is_some() {
@@ -202,7 +202,7 @@ impl Bitopro {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -247,7 +247,7 @@ impl Bitopro {
         let mut rawData: List = self.safe_list_k_t(message, "data");
         let mut trades: List = self.parse_trades(Value::Arr(rawData), Some(&(market)), &[]);
         if !(self.trades.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbol); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut tradesCache: Option<Cache> = self.trades.lookup(&(symbol));
@@ -270,7 +270,7 @@ impl Bitopro {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             if (self.markets).is_none() {
@@ -334,7 +334,7 @@ impl Bitopro {
         let mut symbol: String = self.symbol(Some((marketSymbol).as_str()));
         let mut messageHash: Option<String> = self.safe_string_k_opt(message, "event", &[]);
         if (self.myTrades).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             self.myTrades = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut trades: Option<Cache> = (self.myTrades).clone();
@@ -367,7 +367,7 @@ impl Bitopro {
         //
         let mut id: Option<String> = self.safe_string_k_opt(trade, "matchID", &[]);
         let mut orderId: Option<String> = self.safe_string_k_opt(trade, "orderID", &[]);
-        let timestamp: Option<i64> = self.safe_timestamp_k(trade, "transactionTimestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_timestamp_k_i64(trade, "transactionTimestamp");
         let mut baseId: Option<String> = self.safe_string_k_opt(trade, "base", &[]);
         let mut quoteId: Option<String> = self.safe_string_k_opt(trade, "quote", &[]);
         let mut base: Option<String> = self.safe_currency_code((baseId).as_deref(), None::<&Currency>);
@@ -409,7 +409,7 @@ impl Bitopro {
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -451,7 +451,7 @@ impl Bitopro {
         let mut event: Option<String> = self.safe_string_k_opt(message, "event", &[]);
         let mut result: Dict = (crate::exchange::DerivedExchange::parse_ticker(&self.parent, Some(message), Some(&(market)))).unwrap_or_default();
         { let __key = ("symbol").to_string(); let __item = Value::from(self.safe_string_k_opt(&(market), "symbol", &[])); Arc::make_mut(&mut result).insert(__key, __item); }
-        let timestamp: Option<i64> = self.safe_integer_k(message, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "timestamp");
         { let __key = ("timestamp").to_string(); let __item = Value::from(timestamp); Arc::make_mut(&mut result).insert(__key, __item); }
         { let __key = ("datetime").to_string(); let __item = self.iso8601(&(timestamp)); Arc::make_mut(&mut result).insert(__key, __item); }
         { let __key = (symbol).clone(); let __item = Value::from(&(result)); Arc::make_mut(&mut self.tickers).insert(__key, __item); }
@@ -484,7 +484,7 @@ impl Bitopro {
     }
 
     pub async fn watch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             if (self.markets).is_none() {
@@ -521,7 +521,7 @@ impl Bitopro {
         //
         let mut event: Option<String> = self.safe_string_k_opt(message, "event", &[]);
         let mut data: Dict = self.safe_dict_k_t(message, "data");
-        let timestamp: Option<i64> = self.safe_integer_k(message, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "timestamp");
         let mut datetime: Option<String> = self.safe_string_k_opt(message, "datetime", &[]);
         let mut currencies: List = { let __d = &(data); let mut __ks: Vec<Value> = Vec::with_capacity(__d.len()); for __k in __d.keys() { __ks.push(Value::from(__k.as_str())); } Arc::new(__ks) };
         // merge updates into the existing balance object instead of building a

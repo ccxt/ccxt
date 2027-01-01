@@ -435,6 +435,9 @@ class deepcoin extends Exchange {
                 'swap' => array(
                     'linear' => array(
                         'extends' => 'spot',
+                        'fetchOHLCV' => array(
+                            'volume' => 'contracts',
+                        ),
                     ),
                     'inverse' => array(
                         'extends' => 'spot',
@@ -958,6 +961,10 @@ class deepcoin extends Exchange {
         }
         $high = $this->safe_string($ticker, 'high24h');
         $low = $this->safe_string($ticker, 'low24h');
+        if ($this->safe_bool($marketResolved, 'swap', false) && !$this->safe_bool($marketResolved, 'inverse', false)) {
+            // vol24h counts contracts on linear swaps
+            $baseVolume = Precise::string_mul($baseVolume, $this->safe_string($marketResolved, 'contractSize'));
+        }
         return $this->safe_ticker(array(
             'symbol' => $symbol,
             'timestamp' => $timestamp,
@@ -2616,7 +2623,7 @@ class deepcoin extends Exchange {
         $marketResolved = $this->safe_market($this->safe_string($order, 'instId'), $market);
         $timestamp = $this->safe_integer($order, 'cTime');
         $timestampString = $this->safe_string($order, 'cTime', '');
-        if (strlen($timestampString) < 13) {
+        if (mb_strlen($timestampString) < 13) {
             $timestamp = $this->safe_timestamp($order, 'cTime');
         }
         $state = $this->safe_string($order, 'state');
@@ -3244,7 +3251,7 @@ class deepcoin extends Exchange {
         $requestPath = $path;
         if ($method === 'GET') {
             $query = $this->urlencode($params);
-            if (strlen($query) > 0) {
+            if (mb_strlen($query) > 0) {
                 $requestPath = $path . '?' . $query;
             }
         }

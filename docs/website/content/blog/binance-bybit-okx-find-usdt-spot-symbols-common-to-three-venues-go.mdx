@@ -1,0 +1,70 @@
+---
+title: "How to find the trading pairs listed on Binance, Bybit and OKX in Go"
+description: "Use CCXT FetchMarkets in Go on Binance, Bybit and OKX. Compare the unified symbol rather than the exchange market ID."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, bybit, okx, market-data]
+---
+
+Compare the unified symbol rather than the exchange market ID. Count a symbol only once per active spot market.
+
+In CCXT, `FetchMarkets` loads instrument definitions and trading rules.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000})
+	a := ccxt.NewBybit(map[string]any{"timeout": 10000})
+	b := ccxt.NewOkx(map[string]any{"timeout": 10000})
+	counts := map[string]int{}
+	for _, list := range [][]ccxt.MarketInterface{must(e.FetchMarkets()), must(a.FetchMarkets()), must(b.FetchMarkets())} {
+		for _, m := range list {
+			if m.Spot && m.Active != nil && *m.Active && m.QuoteCurrency == "USDT" {
+				counts[m.Symbol]++
+			}
+		}
+	}
+	for sym, n := range counts {
+		if n == 3 {
+			fmt.Println(sym)
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Use the unified symbol when calling CCXT. Keep the native market ID for matching the instrument to its exchange documentation. Refresh the market cache when listings change.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

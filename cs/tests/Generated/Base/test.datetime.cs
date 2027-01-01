@@ -201,6 +201,9 @@ public partial class BaseTest
         long testMs = ((nowMs - nowMs) + 1750123456789);
         object value = exchange.ymd(testMs, "_");
         Assert((value is "2025_06_17"));
+        // the last millisecond of the day still belongs to that day
+        long endOfDayMs = ((nowMs - nowMs) + 1750204799999);
+        Assert((exchange.ymd(endOfDayMs, "_") is "2025_06_17"));
     }
 
     public void testYmdhms()
@@ -211,7 +214,9 @@ public partial class BaseTest
         long nowMs = exchange.milliseconds();
         long testMs = ((nowMs - nowMs) + 1750123456789);
         string value = exchange.ymdhms(testMs, "_");
-        Assert(((value == "2025-06-17_01:24:16") || (value == "2025-06-17_01:24:17")));
+        Assert((value == "2025-06-17_01:24:16"));
+        long endOfDayMs = ((nowMs - nowMs) + 1750204799999);
+        Assert((exchange.ymdhms(endOfDayMs) == "2025-06-17 23:59:59"));
     }
 
     public void testDatetime()

@@ -1,0 +1,87 @@
+---
+title: "How to calculate position size from risk in Rust"
+description: "Compute a BTC/USDT futures position size on Binance with CCXT in Rust from account equity, the percentage to risk and the stop distance."
+author: CCXT Team
+date: 2026-08-12T12:38:00Z
+tags: [tutorials, rust, binance, derivatives, strategies]
+---
+
+Position sizing answers one question: how big can this trade be if I am only willing to lose a set amount? This program works it out for a BTC/USDT perpetual on Binance.
+
+Size is the money at risk divided by the distance from the entry to the stop.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `EQUITY_USDT` defaults to 1000, `RISK_PCT` to 1 and `STOP_PCT` to 2. Public market data needs no API key.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let equity: f64 = env::var("EQUITY_USDT").unwrap_or("1000".into()).parse()?;
+    let risk_pct: f64 = env::var("RISK_PCT").unwrap_or("1".into()).parse()?;
+    let stop_pct: f64 = env::var("STOP_PCT").unwrap_or("2".into()).parse()?;
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let market = exchange.market(symbol)?;
+    let price = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+
+    // Risk a fixed share of equity: size = money at risk / distance to the stop.
+    let risk = equity * risk_pct / 100.0;
+    let stop = price * (1.0 - stop_pct / 100.0);
+    let wanted = risk / (price - stop);
+    if wanted < market.precision.amount.unwrap_or(0.0) {
+        return Err("the position is smaller than the market's amount step".into());
+    }
+    let amount: f64 = exchange
+        .amount_to_precision(Some(symbol), wanted)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    let notional = amount * price;
+    println!("equity {equity} USDT, risking {risk_pct}% = {risk:.2} USDT");
+    println!("entry {price}, stop {stop:.1} ({stop_pct}% away)");
+    println!("position size {amount} BTC = {notional:.2} USDT");
+    println!("leverage needed: {:.2}x", notional / equity);
+    println!("loss if the stop is hit: {:.2} USDT", amount * (price - stop));
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+equity 1000 USDT, risking 1% = 10.00 USDT
+entry 50928.9, stop 49910.3 (2% away)
+position size 0.009 BTC = 458.36 USDT
+leverage needed: 0.46x
+loss if the stop is hit: 9.17 USDT
+```
+
+Risking 1% of 1000 USDT with a stop 2% away gives a position of about half the account. If the stop is hit, the loss is close to the 10 USDT you chose.
+
+The loss is 9.17 and not 10.00 because the size is rounded down to the contract's amount step, so rounding always errs on the side of less risk. A tighter stop gives a larger position for the same risk: try `STOP_PCT=0.5`. The calculation ignores fees and slippage on the stop, so a real loss is a little larger.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

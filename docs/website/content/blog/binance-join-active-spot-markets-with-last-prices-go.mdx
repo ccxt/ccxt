@@ -1,0 +1,66 @@
+---
+title: "How to list Binance spot markets with their last prices in Go"
+description: "Use CCXT FetchMarkets in Go on Binance. Index the ticker snapshot by unified symbol."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, market-data]
+---
+
+Index the ticker snapshot by unified symbol. Keep a missing last price visible for newly listed instruments.
+
+In CCXT, `FetchMarkets` loads instrument definitions and trading rules.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000})
+	markets := must(e.FetchMarkets())
+	ticks := must(e.FetchTickers())
+	for _, m := range markets {
+		if m.Spot && m.Active != nil && *m.Active {
+			fmt.Println(m.Symbol, val(ticks.Tickers[m.Symbol].Last))
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Use the unified symbol when calling CCXT. Keep the native market ID for matching the instrument to its exchange documentation. Refresh the market cache when listings change.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

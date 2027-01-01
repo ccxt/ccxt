@@ -200,7 +200,7 @@ impl Foxbit {
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -224,7 +224,7 @@ impl Foxbit {
         let mut best: Dict = self.safe_dict_k_t(ticker, "best");
         let mut lastTraded: Dict = self.safe_dict_k_t(ticker, "last_traded");
         let mut rolling: Dict = self.safe_dict_k_t(ticker, "rolling_24h");
-        let timestamp: Option<i64> = self.safe_integer_k(ticker, "ts", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(ticker, "ts");
         let mut last: Option<String> = self.safe_string_k_opt(&(lastTraded), "price", &[]);
         let mut change: Option<String> = self.safe_string_k_opt(&(rolling), "price_change", &[]);
         let mut percentage: Option<String> = self.safe_string_k_opt(&(rolling), "price_change_percent", &[]);
@@ -240,7 +240,7 @@ impl Foxbit {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -260,7 +260,7 @@ impl Foxbit {
         let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let symbol: &str = ((market).symbol).as_str();
         if !(self.trades.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbol); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut stored: Option<Cache> = self.trades.lookup(&(symbol));
@@ -283,23 +283,23 @@ impl Foxbit {
         if (order).is_some() {
             let mut marketId: Option<String> = self.safe_string_k_opt(&(order), "market_symbol", &[]);
             let mut tradeMarket: Market = self.safe_market((marketId).as_deref(), market, &[]);
-            let tradeTimestamp: Option<i64> = self.safe_integer2(trade, Value::from("created_at"), Value::from("ts"), &[]).as_i64();
+            let tradeTimestamp: Option<i64> = self.safe_integer2_i64(trade, Value::from("created_at"), Value::from("ts"));
             return self.safe_trade({ let mut __m = IndexMap::with_capacity(14); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(trade, "id", &[]))); __m.insert("info".to_string(), Value::from(trade)); __m.insert("timestamp".to_string(), Value::from(tradeTimestamp)); __m.insert("datetime".to_string(), self.iso8601(&(tradeTimestamp))); __m.insert("symbol".to_string(), Value::from(((tradeMarket).symbol).as_str())); __m.insert("order".to_string(), Value::from(self.safe_string_k_opt(&(order), "id", &[]))); __m.insert("type".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(self.safe_string_lower_k_opt(&(order), "side", &[]))); __m.insert("takerOrMaker".to_string(), Value::from(self.safe_string_lower_k_opt(trade, "role", &[]))); __m.insert("price".to_string(), Value::from(self.safe_string_k_opt(trade, "price", &[]))); __m.insert("amount".to_string(), Value::from(self.safe_string_k_opt(trade, "quantity", &[]))); __m.insert("cost".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(self.safe_string_k_opt(trade, "fee", &[]))); __m.insert("currency".to_string(), Value::from({ let __ba0 = self.safe_string_k_opt(trade, "fee_currency_symbol", &[]); self.safe_currency_code(__ba0.as_deref(), None::<&Currency>) })); Arc::new(__m) })); Arc::new(__m) }, Some(&(tradeMarket)));
         }
-        let timestamp: Option<i64> = self.safe_integer_k(trade, "ts", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(trade, "ts");
         return self.safe_trade({ let mut __m = IndexMap::with_capacity(14); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(trade, "id", &[]))); __m.insert("info".to_string(), Value::from(trade)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("symbol".to_string(), Value::from(self.safe_string_k_opt(market, "symbol", &[]))); __m.insert("order".to_string(), Value::Null); __m.insert("type".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(self.safe_string_lower_k_opt(trade, "taker_side", &[]))); __m.insert("takerOrMaker".to_string(), Value::Null); __m.insert("price".to_string(), Value::from(self.safe_string_k_opt(trade, "price", &[]))); __m.insert("amount".to_string(), Value::from(self.safe_string_k_opt(trade, "quantity", &[]))); __m.insert("cost".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Null); Arc::new(__m) }, market);
     }
 
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let mut options: Dict = self.safe_dict_k_t(&(self.options), "watchOrderBook");
-            let defaultInterval: i64 = self.safe_integer_k(&(options), "interval", &[]).as_i64().unwrap_or(100i64);
-            let interval: i64 = self.safe_integer_k(&(params), "interval", &[]).as_i64().unwrap_or(defaultInterval);
+            let defaultInterval: i64 = self.safe_integer_k_i64(&(options), "interval").unwrap_or(100i64);
+            let interval: i64 = self.safe_integer_k_i64(&(params), "interval").unwrap_or(defaultInterval);
             if !(self.in_array(interval, &(Arc::new(vec![Value::from(100i64), Value::from(250i64), Value::from(500i64), Value::from(1000i64)])))) {
                 panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook() interval must be one of 100, 250, 500 or 1000")));
             }
@@ -357,10 +357,10 @@ impl Foxbit {
             self.handle_order_book_snapshot((client).clone(), orderbook, &(data), symbol, &(requestParams), &(cached));
             return;
         }
-        if (self.safe_integer_k((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce", &[]).as_i64()).is_none() {
+        if (self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce")).is_none() {
             orderbook.cache_push(Value::Dict(data));
             let mut bookOptions: Dict = self.safe_dict_k_t(&(self.options), "watchOrderBook");
-            let maxBufferedUpdates: i64 = self.safe_integer_k(&(bookOptions), "maxBufferedUpdates", &[]).as_i64().unwrap_or(1000i64);
+            let maxBufferedUpdates: i64 = self.safe_integer_k_i64(&(bookOptions), "maxBufferedUpdates").unwrap_or(1000i64);
             let mut cache: List = (orderbook).cache_items();
             let cacheLength: i64 = ((cache).len() as i64);
             if ((cacheLength) > (maxBufferedUpdates)) {
@@ -389,24 +389,24 @@ impl Foxbit {
     pub fn handle_order_book_snapshot(&mut self, mut client: ClientHandle, mut orderbook: Option<Book>, data: &Dict, symbol: &str, requestParams: &Dict, cached: &List) {
         let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
         let mut subscription: Option<Dict> = self.safe_dict_or_o(&((client).subscriptions), &(messageHash), Value::Null);
-        let emptySnapshots: i64 = self.safe_integer_k(&(subscription), "emptySnapshots", &[]).as_i64().unwrap_or(0i64);
-        let untrustedSnapshots: i64 = self.safe_integer_k(&(subscription), "untrustedSnapshots", &[]).as_i64().unwrap_or(0i64);
-        let mut deadEpochNonce: Option<i64> = self.safe_integer_k(&(subscription), "deadEpochNonce", &[]).as_i64();
-        let sequenceId: Option<i64> = self.safe_integer_k(data, "sequence_id", &[]).as_i64();
+        let emptySnapshots: i64 = self.safe_integer_k_i64(&(subscription), "emptySnapshots").unwrap_or(0i64);
+        let untrustedSnapshots: i64 = self.safe_integer_k_i64(&(subscription), "untrustedSnapshots").unwrap_or(0i64);
+        let mut deadEpochNonce: Option<i64> = self.safe_integer_k_i64(&(subscription), "deadEpochNonce");
+        let sequenceId: Option<i64> = self.safe_integer_k_i64(data, "sequence_id");
         let mut snapshotBids: List = self.safe_list_k_t(data, "bids");
         let mut snapshotAsks: List = self.safe_list_k_t(data, "asks");
         let bidsLength: i64 = ((snapshotBids).len() as i64);
         let asksLength: i64 = ((snapshotAsks).len() as i64);
         let notReady: bool = (((((((sequenceId) == Some(0i64)))) && ((((bidsLength) == (0i64)))))) && ((((asksLength) == (0i64)))));
         let mut bookOptions: Dict = self.safe_dict_k_t(&(self.options), "watchOrderBook");
-        let emptyRetries: i64 = self.safe_integer_k(&(bookOptions), "emptySnapshotRetries", &[]).as_i64().unwrap_or(3i64);
-        let untrustedRetries: i64 = self.safe_integer_k(&(bookOptions), "untrustedSnapshotRetries", &[]).as_i64().unwrap_or(10i64);
-        let maxRegression: i64 = self.safe_integer_k(&(bookOptions), "maxSequenceRegression", &[]).as_i64().unwrap_or(1000i64);
+        let emptyRetries: i64 = self.safe_integer_k_i64(&(bookOptions), "emptySnapshotRetries").unwrap_or(3i64);
+        let untrustedRetries: i64 = self.safe_integer_k_i64(&(bookOptions), "untrustedSnapshotRetries").unwrap_or(10i64);
+        let maxRegression: i64 = self.safe_integer_k_i64(&(bookOptions), "maxSequenceRegression").unwrap_or(1000i64);
         let mut pending: List = self.order_book_updates_since_restart(cached);
         let pendingLength: i64 = ((pending).len() as i64);
         let mut newestBuffered: Option<i64> = None;
         if ((pendingLength) > (0i64)) {
-            newestBuffered = self.safe_integer_k(&(self.safe_dict_or(&(pending), &(((pendingLength) - (1i64))), Value::Null)), "last_sequence_id", &[]).as_i64();
+            newestBuffered = self.safe_integer_k_i64(&(self.safe_dict_or(&(pending), &(((pendingLength) - (1i64))), Value::Null)), "last_sequence_id");
         }
         let mut aheadOfStream: bool = false;
         if ((((!(notReady)) && ((sequenceId).is_some()))) && ((newestBuffered).is_some())) {
@@ -470,9 +470,9 @@ impl Foxbit {
             while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
                 let mut update: Dict = self.safe_dict_or(&(pending), &(i), Value::Null);
                 if synced {
-                    let nonce: i64 = self.safe_integer_k((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce", &[]).as_i64().unwrap_or(0i64);
-                    let firstSequenceId: Option<i64> = self.safe_integer_k(&(update), "first_sequence_id", &[]).as_i64();
-                    let lastSequenceId: Option<i64> = self.safe_integer_k(&(update), "last_sequence_id", &[]).as_i64();
+                    let nonce: i64 = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce").unwrap_or(0i64);
+                    let firstSequenceId: Option<i64> = self.safe_integer_k_i64(&(update), "first_sequence_id");
+                    let lastSequenceId: Option<i64> = self.safe_integer_k_i64(&(update), "last_sequence_id");
                     let covered: bool = ((((lastSequenceId).is_none())) || ((matches!((lastSequenceId, Some(nonce)), (Some(__a), Some(__b)) if __a <= __b))));
                     let inverted: bool = ((((((firstSequenceId).is_some())) && (((lastSequenceId).is_some())))) && ((matches!((lastSequenceId, firstSequenceId), (Some(__a), Some(__b)) if __a < __b))));
                     if inverted {
@@ -527,7 +527,7 @@ impl Foxbit {
             let __step_2: i64 = 1i64;
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                if ((self.safe_integer_k(&(self.safe_dict_or(updates, &(i), Value::Null)), "first_sequence_id", &[]).as_i64()) == Some(1i64)) {
+                if ((self.safe_integer_k_i64(&(self.safe_dict_or(updates, &(i), Value::Null)), "first_sequence_id")) == Some(1i64)) {
                     restartIndex = i;
                 }
             }
@@ -554,10 +554,10 @@ impl Foxbit {
         let pendingLength: i64 = ((pending).len() as i64);
         let mut newestBuffered: i64 = 0i64;
         if ((pendingLength) > (0i64)) {
-            newestBuffered = self.safe_integer_k(&(self.safe_dict_or(pending, &(((pendingLength) - (1i64))), Value::Null)), "last_sequence_id", &[]).as_i64().unwrap_or(0i64);
+            newestBuffered = self.safe_integer_k_i64(&(self.safe_dict_or(pending, &(((pendingLength) - (1i64))), Value::Null)), "last_sequence_id").unwrap_or(0i64);
         }
         let mut bookOptions: Dict = self.safe_dict_k_t(&(self.options), "watchOrderBook");
-        let maxRegression: i64 = self.safe_integer_k(&(bookOptions), "maxSequenceRegression", &[]).as_i64().unwrap_or(1000i64);
+        let maxRegression: i64 = self.safe_integer_k_i64(&(bookOptions), "maxSequenceRegression").unwrap_or(1000i64);
         let withinReach: bool = matches!((sequenceId, Some((((newestBuffered) + (maxRegression))))), (Some(__a), Some(__b)) if __a <= __b);
         if matches!((sequenceId, Some(newestBuffered)), (Some(__a), Some(__b)) if __a <= __b) {
             return true;
@@ -567,8 +567,8 @@ impl Foxbit {
 
     pub fn schedule_order_book_retry(&mut self, mut client: ClientHandle, requestParams: &Dict, mut subscription: Dict, messageHash: &str, mut attempt: f64) {
         let mut bookOptions: Dict = self.safe_dict_k_t(&(self.options), "watchOrderBook");
-        let retries: i64 = self.safe_integer_k(&(bookOptions), "emptySnapshotRetries", &[]).as_i64().unwrap_or(3i64);
-        let retryDelay: i64 = self.safe_integer_k(&(bookOptions), "emptySnapshotRetryDelay", &[]).as_i64().unwrap_or(1000i64);
+        let retries: i64 = self.safe_integer_k_i64(&(bookOptions), "emptySnapshotRetries").unwrap_or(3i64);
+        let retryDelay: i64 = self.safe_integer_k_i64(&(bookOptions), "emptySnapshotRetryDelay").unwrap_or(1000i64);
         let mut cap: i64 = retries;
         if ((cap) < (1i64)) {
             cap = 1i64;
@@ -598,14 +598,14 @@ impl Foxbit {
         let mut subscription: Option<Dict> = self.safe_dict_or_o(&((client).subscriptions), &(messageHash), Value::Null);
         let mut resyncs: i64 = 0i64;
         if (subscription).is_some() {
-            let nonce: Option<i64> = self.safe_integer_k((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce", &[]).as_i64();
-            let deadEpochNonce: i64 = self.safe_integer_k(&(subscription), "deadEpochNonce", &[]).as_i64().unwrap_or(0i64);
+            let nonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
+            let deadEpochNonce: i64 = self.safe_integer_k_i64(&(subscription), "deadEpochNonce").unwrap_or(0i64);
             if ((((epochReset) && ((nonce).is_some()))) && (matches!((nonce, Some(deadEpochNonce)), (Some(__a), Some(__b)) if __a > __b))) {
                 { let __key = ("deadEpochNonce").to_string(); let __item = Value::from(nonce); if let Some(__d) = &mut subscription { Arc::make_mut(__d).insert(__key, __item); } }
             }
-            resyncs = self.safe_integer_k(&(subscription), "resyncs", &[]).as_i64().unwrap_or(0i64);
+            resyncs = self.safe_integer_k_i64(&(subscription), "resyncs").unwrap_or(0i64);
             let mut bookOptions: Dict = self.safe_dict_k_t(&(self.options), "watchOrderBook");
-            let resyncRetries: i64 = self.safe_integer_k(&(bookOptions), "resyncRetries", &[]).as_i64().unwrap_or(10i64);
+            let resyncRetries: i64 = self.safe_integer_k_i64(&(bookOptions), "resyncRetries").unwrap_or(10i64);
             if ((resyncs) >= (resyncRetries)) {
                 { let __ca3 = format!("{}{}{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook() resynced ", (self.number_to_string(&(resyncRetries))).as_deref().unwrap_or(""), " times without a snapshot of ", (symbol).as_deref().unwrap_or(""), " that the update stream fits"); self.drop_order_book(&(client), orderbook, (messageHash).as_str(), __ca3.as_str()) };
                 return;
@@ -629,9 +629,9 @@ impl Foxbit {
     }
 
     pub fn handle_order_book_delta(&mut self, mut client: ClientHandle, mut orderbook: Option<Book>, delta: &Dict, requestParams: &Dict) -> bool {
-        let nonce: i64 = self.safe_integer_k((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce", &[]).as_i64().unwrap_or(0i64);
-        let firstSequenceId: Option<i64> = self.safe_integer_k(delta, "first_sequence_id", &[]).as_i64();
-        let lastSequenceId: Option<i64> = self.safe_integer_k(delta, "last_sequence_id", &[]).as_i64();
+        let nonce: i64 = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce").unwrap_or(0i64);
+        let firstSequenceId: Option<i64> = self.safe_integer_k_i64(delta, "first_sequence_id");
+        let lastSequenceId: Option<i64> = self.safe_integer_k_i64(delta, "last_sequence_id");
         if ((firstSequenceId) == Some(1i64)) {
             self.resync_order_book(client, orderbook, requestParams, Some(delta), true);
             return false;
@@ -645,11 +645,11 @@ impl Foxbit {
         }
         let mut messageHash: String = format!("{}{}", "orderbook:", ({ let __ba0 = self.safe_string_k_opt(requestParams, "market_symbol", &[]); self.safe_symbol(__ba0.as_deref(), None::<&Market>, &[]).as_text().map(Cow::into_owned) }).as_deref().unwrap_or(""));
         let mut subscription: Option<Dict> = self.safe_dict_or_o(&((client).subscriptions), &(messageHash), Value::Null);
-        let staleUpdates: i64 = self.safe_integer_k(&(subscription), "staleUpdates", &[]).as_i64().unwrap_or(0i64);
+        let staleUpdates: i64 = self.safe_integer_k_i64(&(subscription), "staleUpdates").unwrap_or(0i64);
         if matches!((lastSequenceId, Some(nonce)), (Some(__a), Some(__b)) if __a <= __b) {
             let mut bookOptions: Dict = self.safe_dict_k_t(&(self.options), "watchOrderBook");
-            let maxRegression: i64 = self.safe_integer_k(&(bookOptions), "maxSequenceRegression", &[]).as_i64().unwrap_or(1000i64);
-            let maxStaleUpdates: i64 = self.safe_integer_k(&(bookOptions), "maxStaleUpdates", &[]).as_i64().unwrap_or(10i64);
+            let maxRegression: i64 = self.safe_integer_k_i64(&(bookOptions), "maxSequenceRegression").unwrap_or(1000i64);
+            let maxStaleUpdates: i64 = self.safe_integer_k_i64(&(bookOptions), "maxStaleUpdates").unwrap_or(10i64);
             if ((nonce) > ((((lastSequenceId).unwrap_or(0) + (maxRegression))))) {
                 self.resync_order_book(client, orderbook, requestParams, Some(delta), true);
                 return false;
@@ -679,15 +679,15 @@ impl Foxbit {
     pub fn apply_order_book_update(&mut self, mut orderbook: Option<Book>, delta: &Dict) {
         { let __ca1: List = self.safe_list_k_t(delta, "asks"); self.handle_deltas(Side::of((orderbook).book_field("asks")), &(__ca1)) };
         { let __ca1: List = self.safe_list_k_t(delta, "bids"); self.handle_deltas(Side::of((orderbook).book_field("bids")), &(__ca1)) };
-        orderbook.set_book_meta("nonce", Value::from(self.safe_integer_k(delta, "last_sequence_id", &[]).as_i64()));
-        let timestamp: Option<i64> = self.safe_integer_k(delta, "ts", &[]).as_i64();
+        orderbook.set_book_meta("nonce", Value::from(self.safe_integer_k_i64(delta, "last_sequence_id")));
+        let timestamp: Option<i64> = self.safe_integer_k_i64(delta, "ts");
         orderbook.set_book_meta("timestamp", Value::from(timestamp));
         orderbook.set_book_meta("datetime", self.iso8601(&(timestamp)));
     }
 
     pub fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
-        let price: Option<f64> = self.safe_float(delta, Value::from(0i64), &[]).as_f64();
-        let amount: Option<f64> = self.safe_float(delta, Value::from(1i64), &[]).as_f64();
+        let price: Option<f64> = self.safe_float_f64(delta, Value::from(0i64));
+        let amount: Option<f64> = self.safe_float_f64(delta, Value::from(1i64));
         { (bookside).store(price, amount); };
     }
 
@@ -717,7 +717,7 @@ impl Foxbit {
         let symbol: &str = ((market).symbol).as_str();
         if self.orderbooks.has(&(symbol)) {
             let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
-            if (self.safe_integer_k((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce", &[]).as_i64()).is_some() {
+            if (self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce")).is_some() {
                 return true;
             }
         }
@@ -752,7 +752,7 @@ impl Foxbit {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
@@ -789,7 +789,7 @@ impl Foxbit {
         let mut ohlcvsBySymbol: Dict = <Dict as EndpointBody>::from_body(Value::from(&self.ohlcvs)).unwrap_or_default();
         let mut symbolOhlcvs: Dict = self.safe_dict_or(&(ohlcvsBySymbol), symbol, Value::Null);
         if !((symbolOhlcvs).contains_key((timeframe).as_deref().unwrap_or(""))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
             { let __key = (timeframe).as_deref().unwrap_or("").to_string(); let __item = Value::from(ArrayCacheByTimestamp::new(limit)); Arc::make_mut(&mut symbolOhlcvs).insert(__key, __item); }
             { let __key = (symbol).to_string(); let __item = Value::from(&(symbolOhlcvs)); Arc::make_mut(&mut ohlcvsBySymbol).insert(__key, __item); }
             { let __d = ohlcvsBySymbol; let mut __drop: Vec<String> = Vec::new(); for __k in self.ohlcvs.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.ohlcvs.shift_remove(&__k); } for (__k, __v) in __d.iter() { if let Value::Dict(__inner) = __v { CacheShelves::ensure(&mut self.ohlcvs, __k); if let Some(__m) = self.ohlcvs.get_mut(__k) { let mut __idrop: Vec<String> = Vec::new(); for __ik in __m.keys() { if !__inner.contains_key(__ik) { __idrop.push(__ik.clone()); } } for __ik in __idrop { __m.shift_remove(&__ik); } } for (__ik, __iv) in __inner.iter() { let __c = Cache::from_ref(__iv); CacheShelves::put2(&mut self.ohlcvs, __k, __ik, __c); } } } }
@@ -810,7 +810,7 @@ impl Foxbit {
     }
 
     pub fn parse_ws_ohlcv(&self, ohlcv: &Value, market: Option<&Market>) -> List {
-        return Arc::new(vec![Value::from(self.safe_integer(ohlcv, &(0i64), &[]).as_i64()), Value::from(self.safe_number(ohlcv, Value::from(3i64), &[]).as_f64()), Value::from(self.safe_number(ohlcv, Value::from(1i64), &[]).as_f64()), Value::from(self.safe_number(ohlcv, Value::from(2i64), &[]).as_f64()), Value::from(self.safe_number(ohlcv, Value::from(4i64), &[]).as_f64()), Value::from(self.safe_number(ohlcv, Value::from(5i64), &[]).as_f64())]);
+        return Arc::new(vec![Value::from(self.safe_integer_i64(ohlcv, &(0i64))), Value::from(self.safe_number_f64(ohlcv, Value::from(3i64))), Value::from(self.safe_number_f64(ohlcv, Value::from(1i64))), Value::from(self.safe_number_f64(ohlcv, Value::from(2i64))), Value::from(self.safe_number_f64(ohlcv, Value::from(4i64))), Value::from(self.safe_number_f64(ohlcv, Value::from(5i64)))]);
     }
 
     pub async fn authenticate(&mut self, params: &Dict) -> Dict {
@@ -872,7 +872,7 @@ impl Foxbit {
     }
 
     pub async fn watch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let _ = { let __ca0: Dict = Dict::default(); self.authenticate(&(__ca0)).await };
@@ -882,7 +882,7 @@ impl Foxbit {
             let fetchBalanceSnapshot: bool = self.safe_bool_k_opt(&(options), "fetchBalanceSnapshot", &[]).unwrap_or(true);
             if ((fetchBalanceSnapshot) && (!((client).has_subscription(Some("accounts:BALANCE"))))) {
                 self.balance = Dict::default();
-                { let __key = ("balanceSnapshotId").to_string(); let __item = Value::from(((self.safe_integer_k(&(self.options), "balanceSnapshotId", &[]).as_i64().unwrap_or(0i64)) + (1i64))); Arc::make_mut(&mut self.options).insert(__key, __item); }
+                { let __key = ("balanceSnapshotId").to_string(); let __item = Value::from(((self.safe_integer_k_i64(&(self.options), "balanceSnapshotId").unwrap_or(0i64)) + (1i64))); Arc::make_mut(&mut self.options).insert(__key, __item); }
                 client.add_subscription("fetchBalanceSnapshot", Value::from(false));
             }
             return self.watch_private("BALANCE", "balance", &(params)).await;
@@ -892,7 +892,7 @@ impl Foxbit {
     pub async fn load_balance_snapshot(&mut self, mut client: ClientHandle, mut snapshotId: Option<i64>) -> bool {
         let __try_1 = FutureExt::catch_unwind(AssertUnwindSafe(async {
             let mut response: Dict = <Dict as EndpointBody>::from_body({  self.parent.call_dynamic("fetch_balance", &[]).await }).unwrap_or_default();
-            if ((self.safe_integer_k(&(self.options), "balanceSnapshotId", &[]).as_i64()) != (snapshotId)) {
+            if ((self.safe_integer_k_i64(&(self.options), "balanceSnapshotId")) != (snapshotId)) {
                 return Some(false);
             }
             self.balance = self.safe_balance(self.extend_t(response, &[&(self.balance)]));
@@ -906,7 +906,7 @@ impl Foxbit {
             return __ret;
         } else if let Err(__payload) = __try_1 {
             let e = CaughtError::from_panic(__payload);
-            if ((self.safe_integer_k(&(self.options), "balanceSnapshotId", &[]).as_i64()) != (snapshotId)) {
+            if ((self.safe_integer_k_i64(&(self.options), "balanceSnapshotId")) != (snapshotId)) {
                 return false;
             }
             client.remove_subscription(Some("fetchBalanceSnapshot"));
@@ -930,7 +930,7 @@ impl Foxbit {
         let mut account: Dict = self.account();
         { let __key = ("free").to_string(); let __item = Value::from(self.safe_string_k_opt(&(data), "available", &[])); Arc::make_mut(&mut account).insert(__key, __item); }
         { let __key = ("used").to_string(); let __item = Value::from(self.safe_string_k_opt(&(data), "hold", &[])); Arc::make_mut(&mut account).insert(__key, __item); }
-        let timestamp: Option<i64> = self.safe_integer_k(&(data), "ts", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(data), "ts");
         { let __key = ("info").to_string(); let __item = Value::Dict(data); Arc::make_mut(&mut self.balance).insert(__key, __item); }
         { let __key = ("timestamp").to_string(); let __item = Value::from(timestamp); Arc::make_mut(&mut self.balance).insert(__key, __item); }
         { let __key = ("datetime").to_string(); let __item = self.iso8601(&(timestamp)); Arc::make_mut(&mut self.balance).insert(__key, __item); }
@@ -948,7 +948,7 @@ impl Foxbit {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut messageHash: String = ("orders").to_string();
@@ -975,7 +975,7 @@ impl Foxbit {
             return;
         }
         if (self.orders).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
             self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut cachedOrders: Option<Cache> = (self.orders).clone();
@@ -988,8 +988,8 @@ impl Foxbit {
             if ((previousFinal) && (!(currentFinal))) {
                 return;
             }
-            let previousUpdate: Option<i64> = self.safe_integer_k(&(previous), "lastUpdateTimestamp", &[]).as_i64();
-            let currentUpdate: Option<i64> = self.safe_integer_k(&(order), "lastUpdateTimestamp", &[]).as_i64();
+            let previousUpdate: Option<i64> = self.safe_integer_k_i64(&(previous), "lastUpdateTimestamp");
+            let currentUpdate: Option<i64> = self.safe_integer_k_i64(&(order), "lastUpdateTimestamp");
             if ((((((!(currentFinal)) && ((previousUpdate).is_some()))) && ((currentUpdate).is_some()))) && (matches!((currentUpdate, previousUpdate), (Some(__a), Some(__b)) if __a < __b))) {
                 return;
             }
@@ -1004,7 +1004,7 @@ impl Foxbit {
             if ((((((((!(currentFinal)) && ((((previousState).as_deref()) == Some("PENDING_CANCEL"))))) && ((((currentState).as_deref()) != Some("PENDING_CANCEL"))))) && ((currentUpdate).is_none()))) && (!(filledMore))) {
                 return;
             }
-            let previousTimestamp: Option<i64> = self.safe_integer_k(&(previous), "timestamp", &[]).as_i64();
+            let previousTimestamp: Option<i64> = self.safe_integer_k_i64(&(previous), "timestamp");
             if (previousTimestamp).is_some() {
                 let mut timestamp: Option<String> = self.number_to_string(&(previousTimestamp));
                 let mut createdAt: Option<String> = self.safe_string_k_opt(&(data), "created_at", &[]);
@@ -1048,7 +1048,7 @@ impl Foxbit {
     pub fn parse_ws_order(&mut self, order: &Dict, market: Option<&Market>) -> Dict {
         let mut marketId: Option<String> = self.safe_string_k_opt(order, "market_symbol", &[]);
         let mut orderMarket: Market = self.safe_market((marketId).as_deref(), market, &[]);
-        let timestamp: Option<i64> = self.safe_integer_n(order, ["created_at", "updated_at", "ts"], &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_n_i64(order, ["created_at", "updated_at", "ts"]);
         let mut average: Option<String> = self.safe_string_k_opt(order, "avg_price", &[]);
         if (((average).is_some()) && ((Precise::stringEq(&(average), "0")).as_bool().unwrap_or(false))) {
             average = None;
@@ -1058,14 +1058,14 @@ impl Foxbit {
         if (((((state).as_deref()) == Some("REJECTED"))) && (!(self.is_final_order_event(order)))) {
             status = None;
         }
-        return self.safe_order({ let mut __m = IndexMap::with_capacity(25); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(order, "id", &[]))); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_k_opt(order, "client_order_id", &[]))); __m.insert("info".to_string(), Value::from(order)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("lastUpdateTimestamp".to_string(), Value::from(self.safe_integer_k(order, "updated_at", &[]).as_i64())); __m.insert("status".to_string(), Value::from(status)); __m.insert("symbol".to_string(), Value::from(((orderMarket).symbol).as_str())); __m.insert("type".to_string(), Value::from(self.safe_string_lower_k_opt(order, "type", &[]))); __m.insert("timeInForce".to_string(), Value::Null); __m.insert("postOnly".to_string(), Value::Null); __m.insert("reduceOnly".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(self.safe_string_lower_k_opt(order, "side", &[]))); __m.insert("price".to_string(), Value::from(self.safe_string_k_opt(order, "price", &[]))); __m.insert("triggerPrice".to_string(), Value::from(self.safe_string_k_opt(order, "stop_price", &[]))); __m.insert("takeProfitPrice".to_string(), Value::Null); __m.insert("stopLossPrice".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("average".to_string(), Value::from(average)); __m.insert("amount".to_string(), Value::from(self.safe_string_k_opt(order, "quantity", &[]))); __m.insert("filled".to_string(), Value::from(self.safe_string_k_opt(order, "quantity_executed", &[]))); __m.insert("remaining".to_string(), Value::Null); __m.insert("trades".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Null); Arc::new(__m) }, Some(&(orderMarket)));
+        return self.safe_order({ let mut __m = IndexMap::with_capacity(25); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(order, "id", &[]))); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_k_opt(order, "client_order_id", &[]))); __m.insert("info".to_string(), Value::from(order)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("lastUpdateTimestamp".to_string(), Value::from(self.safe_integer_k_i64(order, "updated_at"))); __m.insert("status".to_string(), Value::from(status)); __m.insert("symbol".to_string(), Value::from(((orderMarket).symbol).as_str())); __m.insert("type".to_string(), Value::from(self.safe_string_lower_k_opt(order, "type", &[]))); __m.insert("timeInForce".to_string(), Value::Null); __m.insert("postOnly".to_string(), Value::Null); __m.insert("reduceOnly".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(self.safe_string_lower_k_opt(order, "side", &[]))); __m.insert("price".to_string(), Value::from(self.safe_string_k_opt(order, "price", &[]))); __m.insert("triggerPrice".to_string(), Value::from(self.safe_string_k_opt(order, "stop_price", &[]))); __m.insert("takeProfitPrice".to_string(), Value::Null); __m.insert("stopLossPrice".to_string(), Value::Null); __m.insert("cost".to_string(), Value::Null); __m.insert("average".to_string(), Value::from(average)); __m.insert("amount".to_string(), Value::from(self.safe_string_k_opt(order, "quantity", &[]))); __m.insert("filled".to_string(), Value::from(self.safe_string_k_opt(order, "quantity_executed", &[]))); __m.insert("remaining".to_string(), Value::Null); __m.insert("trades".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Null); Arc::new(__m) }, Some(&(orderMarket)));
     }
 
     pub async fn watch_my_trades(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             let mut messageHash: String = ("myTrades").to_string();
@@ -1087,7 +1087,7 @@ impl Foxbit {
     pub fn handle_my_trade(&mut self, client: &ClientHandle, message: &Dict) {
         let mut data: Dict = self.safe_dict_k_t(message, "data");
         if (self.myTrades).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "myTradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "myTradesLimit").unwrap_or(1000i64);
             self.myTrades = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut cachedTrades: Option<Cache> = (self.myTrades).clone();
@@ -1118,7 +1118,7 @@ impl Foxbit {
         let isBalance: bool = ((((((self.safe_string_k_opt(&(requestParams), "channel", &[])).as_deref()) == Some("accounts")))) && (((((self.safe_string_k_opt(&(requestParams), "type", &[])).as_deref()) == Some("BALANCE")))));
         if ((isBalance) && (((self.safe_bool_k_opt(&((client).subscriptions), "fetchBalanceSnapshot", &[]).unwrap_or(true)) == (false)))) {
             client.add_subscription("fetchBalanceSnapshot", Value::from(true));
-            let _ = self.spawn(&[Value::from("load_balance_snapshot"), (client).as_value(), Value::from(self.safe_integer_k(&(self.options), "balanceSnapshotId", &[]).as_i64())]);
+            let _ = self.spawn(&[Value::from("load_balance_snapshot"), (client).as_value(), Value::from(self.safe_integer_k_i64(&(self.options), "balanceSnapshotId"))]);
         }
         return Arc::clone(message);
     }

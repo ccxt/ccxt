@@ -234,7 +234,7 @@ impl Kalshi {
     }
 
     pub async fn fetch_markets(&mut self, params: impl Into<Params> + Send) -> Result<Vec<Market>> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut queries: List = { let __br0 = Value::from(&(params)); self.parse_search_queries(&[&__br0]) };
             let queriesLength: i64 = ((queries).len() as i64);
@@ -272,12 +272,12 @@ impl Kalshi {
             let mut rest: Dict = self.omit_t(&(params), &["query", "queries", "limit"], &[]);
             // no query: page the markets listing directly. Cap the total collected so an unscoped
             // loadMarkets cannot run away through every kalshi market via the cursor.
-            let maxMarkets: i64 = self.safe_integer_k(&(params), "limit", &[]).as_i64().unwrap_or(self.safe_integer_k(&(self.options), "maxFetchMarketsLimit", &[]).as_i64().unwrap_or(1000i64));
+            let maxMarkets: i64 = self.safe_integer_k_i64(&(params), "limit").unwrap_or(self.safe_integer_k_i64(&(self.options), "maxFetchMarketsLimit").unwrap_or(1000i64));
             let mut flatMarkets: List = List::default();
             let mut eventsDict: Dict = Dict::default();
             let mut cursor: Option<String> = None;
             // don't request a full 1000-market page (3+ MB) when the caller wants fewer
-            let pageLimit: i64 = self.safe_integer_k(&(self.options), "marketsPageLimit", &[]).as_i64().unwrap_or(1000i64);
+            let pageLimit: i64 = self.safe_integer_k_i64(&(self.options), "marketsPageLimit").unwrap_or(1000i64);
             let mut limit: i64 = pageLimit;
             if ((maxMarkets) < (pageLimit)) {
                 limit = maxMarkets;
@@ -291,7 +291,7 @@ impl Kalshi {
                 if (cursor).is_some() {
                     { let __key = ("cursor").to_string(); let __item = Value::from((cursor).as_deref()); request.insert(__key, __item); }
                 }
-                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(rest)])); self.call_method(Value::Str("kalshi_public_get_markets".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(rest)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_markets", __a0).await }).unwrap_or_default();
                 let mut rawMarkets: List = self.safe_list_k_t(&(response), "markets");
                 let rawMarketsLength: i64 = ((rawMarkets).len() as i64);
                 {
@@ -363,7 +363,7 @@ impl Kalshi {
             }
             let mut rawMarket: Option<Dict> = None;
             let __try_1 = FutureExt::catch_unwind(AssertUnwindSafe(async {
-                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ticker".to_string(), Value::from((baseTicker).as_deref())); Arc::new(__m) }); self.call_method(Value::Str("kalshi_public_get_markets_ticker".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ticker".to_string(), Value::from((baseTicker).as_deref())); Arc::new(__m) }); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_markets_ticker", __a0).await }).unwrap_or_default();
                 let mut nested: Option<Dict> = self.safe_dict_k_o(&(response), "market");
                 rawMarket = (if (nested).is_some() { nested } else { Some(response) });
                 #[allow(unreachable_code)]
@@ -471,7 +471,7 @@ impl Kalshi {
         if (self.markets).is_none() {
             self.markets = <Dict as EndpointBody>::from_body(self.create_safe_dictionary(&[]));
         }
-        let chunkSize: i64 = self.safe_integer_k(&(self.options), "fetchOutcomesBatchSize", &[]).as_i64().unwrap_or(100i64);
+        let chunkSize: i64 = self.safe_integer_k_i64(&(self.options), "fetchOutcomesBatchSize").unwrap_or(100i64);
         let tickersLength: i64 = ((tickers).len() as i64);
         let lastTickerIndex: i64 = ((tickersLength) - (1i64));
         let mut chunk: List = List::default();
@@ -489,7 +489,7 @@ impl Kalshi {
                 }
                 let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("tickers".to_string(), Value::from({ let __a: &[Value] = (chunk).as_slice(); let __sep: &str = ","; let mut __parts: Vec<String> = Vec::with_capacity(__a.len()); for __v in __a.iter() { if matches!(__v, Value::Null) { __parts.push(String::new()); } else if let Some(__s) = __v.as_str() { __parts.push(__s.to_string()); } else { __parts.push(__v.to_string()); } } __parts.join(__sep) })); __m.insert("limit".to_string(), Value::from(chunkSize)); __m };
                 chunk = List::default();
-                let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Map(request); self.call_method(Value::Str("kalshi_public_get_markets".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut response: Dict = ({ let __a0 = Value::Map(request); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_markets", __a0).await }).unwrap_or_default();
                 let mut rawMarkets: List = self.safe_list_k_t(&(response), "markets");
                 {
                     let mut i: i64 = 0i64;
@@ -585,7 +585,7 @@ impl Kalshi {
         let mut feeCost: Option<String> = (if let Value::Str(__s) = Precise::stringMul("0.07", &(amountStr)) { Some(__s.into_owned()) } else { None });
         feeCost = (if let Value::Str(__s) = Precise::stringMul(&(feeCost), &(priceStr)) { Some(__s.into_owned()) } else { None });
         feeCost = (if let Value::Str(__s) = Precise::stringMul(&(feeCost), &(oneMinusP)) { Some(__s.into_owned()) } else { None });
-        return { let mut __m = IndexMap::with_capacity(4); __m.insert("type".to_string(), Value::from(takerOrMaker)); __m.insert("currency".to_string(), Value::from("USD")); __m.insert("rate".to_string(), Value::from(0.07f64)); __m.insert("cost".to_string(), Value::from(self.parse_number(&(feeCost), &[]).as_f64())); Arc::new(__m) };
+        return { let mut __m = IndexMap::with_capacity(4); __m.insert("type".to_string(), Value::from(takerOrMaker)); __m.insert("currency".to_string(), Value::from("USD")); __m.insert("rate".to_string(), Value::from(0.07f64)); __m.insert("cost".to_string(), Value::from(self.parse_number_f64(&(feeCost)))); Arc::new(__m) };
     }
 
     #[inline]
@@ -651,9 +651,9 @@ impl Kalshi {
         let mut result: Option<String> = self.safe_string_lower_k_opt(&(raw), "result", &[]);
         let resolved: bool = ((((((status).as_deref()) == Some("settled")))) || ((((((result).is_some())) && (((((result).as_deref()) != Some(""))))))));
         let mut endDate: Option<String> = self.safe_string2_opt(&(raw), Value::from("latest_expiration_time"), Value::from("expiration_time"), &[]);
-        let volume: Option<f64> = self.safe_number2(&(raw), Value::from("volume_fp"), Value::from("volume"), &[]).as_f64();
-        let liquidity: Option<f64> = self.safe_number2(&(raw), Value::from("liquidity_dollars"), Value::from("liquidity"), &[]).as_f64();
-        let openInt: Option<f64> = self.safe_number2(&(raw), Value::from("open_interest_fp"), Value::from("open_interest"), &[]).as_f64();
+        let volume: Option<f64> = self.safe_number2_f64(&(raw), Value::from("volume_fp"), Value::from("volume"));
+        let liquidity: Option<f64> = self.safe_number2_f64(&(raw), Value::from("liquidity_dollars"), Value::from("liquidity"));
+        let openInt: Option<f64> = self.safe_number2_f64(&(raw), Value::from("open_interest_fp"), Value::from("open_interest"));
         // Derive series ticker: drop last hyphen-segment from event_ticker
         let mut seriesTicker: Option<String> = (eventTicker).clone();
         if (((eventTicker).is_some()) && ((((eventTicker).as_deref()) != Some("")))) {
@@ -686,9 +686,9 @@ impl Kalshi {
         let mut priceRanges: List = self.safe_list_k_t(&(raw), "price_ranges");
         let mut firstRange: Dict = self.safe_dict_or(&(priceRanges), &(0i64), Value::Null);
         let mut stepDollars: Option<String> = self.safe_string_k_opt(&(firstRange), "step", &[]);
-        let mut pricePrecision: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&({ let __d: &str = "1"; self.safe_string_k_opt(&(raw), "tick_size", &[&__d]).unwrap_or_default() }), "100") { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+        let mut pricePrecision: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&({ let __d: &str = "1"; self.safe_string_k_opt(&(raw), "tick_size", &[&__d]).unwrap_or_default() }), "100") { Some(__s.into_owned()) } else { None })));
         if (stepDollars).is_some() {
-            pricePrecision = self.parse_number(&(stepDollars), &[]).as_f64();
+            pricePrecision = self.parse_number_f64(&(stepDollars));
         }
         let mut precision: Dict = { let mut __m = IndexMap::new(); __m.insert("amount".to_string(), Value::from(1i64)); __m.insert("price".to_string(), Value::from(pricePrecision)); Arc::new(__m) };
         // Build outcomes
@@ -738,13 +738,13 @@ impl Kalshi {
 
     pub async fn fetch_ticker(&mut self, outcome: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut outcome: String = outcome.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Option<Market> = self.outcome(Some((outcome).as_str()));
             let mut ticker: Option<String> = self.safe_string_k_opt(&(KeyRead::key_read(&(&(outcomeObj)), "info")), "ticker", &[]);
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("ticker".to_string(), Value::from(ticker)); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_public_get_markets_ticker".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_markets_ticker", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "market": {
@@ -806,9 +806,9 @@ impl Kalshi {
     }
 
     pub async fn fetch_status(&mut self, params: impl Into<Params> + Send) -> Result<Status> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("kalshi_public_get_exchange_status".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_exchange_status", __a0).await }).unwrap_or_default();
             //
             //     { "exchange_active": true, "trading_active": true }
             //
@@ -820,13 +820,13 @@ impl Kalshi {
 
     pub async fn fetch_open_interest(&mut self, outcome: &str, params: impl Into<Params> + Send) -> Result<OpenInterest> {
         let mut outcome: String = outcome.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Option<Market> = self.outcome(Some((outcome).as_str()));
             let mut ticker: Option<String> = self.safe_string_k_opt(&(KeyRead::key_read(&(&(outcomeObj)), "info")), "ticker", &[]);
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("ticker".to_string(), Value::from(ticker)); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_public_get_markets_ticker".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_markets_ticker", __a0).await }).unwrap_or_default();
             let mut raw: Dict = self.safe_dict_k_or(&(response), "market", Value::from(&(response)));
             return Value::Dict((Self::__slot_parse_prediction_open_interest(self, Some(&(raw)), (outcomeObj).as_ref())).unwrap_or_default());
         }).await?))
@@ -838,7 +838,7 @@ impl Kalshi {
         //     { "ticker": "...", "open_interest_fp": "60802.01", "updated_time": "2026-04-09T10:32:47.890506Z", ... }   // the market object of GET /markets/{ticker}, open interest in contracts
         //
         let timestamp: Option<i64> = self.parse8601(&(self.safe_string_k_opt(interest, "updated_time", &[])));
-        let mut openInterest: Dict = self.safe_open_interest(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("symbol".to_string(), Value::from(self.safe_symbol(None::<&str>, market, &[]).as_text().map(Cow::into_owned))); __m.insert("openInterestAmount".to_string(), Value::from(self.safe_number2(interest, Value::from("open_interest_fp"), Value::from("open_interest"), &[]).as_f64())); __m.insert("openInterestValue".to_string(), Value::Null); __m.insert("baseVolume".to_string(), Value::Null); __m.insert("quoteVolume".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("info".to_string(), Value::from(interest)); Arc::new(__m) }), market);
+        let mut openInterest: Dict = self.safe_open_interest(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("symbol".to_string(), Value::from(self.safe_symbol(None::<&str>, market, &[]).as_text().map(Cow::into_owned))); __m.insert("openInterestAmount".to_string(), Value::from(self.safe_number2_f64(interest, Value::from("open_interest_fp"), Value::from("open_interest")))); __m.insert("openInterestValue".to_string(), Value::Null); __m.insert("baseVolume".to_string(), Value::Null); __m.insert("quoteVolume".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("info".to_string(), Value::from(interest)); Arc::new(__m) }), market);
         return Some(self.extend_t(self.omit_t(openInterest, &["symbol"], &[]), &[&({ let mut __m = IndexMap::new(); __m.insert("outcome".to_string(), self.safe_outcome_symbol(Value::Null, &[Value::from(market)])); __m.insert("outcomeId".to_string(), Value::from(self.safe_string_k_opt(market, "outcomeId", &[]))); Arc::new(__m) })]));
     }
 
@@ -908,18 +908,18 @@ impl Kalshi {
         let isNo: bool = (((outcomeLabel).as_str()) == ("NO"));
         let timestamp: Option<i64> = self.parse8601(&(self.safe_string_k_opt(raw, "updated_time", &[])));
         let mut outcome: Option<String> = self.safe_string_k_opt(&(outcomeObj), "outcome", &[]);
-        let yesAsk: Option<f64> = self.safe_number_k(raw, "yes_ask_dollars", &[]).as_f64();
-        let yesBid: Option<f64> = self.safe_number_k(raw, "yes_bid_dollars", &[]).as_f64();
-        let noAsk: Option<f64> = self.safe_number_k(raw, "no_ask_dollars", &[]).as_f64();
-        let noBid: Option<f64> = self.safe_number_k(raw, "no_bid_dollars", &[]).as_f64();
-        let last: Option<f64> = self.safe_number_k(raw, "last_price_dollars", &[]).as_f64();
+        let yesAsk: Option<f64> = self.safe_number_k_f64(raw, "yes_ask_dollars");
+        let yesBid: Option<f64> = self.safe_number_k_f64(raw, "yes_bid_dollars");
+        let noAsk: Option<f64> = self.safe_number_k_f64(raw, "no_ask_dollars");
+        let noBid: Option<f64> = self.safe_number_k_f64(raw, "no_bid_dollars");
+        let last: Option<f64> = self.safe_number_k_f64(raw, "last_price_dollars");
         let mut bid: Option<f64> = None;
         let mut ask: Option<f64> = None;
         let mut close: Option<f64> = None;
         if isNo {
             bid = noBid;
             ask = noAsk;
-            close = (if (last).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(last)))) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
+            close = (if (last).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(last)))) { Some(__s.into_owned()) } else { None }))) } else { None });
         } else {
             bid = yesBid;
             ask = yesAsk;
@@ -942,17 +942,17 @@ impl Kalshi {
         // can't be negative, so drop it rather than emit an invalid volume
         let mut bidVolume: Option<f64> = None;
         if (((bidSizeString).is_some()) && ((Precise::stringGe(&(bidSizeString), "0")).as_bool().unwrap_or(false))) {
-            bidVolume = self.parse_number(&(bidSizeString), &[]).as_f64();
+            bidVolume = self.parse_number_f64(&(bidSizeString));
         }
         let mut askVolume: Option<f64> = None;
         if (((askSizeString).is_some()) && ((Precise::stringGe(&(askSizeString), "0")).as_bool().unwrap_or(false))) {
-            askVolume = self.parse_number(&(askSizeString), &[]).as_f64();
+            askVolume = self.parse_number_f64(&(askSizeString));
         }
         let mut average: Option<f64> = None;
         if (((bid).is_some()) && ((ask).is_some())) {
-            average = self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringAdd(&(self.number_to_string(&(bid))), &(self.number_to_string(&(ask)))) { Some(__s.into_owned()) } else { None })), "2") { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+            average = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringAdd(&(self.number_to_string(&(bid))), &(self.number_to_string(&(ask)))) { Some(__s.into_owned()) } else { None })), "2") { Some(__s.into_owned()) } else { None })));
         }
-        return Some(self.safe_prediction_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(23); __m.insert("outcome".to_string(), Value::from(outcome)); __m.insert("outcomeId".to_string(), Value::from(self.safe_string2_opt(&(outcomeObj), Value::from("outcomeId"), Value::from("id"), &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string2_opt(&(outcomeObj), Value::from("market"), Value::from("outcome"), &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("high".to_string(), Value::Null); __m.insert("low".to_string(), Value::Null); __m.insert("bid".to_string(), Value::from(bid)); __m.insert("bidVolume".to_string(), Value::from(bidVolume)); __m.insert("ask".to_string(), Value::from(ask)); __m.insert("askVolume".to_string(), Value::from(askVolume)); __m.insert("vwap".to_string(), Value::Null); __m.insert("open".to_string(), Value::Null); __m.insert("close".to_string(), Value::from(close)); __m.insert("last".to_string(), Value::from(close)); __m.insert("previousClose".to_string(), Value::Null); __m.insert("change".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m.insert("average".to_string(), Value::from(average)); __m.insert("baseVolume".to_string(), Value::from(self.safe_number_n(raw, Value::Arr(Arc::new(vec![Value::from("volume_24h_fp"), Value::from("volume_24h"), Value::from("volume")])), &[]).as_f64())); __m.insert("quoteVolume".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(raw)); Arc::new(__m) }), &[Value::from(market)]));
+        return Some(self.safe_prediction_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(23); __m.insert("outcome".to_string(), Value::from(outcome)); __m.insert("outcomeId".to_string(), Value::from(self.safe_string2_opt(&(outcomeObj), Value::from("outcomeId"), Value::from("id"), &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string2_opt(&(outcomeObj), Value::from("market"), Value::from("outcome"), &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("high".to_string(), Value::Null); __m.insert("low".to_string(), Value::Null); __m.insert("bid".to_string(), Value::from(bid)); __m.insert("bidVolume".to_string(), Value::from(bidVolume)); __m.insert("ask".to_string(), Value::from(ask)); __m.insert("askVolume".to_string(), Value::from(askVolume)); __m.insert("vwap".to_string(), Value::Null); __m.insert("open".to_string(), Value::Null); __m.insert("close".to_string(), Value::from(close)); __m.insert("last".to_string(), Value::from(close)); __m.insert("previousClose".to_string(), Value::Null); __m.insert("change".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m.insert("average".to_string(), Value::from(average)); __m.insert("baseVolume".to_string(), Value::from(self.safe_number_n_f64(raw, ["volume_24h_fp", "volume_24h", "volume"]))); __m.insert("quoteVolume".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(raw)); Arc::new(__m) }), &[Value::from(market)]));
     }
 
     pub fn parse_prediction_ticker(&self, raw: &Dict, market: Option<&Market>) -> Dict {
@@ -961,7 +961,7 @@ impl Kalshi {
 
     pub async fn fetch_tickers(&mut self, outcomes: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut outcomes: Option<List> = if let Some(__v) = outcomes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (outcomes).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())")));
@@ -992,7 +992,7 @@ impl Kalshi {
                     { let __key = (ticker).unwrap_or_default(); let __item = Value::Arr(grouped); outcomesByTicker.insert(__key, __item); }
                 }
             }
-            let chunkSize: i64 = self.safe_integer_k(&(self.options), "fetchTickersBatchSize", &[]).as_i64().unwrap_or(100i64);
+            let chunkSize: i64 = self.safe_integer_k_i64(&(self.options), "fetchTickersBatchSize").unwrap_or(100i64);
             let mut result: IndexMap<String, Value> = IndexMap::new();
             let tickersLength: i64 = ((tickers).len() as i64);
             let lastTickerIndex: i64 = ((tickersLength) - (1i64));
@@ -1011,7 +1011,7 @@ impl Kalshi {
                     }
                     let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("tickers".to_string(), Value::from({ let __a: &[Value] = (chunk).as_slice(); let __sep: &str = ","; let mut __parts: Vec<String> = Vec::with_capacity(__a.len()); for __v in __a.iter() { if matches!(__v, Value::Null) { __parts.push(String::new()); } else if let Some(__s) = __v.as_str() { __parts.push(__s.to_string()); } else { __parts.push(__v.to_string()); } } __parts.join(__sep) })); __m.insert("limit".to_string(), Value::from(chunkSize)); __m };
                     chunk = List::default();
-                    let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_public_get_markets".into()), &[&__a0]).await }).unwrap_or_default();
+                    let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_markets", __a0).await }).unwrap_or_default();
                     let mut rawMarkets: List = self.safe_list_k_t(&(response), "markets");
                     {
                         let mut i: i64 = 0i64;
@@ -1049,14 +1049,14 @@ impl Kalshi {
     pub async fn fetch_order_book(&mut self, outcome: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut outcome: String = outcome.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Option<Market> = self.outcome(Some((outcome).as_str()));
             let mut ticker: Option<String> = self.safe_string_k_opt(&(KeyRead::key_read(&(&(outcomeObj)), "info")), "ticker", &[]);
             let isNo: bool = (((self.safe_string_k_opt(&(outcomeObj), "label", &[])).as_deref()) == Some("NO"));
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("ticker".to_string(), Value::from(ticker)); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_public_get_markets_ticker_orderbook".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_markets_ticker_orderbook", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "orderbook_fp": {
@@ -1084,8 +1084,8 @@ impl Kalshi {
                     let __step_2: i64 = 1i64;
                     let mut __first_3 = true;
                     while { if !__first_3 { bi += __step_2; } __first_3 = false; bi < __end_1 } {
-                        let price: Option<f64> = self.safe_number({ let __i = bi; if __i >= 0 { (rawNo).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64), &[]).as_f64();
-                        Arc::make_mut(&mut bids).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.safe_number({ let __i = bi; if __i >= 0 { (rawNo).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64), &[]).as_f64())])));
+                        let price: Option<f64> = self.safe_number_f64({ let __i = bi; if __i >= 0 { (rawNo).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64));
+                        Arc::make_mut(&mut bids).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.safe_number_f64({ let __i = bi; if __i >= 0 { (rawNo).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64)))])));
                     }
                 }
                 {
@@ -1094,9 +1094,9 @@ impl Kalshi {
                     let __step_5: i64 = 1i64;
                     let mut __first_6 = true;
                     while { if !__first_6 { ai += __step_5; } __first_6 = false; ai < __end_4 } {
-                        let yesPrice: Option<f64> = self.safe_number({ let __i = ai; if __i >= 0 { (rawYes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64), &[]).as_f64();
-                        let price: Option<f64> = (if (yesPrice).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(yesPrice)))) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
-                        Arc::make_mut(&mut asks).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.safe_number({ let __i = ai; if __i >= 0 { (rawYes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64), &[]).as_f64())])));
+                        let yesPrice: Option<f64> = self.safe_number_f64({ let __i = ai; if __i >= 0 { (rawYes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64));
+                        let price: Option<f64> = (if (yesPrice).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(yesPrice)))) { Some(__s.into_owned()) } else { None }))) } else { None });
+                        Arc::make_mut(&mut asks).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.safe_number_f64({ let __i = ai; if __i >= 0 { (rawYes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64)))])));
                     }
                 }
             } else {
@@ -1107,8 +1107,8 @@ impl Kalshi {
                     let __step_8: i64 = 1i64;
                     let mut __first_9 = true;
                     while { if !__first_9 { bi += __step_8; } __first_9 = false; bi < __end_7 } {
-                        let price: Option<f64> = self.safe_number({ let __i = bi; if __i >= 0 { (rawYes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64), &[]).as_f64();
-                        Arc::make_mut(&mut bids).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.safe_number({ let __i = bi; if __i >= 0 { (rawYes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64), &[]).as_f64())])));
+                        let price: Option<f64> = self.safe_number_f64({ let __i = bi; if __i >= 0 { (rawYes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64));
+                        Arc::make_mut(&mut bids).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.safe_number_f64({ let __i = bi; if __i >= 0 { (rawYes).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64)))])));
                     }
                 }
                 {
@@ -1117,9 +1117,9 @@ impl Kalshi {
                     let __step_11: i64 = 1i64;
                     let mut __first_12 = true;
                     while { if !__first_12 { ai += __step_11; } __first_12 = false; ai < __end_10 } {
-                        let noPrice: Option<f64> = self.safe_number({ let __i = ai; if __i >= 0 { (rawNo).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64), &[]).as_f64();
-                        let price: Option<f64> = (if (noPrice).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(noPrice)))) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
-                        Arc::make_mut(&mut asks).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.safe_number({ let __i = ai; if __i >= 0 { (rawNo).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64), &[]).as_f64())])));
+                        let noPrice: Option<f64> = self.safe_number_f64({ let __i = ai; if __i >= 0 { (rawNo).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(0i64));
+                        let price: Option<f64> = (if (noPrice).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(noPrice)))) { Some(__s.into_owned()) } else { None }))) } else { None });
+                        Arc::make_mut(&mut asks).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(self.safe_number_f64({ let __i = ai; if __i >= 0 { (rawNo).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, Value::from(1i64)))])));
                     }
                 }
             }
@@ -1139,13 +1139,13 @@ impl Kalshi {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Option<Market> = self.outcome(Some((outcome).as_str()));
             let mut ticker: Option<String> = self.safe_string_k_opt(&(KeyRead::key_read(&(&(outcomeObj)), "info")), "ticker", &[]);
             let mut seriesTicker: Option<String> = { self.safe_string_k_opt(&(KeyRead::key_read(&(&(outcomeObj)), "info")), "seriesTicker", &[&(ticker)]) };
-            let periodMin: Option<i64> = self.safe_integer(&(self.timeframes), &(timeframe), &[]).as_i64();
+            let periodMin: Option<i64> = self.safe_integer_i64(&(self.timeframes), &(timeframe));
             if (periodMin).is_none() {
                 // reject an unsupported timeframe locally instead of silently returning 1-minute candles.
                 // hoist Object.keys(...).join(...) to a local — inline in a throw mangles in PHP
@@ -1167,7 +1167,7 @@ impl Kalshi {
                     { let __key = ("end_ts").to_string(); let __item = Value::from(now); request.insert(__key, __item); }
                 }
             } else {
-                let defaultLimit: i64 = self.safe_integer_k(&(self.options), "defaultFetchOHLCVLimit", &[]).as_i64().unwrap_or(200i64);
+                let defaultLimit: i64 = self.safe_integer_k_i64(&(self.options), "defaultFetchOHLCVLimit").unwrap_or(200i64);
                 let mut candlesCount: Option<i64> = Some(defaultLimit);
                 if (limit).is_some() {
                     candlesCount = limit;
@@ -1175,7 +1175,7 @@ impl Kalshi {
                 { let __key = ("end_ts").to_string(); let __item = Value::from(now); request.insert(__key, __item); }
                 { let __key = ("start_ts").to_string(); let __item = Value::from(((now) - (((((candlesCount).unwrap_or(0)) * (tf)))))); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_public_get_series_series_ticker_markets_ticker_candlesticks".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_series_series_ticker_markets_ticker_candlesticks", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "candlesticks": [
@@ -1220,8 +1220,8 @@ impl Kalshi {
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                     let candle: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (candles).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
                     let mut priceObj: Dict = self.safe_dict_k_t(candle, "price");
-                    let openPrice: Option<f64> = self.safe_number_k(&(priceObj), "open_dollars", &[]).as_f64();
-                    let previousPrice: Option<f64> = self.safe_number_k(&(priceObj), "previous_dollars", &[]).as_f64();
+                    let openPrice: Option<f64> = self.safe_number_k_f64(&(priceObj), "open_dollars");
+                    let previousPrice: Option<f64> = self.safe_number_k_f64(&(priceObj), "previous_dollars");
                     if (((openPrice).is_some()) || ((previousPrice).is_some())) {
                         usableCandles.push(Value::from(candle));
                     }
@@ -1268,16 +1268,16 @@ impl Kalshi {
         //
         let mut price: Dict = self.safe_dict_k_t(&(ohlcv), "price");
         // no-trade periods carry only previous_dollars (last trade price) → flat candle
-        let previous: Option<f64> = self.safe_number_k(&(price), "previous_dollars", &[]).as_f64();
+        let previous: Option<f64> = self.safe_number_k_f64(&(price), "previous_dollars");
         // the raw candle exposes only the period END (`end_period_ts`); subtract the candle duration
         // threaded in from fetchOHLCV to stamp the candle at its OPEN (CCXT convention)
-        let endTimestamp: Option<i64> = self.safe_timestamp_k(&(ohlcv), "end_period_ts", &[]).as_i64();
-        let durationSeconds: i64 = self.safe_integer_k(&(self.options), "ohlcvCandleDurationSeconds", &[]).as_i64().unwrap_or(0i64);
+        let endTimestamp: Option<i64> = self.safe_timestamp_k_i64(&(ohlcv), "end_period_ts");
+        let durationSeconds: i64 = self.safe_integer_k_i64(&(self.options), "ohlcvCandleDurationSeconds").unwrap_or(0i64);
         let mut timestamp: Option<i64> = endTimestamp;
         if (endTimestamp).is_some() {
             timestamp = Some((((endTimestamp).unwrap_or(0)) - (((durationSeconds) * (1000i64)))));
         }
-        return Some(Arc::new(vec![Value::from(timestamp), Value::from(self.safe_number_k(&(price), "open_dollars", &[]).as_f64().or(previous)), Value::from(self.safe_number_k(&(price), "high_dollars", &[]).as_f64().or(previous)), Value::from(self.safe_number_k(&(price), "low_dollars", &[]).as_f64().or(previous)), Value::from(self.safe_number_k(&(price), "close_dollars", &[]).as_f64().or(previous)), Value::from(self.safe_number_k(&(ohlcv), "volume_fp", &[]).as_f64().unwrap_or(((0i64) as f64)))]));
+        return Some(Arc::new(vec![Value::from(timestamp), Value::from(self.safe_number_k_f64(&(price), "open_dollars").or(previous)), Value::from(self.safe_number_k_f64(&(price), "high_dollars").or(previous)), Value::from(self.safe_number_k_f64(&(price), "low_dollars").or(previous)), Value::from(self.safe_number_k_f64(&(price), "close_dollars").or(previous)), Value::from(self.safe_number_k_f64(&(ohlcv), "volume_fp").unwrap_or(((0i64) as f64)))]));
     }
 
     pub fn parse_ohlcv(&self, ohlcv: &Dict, market: Option<&Market>) -> List {
@@ -1288,7 +1288,7 @@ impl Kalshi {
         let mut outcome: String = outcome.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Option<Market> = self.outcome(Some((outcome).as_str()));
@@ -1297,7 +1297,7 @@ impl Kalshi {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(((limit).unwrap_or(0)).min(1000i64)); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_public_get_markets_trades".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_markets_trades", __a0).await }).unwrap_or_default();
             let mut trades: List = self.safe_list_k_t(&(response), "trades");
             let mut filteredTrades: Vec<Value> = Vec::new();
             {
@@ -1321,18 +1321,29 @@ impl Kalshi {
     fn __slot_parse_prediction_trade(&self, trade: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
         let mut id: Option<String> = self.safe_string_k_opt(trade, "trade_id", &[]);
         let ts: Option<i64> = self.parse8601(&(self.safe_string_k_opt(trade, "created_time", &[])));
-        let priceCents: Option<f64> = self.safe_number2(trade, Value::from("yes_price"), Value::from("price"), &[]).as_f64();
+        let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = { let __ba0 = self.safe_string_k_opt(market, "outcome", &[]); self.safe_outcome(__ba0.as_deref(), market) } { __m.raw } else { Value::Null })).unwrap_or_default();
+        let mut marketInfo: Dict = self.safe_dict_k_t(&(outcomeObj), "info");
+        let mut requestedOutcomeLabel: Option<String> = self.safe_string_lower_k_opt(&(outcomeObj), "label", &[Value::from(self.safe_string_lower_k_opt(&(marketInfo), "outcomeLabel", &[]))]);
+        let priceCents: Option<f64> = self.safe_number2_f64(trade, Value::from("yes_price"), Value::from("price"));
         let mut centsPrice: Option<f64> = None;
         if (priceCents).is_some() {
             centsPrice = Some((((priceCents).unwrap_or(0.0)) / (((100i64) as f64))));
         }
-        let price: Option<f64> = self.safe_number2(trade, Value::from("yes_price_dollars"), Value::from("price_dollars"), &[]).as_f64().or(centsPrice);
-        let amountFp: Option<f64> = self.safe_number2(trade, Value::from("count_fp"), Value::from("size_fp"), &[]).as_f64();
-        let amount: Option<f64> = self.safe_number_k(trade, "count", &[]).as_f64().or(amountFp);
-        let mut rawSide: Option<String> = self.safe_string_lower_k_opt(trade, "taker_side", &[]);
-        let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = { let __ba0 = self.safe_string_k_opt(market, "outcome", &[]); self.safe_outcome(__ba0.as_deref(), market) } { __m.raw } else { Value::Null })).unwrap_or_default();
-        let mut marketInfo: Dict = self.safe_dict_k_t(&(outcomeObj), "info");
-        let mut requestedOutcomeLabel: Option<String> = self.safe_string_lower_k_opt(&(outcomeObj), "label", &[Value::from(self.safe_string_lower_k_opt(&(marketInfo), "outcomeLabel", &[]))]);
+        let mut price: Option<f64> = self.safe_number2_f64(trade, Value::from("yes_price_dollars"), Value::from("price_dollars")).or(centsPrice);
+        // every trade carries both legs' prices — report the no price for a NO outcome, the same
+        // way the ticker, the order book and fetchMyTrades quote the NO leg
+        if (((requestedOutcomeLabel).as_deref()) == Some("no")) {
+            let noPrice: Option<f64> = self.safe_number_k_f64(trade, "no_price_dollars");
+            if (noPrice).is_some() {
+                price = noPrice;
+            } else if (price).is_some() {
+                price = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(price)))) { Some(__s.into_owned()) } else { None })));
+            }
+        }
+        let amountFp: Option<f64> = self.safe_number2_f64(trade, Value::from("count_fp"), Value::from("size_fp"));
+        let amount: Option<f64> = self.safe_number_k_f64(trade, "count").or(amountFp);
+        // taker_side is deprecated in favour of taker_outcome_side, which carries the same 'yes' | 'no' values
+        let mut rawSide: Option<String> = self.safe_string_lower2_opt(trade, Value::from("taker_outcome_side"), Value::from("taker_side"), &[]);
         let mut outcomeSymbol: Option<String> = self.safe_string_k_opt(&(outcomeObj), "outcome", &[]);
         let mut outcomeId: Option<String> = self.safe_string2_opt(&(outcomeObj), Value::from("outcomeId"), Value::from("id"), &[]);
         let mut side: Option<String> = None;
@@ -1358,7 +1369,7 @@ impl Kalshi {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (outcome).is_some() {
                 let _ = self.load_outcome((outcome).as_deref(), &[]).await;
@@ -1377,7 +1388,7 @@ impl Kalshi {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_private_get_portfolio_fills".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_get_portfolio_fills", __a0).await }).unwrap_or_default();
             let mut fills: List = self.safe_list_k_t(&(response), "fills");
             let fillsLength: i64 = ((fills).len() as i64);
             let mut trades: Vec<Value> = Vec::new();
@@ -1435,13 +1446,13 @@ impl Kalshi {
             centsKey = Some(("no_price").to_string());
             dollarsKey = Some(("no_price_dollars").to_string());
         }
-        let legCents: Option<f64> = self.safe_number(fill, Value::from(centsKey), &[]).as_f64();
+        let legCents: Option<f64> = self.safe_number_f64(fill, Value::from(centsKey));
         let mut centsPrice: Option<f64> = None;
         if (legCents).is_some() {
             centsPrice = Some((((legCents).unwrap_or(0.0)) / (((100i64) as f64))));
         }
-        let price: Option<f64> = self.safe_number(fill, Value::from(dollarsKey), &[]).as_f64().or(centsPrice);
-        let amount: Option<f64> = self.safe_number2(fill, Value::from("count_fp"), Value::from("count"), &[]).as_f64();
+        let price: Option<f64> = self.safe_number_f64(fill, Value::from(dollarsKey)).or(centsPrice);
+        let amount: Option<f64> = self.safe_number2_f64(fill, Value::from("count_fp"), Value::from("count"));
         let mut cost: Option<f64> = None;
         if (((price).is_some()) && ((amount).is_some())) {
             cost = Some((((price).unwrap_or(0.0)) * ((amount).unwrap_or(0.0))));
@@ -1451,7 +1462,7 @@ impl Kalshi {
         if isTaker {
             takerOrMaker = Some(("taker").to_string());
         }
-        let feeCost: Option<f64> = self.safe_number_k(fill, "fee_cost", &[]).as_f64();
+        let feeCost: Option<f64> = self.safe_number_k_f64(fill, "fee_cost");
         let mut fee: Option<Dict> = None;
         if (feeCost).is_some() {
             fee = Some({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(feeCost)); __m.insert("currency".to_string(), Value::from("USD")); Arc::new(__m) });
@@ -1464,9 +1475,9 @@ impl Kalshi {
     }
 
     pub async fn fetch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("kalshi_private_get_portfolio_balance".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_get_portfolio_balance", __a0).await }).unwrap_or_default();
             return Value::Dict((Self::__slot_parse_balance(self, Some(&(response)))).unwrap_or_default());
         }).await?))
     }
@@ -1475,7 +1486,7 @@ impl Kalshi {
     fn __slot_parse_balance(&self, response: Option<&Dict>) -> Option<Dict> {
         // Kalshi balance in cents → divide by 100
         let mut result: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("info".to_string(), Value::from(response)); __m };
-        let balanceCents: Option<f64> = self.safe_number_k(response, "balance", &[]).as_f64();
+        let balanceCents: Option<f64> = self.safe_number_k_f64(response, "balance");
         let mut total: Option<f64> = None;
         if (balanceCents).is_some() {
             total = Some((((balanceCents).unwrap_or(0.0)) / (((100i64) as f64))));
@@ -1490,7 +1501,7 @@ impl Kalshi {
 
     pub async fn fetch_positions(&mut self, outcomes: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Vec<Position>> {
         let mut outcomes: Option<List> = if let Some(__v) = outcomes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut outcomesLength: i64 = 0i64;
             if (outcomes).is_some() {
@@ -1501,7 +1512,7 @@ impl Kalshi {
             }
             // no bulk warm-up on the unfiltered path: the portfolio request is self-contained and
             // labels resolve cache-only via safeOutcome (raw tickers when the cache is cold)
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("kalshi_private_get_portfolio_positions".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_get_portfolio_positions", __a0).await }).unwrap_or_default();
             let mut positions: List = self.safe_list_k_t(&(response), "market_positions");
             // filter by the requested outcomes' market tickers — a kalshi position is per market
             // ticker and covers both the YES and the NO leg
@@ -1550,7 +1561,7 @@ impl Kalshi {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (outcome).is_some() {
                 let _ = self.load_outcome((outcome).as_deref(), &[]).await;
@@ -1559,7 +1570,7 @@ impl Kalshi {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_private_get_portfolio_settlements".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_get_portfolio_settlements", __a0).await }).unwrap_or_default();
             let mut rawSettlements: List = self.safe_list_k_t(&(response), "settlements");
             let rawSettlementsLength: i64 = ((rawSettlements).len() as i64);
             let mut parsed: Vec<Value> = Vec::new();
@@ -1594,8 +1605,8 @@ impl Kalshi {
     pub fn parse_settlement(&self, settlement: &Dict, market: Option<&Market>) -> Dict {
         let mut ticker: Option<String> = self.safe_string_k_opt(settlement, "ticker", &[]);
         // the leg the user actually held (kalshi reports separate yes/no counts + costs)
-        let yesCount: f64 = self.safe_number2(settlement, Value::from("yes_count_fp"), Value::from("yes_count"), &[]).as_f64().unwrap_or(((0i64) as f64));
-        let noCount: f64 = self.safe_number2(settlement, Value::from("no_count_fp"), Value::from("no_count"), &[]).as_f64().unwrap_or(((0i64) as f64));
+        let yesCount: f64 = self.safe_number2_f64(settlement, Value::from("yes_count_fp"), Value::from("yes_count")).unwrap_or(((0i64) as f64));
+        let noCount: f64 = self.safe_number2_f64(settlement, Value::from("no_count_fp"), Value::from("no_count")).unwrap_or(((0i64) as f64));
         let heldYes: bool = !(((noCount) > (yesCount)));
         let mut heldLabel: Option<String> = Some(("NO").to_string());
         if heldYes {
@@ -1612,12 +1623,12 @@ impl Kalshi {
         let mut marketResult: Option<String> = self.safe_string_upper_k_opt(settlement, "market_result", &[]);
         let won: bool = (((marketResult) == (heldLabel)));
         // kalshi reports money as dollar keys on V2, else cents
-        let revenueCents: Option<f64> = self.safe_number_k(settlement, "revenue", &[]).as_f64();
+        let revenueCents: Option<f64> = self.safe_number_k_f64(settlement, "revenue");
         let mut centsPayout: Option<f64> = None;
         if (revenueCents).is_some() {
             centsPayout = Some((((revenueCents).unwrap_or(0.0)) / (((100i64) as f64))));
         }
-        let payout: Option<f64> = self.safe_number_k(settlement, "revenue_dollars", &[]).as_f64().or(centsPayout);
+        let payout: Option<f64> = self.safe_number_k_f64(settlement, "revenue_dollars").or(centsPayout);
         let mut costKey: Option<String> = Some(("no_total_cost").to_string());
         if heldYes {
             costKey = Some(("yes_total_cost").to_string());
@@ -1626,12 +1637,12 @@ impl Kalshi {
         if heldYes {
             costDollarsKey = Some(("yes_total_cost_dollars").to_string());
         }
-        let costCents: Option<f64> = self.safe_number(settlement, Value::from(costKey), &[]).as_f64();
+        let costCents: Option<f64> = self.safe_number_f64(settlement, Value::from(costKey));
         let mut centsCost: Option<f64> = None;
         if (costCents).is_some() {
             centsCost = Some((((costCents).unwrap_or(0.0)) / (((100i64) as f64))));
         }
-        let cost: Option<f64> = self.safe_number(settlement, Value::from(costDollarsKey), &[]).as_f64().or(centsCost);
+        let cost: Option<f64> = self.safe_number_f64(settlement, Value::from(costDollarsKey)).or(centsCost);
         let mut pnl: Option<f64> = None;
         if (((payout).is_some()) && ((cost).is_some())) {
             pnl = Some((((payout).unwrap_or(0.0)) - ((cost).unwrap_or(0.0))));
@@ -1646,12 +1657,12 @@ impl Kalshi {
     fn __slot_parse_prediction_position(&self, position: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
         let mut ticker: Option<String> = self.safe_string_k_opt(position, "ticker", &[]);
         let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = self.safe_outcome((ticker).as_deref(), market) { __m.raw } else { Value::Null })).unwrap_or_default();
-        let yesContracts: Option<f64> = self.safe_number_k(position, "position", &[]).as_f64();
+        let yesContracts: Option<f64> = self.safe_number_k_f64(position, "position");
         let mut positionSide: Option<String> = None;
         let mut contractsValue: Option<f64> = None;
         if (yesContracts).is_some() {
             positionSide = Some(((if matches!((yesContracts, Some((0i64) as f64)), (Some(__a), Some(__b)) if __a >= __b) { "long" } else { "short" })).to_string());
-            contractsValue = self.parse_number(&((if let Value::Str(__s) = Precise::stringAbs(&(self.number_to_string(&(yesContracts)))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+            contractsValue = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringAbs(&(self.number_to_string(&(yesContracts)))) { Some(__s.into_owned()) } else { None })));
         }
         return Some(self.safe_prediction_position(Value::Dict({ let mut __m = IndexMap::with_capacity(28); __m.insert("id".to_string(), Value::Null); __m.insert("outcome".to_string(), Value::from({ self.safe_string_k_opt(&(outcomeObj), "outcome", &[&(ticker)]) })); __m.insert("outcomeId".to_string(), Value::from(self.safe_string2_opt(&(outcomeObj), Value::from("outcomeId"), Value::from("id"), &[]))); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string2_opt(&(outcomeObj), Value::from("market"), Value::from("outcome"), &[]))); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("contracts".to_string(), Value::from(contractsValue)); __m.insert("contractSize".to_string(), Value::from(1i64)); __m.insert("side".to_string(), Value::from(positionSide)); __m.insert("notional".to_string(), Value::Null); __m.insert("leverage".to_string(), Value::from(1i64)); __m.insert("unrealizedPnl".to_string(), Value::Null); __m.insert("realizedPnl".to_string(), Value::Null); __m.insert("collateral".to_string(), Value::Null); __m.insert("entryPrice".to_string(), Value::Null); __m.insert("markPrice".to_string(), Value::Null); __m.insert("liquidationPrice".to_string(), Value::Null); __m.insert("hedged".to_string(), Value::from(false)); __m.insert("maintenanceMargin".to_string(), Value::Null); __m.insert("maintenanceMarginPercentage".to_string(), Value::Null); __m.insert("initialMargin".to_string(), Value::Null); __m.insert("initialMarginPercentage".to_string(), Value::Null); __m.insert("marginRatio".to_string(), Value::Null); __m.insert("marginMode".to_string(), Value::from("cross")); __m.insert("marginType".to_string(), Value::from("cross")); __m.insert("percentage".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(position)); Arc::new(__m) })));
     }
@@ -1664,7 +1675,7 @@ impl Kalshi {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (outcome).is_some() {
                 let _ = self.load_outcome((outcome).as_deref(), &[]).await;
@@ -1678,7 +1689,7 @@ impl Kalshi {
                 }
                 { let __key = ("ticker").to_string(); let __item = Value::from(self.safe_string_k_opt(&(KeyRead::key_read(&(&(outcomeObj)), "info")), "ticker", &[])); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_private_get_portfolio_orders".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_get_portfolio_orders", __a0).await }).unwrap_or_default();
             let mut orders: List = self.safe_list_k_t(&(response), "orders");
             return Value::Arr(self.parse_prediction_orders(Value::Arr(orders), &[(if let Some(__m) = outcomeObj { __m.raw } else { Value::Null }), Value::from(since), Value::from(limit)]));
         }).await?))
@@ -1688,7 +1699,7 @@ impl Kalshi {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (outcome).is_some() {
                 let _ = self.load_outcome((outcome).as_deref(), &[]).await;
@@ -1703,7 +1714,7 @@ impl Kalshi {
                 }
                 { let __key = ("ticker").to_string(); let __item = Value::from(self.safe_string_k_opt(&(KeyRead::key_read(&(&(outcomeObj)), "info")), "ticker", &[])); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("kalshi_private_get_portfolio_orders".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_get_portfolio_orders", __a0).await }).unwrap_or_default();
             let mut orders: List = self.safe_list_k_t(&(response), "orders");
             return Value::Arr(self.parse_prediction_orders(Value::Arr(orders), &[(if let Some(__m) = outcomeObj { __m.raw } else { Value::Null }), Value::from(since), Value::from(limit)]));
         }).await?))
@@ -1713,7 +1724,7 @@ impl Kalshi {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             // kalshi's status filter takes a single value (resting|executed|canceled); "closed" spans
             // both executed and canceled, so fetch every order and keep the non-open ones client-side
@@ -1739,14 +1750,14 @@ impl Kalshi {
     pub async fn fetch_order(&mut self, id: &str, outcome: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut outcome: Option<String> = outcome.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             // outcome is only a labelling hint here — the request needs just the id, and
             // parsePredictionOrder resolves identity cache-only, so don't force a full market scan
             if (outcome).is_some() {
                 let _ = self.load_outcome((outcome).as_deref(), &[]).await;
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t({ let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); Arc::new(__m) }, &[&(params)])); self.call_method(Value::Str("kalshi_private_get_portfolio_orders_order_id".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t({ let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); Arc::new(__m) }, &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_get_portfolio_orders_order_id", __a0).await }).unwrap_or_default();
             return Value::Dict({ let __bd0 = self.extend_t(Dict::default(), &[&(self.safe_dict_k_or(&(response), "order", Value::from(&(response))))]); (Self::__slot_parse_prediction_order(self, Some(&__bd0), None::<&Market>)).unwrap_or_default() });
         }).await?))
     }
@@ -1784,17 +1795,17 @@ impl Kalshi {
         if labelIsNo {
             centsKey = Some(("no_price").to_string());
         }
-        let mut price: Option<f64> = self.safe_number(order, Value::from(dollarsKey), &[]).as_f64();
+        let mut price: Option<f64> = self.safe_number_f64(order, Value::from(dollarsKey));
         if (price).is_none() {
-            let priceCents: Option<f64> = self.safe_number(order, Value::from(centsKey), &[]).as_f64();
+            let priceCents: Option<f64> = self.safe_number_f64(order, Value::from(centsKey));
             if (priceCents).is_some() {
                 price = Some((((priceCents).unwrap_or(0.0)) / (((100i64) as f64))));
             }
         }
         // V2 counts are fixed-point (*_count_fp); legacy used count / filled_count
-        let amount: Option<f64> = self.safe_number2(order, Value::from("initial_count_fp"), Value::from("count"), &[]).as_f64();
-        let filled: f64 = self.safe_number2(order, Value::from("fill_count_fp"), Value::from("filled_count"), &[]).as_f64().unwrap_or(((0i64) as f64));
-        let mut remaining: Option<f64> = self.safe_number_k(order, "remaining_count_fp", &[]).as_f64();
+        let amount: Option<f64> = self.safe_number2_f64(order, Value::from("initial_count_fp"), Value::from("count"));
+        let filled: f64 = self.safe_number2_f64(order, Value::from("fill_count_fp"), Value::from("filled_count")).unwrap_or(((0i64) as f64));
+        let mut remaining: Option<f64> = self.safe_number_k_f64(order, "remaining_count_fp");
         if (((((remaining).is_none()) && ((amount).is_some()))) && (true)) {
             remaining = Some((((amount).unwrap_or(0.0)) - (filled)));
         }
@@ -1817,7 +1828,7 @@ impl Kalshi {
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             // kalshi has no market orders — every order is a limit order and the price is required
             if (price).is_none() {
@@ -1838,7 +1849,7 @@ impl Kalshi {
             if isNo {
                 bookSide = Some(((if isBuy { "ask" } else { "bid" })).to_string());
             }
-            let yesPrice: Option<f64> = (if ((isNo) && ((price).is_some())) { self.parse_number(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(price)))) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { price });
+            let yesPrice: Option<f64> = (if ((isNo) && ((price).is_some())) { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub("1", &(self.number_to_string(&(price)))) { Some(__s.into_owned()) } else { None }))) } else { price });
             let isMarket: bool = ((((type_var).as_str()) == ("market")));
             // accept the unified `timeInForce` and map it onto kalshi's vocabulary; the native
             // `time_in_force` param (handled below) still overrides
@@ -1867,7 +1878,7 @@ impl Kalshi {
             if (yesPrice).is_some() {
                 { let __key = ("price").to_string(); let __item = Value::from(self.number_to_string(&(yesPrice))); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsSelfTradePreventionType)])); self.call_method(Value::Str("kalshi_private_post_portfolio_events_orders".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsSelfTradePreventionType)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_post_portfolio_events_orders", __a0).await }).unwrap_or_default();
             // the V2 create response is minimal (order_id, fill_count, remaining_count), so backfill
             // the known order details and resolve the status from the remaining count
             let mut order: Dict = (Self::__slot_parse_prediction_order(self, Some(&(response)), (outcomeObj).as_ref())).unwrap_or_default();
@@ -1877,8 +1888,8 @@ impl Kalshi {
             // the minimal create response reports fills as fill_count/remaining_count (not the *_fp keys
             // parsePredictionOrder reads on the fetch path), so backfill filled/remaining from them here —
             // otherwise a fully-filled order would return status 'closed' with filled 0
-            let remainingCount: Option<f64> = self.safe_number_k(&(response), "remaining_count", &[]).as_f64();
-            let filledCount: Option<f64> = self.safe_number_k(&(response), "fill_count", &[]).as_f64();
+            let remainingCount: Option<f64> = self.safe_number_k_f64(&(response), "remaining_count");
+            let filledCount: Option<f64> = self.safe_number_k_f64(&(response), "fill_count");
             if (filledCount).is_some() {
                 { let __key = ("filled").to_string(); let __item = Value::from(filledCount); Arc::make_mut(&mut order).insert(__key, __item); }
             } else if (remainingCount).is_some() {
@@ -1905,7 +1916,7 @@ impl Kalshi {
         let mut side: String = side.to_string();
         let mut amount: Option<f64> = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             // kalshi has no live amend endpoint (the V1 /amend path is 410 Gone with no V2 replacement),
             // so edit = cancel the resting order then place a fresh one with the new terms. validate the
@@ -1926,7 +1937,7 @@ impl Kalshi {
     pub async fn cancel_order(&mut self, id: &str, outcome: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut outcome: Option<String> = outcome.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut outcomeObj: Option<Market> = None;
             if (outcome).is_some() {
@@ -1935,7 +1946,7 @@ impl Kalshi {
             }
             // v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
             // and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t({ let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from((id).as_str())); Arc::new(__m) }, &[&(params)])); self.call_method(Value::Str("kalshi_private_delete_portfolio_events_orders_order_id".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t({ let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from((id).as_str())); Arc::new(__m) }, &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_delete_portfolio_events_orders_order_id", __a0).await }).unwrap_or_default();
             // the delete response is minimal (no ticker/action/id/status): pass the resolved outcome so
             // the parser can fill outcome/outcomeId/market/label, then backfill the id and canceled status
             let mut order: Dict = { let __bd0 = self.extend_t(Dict::default(), &[&(self.safe_dict_k_or(&(response), "order", Value::from(&(response))))]); (Self::__slot_parse_prediction_order(self, Some(&__bd0), (outcomeObj).as_ref())).unwrap_or_default() };
@@ -1951,7 +1962,7 @@ impl Kalshi {
 
     pub async fn cancel_all_orders(&mut self, outcome: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (outcome).is_some() {
                 let _ = self.load_outcome((outcome).as_deref(), &[]).await;
@@ -1964,7 +1975,7 @@ impl Kalshi {
                 let mut outcomeObj: Option<Market> = self.outcome((outcome).as_deref());
                 { let __key = ("ticker").to_string(); let __item = Value::from(self.safe_string_k_opt(&(KeyRead::key_read(&(&(outcomeObj)), "info")), "ticker", &[])); request.insert(__key, __item); }
             }
-            let mut restingResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Map(request); self.call_method(Value::Str("kalshi_private_get_portfolio_orders".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut restingResponse: Dict = ({ let __a0 = Value::Map(request); self.call_method_owned_as::<crate::value::Dict>("kalshi_private_get_portfolio_orders", __a0).await }).unwrap_or_default();
             let mut restingOrders: List = self.safe_list_k_t(&(restingResponse), "orders");
             let restingOrdersLength: i64 = ((restingOrders).len() as i64);
             let mut canceledOrders: Vec<Value> = Vec::new();
@@ -1990,7 +2001,7 @@ impl Kalshi {
     }
 
     pub async fn fetch_events(&mut self, params: impl Into<Params> + Send) -> Result<Vec<PredictionEvent>> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut queries: List = { let __br0 = Value::from(&(params)); self.parse_search_queries(&[&__br0]) };
             if false {
@@ -1998,10 +2009,10 @@ impl Kalshi {
             }
             let queriesLength: i64 = ((queries).len() as i64);
             let mut paramsOmitted: Dict = self.omit_t(params, &["query", "queries"], &[]);
-            let userLimit: Option<i64> = self.safe_integer_k(&(paramsOmitted), "limit", &[]).as_i64();
+            let userLimit: Option<i64> = self.safe_integer_k_i64(&(paramsOmitted), "limit");
             // bound how many events are actually FETCHED (not just returned) so a broad scope like
             // category='Crypto' (hundreds of series) doesn't page every one of them
-            let mut fetchCap: i64 = self.safe_integer_k(&(self.options), "maxFetchEventsResults", &[]).as_i64().unwrap_or(100i64);
+            let mut fetchCap: i64 = self.safe_integer_k_i64(&(self.options), "maxFetchEventsResults").unwrap_or(100i64);
             if (userLimit).is_some() {
                 fetchCap = (userLimit).unwrap_or(0);
             }
@@ -2110,7 +2121,7 @@ impl Kalshi {
     }
 
     pub async fn fetch_events_by_query(&mut self, queries: &List, mut limit: Option<i64>, rest: &Dict) -> List {
-        let pageSize: Option<i64> = (if (limit).is_some() { limit } else { Some(self.safe_integer_k(&(self.options), "searchSeriesLimit", &[]).as_i64().unwrap_or(25i64)) });
+        let pageSize: Option<i64> = (if (limit).is_some() { limit } else { Some(self.safe_integer_k_i64(&(self.options), "searchSeriesLimit").unwrap_or(25i64)) });
         // free-text query -> kalshi's series search endpoint (elections web host, ranked server-side)
         let mut seen: IndexMap<String, Value> = IndexMap::new();
         let mut eventTickers: Vec<Value> = Vec::new();
@@ -2121,7 +2132,7 @@ impl Kalshi {
             let __step_2: i64 = 1i64;
             let mut __first_3 = true;
             while { if !__first_3 { qi += __step_2; } __first_3 = false; qi < __end_1 } {
-                let mut searchResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("query".to_string(), ({ let __i = qi; if __i >= 0 { (queries).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone()); __m.insert("order_by".to_string(), Value::from("querymatch")); __m.insert("page_size".to_string(), Value::from(pageSize)); Arc::new(__m) }); self.call_method(Value::Str("elections_public_get_search_series".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut searchResponse: Dict = ({ let __a0 = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("query".to_string(), ({ let __i = qi; if __i >= 0 { (queries).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone()); __m.insert("order_by".to_string(), Value::from("querymatch")); __m.insert("page_size".to_string(), Value::from(pageSize)); Arc::new(__m) }); self.call_method_owned_as::<crate::value::Dict>("elections_public_get_search_series", __a0).await }).unwrap_or_default();
                 let mut page: List = self.safe_list_k_t(&(searchResponse), "current_page");
                 let pageLength: i64 = ((page).len() as i64);
                 {
@@ -2180,7 +2191,7 @@ impl Kalshi {
 
     pub async fn fetch_raw_event_by_ticker(&mut self, ticker: &str, params: &Dict) -> Dict {
         let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("event_ticker".to_string(), Value::from(ticker)); __m.insert("with_nested_markets".to_string(), Value::from(true)); __m };
-        let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method(Value::Str("kalshi_public_get_events_event_ticker".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_events_event_ticker", __a0).await }).unwrap_or_default();
         // a typed copy of the event row: the caller-facing dict is never the raw response
         let mut fullEvent: Dict = self.extend_t(Dict::default(), &[&(self.safe_dict_k_or(&(response), "event", Value::from(&(response))))]);
         let mut nestedMarkets: Option<List> = self.safe_list_k_o(&(fullEvent), "markets");
@@ -2201,7 +2212,7 @@ impl Kalshi {
             let __step_2: i64 = 1i64;
             let mut __first_3 = true;
             while { if !__first_3 { ti += __step_2; } __first_3 = false; ti < __end_1 } {
-                let mut seriesResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("tags".to_string(), ({ let __i = ti; if __i >= 0 { (tags).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone()); Arc::new(__m) }); self.call_method(Value::Str("kalshi_public_get_series".into()), &[&__a0]).await }).unwrap_or_default();
+                let mut seriesResponse: Dict = ({ let __a0 = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("tags".to_string(), ({ let __i = ti; if __i >= 0 { (tags).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone()); Arc::new(__m) }); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_series", __a0).await }).unwrap_or_default();
                 let mut seriesList: List = self.safe_list_k_t(&(seriesResponse), "series");
                 let seriesListLength: i64 = ((seriesList).len() as i64);
                 {
@@ -2220,7 +2231,7 @@ impl Kalshi {
         }
         let mut category: Option<String> = self.safe_string_k_opt(params, "category", &[]);
         if (category).is_some() {
-            let mut seriesResponse: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("category".to_string(), Value::from(category)); Arc::new(__m) }); self.call_method(Value::Str("kalshi_public_get_series".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut seriesResponse: Dict = ({ let __a0 = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("category".to_string(), Value::from(category)); Arc::new(__m) }); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_series", __a0).await }).unwrap_or_default();
             let mut seriesList: List = self.safe_list_k_t(&(seriesResponse), "series");
             let seriesListLength: i64 = ((seriesList).len() as i64);
             {
@@ -2275,8 +2286,8 @@ impl Kalshi {
     pub async fn fetch_series_events(&mut self, seriesTickers: &List, status: Option<&str>, mut limit: Option<i64>, rest: &Dict) -> List {
         let mut rawEvents: Vec<Value> = Vec::new();
         let seriesTickersLength: i64 = ((seriesTickers).len() as i64);
-        let pageLimit: Option<i64> = self.parse_to_int(&(self.safe_integer_k(&(self.options), "defaultFetchEventsLimit", &[]).as_i64().unwrap_or(200i64)));
-        let maxPages: i64 = self.safe_integer_k(&(self.options), "maxEventPagesPerSeries", &[]).as_i64().unwrap_or(20i64);
+        let pageLimit: Option<i64> = self.parse_to_int(&(self.safe_integer_k_i64(&(self.options), "defaultFetchEventsLimit").unwrap_or(200i64)));
+        let maxPages: i64 = self.safe_integer_k_i64(&(self.options), "maxEventPagesPerSeries").unwrap_or(20i64);
         let hasLimit: bool = ((limit).is_some());
         let limitOrZero: Option<i64> = (if hasLimit { limit } else { Some(0i64) });
         let limitValue: Option<i64> = self.parse_to_int(&(limitOrZero));
@@ -2312,7 +2323,7 @@ impl Kalshi {
                         if (cursor).is_some() {
                             { let __key = ("cursor").to_string(); let __item = Value::from((cursor).as_deref()); request.insert(__key, __item); }
                         }
-                        let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[rest])); self.call_method(Value::Str("kalshi_public_get_events".into()), &[&__a0]).await }).unwrap_or_default();
+                        let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[rest])); self.call_method_owned_as::<crate::value::Dict>("kalshi_public_get_events", __a0).await }).unwrap_or_default();
                         let mut pageEvents: List = self.safe_list_k_t(&(response), "events");
                         let pageEventsLength: i64 = ((pageEvents).len() as i64);
                         {
@@ -2341,7 +2352,7 @@ impl Kalshi {
 
     pub async fn fetch_event(&mut self, id: &str, params: impl Into<Params> + Send) -> Result<PredictionEvent> {
         let mut id: String = id.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut fullEvent: Dict = self.fetch_raw_event_by_ticker((id).as_str(), &(params)).await;
             let mut event: Dict = { let __ca0: Dict = self.extend_t(Dict::default(), &[&(fullEvent)]); self.parse_event(&(__ca0)) };
@@ -2437,8 +2448,8 @@ impl Kalshi {
                 let rawMarket: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (rawMarkets).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
                 let mut parsed: Option<Dict> = Self::__slot_parse_market(self, Value::from(rawMarket));
                 marketsList.push((if let Some(__d) = parsed { Value::Dict(__d) } else { Value::Null }));
-                totalVolume = ((totalVolume) + (self.safe_number2(rawMarket, Value::from("volume_fp"), Value::from("volume"), &[]).as_f64().unwrap_or(((0i64) as f64))));
-                totalLiquidity = ((totalLiquidity) + (self.safe_number2(rawMarket, Value::from("liquidity_dollars"), Value::from("liquidity"), &[]).as_f64().unwrap_or(((0i64) as f64))));
+                totalVolume = ((totalVolume) + (self.safe_number2_f64(rawMarket, Value::from("volume_fp"), Value::from("volume")).unwrap_or(((0i64) as f64))));
+                totalLiquidity = ((totalLiquidity) + (self.safe_number2_f64(rawMarket, Value::from("liquidity_dollars"), Value::from("liquidity")).unwrap_or(((0i64) as f64))));
                 let marketCreated: Option<i64> = self.parse8601(&(self.safe_string_k_opt(rawMarket, "open_time", &[])));
                 if (((marketCreated).is_some()) && ((((earliestCreated).is_none()) || (matches!((marketCreated, earliestCreated), (Some(__a), Some(__b)) if __a < __b))))) {
                     earliestCreated = marketCreated;

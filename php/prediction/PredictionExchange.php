@@ -597,7 +597,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         $parts = array();
         for ($i = 0; $i < count($rawParts); $i++) {
             $w = $rawParts[$i];
-            if (strlen($w) > 0 && !in_array($w, $stopWords, true)) {
+            if (mb_strlen($w) > 0 && !in_array($w, $stopWords, true)) {
                 $parts[] = $w;
             }
         }
@@ -716,7 +716,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
                 if ($existing !== null) {
                     $existingId = $this->safe_string($existing, 'outcomeId');
                     if (($existingId !== null) && ($ocId !== null) && ($existingId !== $ocId)) {
-                        $idLen = strlen($ocId);
+                        $idLen = mb_strlen($ocId);
                         $suffix = $ocId;
                         if ($idLen > 6) {
                             $suffix = mb_substr($ocId, $idLen - 6);
@@ -904,7 +904,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         $letters = 'abcdefghijklmnopqrstuvwxyz';
         for ($i = 0; $i < count($rawWords); $i++) {
             $word = $rawWords[$i];
-            if (strlen($word) === 0) {
+            if (mb_strlen($word) === 0) {
                 continue;
             }
             $wordHasLetters = false;
@@ -1707,7 +1707,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             return '';
         }
         // prepend a nibble so the hex has an even number of characters (whole bytes)
-        $hexLength = strlen($hex);
+        $hexLength = mb_strlen($hex);
         if ((fmod($hexLength, 2)) !== 0) {
             return '0' . $hex;
         }
@@ -1725,7 +1725,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
 
     public function rlp_encode_bytes(string $hex) {
         // RLP-encodes a single byte string (hex without 0x) per the Ethereum RLP spec
-        $byteLength = $this->parse_to_int(strlen($hex) / 2);
+        $byteLength = $this->parse_to_int(mb_strlen($hex) / 2);
         if ($byteLength === null) {
             return '';
         }
@@ -1739,11 +1739,11 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             return $this->int_to_base16(128 + $byteLength) . $hex;
         }
         $lengthHex = $this->int_to_base16($byteLength);
-        $lengthHexLength = strlen($lengthHex);
+        $lengthHexLength = mb_strlen($lengthHex);
         if ((fmod($lengthHexLength, 2)) !== 0) {
             $lengthHex = '0' . $lengthHex;
         }
-        $lengthOfLength = $this->parse_to_int(strlen($lengthHex) / 2);
+        $lengthOfLength = $this->parse_to_int(mb_strlen($lengthHex) / 2);
         return $this->int_to_base16(183 + $lengthOfLength) . $lengthHex . $hex;
     }
 
@@ -1752,7 +1752,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         for ($i = 0; $i < count($items); $i++) {
             $concatenated = $concatenated . $this->safe_string($items, $i, '');
         }
-        $byteLength = $this->parse_to_int(strlen($concatenated) / 2);
+        $byteLength = $this->parse_to_int(mb_strlen($concatenated) / 2);
         if ($byteLength === null) {
             return '';
         }
@@ -1760,11 +1760,11 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             return $this->int_to_base16(192 + $byteLength) . $concatenated;
         }
         $lengthHex = $this->int_to_base16($byteLength);
-        $lengthHexLength = strlen($lengthHex);
+        $lengthHexLength = mb_strlen($lengthHex);
         if ((fmod($lengthHexLength, 2)) !== 0) {
             $lengthHex = '0' . $lengthHex;
         }
-        $lengthOfLength = $this->parse_to_int(strlen($lengthHex) / 2);
+        $lengthOfLength = $this->parse_to_int(mb_strlen($lengthHex) / 2);
         return $this->int_to_base16(247 + $lengthOfLength) . $lengthHex . $concatenated;
     }
 
@@ -1777,7 +1777,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             return '';
         }
         $hex = $this->int_to_base16($value);
-        $hexLength = strlen($hex);
+        $hexLength = mb_strlen($hex);
         if ((fmod($hexLength, 2)) !== 0) {
             $hex = '0' . $hex;
         }
@@ -1791,7 +1791,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             return '';
         }
         $h = $this->remove0x_prefix($hexValue);
-        $total = strlen($h);
+        $total = mb_strlen($h);
         for ($i = 0; $i < $total; $i++) {
             if (mb_substr($h, $i, $i + 1 - $i) === '0') {
                 continue;

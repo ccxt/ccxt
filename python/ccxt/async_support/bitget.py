@@ -50,7 +50,7 @@ class bitget(Exchange, ImplicitAPI):
                 'spot': True,
                 'margin': True,
                 'swap': True,
-                'future': False,
+                'future': True,
                 'option': False,
                 'addMargin': True,
                 'borrowCrossMargin': True,
@@ -3703,6 +3703,31 @@ class bitget(Exchange, ImplicitAPI):
         paramsSubType = self.omit(paramsSubType, ['productType', 'category'])
         return [productType, paramsSubType]
 
+    def is_coin_futures_market(self, market: Market = None) -> bool:
+        # COIN-FUTURES markets are loaded from the v3 instruments endpoint, so their info carries the category
+        # the v2 endpoints return empty data for them, public methods must use the v3 endpoints instead
+        # SCOIN-FUTURES sandbox markets come from v2 and have no category, they keep using the v2 endpoints
+        if market is None:
+            return False
+        info = self.safe_dict(market, 'info', {})
+        return (self.safe_string(info, 'category') == 'COIN-FUTURES')
+
+    def check_coin_futures_uta(self, market: Market, uta: bool, methodName: str):
+        # private endpoints for COIN-FUTURES markets only exist on the uta (v3) api,
+        # the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if (uta is not True) and self.is_coin_futures_market(market):
+            raise NotSupported(self.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account')
+
+    def check_coin_futures(self, market: Market, methodName: str):
+        # methods without a uta (v3) branch cannot serve COIN-FUTURES markets at all,
+        # the v2 endpoints reject the v3 symbol ids, so fail loudly instead
+        if self.is_coin_futures_market(market):
+            raise NotSupported(self.id + ' ' + methodName + '() does not support COIN-FUTURES markets')
+
+    def check_coin_futures_product_type_uta(self, productType: Str, uta: bool, methodName: str):
+        if (uta is not True) and (productType == 'COIN-FUTURES'):
+            raise NotSupported(self.id + ' ' + methodName + '() does not support COIN-FUTURES markets in non-uta mode, set the uta param to true for a unified trading account')
+
     async def handle_uta_and_params(self, params: dict, methodName: Str, defaultValue: bool = False) -> list:
         uta, paramsUta = self.handle_option_and_params(params, methodName, 'uta')
         if uta is not None:
@@ -3780,11 +3805,15 @@ class bitget(Exchange, ImplicitAPI):
         for i in range(0, len(types)):
             type = self.safe_string(types, i, '')
             if (type == 'swap') or (type == 'future'):
-                subTypes = ['USDT-FUTURES', 'COIN-FUTURES', 'USDC-FUTURES', 'SUSDT-FUTURES', 'SCOIN-FUTURES', 'SUSDC-FUTURES']
+                subTypes = ['USDT-FUTURES', 'USDC-FUTURES', 'SUSDT-FUTURES', 'SCOIN-FUTURES', 'SUSDC-FUTURES']
                 for j in range(0, len(subTypes)):
                     promises.append(self.publicMixGetV2MixMarketContracts(self.extend(params, {
                         'productType': subTypes[j],
                     })))
+                # the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                promises.append(self.publicUtaGetV3MarketInstruments(self.extend(params, {
+                    'category': 'COIN-FUTURES',
+                })))
             elif type == 'spot':
                 promises.append(self.publicSpotGetV2SpotPublicSymbols(params))
                 fetchMargins = True
@@ -3903,10 +3932,8 @@ class bitget(Exchange, ImplicitAPI):
             if (parsedMarket is not None) and self.safe_bool(parsedMarket, 'spot', False):
                 instrument = self.safe_dict(spotInstruments, self.safe_string(parsedMarket, 'id', ''))
                 if instrument is not None:
-                    # only the stock flag is needed, read it directly instead of re-parsing the whole instrument
-                    assetType = self.safe_string_lower(instrument, 'symbolType')
-                    isReality = (self.safe_string_lower(instrument, 'isReality') == 'yes')
-                    parsedMarket['stock'] = (assetType == 'stock') or ((assetType is None) and isReality)
+                    # only real stock tokens (isReality) use the whitelisted book, pre-IPO tokens also report symbolType 'stock'
+                    parsedMarket['stock'] = (self.safe_string_lower(instrument, 'isReality') == 'yes')
             result.append(parsedMarket)
         return result
 
@@ -3919,8 +3946,10 @@ class bitget(Exchange, ImplicitAPI):
         assetType = self.safe_string_lower(market, 'symbolType')
         reality = self.safe_string_lower(market, 'isReality')
         isReality = (reality == 'yes')
-        stock = (assetType == 'stock') or ((assetType is None) and isReality)
         category = self.safe_string(market, 'category')
+        stock = (assetType == 'stock') or ((assetType is None) and isReality)
+        if category == 'SPOT':
+            stock = isReality
         if category is not None:
             utaMarket = self.parse_uta_market(market, stock)
             return self.safe_market_structure(self.extend({}, utaMarket))
@@ -4499,6 +4528,7 @@ class bitget(Exchange, ImplicitAPI):
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchMarketLeverageTiers', params, 'isolated')
         productType, paramsMarginMode = self.handle_product_type_and_params(market, paramsMarginMode)
         uta, paramsMarginMode = await self.handle_uta_and_params(paramsMarginMode, 'fetchMarketLeverageTiers', False)
+        uta = (uta is True) or self.is_coin_futures_market(market)
         if uta is True:
             if productType == 'SPOT':
                 if marginMode is not None:
@@ -5171,6 +5201,7 @@ class bitget(Exchange, ImplicitAPI):
         paramsStock = self.omit(paramsProductType, 'stock')
         uta, paramsUTA = await self.handle_uta_and_params(paramsStock, 'fetchOrderBook', False)
         isStockSpot = isStock and (market['spot'] is True)
+        isStockOrUta = (isStockSpot or (uta is True) or self.is_coin_futures_market(market))
         if isStockSpot:
             if limit is not None:
                 raise BadRequest(self.id + ' fetchOrderBook() does not support limit for tokenized stock markets')
@@ -5178,7 +5209,7 @@ class bitget(Exchange, ImplicitAPI):
                 raise BadRequest(self.id + ' fetchOrderBook() requires a whitelisted API key for tokenized stock markets')
             response = await self.privateUtaGetV3AccountRealityOrderbook(self.extend(request, paramsUTA))
             return self.parse_order_book_response(response, market['symbol'], 'b', 'a')
-        elif uta is True:
+        elif isStockOrUta:
             request['category'] = productType
             response = await self.publicUtaGetV3MarketOrderbook(self.extend(request, paramsUTA))
             return self.parse_order_book_response(response, market['symbol'], 'b', 'a')
@@ -5384,7 +5415,7 @@ class bitget(Exchange, ImplicitAPI):
         isStock = market['stock']
         paramsStock = self.omit(paramsProductType, 'stock')
         uta, paramsUTA = await self.handle_uta_and_params(paramsStock, 'fetchTicker', False)
-        isStockOrUta = ((isStock and (market['spot'] is True)) or (uta is True))
+        isStockOrUta = ((isStock and market['spot']) or (uta is True) or self.is_coin_futures_market(market))
         if isStockOrUta:
             request['category'] = productType
             response = await self.publicUtaGetV3MarketTickers(self.extend(request, paramsUTA))
@@ -5536,6 +5567,10 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        if self.is_coin_futures_market(market):
+            # the v2 symbol-price endpoint returns empty data for COIN-FUTURES markets,
+            # the v3 ticker carries the mark price in the same ticker structure
+            return await self.fetch_ticker(symbol, params)
         request = {
             'symbol': market['id'],
         }
@@ -5578,10 +5613,13 @@ class bitget(Exchange, ImplicitAPI):
         passedSubType = self.safe_string(paramsMarketType, 'subType')
         productType, paramsProductType = self.handle_product_type_and_params(market, paramsMarketType)
         stock, paramsStock = self.handle_option_bool_and_params(paramsProductType, 'fetchTickers', 'stock', stockDefault)
-        # only if passedSubType && productType is undefined, then use spot
         uta, paramsUTA = await self.handle_uta_and_params(paramsStock, 'fetchTickers', False)
         isStock = (stock is True)
-        isStockOrUta = (isStock or (uta is True))
+        # An inverse defaultSubType alone must not turn a spot request into a contract request.
+        contractSelector = self.safe_string_n(paramsMarketType, ['subType', 'defaultSubType', 'productType', 'category'])
+        requestContracts = (type != 'spot') or (contractSelector is not None)
+        isCoinFutures = self.is_coin_futures_market(market) or ((symbols is None) and requestContracts and (productType == 'COIN-FUTURES'))
+        isStockOrUta = (isStock or (uta is True) or isCoinFutures)
         data = []
         if isStockOrUta:
             if symbols is not None:
@@ -5930,6 +5968,7 @@ class bitget(Exchange, ImplicitAPI):
         }
         uta = False
         uta, paramsPaginate = await self.handle_uta_and_params(paramsPaginate, 'fetchTrades', False)
+        uta = (uta is True) or self.is_coin_futures_market(market)
         isStockOrUta = (isStockSpot or (uta is True))
         if limit is not None:
             if isStockOrUta:
@@ -6066,6 +6105,7 @@ class bitget(Exchange, ImplicitAPI):
         uta = False
         paramsUTA = None
         uta, paramsUTA = await self.handle_uta_and_params(params, 'fetchTradingFee', False)
+        self.check_coin_futures_uta(market, uta, 'fetchTradingFee')
         if uta is True:
             productType = None
             productType, paramsUTA = self.handle_product_type_and_params(market, paramsUTA)
@@ -6184,11 +6224,18 @@ class bitget(Exchange, ImplicitAPI):
         elif (marketType == 'swap') or (marketType == 'future'):
             productType = None
             productType, paramsMarginMode = self.handle_product_type_and_params(None, paramsMarginMode)
-            paramsMarginMode = self.extend(paramsMarginMode, {
-                'productType': productType,
-            })
-            response = await self.publicMixGetV2MixMarketContracts(paramsMarginMode)
-            data = self.safe_list(response, 'data', [])
+            if productType == 'COIN-FUTURES':
+                # the v2 contracts endpoint returns no COIN-FUTURES markets, they are only listed by the v3 instruments endpoint
+                response = await self.publicUtaGetV3MarketInstruments(self.extend(paramsMarginMode, {
+                    'category': productType,
+                }))
+                data = self.safe_list(response, 'data', [])
+            else:
+                paramsMarginMode = self.extend(paramsMarginMode, {
+                    'productType': productType,
+                })
+                response = await self.publicMixGetV2MixMarketContracts(paramsMarginMode)
+                data = self.safe_list(response, 'data', [])
         else:
             raise NotSupported(self.id + ' does not support ' + marketType + ' market')
         #
@@ -6340,16 +6387,25 @@ class bitget(Exchange, ImplicitAPI):
         useHistoryEndpoint = self.safe_bool(params, 'useHistoryEndpoint', False)
         useHistoryEndpointForPagination = self.safe_bool(params, 'useHistoryEndpointForPagination', True)
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
-        uta, paramsUTA = await self.handle_uta_and_params(paramsPaginate, 'fetchOHLCV', False)
+        market = self.market(symbol)
+        utaOption, paramsUTA = await self.handle_uta_and_params(paramsPaginate, 'fetchOHLCV', False)
+        uta = (utaOption is True) or self.is_coin_futures_market(market)
         if uta is True:
             maxLimitForHistoryEndpoint = 100  # the uta history endpoint rejects a limit above 100
+        key = 'swap'
+        if market['spot']:
+            key = 'spot'
+        ohlcOptions = self.safe_dict(self.options['fetchOHLCV'], key, {})
+        maxLimitPerTimeframe = self.safe_dict(ohlcOptions, 'maxLimitPerTimeframe', {})
+        timeframeLimitValue = self.safe_integer(maxLimitPerTimeframe, timeframe)
         if paginate:
-            limitForPagination = maxLimitForHistoryEndpoint if (useHistoryEndpointForPagination) else maxLimitForRecentEndpoint
+            maxPage = maxLimitForHistoryEndpoint if (useHistoryEndpointForPagination) else maxLimitForRecentEndpoint
+            # a page longer than the endpoint gives for this timeframe (90 daily candles of a contract) would leave a hole behind it
+            limitForPagination = timeframeLimitValue if ((timeframeLimitValue is not None) and (timeframeLimitValue < maxPage)) else maxPage
             paramsWithUta = self.extend(paramsUTA, {
                 'uta': uta,
             })
             return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsWithUta, limitForPagination)
-        market = self.market(symbol)
         request = {
             'symbol': market['id'],
         }
@@ -6377,12 +6433,6 @@ class bitget(Exchange, ImplicitAPI):
         # retrievable periods listed here:
         # - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         # - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
-        key = 'swap'
-        if market['spot']:
-            key = 'spot'
-        ohlcOptions = self.safe_dict(self.options['fetchOHLCV'], key, {})
-        maxLimitPerTimeframe = self.safe_dict(ohlcOptions, 'maxLimitPerTimeframe', {})
-        timeframeLimitValue = self.safe_integer(maxLimitPerTimeframe, timeframe)
         # the per-timeframe cap only applies to a user-supplied limit
         timeframeLimit = maxLimitForRecentEndpoint if (timeframeLimitValue is None) else timeframeLimitValue
         requestedLimit = defaultLimit if (limit is None) else limit
@@ -6401,7 +6451,7 @@ class bitget(Exchange, ImplicitAPI):
         calculatedEndTime = now
         if since is not None:
             request['startTime'] = since
-            if until is None:
+            if (until is None) or limitDefined:
                 sinceEndTime = (since + recentDuration)
                 calculatedEndTime = sinceEndTime
                 if since > now - recentDuration:
@@ -6411,8 +6461,9 @@ class bitget(Exchange, ImplicitAPI):
                 historicalEndpointNeeded = True
         if until is not None:
             untilEndTime = now if (until > now) else until
-            calculatedEndTime = untilEndTime
-            request['endTime'] = untilEndTime
+            if untilEndTime <= calculatedEndTime:
+                calculatedEndTime = untilEndTime
+                request['endTime'] = untilEndTime
             if since is None:
                 untilStartTime = untilEndTime - recentDuration
                 # we do not need to set "startTime" here
@@ -6537,6 +6588,7 @@ class bitget(Exchange, ImplicitAPI):
         if (marketType == 'swap') or (marketType == 'future'):
             productType = None
             productType, paramsUTA = self.handle_product_type_and_params(None, paramsUTA)
+            self.check_coin_futures_product_type_uta(productType, uta, 'fetchBalance')
             request['productType'] = productType
             response = await self.privateMixGetV2MixAccountAccounts(self.extend(request, paramsUTA))
             data = self.safe_list(response, 'data', [])
@@ -7210,6 +7262,7 @@ class bitget(Exchange, ImplicitAPI):
         hasStopLoss = stopLoss is not None
         hasTakeProfit = takeProfit is not None
         uta, paramsUTA = await self.handle_uta_and_params(paramsStock, 'createOrder', False)
+        self.check_coin_futures_uta(market, uta, 'createOrder')
         isStockOrUta = (isStockSpot or (uta is True))
         if isStockSpot:
             if isTriggerOrder or isStopLossOrTakeProfitTrigger or hasStopLoss or hasTakeProfit or isTrailingPercentOrder:
@@ -7641,6 +7694,11 @@ class bitget(Exchange, ImplicitAPI):
         uta = False
         paramsUTA = None
         uta, paramsUTA = await self.handle_uta_and_params(params, 'createOrders', False)
+        if uta is not True:
+            for i in range(0, len(orders)):
+                orderSymbol = self.safe_string(orders[i], 'symbol')
+                if orderSymbol is not None:
+                    self.check_coin_futures_uta(self.market(orderSymbol), uta, 'createOrders')
         if uta is True:
             return await self.create_uta_orders(orders, paramsUTA)
         ordersRequests = []
@@ -7800,6 +7858,7 @@ class bitget(Exchange, ImplicitAPI):
         uta = False
         productType, paramsOmitted = self.handle_product_type_and_params(market, paramsOmitted)
         uta, paramsOmitted = await self.handle_uta_and_params(paramsOmitted, 'editOrder', False)
+        self.check_coin_futures_uta(market, uta, 'editOrder')
         if uta is True:
             if amount is not None:
                 request['qty'] = self.amount_to_precision(symbol, amount)
@@ -7976,6 +8035,7 @@ class bitget(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         uta = False
         uta, paramsMarginMode = await self.handle_uta_and_params(paramsMarginMode, 'cancelOrder', False)
+        self.check_coin_futures_uta(market, uta, 'cancelOrder')
         isStockOrUta = (isStockSpot or (uta is True))
         isPlanOrder = (trigger is True) or trailing
         isContract = (market['swap'] is True) or (market['future'] is True)
@@ -8150,6 +8210,7 @@ class bitget(Exchange, ImplicitAPI):
         uta = False
         paramsUTA = None
         uta, paramsUTA = await self.handle_uta_and_params(params, 'cancelOrders', False)
+        self.check_coin_futures_uta(market, uta, 'cancelOrders')
         if uta is True:
             return await self.cancel_uta_orders(ids, symbol, paramsUTA)
         marginMode = None
@@ -8239,6 +8300,7 @@ class bitget(Exchange, ImplicitAPI):
         paramsMarginMode = self.omit(paramsMarginMode, ['stop', 'trigger'])
         uta = False
         uta, paramsMarginMode = await self.handle_uta_and_params(paramsMarginMode, 'cancelAllOrders', False)
+        self.check_coin_futures_uta(market, uta, 'cancelAllOrders')
         data = None
         if uta is True:
             if productType == 'SPOT':
@@ -8318,6 +8380,7 @@ class bitget(Exchange, ImplicitAPI):
             request['orderId'] = id
         paramsOmitted = self.omit(params, ['clientOrderId']) if (clientOrderId is not None) else params
         uta, paramsUTA = await self.handle_uta_and_params(paramsOmitted, 'fetchOrder', False)
+        self.check_coin_futures_uta(market, uta, 'fetchOrder')
         if uta is True:
             response = await self.privateUtaGetV3TradeOrderInfo(self.extend(request, paramsUTA))
             return self.parse_fetched_order(response, market, id)
@@ -8498,6 +8561,7 @@ class bitget(Exchange, ImplicitAPI):
         uta, paramsMarginMode = await self.handle_uta_and_params(paramsMarginMode, 'fetchOpenOrders', False)
         if symbol is not None:
             market = self.market(symbol)
+            self.check_coin_futures_uta(market, uta, 'fetchOpenOrders')
             request['symbol'] = market['id']
             defaultType = self.safe_string_2(self.options, 'fetchOpenOrders', 'defaultType', 'spot')
             marketType = defaultType
@@ -8938,6 +9002,7 @@ class bitget(Exchange, ImplicitAPI):
         request = {}
         if symbol is not None:
             market = self.market(symbol)
+            self.check_coin_futures_uta(market, uta, 'fetchCanceledAndClosedOrders')
             request['symbol'] = market['id']
         marketType = None
         marketType, paramsUTA = self.handle_market_type_and_params('fetchCanceledAndClosedOrders', market, paramsUTA)
@@ -9444,10 +9509,12 @@ class bitget(Exchange, ImplicitAPI):
                 utaData = self.safe_dict(response, 'data', {})
                 return self.parse_ledger(self.safe_list(utaData, 'list', []), currency, since, limit)
         if marketType != 'spot':
+            self.check_coin_futures_uta(market, uta, 'fetchLedger')
             if symbol is not None:
                 request['symbol'] = self.safe_string(market, 'id')
             productType = None
             productType, paramsOmitted = self.handle_product_type_and_params(market, paramsOmitted)
+            self.check_coin_futures_product_type_uta(productType, uta, 'fetchLedger')
             request['productType'] = productType
         payload = self.extend(request, paramsOmitted)
         accountBills = await self.privateSpotGetV2SpotAccountBills(payload) if (marketType == 'spot') else await self.privateMixGetV2MixAccountBill(payload)
@@ -9816,6 +9883,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures_uta(market, uta, 'fetchMyTrades')
         request = {}
         request, paramsUTA = self.handle_until_option('endTime', request, paramsUTA)
         if since is not None:
@@ -10024,6 +10092,7 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         uta, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'fetchPosition', False)
+        self.check_coin_futures_uta(market, uta, 'fetchPosition')
         if uta is True:
             request['category'] = productType
             response = await self.privateUtaGetV3PositionCurrentPosition(self.extend(request, paramsUTA))
@@ -10148,6 +10217,10 @@ class bitget(Exchange, ImplicitAPI):
         position = []
         uta = False
         uta, paramsPaginate = await self.handle_uta_and_params(paramsPaginate, 'fetchPositions', False)
+        self.check_coin_futures_product_type_uta(productType, uta, 'fetchPositions')
+        if (uta is not True) and (symbols is not None):
+            for i in range(0, len(symbols)):
+                self.check_coin_futures_uta(self.market(symbols[i]), uta, 'fetchPositions')
         if uta is True:
             request['category'] = productType
             response = await self.privateUtaGetV3PositionCurrentPosition(self.extend(request, paramsPaginate))
@@ -10543,6 +10616,7 @@ class bitget(Exchange, ImplicitAPI):
         paramsProductType = None
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         uta, paramsProductType = await self.handle_uta_and_params(paramsProductType, 'fetchFundingRateHistory', False)
+        uta = (uta is True) or self.is_coin_futures_market(market)
         if uta is True:
             if limit is not None:
                 request['limit'] = limit
@@ -10635,6 +10709,7 @@ class bitget(Exchange, ImplicitAPI):
         uta = False
         data = []
         uta, paramsProductType = await self.handle_uta_and_params(paramsProductType, 'fetchFundingRate', False)
+        uta = (uta is True) or self.is_coin_futures_market(market)
         if uta is True:
             response = await self.publicUtaGetV3MarketCurrentFundRate(self.extend(request, paramsProductType))
             data = self.safe_list(response, 'data', [])
@@ -10673,7 +10748,8 @@ class bitget(Exchange, ImplicitAPI):
             market = self.market(symbol)
         request = {}
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
-        uta, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'fetchFundingRates', False)
+        utaOption, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'fetchFundingRates', False)
+        uta = (utaOption is True) or self.is_coin_futures_market(market) or ((symbols is None) and (productType == 'COIN-FUTURES'))
         method = 'publicMixGetV2MixMarketTickers'
         methodOption, paramsMethod = self.handle_option_string_and_params(paramsUTA, 'fetchFundingRates', 'method', method)
         data = []
@@ -10872,6 +10948,7 @@ class bitget(Exchange, ImplicitAPI):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchFundingHistory() requires a symbol argument')
         uta, paramsUTA = await self.handle_uta_and_params(params, 'fetchFundingHistory', False)
+        self.check_coin_futures_uta(self.market(symbol), uta, 'fetchFundingHistory')
         paginate, paramsPaginate = self.handle_option_bool_and_params(paramsUTA, 'fetchFundingHistory', 'paginate', False)
         if paginate:
             if uta is True:
@@ -10967,6 +11044,10 @@ class bitget(Exchange, ImplicitAPI):
             await self.load_markets()
         holdSide = self.safe_string(params, 'holdSide')
         market = self.market(symbol)
+        marginMethod = 'reduceMargin'
+        if type == 'add':
+            marginMethod = 'addMargin'
+        self.check_coin_futures(market, marginMethod)
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
             'symbol': market['id'],
@@ -11067,6 +11148,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'fetchLeverage')
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
             'symbol': market['id'],
@@ -11152,6 +11234,7 @@ class bitget(Exchange, ImplicitAPI):
         }
         uta = False
         uta, paramsProductType = await self.handle_uta_and_params(paramsProductType, 'setLeverage', False)
+        self.check_coin_futures_uta(market, uta, 'setLeverage')
         if uta is True:
             if productType == 'SPOT':
                 marginMode = None
@@ -11187,6 +11270,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'setMarginMode')
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
             'symbol': market['id'],
@@ -11236,6 +11320,8 @@ class bitget(Exchange, ImplicitAPI):
             market = self.market(symbol)
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         uta, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'setPositionMode', False)
+        self.check_coin_futures_uta(market, uta, 'setPositionMode')
+        self.check_coin_futures_product_type_uta(productType, uta, 'setPositionMode')
         if uta is True:
             request['holdMode'] = posMode
             return await self.privateUtaPostV3AccountSetHoldMode(self.extend(request, paramsUTA))
@@ -11265,7 +11351,8 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        uta, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'fetchOpenInterest', False)
+        utaOption, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'fetchOpenInterest', False)
+        uta = (utaOption is True) or self.is_coin_futures_market(market)
         if uta is True:
             request['category'] = productType
         else:
@@ -11631,6 +11718,7 @@ class bitget(Exchange, ImplicitAPI):
             await self.load_markets()
         currency = self.currency(code)
         market = self.market(symbol)
+        self.check_coin_futures(market, 'borrowIsolatedMargin')
         request = {
             'coin': currency['id'],
             'borrowAmount': self.currency_to_precision(code, amount),
@@ -11669,6 +11757,7 @@ class bitget(Exchange, ImplicitAPI):
             await self.load_markets()
         currency = self.currency(code)
         market = self.market(symbol)
+        self.check_coin_futures(market, 'repayIsolatedMargin')
         request = {
             'coin': currency['id'],
             'repayAmount': self.currency_to_precision(code, amount),
@@ -11944,6 +12033,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'fetchIsolatedBorrowRate')
         request = {
             'symbol': market['id'],
         }
@@ -12180,6 +12270,7 @@ class bitget(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
+            self.check_coin_futures(market, 'fetchBorrowInterest')
         request = {}
         currency = None
         if code is not None:
@@ -12326,6 +12417,7 @@ class bitget(Exchange, ImplicitAPI):
         }
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         uta, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'closePosition', False)
+        self.check_coin_futures_uta(market, uta, 'closePosition')
         if uta is True:
             if side is not None:
                 request['posSide'] = side
@@ -12359,6 +12451,7 @@ class bitget(Exchange, ImplicitAPI):
         request = {}
         productType, paramsProductType = self.handle_product_type_and_params(None, params)
         uta, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'closeAllPositions', False)
+        self.check_coin_futures_product_type_uta(productType, uta, 'closeAllPositions')
         if uta is True:
             request['category'] = productType
         else:
@@ -12379,6 +12472,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'fetchMarginMode')
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
             'symbol': market['id'],
@@ -12459,6 +12553,10 @@ class bitget(Exchange, ImplicitAPI):
         requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         productType, paramsProductType = self.handle_product_type_and_params(market, paramsUntil)
         uta, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'fetchPositionsHistory', False)
+        self.check_coin_futures_product_type_uta(productType, uta, 'fetchPositionsHistory')
+        if (uta is not True) and (symbols is not None):
+            for i in range(0, len(symbols)):
+                self.check_coin_futures_uta(self.market(symbols[i]), uta, 'fetchPositionsHistory')
         responseList = []
         if uta is True:
             requestUntil['category'] = productType
@@ -12760,7 +12858,8 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         data = []
-        uta, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'fetchFundingInterval', False)
+        utaOption, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'fetchFundingInterval', False)
+        uta = (utaOption is True) or self.is_coin_futures_market(market)
         if uta is True:
             response = await self.publicUtaGetV3MarketCurrentFundRate(self.extend(request, paramsUTA))
             data = self.safe_list(response, 'data', [])
@@ -12788,6 +12887,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        self.check_coin_futures(market, 'fetchLongShortRatioHistory')
         request = {
             'symbol': market['id'],
         }

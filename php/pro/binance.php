@@ -309,7 +309,7 @@ class binance extends \ccxt\async\binance {
             // only rewrite when the URL ends with exactly "/ws"
             // this avoids matching "/wss", "/ws-api", "/ws-fapi/v1", etc.
             if (str_ends_with($baseUrl, '/ws')) {
-                $prefix = mb_substr($baseUrl, 0, strlen($baseUrl) - 3);
+                $prefix = mb_substr($baseUrl, 0, mb_strlen($baseUrl) - 3);
                 return $prefix . '/' . $category . '/ws';
             }
             return $baseUrl;
@@ -3112,7 +3112,7 @@ class binance extends \ccxt\async\binance {
         $signature = null;
         if (mb_strpos($this->secret, 'PRIVATE KEY') !== false) {
             $privateKey = $this->secret;
-            if (strlen($privateKey) > 120) {
+            if (mb_strlen($privateKey) > 120) {
                 $signature = $this->rsa($query, $privateKey, 'sha256');
             } else {
                 $signature = $this->eddsa($this->encode($query), $privateKey, 'ed25519');
@@ -3448,7 +3448,11 @@ class binance extends \ccxt\async\binance {
                 ));
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                $delayParams = $paramsOmitted;
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                $delayParams = $this->extend($paramsOmitted, array(
+                    'type' => $type,
+                ));
                 if ($isStock) {
                     $delayParams = $this->extend($paramsOmitted, array(
                         'type' => 'stock',
@@ -3456,6 +3460,7 @@ class binance extends \ccxt\async\binance {
                     ));
                 } elseif ($isPortfolioMargin) {
                     $delayParams = $this->extend($paramsOmitted, array(
+                        'type' => $type,
                         'portfolioMargin' => true,
                     ));
                 }
@@ -3576,14 +3581,17 @@ class binance extends \ccxt\async\binance {
             $refreshRateKey = 'stockListenKeyRefreshRate';
         }
         $listenKeyRefreshRate = $this->safe_integer($this->options, $refreshRateKey, 1200000);
-        $delayParams = $paramsOmitted;
+        // params had type omitted above - restore it so the next cycle routes back here
+        $delayParams = $this->extend($paramsOmitted, array(
+            'type' => $type,
+        ));
         if ($isStock) {
-            // params had type omitted above - restore it so the next cycle routes back here
             $delayParams = $this->extend($paramsOmitted, array(
                 'type' => 'stock',
             ));
         } elseif ($isPortfolioMargin) {
             $delayParams = $this->extend($paramsOmitted, array(
+                'type' => $type,
                 'portfolioMargin' => true,
             ));
         }
@@ -3683,6 +3691,7 @@ class binance extends \ccxt\async\binance {
         );
         $subscription = array(
             'method' => array($this, 'handle_balance_ws'),
+            'type' => $type,
         );
         if ($method === 'account.status') {
             $subscription['method'] = array($this, 'handle_account_status_ws');
@@ -3694,16 +3703,18 @@ class binance extends \ccxt\async\binance {
         //
         //
         $messageHash = $this->safe_string($message, 'id');
+        $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
+        $marketType = $this->safe_string($subscription, 'type');
         $result = $this->safe_dict($message, 'result');
         if ($result === null) {
             // account.balance
             $rawBalance = $this->safe_list($message, 'result', array());
-            $client->resolve($this->parse_balance_list($rawBalance), $messageHash);
+            $client->resolve($this->parse_balance_list($rawBalance, $marketType), $messageHash);
             return;
         }
         // account.status
         $assets = $this->safe_list($result, 'assets', array());
-        $client->resolve($this->parse_balance_list($assets), $messageHash);
+        $client->resolve($this->parse_balance_list($assets, $marketType), $messageHash);
     }
 
     public function handle_account_status_ws(Client $client, array $message): void {
@@ -3754,8 +3765,12 @@ class binance extends \ccxt\async\binance {
         // swap
         //
         $messageHash = $this->safe_string($message, 'id');
+        $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
+        $marketType = $this->safe_string($subscription, 'type');
         $result = $this->safe_dict($message, 'result', array());
-        $parsedBalances = $this->parse_balance_custom($result);
+        // spot passes no type, so its output is unchanged
+        $balanceType = ($marketType === 'spot') ? null : $marketType;
+        $parsedBalances = $this->parse_balance_custom($result, $balanceType);
         $client->resolve($parsedBalances, $messageHash);
     }
 
@@ -5111,7 +5126,7 @@ class binance extends \ccxt\async\binance {
         $rawStatus = $this->safe_string($order, 'X');
         $status = $this->parse_order_status($rawStatus);
         $clientOrderId = $this->safe_string_2($order, 'C', 'caid');
-        if (($clientOrderId === null) || (strlen($clientOrderId) === 0)) {
+        if (($clientOrderId === null) || (mb_strlen($clientOrderId) === 0)) {
             $clientOrderId = $this->safe_string($order, 'c');
         }
         $stopPrice = $this->omit_zero($this->safe_string_n($order, array('P', 'sp', 'tp')));
@@ -5535,10 +5550,24 @@ class binance extends \ccxt\async\binance {
             return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
         }
         $newPositions = Async\await($this->watch($url, $messageHash, null, $type));
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        $positionsCache = $this->positionsByType[$type];
         if ($this->newUpdates) {
-            return $newPositions;
+            if ($this->is_empty($newPositions)) {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return $newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            $newRowsCount = $positionsCache->getLimit(null, null);
+            $newRows = $this->filter_by_since_limit($positionsCache, null, $newRowsCount, 'timestamp', true);
+            $symbolRows = $this->filter_by_array($newRows, 'symbol', $symbolsNormalized, false);
+            return $this->filter_by_since_limit($symbolRows, $since, $limit, 'timestamp', true);
         }
-        return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($positionsCache, $symbolsNormalized, $since, $limit, true);
     }
 
     public function set_positions_cache(Client $client, string $type, ?array $symbols = null, bool $isPortfolioMargin = false): void {
@@ -5599,6 +5628,10 @@ class binance extends \ccxt\async\binance {
             if (($contracts !== null) && ($contracts > 0)) {
                 $cache->append($position);
             }
+        }
+        if ($this->newUpdates) {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            $cache->getLimit(null, null);
         }
         // don't remove the future from the .futures cache
         if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {

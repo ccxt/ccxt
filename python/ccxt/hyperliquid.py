@@ -14,9 +14,10 @@ from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InvalidProxySettings
 from ccxt.base.errors import NotSupported
-from ccxt.base.errors import BadRequest
 from ccxt.base.decimal_to_precision import DECIMAL_PLACES, ROUND, SIGNIFICANT_DIGITS, TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -236,6 +237,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'defaultSlippage': 0.05,
                 'marketHelperProps': ['hip3TokensByName', 'cachedCurrenciesById'],
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
+                'signatureChainId': 421614,
                 # below will be filled automatically
                 'spotCurrencyMapping': {
                     'UDZ': '2Z',
@@ -289,7 +291,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                         'trailing': False,
                         'leverage': False,
                         'marketBuyByCost': False,
-                        'marketBuyRequiresPrice': False,
+                        'marketBuyRequiresPrice': True,
                         'selfTradePrevention': False,
                         'iceberg': False,
                     },
@@ -1248,12 +1250,17 @@ class hyperliquid(Exchange, ImplicitAPI):
         hip3Option, paramsHip3 = self.handle_option_bool_and_params(paramsOmitted, 'fetchTickers', 'hip3', False)
         hip3 = hip3Option
         if symbolsNormalized is not None:
-            # infer from first symbol
-            firstSymbol = self.safe_string(symbolsNormalized, 0)
-            if firstSymbol is not None:
-                market = self.market(firstSymbol)
-                if self.safe_bool(self.safe_dict(market, 'info'), 'hip3', False):
-                    hip3 = True
+            # the hip3 endpoint only returns hip3 markets, so use it only when every symbol is hip3
+            # otherwise a mixed list would silently lose its non-hip3 symbols
+            symbolsLength = len(symbolsNormalized)
+            allHip3 = symbolsLength > 0
+            for i in range(0, symbolsLength):
+                market = self.market(symbolsNormalized[i])
+                if not self.safe_bool(self.safe_dict(market, 'info'), 'hip3', False):
+                    allHip3 = False
+                    break
+            if allHip3:
+                hip3 = True
         response = self.to_array(self.request_ticker_markets(hip3, type, paramsHip3))
         # same response as under "fetchMarkets"
         result = {}
@@ -1481,6 +1488,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     {
         #         "prevDayPx": "3400.5",
         #         "dayNtlVlm": "511297257.47936022",
+        #         "dayBaseVlm": "147553.4718",
         #         "markPx": "3464.7",
         #         "midPx": "3465.05",
         #         "oraclePx": "3460.1", // only in swap
@@ -1505,7 +1513,10 @@ class hyperliquid(Exchange, ImplicitAPI):
             'last': self.safe_number(ticker, 'price'),
             'bid': self.safe_number(bidAsk, 0),
             'ask': self.safe_number(bidAsk, 1),
+            'baseVolume': self.safe_number(ticker, 'dayBaseVlm'),
             'quoteVolume': self.safe_number(ticker, 'dayNtlVlm'),
+            'markPrice': self.safe_number(ticker, 'markPx'),
+            'indexPrice': self.safe_number(ticker, 'oraclePx'),
             'info': ticker,
         }, marketResolved)
 
@@ -1598,7 +1609,7 @@ class hyperliquid(Exchange, ImplicitAPI):
 
     def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-        get the list of most recent trades for a particular symbol
+        get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
 
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
@@ -1607,18 +1618,56 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest trade
+        :param int [params.until]: timestamp in ms of the latest trade, user trades only
         :param str [params.address]: wallet address that made trades
         :param str [params.user]: wallet address that made trades
         :param str [params.subAccountAddress]: sub account user address
+        :param str [params.method]: 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        userAddress, paramsPublicAddress = self.handle_public_address('fetchTrades', params)
+        userAddress, paramsPublicAddress = self.handle_optional_public_address('fetchTrades', params)
+        defaultMethod = 'recentTrades' if (userAddress is None) else 'userFills'
+        method = self.safe_string(self.handle_option_and_params(paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 0)
+        paramsMethod = self.safe_dict(self.handle_option_and_params(paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 1, {})
+        if (method != 'recentTrades') and (userAddress is None):
+            raise ArgumentsRequired(self.id + ' fetchTrades() requires a user parameter inside \'params\' or the wallet address set')
         if self.markets is None:
             self.load_markets()
         market = None
         if symbol is not None:
             market = self.market(symbol)
+        if method == 'recentTrades':
+            if market is None:
+                raise ArgumentsRequired(self.id + ' fetchTrades() requires a symbol argument for the market\'s public trades')
+            coin = self.safe_string(market, 'baseName') if (market['swap']) else market['id']
+            recentRequest = {
+                'type': 'recentTrades',
+                'coin': coin,
+            }
+            recentResponse = self.publicPostInfo(self.extend(recentRequest, paramsMethod))
+            recentTrades = self.info_list(recentResponse)
+            #
+            #     [
+            #         {
+            #             "coin": "ETH",
+            #             "side": "B",
+            #             "px": "1589.3",
+            #             "sz": "0.0157",
+            #             "time": 1798358636076,
+            #             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            #             "tid": 14781995055106,
+            #             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            #         }
+            #     ]
+            #
+            # newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            # so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            recentLength = len(recentTrades)
+            result = []
+            for i in range(0, recentLength):
+                recentTrade = self.safe_dict(recentTrades, recentLength - 1 - i, {})
+                result.append(self.parse_trade(recentTrade, market))
+            return self.filter_by_symbol_since_limit(result, market['symbol'], since, limit)
         request = {
             'user': userAddress,
         }
@@ -1627,8 +1676,8 @@ class hyperliquid(Exchange, ImplicitAPI):
             request['startTime'] = since
         else:
             request['type'] = 'userFills'
-        until = self.safe_integer(paramsPublicAddress, 'until')
-        paramsOmitted = self.omit(paramsPublicAddress, 'until')
+        until = self.safe_integer(paramsMethod, 'until')
+        paramsOmitted = self.omit(paramsMethod, 'until')
         if until is not None:
             request['endTime'] = until
         fillsResponse = self.publicPostInfo(self.extend(request, paramsOmitted))
@@ -1713,68 +1762,203 @@ class hyperliquid(Exchange, ImplicitAPI):
             data += '0000000' + self.int_to_base16(expiresAfter)
         return self.hash(self.base16_to_binary(data), 'keccak', 'binary')
 
-    def sign_l1_action(self, action: dict, nonce: int, vaultAdress: Str = None, expiresAfter: Int = None) -> dict:
-        hash = self.action_hash(action, vaultAdress, nonce, expiresAfter)
+    def eip712_domain_type(self) -> list:
+        return [
+            {
+                'name': 'name',
+                'type': 'string',
+            },
+            {
+                'name': 'version',
+                'type': 'string',
+            },
+            {
+                'name': 'chainId',
+                'type': 'uint256',
+            },
+            {
+                'name': 'verifyingContract',
+                'type': 'address',
+            },
+        ]
+
+    def signature_chain_id_hex(self) -> str:
+        chainIdOption = self.safe_integer(self.options, 'signatureChainId', 421614)
+        chainId = self.parse_to_int(chainIdOption)
+        chainIdHex = self.int_to_base16(chainId)
+        chainIdHexLower = chainIdHex.lower()
+        return '0x' + chainIdHexLower
+
+    def l1_action_typed_data(self, action: dict, nonce: int, vaultAddress: Str = None, expiresAfter: Int = None) -> dict:
+        """
+        builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for an L1 action
+        :param dict action: the action to sign
+        :param int nonce: the nonce of the request
+        :param str [vaultAddress]: the vault or subaccount address, without the 0x prefix
+        :param int [expiresAfter]: the expiration timestamp of the action
+        :returns dict: a JSON-serialisable dictionary with domain, types, primaryType and message
+        """
+        hash = self.action_hash(action, vaultAddress, nonce, expiresAfter)
         isTestnet = self.safe_bool(self.options, 'sandboxMode', False)
         phantomAgent = self.construct_phantom_agent(hash, isTestnet)
-        # const data: Dict = {
-        #     'domain': {
-        #         'chainId': 1337,
-        #         'name': 'Exchange',
-        #         'verifyingContract': '0x0000000000000000000000000000000000000000',
-        #         'version': '1',
-        #     },
-        #     'types': {
-        #         'Agent': [
-        #             { 'name': 'source', 'type': 'string' },
-        #             { 'name': 'connectionId', 'type': 'bytes32' },
-        #         ],
-        #         'EIP712Domain': [
-        #             { 'name': 'name', 'type': 'string' },
-        #             { 'name': 'version', 'type': 'string' },
-        #             { 'name': 'chainId', 'type': 'uint256' },
-        #             { 'name': 'verifyingContract', 'type': 'address' },
-        #         ],
-        #     },
-        #     'primaryType': 'Agent',
-        #     'message': phantomAgent,
-        # };
+        phantomAgent['connectionId'] = '0x' + self.binary_to_base16(hash)
         zeroAddress = self.safe_string(self.options, 'zeroAddress')
-        chainId = 1337  # check this out
-        domain = {
-            'chainId': chainId,
-            'name': 'Exchange',
-            'verifyingContract': zeroAddress,
-            'version': '1',
+        return {
+            'domain': {
+                'chainId': 1337,
+                'name': 'Exchange',
+                'verifyingContract': zeroAddress,
+                'version': '1',
+            },
+            'types': {
+                'Agent': [
+                    {
+                        'name': 'source',
+                        'type': 'string',
+                    },
+                    {
+                        'name': 'connectionId',
+                        'type': 'bytes32',
+                    },
+                ],
+                'EIP712Domain': self.eip712_domain_type(),
+            },
+            'primaryType': 'Agent',
+            'message': phantomAgent,
         }
-        messageTypes = {
-            'Agent': [
-                {
-                    'name': 'source',
-                    'type': 'string',
-                },
-                {
-                    'name': 'connectionId',
-                    'type': 'bytes32',
-                },
-            ],
+
+    def user_signed_action_typed_data(self, messageTypes: dict, message: dict) -> dict:
+        """
+        builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for a user-signed action
+        :param dict messageTypes: a dictionary with the single primary type and its fields
+        :param dict message: the action fields to sign
+        :returns dict: a JSON-serialisable dictionary with domain, types, primaryType and message
+        """
+        zeroAddress = self.safe_string(self.options, 'zeroAddress')
+        chainId = self.safe_integer(self.options, 'signatureChainId', 421614)
+        typeNames = list(messageTypes.keys())
+        primaryType = typeNames[0]
+        return {
+            'domain': {
+                'chainId': chainId,
+                'name': 'HyperliquidSignTransaction',
+                'verifyingContract': zeroAddress,
+                'version': '1',
+            },
+            'types': self.extend(messageTypes, {
+                'EIP712Domain': self.eip712_domain_type(),
+            }),
+            'primaryType': primaryType,
+            'message': message,
         }
-        msg = self.eth_encode_structured_data(domain, messageTypes, phantomAgent)
-        signature = self.sign_message(msg, self.privateKey)
+
+    def sign_typed_data_with_private_key(self, typedData: dict) -> dict:
+        """
+        signs EIP-712 typed data locally with the privateKey credential
+        :param dict typedData: the typed data as returned by l1ActionTypedData or userSignedActionTypedData
+        :returns dict: the signature as { r, s, v }
+        """
+        if (self.privateKey is None) or (self.privateKey == ''):
+            raise AuthenticationError(self.id + ' signing requires the "privateKey" credential, or override signTypedData() to sign externally')
+        domain = self.safe_dict(typedData, 'domain')
+        allTypes = self.safe_dict(typedData, 'types')
+        primaryType = self.safe_string(typedData, 'primaryType')
+        originalMessage = self.safe_dict(typedData, 'message')
+        if (domain is None) or (allTypes is None) or (primaryType is None) or (originalMessage is None):
+            raise BadRequest(self.id + ' signTypedDataWithPrivateKey() requires domain, types, primaryType and message')
+        messageTypes = self.omit(allTypes, 'EIP712Domain')
+        message = self.extend({}, originalMessage)
+        fields = self.safe_list(messageTypes, primaryType, [])
+        fieldsLength = len(fields)
+        for i in range(0, fieldsLength):
+            field = fields[i]
+            if self.safe_string(field, 'type') == 'bytes32':
+                fieldName = self.safe_string(field, 'name', '')
+                fieldValue = self.safe_string(message, fieldName)
+                message[fieldName] = self.base16_to_binary(self.remove0x_prefix(fieldValue))
+        msg = self.eth_encode_structured_data(domain, messageTypes, message)
+        return self.sign_message(msg, self.privateKey)
+
+    def sign_typed_data(self, typedData: dict) -> dict:
+        """
+        produces every signature ccxt sends to hyperliquid; override this method to sign outside of ccxt (browser wallet, hardware wallet, remote signer)
+        :param dict typedData: { domain, types, primaryType, message } as accepted by eth_signTypedData_v4
+        :returns dict: the signature as { 'r': '0x..', 's': '0x..', 'v': 27|28 }, see parseEthSignature for wallet hex output; without a local key set exchange.requiredCredentials['privateKey'] = False
+        """
+        self.sleep(0)  # keeps the default an awaitable coroutine in every port
+        signature = self.sign_typed_data_with_private_key(typedData)
         return signature
 
-    def sign_user_signed_action(self, messageTypes: dict, message: dict) -> dict:
-        zeroAddress = self.safe_string(self.options, 'zeroAddress')
-        chainId = 421614  # check this out
-        domain = {
-            'chainId': chainId,
-            'name': 'HyperliquidSignTransaction',
-            'verifyingContract': zeroAddress,
-            'version': '1',
+    def parse_eth_signature(self, signature: str) -> dict:
+        """
+        converts a 65-byte hex signature returned by eth_signTypedData_v4 into { r, s, v }
+        :param str signature: 0x-prefixed hex string of r (32 bytes), s (32 bytes) and v (1 byte)
+        :returns dict: the signature as { r, s, v } with v normalised to 27 or 28
+        """
+        sigHex = self.remove0x_prefix(signature)
+        if len(sigHex) != 130:
+            raise BadRequest(self.id + ' parseEthSignature() expects a 65-byte hex signature')
+        rHex = sigHex[0:64]
+        sHex = sigHex[64:128]
+        vHex = sigHex[128:130]
+        vLower = vHex.lower()
+        vValues = {
+            '00': 27,
+            '01': 28,
+            '1b': 27,
+            '1c': 28,
         }
-        msg = self.eth_encode_structured_data(domain, messageTypes, message)
-        signature = self.sign_message(msg, self.privateKey)
+        v = self.safe_integer(vValues, vLower)
+        if v is None:
+            raise BadRequest(self.id + ' parseEthSignature() got an invalid recovery id ' + vHex)
+        return {
+            'r': '0x' + rHex,
+            's': '0x' + sHex,
+            'v': v,
+        }
+
+    def l1_action_signature(self, action: dict, nonce: int, vaultAddress: Str = None, expiresAfter: Int = None) -> dict:
+        typedData = self.l1_action_typed_data(action, nonce, vaultAddress, expiresAfter)
+        signature = self.sign_typed_data(typedData)
         return signature
+
+    def user_signed_action_signature(self, messageTypes: dict, message: dict) -> dict:
+        typedData = self.user_signed_action_typed_data(messageTypes, message)
+        signature = self.sign_typed_data(typedData)
+        return signature
+
+    def sign_l1_request(self, request: dict) -> dict:
+        vaultAddress = self.safe_string(request, 'vaultAddress')
+        expiresAfter = self.safe_integer(request, 'expiresAfter')
+        signature = self.l1_action_signature(request['action'], request['nonce'], vaultAddress, expiresAfter)
+        signedRequest = self.attach_l1_signature(request, signature)
+        return signedRequest
+
+    def sign_l1_request_with_private_key(self, request: dict) -> dict:
+        vaultAddress = self.safe_string(request, 'vaultAddress')
+        expiresAfter = self.safe_integer(request, 'expiresAfter')
+        signature = self.sign_l1_action(request['action'], request['nonce'], vaultAddress, expiresAfter)
+        return self.attach_l1_signature(request, signature)
+
+    def attach_l1_signature(self, request: dict, signature: dict) -> dict:
+        vaultAddress = self.safe_string(request, 'vaultAddress')
+        expiresAfter = self.safe_integer(request, 'expiresAfter')
+        signedRequest = self.extend(self.omit(request, ['expiresAfter', 'vaultAddress']), {
+            'signature': signature,
+        })
+        if expiresAfter is not None:
+            signedRequest['expiresAfter'] = expiresAfter
+        if vaultAddress is not None:
+            signedRequest['vaultAddress'] = vaultAddress
+        return signedRequest
+
+    def sign_l1_action(self, action: dict, nonce: int, vaultAdress: Str = None, expiresAfter: Int = None) -> dict:
+        typedData = self.l1_action_typed_data(action, nonce, vaultAdress, expiresAfter)
+        return self.sign_typed_data_with_private_key(typedData)
+
+    def sign_user_signed_action(self, messageTypes: dict, message: dict) -> dict:
+        typedData = self.user_signed_action_typed_data(messageTypes, message)
+        return self.sign_typed_data_with_private_key(typedData)
 
     def build_usd_send_sig(self, message: dict) -> dict:
         messageTypes = {
@@ -1797,7 +1981,8 @@ class hyperliquid(Exchange, ImplicitAPI):
                 },
             ],
         }
-        return self.sign_user_signed_action(messageTypes, message)
+        signature = self.user_signed_action_signature(messageTypes, message)
+        return signature
 
     def build_usd_class_send_sig(self, message: dict) -> dict:
         messageTypes = {
@@ -1820,7 +2005,8 @@ class hyperliquid(Exchange, ImplicitAPI):
                 },
             ],
         }
-        return self.sign_user_signed_action(messageTypes, message)
+        signature = self.user_signed_action_signature(messageTypes, message)
+        return signature
 
     def build_send_asset_sig(self, message: dict) -> dict:
         messageTypes = {
@@ -1859,7 +2045,8 @@ class hyperliquid(Exchange, ImplicitAPI):
                 },
             ],
         }
-        return self.sign_user_signed_action(messageTypes, message)
+        signature = self.user_signed_action_signature(messageTypes, message)
+        return signature
 
     def build_withdraw_sig(self, message: dict) -> dict:
         messageTypes = {
@@ -1882,7 +2069,8 @@ class hyperliquid(Exchange, ImplicitAPI):
                 },
             ],
         }
-        return self.sign_user_signed_action(messageTypes, message)
+        signature = self.user_signed_action_signature(messageTypes, message)
+        return signature
 
     def build_user_dex_abstraction_sig(self, message: dict) -> dict:
         messageTypes = {
@@ -1905,7 +2093,8 @@ class hyperliquid(Exchange, ImplicitAPI):
                 },
             ],
         }
-        return self.sign_user_signed_action(messageTypes, message)
+        signature = self.user_signed_action_signature(messageTypes, message)
+        return signature
 
     def build_user_abstraction_sig(self, message: dict) -> dict:
         messageTypes = {
@@ -1928,7 +2117,8 @@ class hyperliquid(Exchange, ImplicitAPI):
                 },
             ],
         }
-        return self.sign_user_signed_action(messageTypes, message)
+        signature = self.user_signed_action_signature(messageTypes, message)
+        return signature
 
     def build_approve_builder_fee_sig(self, message: dict) -> dict:
         messageTypes = {
@@ -1951,7 +2141,8 @@ class hyperliquid(Exchange, ImplicitAPI):
                 },
             ],
         }
-        return self.sign_user_signed_action(messageTypes, message)
+        signature = self.user_signed_action_signature(messageTypes, message)
+        return signature
 
     def set_ref(self, alreadySet: bool = False) -> bool:
         if alreadySet:
@@ -1961,7 +2152,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'code': self.safe_string(self.options, 'ref', 'CCXT1'),
         }
         nonce = self.incrementing_nonce()
-        signature = self.sign_l1_action(action, nonce)
+        signature = self.l1_action_signature(action, nonce)
         request = {
             'action': action,
             'nonce': nonce,
@@ -1988,7 +2179,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         sig = self.build_approve_builder_fee_sig(payload)
         action = {
             'hyperliquidChain': payload['hyperliquidChain'],
-            'signatureChainId': '0x66eee',
+            'signatureChainId': self.signature_chain_id_hex(),
             'maxFeeRate': payload['maxFeeRate'],
             'builder': payload['builder'],
             'nonce': nonce,
@@ -2108,7 +2299,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         sig = self.build_user_abstraction_sig(payload)
         action = {
             'hyperliquidChain': payload['hyperliquidChain'],
-            'signatureChainId': '0x66eee',
+            'signatureChainId': self.signature_chain_id_hex(),
             'abstraction': payload['abstraction'],
             'user': payload['user'],
             'nonce': nonce,
@@ -2152,7 +2343,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         sig = self.build_user_dex_abstraction_sig(payload)
         action = {
             'hyperliquidChain': payload['hyperliquidChain'],
-            'signatureChainId': '0x66eee',
+            'signatureChainId': self.signature_chain_id_hex(),
             'enabled': payload['enabled'],
             'user': payload['user'],
             'nonce': nonce,
@@ -2189,7 +2380,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'type': 'agentSetAbstraction',
             'abstraction': abstraction,
         }
-        signature = self.sign_l1_action(action, nonce)
+        signature = self.l1_action_signature(action, nonce)
         request['action'] = action
         request['signature'] = signature
         response = self.privatePostExchange(self.extend(request, params))
@@ -2206,7 +2397,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.timeInForce]: 'Gtc', 'Ioc', 'Alo'
         :param bool [params.postOnly]: True or False whether the order is post-only
@@ -2229,7 +2420,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         if isTrailing:
             self.initialize_client()
             trailingMarket = self.market(symbol)
-            trailingRequest = self.create_trailing_stop_request(symbol, side, amount, params)
+            unsignedRequest = self.trailing_stop_action_request(symbol, side, amount, params)
+            trailingRequest = self.sign_l1_request(unsignedRequest)
             trailingResponse = self.privatePostExchange(trailingRequest)
             #
             #     {
@@ -2270,6 +2462,10 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.vaultAddress]: the vault address for order
         :returns dict: the request to be sent to the exchange endpoint
         """
+        request = self.trailing_stop_action_request(symbol, side, amount, params)
+        return self.sign_l1_request_with_private_key(request)
+
+    def trailing_stop_action_request(self, symbol: str, side: OrderSide, amount: float, params: dict = {}) -> dict:
         market = self.market(symbol)
         if not market['swap']:
             raise NotSupported(self.id + ' createOrder() supports trailing orders for swap markets only')
@@ -2297,11 +2493,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         if trailingTriggerPrice is not None:
             action['activationPx'] = self.price_to_precision(symbol, trailingTriggerPrice)
         expiresAfter = self.safe_integer(paramsVault, 'expiresAfter')
-        signature = self.sign_l1_action(action, nonce, vaultAddress, expiresAfter)
         request = {
             'action': action,
             'nonce': nonce,
-            'signature': signature,
         }
         if expiresAfter is not None:
             request['expiresAfter'] = expiresAfter
@@ -2347,7 +2541,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'twap': orderObj,
         }
         expiresAfter = self.safe_integer(paramsVault, 'expiresAfter')
-        signature = self.sign_l1_action(orderAction, nonce, vaultAddress, expiresAfter)
+        signature = self.l1_action_signature(orderAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': orderAction,
             'nonce': nonce,
@@ -2397,7 +2591,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.initialize_client()
-        request = self.create_orders_request(orders, params)
+        unsignedRequest = self.orders_action_request(orders, params)
+        request = self.sign_l1_request(unsignedRequest)
         response = self.privatePostExchange(request)
         #
         #     {
@@ -2498,9 +2693,9 @@ class hyperliquid(Exchange, ImplicitAPI):
             orderObj['c'] = clientOrderId
         return orderObj
 
-    def create_orders_request(self, orders: list, params: dict = {}) -> dict:
+    def orders_action_request(self, orders: list, params: dict = {}) -> dict:
         """
-        create a list of trade orders
+        build the unsigned request payload for creating a list of trade orders
 
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
 
@@ -2643,11 +2838,9 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'f': feeInt,
             }
         expiresAfter = self.safe_integer(params2, 'expiresAfter')
-        signature = self.sign_l1_action(orderAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': orderAction,
             'nonce': nonce,
-            'signature': signature,
         }
         if expiresAfter is not None:
             request['expiresAfter'] = expiresAfter
@@ -2655,6 +2848,14 @@ class hyperliquid(Exchange, ImplicitAPI):
             params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
         return request
+
+    def create_orders_request(self, orders: list, params: dict = {}) -> dict:
+        """
+        build the request payload signed locally with the privateKey, see ordersActionRequest for the unsigned payload
+        :returns dict: the raw request object to be sent to the exchange
+        """
+        request = self.orders_action_request(orders, params)
+        return self.sign_l1_request_with_private_key(request)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2703,7 +2904,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.initialize_client()
-        request = self.cancel_orders_request(ids, symbol, params)
+        unsignedRequest = self.cancel_orders_request(ids, symbol, params, False)
+        request = self.sign_l1_request(unsignedRequest)
         response = self.privatePostExchange(request)
         #
         #     {
@@ -2758,7 +2960,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         nonce = self.incrementing_nonce()
         expiresAfter = self.safe_integer(params2, 'expiresAfter')
-        signature = self.sign_l1_action(action, nonce, vaultAddress, expiresAfter)
+        signature = self.l1_action_signature(action, nonce, vaultAddress, expiresAfter)
         request = {
             'action': action,
             'nonce': nonce,
@@ -2789,7 +2991,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'oid': id,
         }, market)
 
-    def cancel_orders_request(self, ids: list[str], symbol: Str = None, params: dict = {}) -> dict:
+    def cancel_orders_request(self, ids: list[str], symbol: Str = None, params: dict = {}, signLocally: bool = True) -> dict:
         """
         build the request payload for cancelling multiple orders
 
@@ -2800,6 +3002,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param dict [params]:
         :param boolean [params.fast]: whether to send the cancel with the fast flag, rejected for trigger orders, (default is False)
+        :param boolean [signLocally]: set to False for an unsigned request
         :returns dict: the raw request object to be sent to the exchange
         """
         market = self.market(symbol)
@@ -2838,13 +3041,12 @@ class hyperliquid(Exchange, ImplicitAPI):
         vaultAddressOption = self.handle_option_string_and_params_2(params2, 'cancelOrders', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
         expiresAfter = self.safe_integer(params2, 'expiresAfter')
-        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
         request['action'] = cancelAction
-        request['signature'] = signature
+        if signLocally:
+            request['signature'] = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
         if expiresAfter is not None:
             request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
-            params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
         return request
 
@@ -2904,7 +3106,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         vaultAddressOption = self.handle_option_string_and_params_2(params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
         expiresAfter = self.safe_integer(params, 'expiresAfter')
-        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
+        signature = self.l1_action_signature(cancelAction, nonce, vaultAddress, expiresAfter)
         request['action'] = cancelAction
         request['signature'] = signature
         if expiresAfter is not None:
@@ -2957,7 +3159,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         vaultAddressOption = self.handle_option_string_and_params_2(params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
         expiresAfter = self.safe_integer(params2, 'expiresAfter')
-        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
+        signature = self.l1_action_signature(cancelAction, nonce, vaultAddress, expiresAfter)
         request['action'] = cancelAction
         request['signature'] = signature
         if expiresAfter is not None:
@@ -2974,7 +3176,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #
         return response
 
-    def edit_orders_request(self, orders: list, params: dict = {}) -> dict:
+    def modify_action_request(self, orders: list, params: dict = {}) -> dict:
         self.check_required_credentials()
         hasClientOrderId = False
         ordersLength = len(orders)
@@ -3097,17 +3299,23 @@ class hyperliquid(Exchange, ImplicitAPI):
         vaultAddressOption = self.handle_option_string_and_params(params2, 'editOrder', 'vaultAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
         expiresAfter = self.safe_integer(params2, 'expiresAfter')
-        signature = self.sign_l1_action(modifyAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': modifyAction,
             'nonce': nonce,
-            'signature': signature,
         }
         if expiresAfter is not None:
             request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             request['vaultAddress'] = vaultAddress
         return request
+
+    def edit_orders_request(self, orders: list, params: dict = {}) -> dict:
+        """
+        build the request payload signed locally with the privateKey, see modifyActionRequest for the unsigned payload
+        :returns dict: the raw request object to be sent to the exchange
+        """
+        request = self.modify_action_request(orders, params)
+        return self.sign_l1_request_with_private_key(request)
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -3155,7 +3363,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.initialize_client()
-        request = self.edit_orders_request(orders, params)
+        unsignedRequest = self.modify_action_request(orders, params)
+        request = self.sign_l1_request(unsignedRequest)
         response = self.privatePostExchange(request)
         #
         #     {
@@ -3221,7 +3430,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'initialUsd': usd,
             'nonce': nonce,
         }
-        signature = self.sign_l1_action(action, nonce)
+        signature = self.l1_action_signature(action, nonce)
         request['action'] = action
         request['signature'] = signature
         response = self.privatePostExchange(self.extend(request, params))
@@ -4135,14 +4344,13 @@ class hyperliquid(Exchange, ImplicitAPI):
             side = 'long' if Precise.string_gt(rawSize, '0') else 'short'
             size = Precise.string_abs(size)
         rawUnrealizedPnl = self.safe_string(entry, 'unrealizedPnl')
-        absRawUnrealizedPnl = Precise.string_abs(rawUnrealizedPnl)
         marginUsed = self.safe_string(entry, 'marginUsed')
         initialMargin = None
         if isIsolated:
             initialMargin = Precise.string_sub(marginUsed, rawUnrealizedPnl)
         else:
             initialMargin = marginUsed
-        percentage = Precise.string_mul(Precise.string_div(absRawUnrealizedPnl, marginUsed), '100')
+        percentage = Precise.string_mul(Precise.string_div(rawUnrealizedPnl, marginUsed), '100')
         positionValueString = self.safe_string(entry, 'positionValue')
         markPriceString = Precise.string_div(positionValueString, size)
         marginString = None
@@ -4209,7 +4417,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         vaultAddressOption = self.handle_option_string_and_params_2(params2, 'setMarginMode', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
         expiresAfter = self.safe_integer(params2, 'expiresAfter')
-        signature = self.sign_l1_action(updateAction, nonce, vaultAddress, expiresAfter)
+        signature = self.l1_action_signature(updateAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': updateAction,
             'nonce': nonce,
@@ -4424,7 +4632,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         vaultAddressOption = self.handle_option_string_and_params_2(params2, 'setLeverage', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
         expiresAfter = self.safe_integer(params2, 'expiresAfter')
-        signature = self.sign_l1_action(updateAction, nonce, vaultAddress, expiresAfter)
+        signature = self.l1_action_signature(updateAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': updateAction,
             'nonce': nonce,
@@ -4482,7 +4690,8 @@ class hyperliquid(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         asset = self.parse_to_int(market['baseId'])
-        szAbs = self.parse_to_int(Precise.string_mul(self.amount_to_precision(symbol, amount), '1000000'))
+        # amount is USDC margin (6 decimals), not a position size, so the market's size precision does not apply
+        szAbs = self.parse_to_int(Precise.string_mul(self.number_to_string(amount), '1000000'))
         sz = -szAbs if (type == 'reduce') else szAbs
         nonce = self.incrementing_nonce()
         updateAction = {
@@ -4494,7 +4703,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         vaultAddressOption = self.handle_option_string_and_params_2(params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
         expiresAfter = self.safe_integer(params, 'expiresAfter')
-        signature = self.sign_l1_action(updateAction, nonce, vaultAddress, expiresAfter)
+        signature = self.l1_action_signature(updateAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': updateAction,
             'nonce': nonce,
@@ -4585,7 +4794,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             transferRequest = {
                 'action': {
                     'hyperliquidChain': transferPayload['hyperliquidChain'],
-                    'signatureChainId': '0x66eee',
+                    'signatureChainId': self.signature_chain_id_hex(),
                     'type': 'usdClassTransfer',
                     'amount': strAmountFinal,
                     'toPerp': toPerp,
@@ -4652,7 +4861,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             sendAssetRequest = {
                 'action': {
                     'hyperliquidChain': sendAssetPayload['hyperliquidChain'],
-                    'signatureChainId': '0x66eee',
+                    'signatureChainId': self.signature_chain_id_hex(),
                     'type': 'sendAsset',
                     'destination': sendAssetPayload['destination'],
                     'sourceDex': sourceDex,
@@ -4683,7 +4892,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'isDeposit': isDeposit,
                 'usd': usd,
             }
-            sig = self.sign_l1_action(action, nonce)
+            sig = self.l1_action_signature(action, nonce)
             request = {
                 'action': action,
                 'nonce': nonce,
@@ -4708,7 +4917,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'token': self.safe_string(currencyInfo, 'name', '') + ':' + self.safe_string(currencyInfo, 'tokenId', ''),
                 'amount': self.number_to_string(amount),
             }
-            sig = self.sign_l1_action(action, nonce)
+            sig = self.l1_action_signature(action, nonce)
             request = {
                 'action': action,
                 'nonce': nonce,
@@ -4757,35 +4966,37 @@ class hyperliquid(Exchange, ImplicitAPI):
         vaultAddressOption = self.handle_option_string_and_params(params, 'withdraw', 'vaultAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
         nonce = self.incrementing_nonce()
-        action = {}
-        sig = None
         if vaultAddress is not None:
-            action = {
+            vaultAction = {
                 'type': 'vaultTransfer',
                 'vaultAddress': '0x' + vaultAddress,
                 'isDeposit': False,
                 # like subAccountTransfer, vaultTransfer takes an integer amount of micro-USD (usd * 1e6)
                 'usd': self.parse_to_int(Precise.string_mul(self.number_to_string(amount), '1000000')),
             }
-            sig = self.sign_l1_action(action, nonce)
-        else:
-            isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-            hyperliquidChain = 'Testnet' if (isSandboxMode) else 'Mainnet'
-            payload = {
-                'hyperliquidChain': hyperliquidChain,
-                'destination': address,
-                'amount': self.number_to_string(amount),
-                'time': nonce,
+            vaultSignature = self.l1_action_signature(vaultAction, nonce)
+            vaultRequest = {
+                'action': vaultAction,
+                'nonce': nonce,
+                'signature': vaultSignature,
             }
-            sig = self.build_withdraw_sig(payload)
-            action = {
-                'hyperliquidChain': payload['hyperliquidChain'],
-                'signatureChainId': '0x66eee',
-                'destination': address,
-                'amount': self.number_to_string(amount),
-                'time': nonce,
-                'type': 'withdraw3',
-            }
+            vaultResponse = self.privatePostExchange(vaultRequest)
+            return self.parse_transaction(vaultResponse)
+        payload = {
+            'hyperliquidChain': self.hyperliquid_chain_name(),
+            'destination': address,
+            'amount': self.number_to_string(amount),
+            'time': nonce,
+        }
+        sig = self.build_withdraw_sig(payload)
+        action = {
+            'hyperliquidChain': payload['hyperliquidChain'],
+            'signatureChainId': self.signature_chain_id_hex(),
+            'destination': address,
+            'amount': self.number_to_string(amount),
+            'time': nonce,
+            'type': 'withdraw3',
+        }
         request = {
             'action': action,
             'nonce': nonce,
@@ -5213,10 +5424,12 @@ class hyperliquid(Exchange, ImplicitAPI):
         marketId = None
         if coin is not None:
             marketId = self.coin_to_market_id(coin)
+        openInterestAmount = self.safe_string(interestValue, 'openInterest')
+        markPrice = self.safe_string(interestValue, 'markPx')
         return self.safe_open_interest({
             'symbol': self.safe_symbol(marketId),
-            'openInterestAmount': self.safe_number(interestValue, 'openInterest'),
-            'openInterestValue': None,
+            'openInterestAmount': self.parse_number(openInterestAmount),
+            'openInterestValue': self.parse_number(Precise.string_mul(openInterestAmount, markPrice)),
             'timestamp': None,
             'datetime': None,
             'info': interestValue,
@@ -5290,7 +5503,11 @@ class hyperliquid(Exchange, ImplicitAPI):
         marketId = None
         if coin is not None:
             marketId = self.coin_to_market_id(coin)
-        marketResolved = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId)
+        if marketId is None:
+            marketResolved = self.safe_market(None, market)
+        elif (self.markets is not None) and (marketId in self.markets):
+            marketResolved = self.market(marketId)
         amount = self.safe_string(delta, 'usdc')
         code = self.safe_string(marketResolved, 'settle', 'USDC')
         rate = self.safe_number(delta, 'fundingRate')
@@ -5320,7 +5537,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'type': 'reserveRequestWeight',
             'weight': weight,
         }
-        signature = self.sign_l1_action(action, nonce)
+        signature = self.l1_action_signature(action, nonce)
         request['action'] = action
         request['signature'] = signature
         response = self.privatePostExchange(self.extend(request, params))
@@ -5371,7 +5588,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'type': 'perpDeploy',
             'setFundingPremiumFormulas': sortedFormulas,
         }
-        signature = self.sign_l1_action(action, nonce)
+        signature = self.l1_action_signature(action, nonce)
         request['action'] = action
         request['signature'] = signature
         #
@@ -5406,7 +5623,8 @@ class hyperliquid(Exchange, ImplicitAPI):
                 },
             ],
         }
-        return self.sign_user_signed_action(messageTypes, message)
+        signature = self.user_signed_action_signature(messageTypes, message)
+        return signature
 
     def approve_agent(self, agentAddress: str, agentName: Str = None, params: dict = {}) -> dict:
         """
@@ -5434,7 +5652,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         sig = self.build_approve_agent_sig(payload)
         action = {
             'hyperliquidChain': hyperliquidChain,
-            'signatureChainId': '0x66eee',
+            'signatureChainId': self.signature_chain_id_hex(),
             'agentAddress': agentAddress,
             'nonce': nonce,
             'type': 'approveAgent',
@@ -5500,7 +5718,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         requestNonce = self.incrementing_nonce() if (nonce is None) else nonce
         vaultAddressOption, paramsVault = self.handle_option_string_and_params(params, 'createOrder', 'vaultAddress')
         vaultAddress = self.format_vault_address(vaultAddressOption)
-        signature = self.sign_l1_action(action, requestNonce, vaultAddress)
+        signature = self.l1_action_signature(action, requestNonce, vaultAddress)
         request = {
             'action': action,
             'nonce': requestNonce,
@@ -5748,9 +5966,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         """
         types = {}
         types[primaryType] = messageTypes
-        signature = self.sign_user_signed_action(types, message)
+        signature = self.user_signed_action_signature(types, message)
         action = self.extend(message, {
-            'signatureChainId': '0x66eee',
+            'signatureChainId': self.signature_chain_id_hex(),
             'type': actionType,
         })
         request = {
@@ -6223,7 +6441,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         expiresAfter = self.safe_integer(params, 'expiresAfter')
         if expiresAfter is not None:
             request['expiresAfter'] = expiresAfter
-        signature = self.sign_l1_action(action, nonce, None, expiresAfter)
+        signature = self.l1_action_signature(action, nonce, None, expiresAfter)
         request['action'] = action
         request['signature'] = signature
         response = self.privatePostExchange(self.extend(request, self.omit(params, 'expiresAfter')))
@@ -6246,13 +6464,29 @@ class hyperliquid(Exchange, ImplicitAPI):
         return address
 
     def handle_public_address(self, methodName: str, params: dict) -> list:
+        user, paramsAddress = self.handle_optional_public_address(methodName, params)
+        if user is None:
+            raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set')
+        return [user, paramsAddress]
+
+    def handle_optional_public_address(self, methodName: str, params: dict) -> list:
+        """
+        @ignore
+        resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns None instead of throwing when none is set
+        :param str methodName: the unified method whose options are read
+        :param dict params: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address
+        :param str [params.subAccountAddress]: sub account user address
+        :param str [params.address]: user address
+        :returns Array: the user address or None, and the params without the address keys that were read
+        """
         userAux, paramsUser = self.handle_option_string_and_params_2(params, methodName, 'user', 'subAccountAddress')
         user, paramsAddress = self.handle_option_string_and_params(paramsUser, methodName, 'address', userAux)
         if (user is not None) and (user != ''):
             return [user, paramsAddress]
         if (self.walletAddress is not None) and (self.walletAddress != ''):
             return [self.walletAddress, paramsAddress]
-        raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set')
+        return [None, paramsAddress]
 
     def coin_to_market_id(self, coin: Str) -> Str:
         # handle also hip3 tokens like flx:CRCL

@@ -1,0 +1,53 @@
+---
+title: "How to create a Binance price alert in Python"
+description: "Use CCXT fetch_ohlcv in Python on Binance. Compare the latest trade with the opening price from the matching minute one hour earlier."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, market-data]
+---
+
+Compare the latest trade with the opening price from the matching minute one hour earlier. Re-arm only after the move returns inside the threshold.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import time
+
+import ccxt
+
+exchange = ccxt.binance({})
+symbol = "BTC/USDT"
+active = False
+while True:
+    start = exchange.milliseconds() // 60000 * 60000 - 3600000
+    row = exchange.fetch_ohlcv(symbol, "1m", since=start, limit=1)[0]
+    if row[0] != start:
+        raise ValueError("Missing reference")
+    change = exchange.fetch_ticker(symbol)["last"] / row[1] - 1
+    if abs(change) > 0.03 and not active:
+        print("ALERT", change, flush=True)
+    active = abs(change) > 0.03
+    time.sleep(60)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

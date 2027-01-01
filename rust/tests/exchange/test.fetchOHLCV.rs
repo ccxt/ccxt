@@ -42,6 +42,9 @@ pub async fn testFetchOHLCV(mut exchange: Value, skippedProperties: Value, symbo
             helperFetchOHLCVChecker(&exchange, skippedProperties, symbol, &ohlcvs, chosenTimeframeKey, &Value::from(sinceCurrent), &Value::from(limit));
         }
     }
+    if { let __n = "1d"; ContainerArg::any_item(&(&timeframeKeys), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) } {
+        helperFetchOHLCVVolumeNotional(&mut exchange, skippedProperties, symbol).await;
+    }
     return Value::Bool(true);
 }
 fn helperFetchOHLCVChecker(exchange: &Value, skippedProperties: Option<&Dict>, symbol: Option<&str>, ohlcvs: &Value, timeframe: Option<&str>, since: &Value, limit: &Value) {
@@ -98,4 +101,85 @@ fn helperFetchOHLCVChecker(exchange: &Value, skippedProperties: Option<&Dict>, s
             }
         }
     }
+}
+async fn helperFetchOHLCVVolumeNotional(exchange: &mut Value, skippedProperties: Option<&Dict>, symbol: Option<&str>) -> Value {
+    let method = "fetchOHLCV";
+    if (exchange.has().key_read("fetchTicker") != Value::Bool(true)) {
+        return Value::Bool(true);
+    }
+    if skippedProperties.is_some_and(|d| d.contains_key("ohlcvVolumeNotional")) {
+        return Value::Bool(true);
+    }
+    let market = exchange.market(Value::from(symbol));
+    let mut methods = exchange.safe_dict(&exchange.features(), market.key_read("type"), &[]);
+    let subType = exchange.safe_string_opt(&market, "subType", &[]);
+    if subType.is_some() {
+        methods = exchange.safe_dict(&methods, Value::from(subType), &[]);
+    }
+    let features = exchange.safe_dict(&methods, Value::from(method), &[]);
+    let volumeUnit = exchange.safe_string_opt(&features, "volume", &[]);
+    let allowedVolumeUnits = Arc::new(vec![Value::Str("base".into()), Value::Str("quote".into()), Value::Str("contracts".into())]);
+    if !({ let __n = &volumeUnit; ContainerArg::any_item(&(&allowedVolumeUnits), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
+        return Value::Bool(true);
+    }
+    if Truthy::truthy(&market.key_read("inverse")) {
+        return Value::Bool(true);
+    }
+    let mut candleLimit = Value::Int(100i64);
+    let maxLimit = exchange.safe_integer(&features, "limit", &[]);
+    if (!matches!(&maxLimit, Value::Null) && (maxLimit.as_f64().unwrap_or(f64::NAN) < candleLimit.as_f64().unwrap_or(f64::NAN))) {
+        candleLimit = maxLimit;
+    }
+    let ticker = live_dispatch::dispatch(&mut *exchange, "fetch_ticker", vec![Value::from(symbol)]).await;
+    let dailyCandles = live_dispatch::dispatch(&mut *exchange, "fetch_ohlcv", vec![Value::from(symbol), Value::Str("1d".into()), Value::Null, candleLimit]).await;
+    let nowMs = exchange.milliseconds();
+    let oneDay = 86400000i64;
+    let wholeDays = exchange.parse_to_int(((nowMs as f64) / (oneDay as f64)));
+    let utcDayStart = (wholeDays.map_or(f64::NAN, |n| n as f64) * (oneDay as f64));
+    let mut closedCandle = Value::Null;
+    let mut closedTimestamp = Value::Null;
+    let candlesLength = (dailyCandles.len() as i64);
+    for i in 0i64..candlesLength {
+        let candle = dailyCandles.read(&Value::Int(i));
+        let candleTimestamp = exchange.safe_integer(&candle, 0i64, &[]);
+        if (!matches!(&candleTimestamp, Value::Null) && (candleTimestamp.as_f64().unwrap_or(f64::NAN) < utcDayStart)) {
+            if (matches!(&closedTimestamp, Value::Null) || (candleTimestamp.as_f64().unwrap_or(f64::NAN) > closedTimestamp.as_f64().unwrap_or(f64::NAN))) {
+                closedCandle = candle;
+                closedTimestamp = candleTimestamp;
+            }
+        }
+    }
+    if matches!(&closedCandle, Value::Null) {
+        return Value::Bool(true);
+    }
+    let close = exchange.omit_zero(Value::from(exchange.safe_string_opt(&closedCandle, 4i64, &[])));
+    let candleVolume = exchange.omit_zero(Value::from(exchange.safe_string_opt(&closedCandle, 5i64, &[])));
+    let quoteVolume = exchange.omit_zero(Value::from(exchange.safe_string_opt(&ticker, "quoteVolume", &[])));
+    if ((close.is_none() || candleVolume.is_none()) || quoteVolume.is_none()) {
+        return Value::Bool(true);
+    }
+    let mut contractSize = exchange.safe_string_opt(&market, "contractSize", &[]);
+    if contractSize.is_none() {
+        contractSize = Some(String::from("1"));
+    }
+    let mut notional = Value::Null;
+    if (volumeUnit.as_deref() == Some("quote")) {
+        notional = Value::from(candleVolume);
+    } else {
+        let mut multiplier = Some(String::from("1"));
+        if (volumeUnit.as_deref() == Some("contracts")) {
+            multiplier = contractSize;
+        }
+        notional = Precise::stringMul(&Precise::stringMul(&candleVolume, &multiplier), &close);
+    }
+    let mut larger = notional.clone();
+    let mut smaller = Value::from(&quoteVolume);
+    if Truthy::truthy(&Precise::stringGt(&quoteVolume, &notional)) {
+        larger = Value::from(&quoteVolume);
+        smaller = notional.clone();
+    }
+    let threshold = Precise::stringMul(&smaller, "10");
+    let logText = shared::log_template(&*exchange, Value::from(method), closedCandle);
+    assert!(Truthy::truthy(&Precise::stringLt(&larger, &threshold)));
+    return Value::Bool(true);
 }

@@ -2099,10 +2099,23 @@ class okx extends \ccxt\async\okx {
             'instType' => 'ANY',
         );
         $newPositions = Async\await($this->subscribe_multiple('private', 'positions', $symbolsNormalized, $this->extend($request, $params)));
-        if ($this->newUpdates) {
-            return $newPositions;
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone
+        $positionsCache = $this->positions;
+        if ($this->newUpdates && ($positionsCache !== null)) {
+            if ($this->is_empty($newPositions)) {
+                // a push without position rows appended nothing, while the cache's
+                // update count still holds the last call's rows
+                return $newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            $newRowsCount = $positionsCache->getLimit(null, null);
+            $newRows = $this->filter_by_since_limit($positionsCache, null, $newRowsCount, 'timestamp', true);
+            $symbolRows = $this->filter_by_array($newRows, 'symbol', $symbolsNormalized, false);
+            return $this->filter_by_since_limit($symbolRows, $since, $limit, 'timestamp', true);
         }
-        return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($positionsCache, $symbolsNormalized, $since, $limit, true);
     }
 
     public function handle_positions(Client $client, array $message): void {
@@ -2423,7 +2436,7 @@ class okx extends \ccxt\async\okx {
         for ($i = 0; $i < count($rawOrders); $i++) {
             $rawOrder = $rawOrders[$i];
             $tradeId = $this->safe_string($rawOrder, 'tradeId', '');
-            if (strlen($tradeId) > 0) {
+            if (mb_strlen($tradeId) > 0) {
                 $order = $this->parse_order($rawOrder);
                 $filteredOrders[] = $order;
             }

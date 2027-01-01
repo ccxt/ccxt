@@ -1,0 +1,121 @@
+---
+title: "How to fetch Hyperliquid positions and unrealized PnL in Go"
+description: "Read open Hyperliquid perpetual positions from a public wallet address using CCXT Go. Print side, contract count, entry price and unrealized PnL without a private key."
+author: CCXT Team
+date: 2026-12-28T09:00:00Z
+tags: [tutorials, go, hyperliquid]
+---
+
+You have a Hyperliquid address and want a terminal view of its open positions.
+The most important input is **whose address you pass**. If an API wallet trades
+for your account, query the account that owns the positions. Querying the agent
+can give you an empty list even while the trading screen shows a position.
+
+CCXT's Go client exposes `FetchPositions` for this lookup. You only need the
+public address. Leave signing keys out of a read-only monitor.
+
+## Install the Go module
+
+In a new directory, run the following commands with a recent Go toolchain.
+
+```bash
+go mod init example.com/hl-positions
+go get github.com/ccxt/ccxt/go/v4@latest
+```
+
+Save the following as `main.go`.
+
+```go
+package main
+
+import (
+    "fmt"
+    "log"
+    "os"
+    "regexp"
+    "text/tabwriter"
+
+    ccxt "github.com/ccxt/ccxt/go/v4"
+)
+
+func value[T any](p *T) string {
+    if p == nil {
+        return "-"
+    }
+    return fmt.Sprint(*p)
+}
+
+func main() {
+    address := os.Getenv("HL_ADDRESS")
+    if !regexp.MustCompile("^0x[0-9a-fA-F]{40}$").MatchString(address) {
+        log.Fatal("Set HL_ADDRESS to a public 0x address with 40 hex digits")
+    }
+
+    exchange := ccxt.NewHyperliquid(nil)
+    positions, err := exchange.FetchPositions(
+        ccxt.WithFetchPositionsParams(map[string]any{"user": address}),
+    )
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    out := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+    fmt.Fprintln(out, "SYMBOL\tSIDE\tCONTRACTS\tENTRY\tUNREALIZED PNL")
+    open := 0
+    for _, p := range positions {
+        if p.Contracts == nil || *p.Contracts == 0 {
+            continue
+        }
+        open++
+        fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\n",
+            value(p.Symbol), value(p.Side), value(p.Contracts),
+            value(p.EntryPrice), value(p.UnrealizedPnl))
+    }
+    if err := out.Flush(); err != nil {
+        log.Fatal(err)
+    }
+    if open == 0 {
+        fmt.Println("No nonzero positions returned for this address on the main DEX.")
+    }
+}
+```
+
+Set `HL_ADDRESS` to the public address you want to inspect and run `go run .`.
+For a subaccount, use the subaccount's own address. A row might look like this
+with illustrative values.
+
+```text
+SYMBOL        SIDE   CONTRACTS  ENTRY  UNREALIZED PNL
+ETH/USDC:USDC long   0.25       3000   12.5
+```
+
+## What the exchange returned
+
+Under the hood, CCXT asks Hyperliquid's public `/info` endpoint for
+`clearinghouseState`. The native response nests a position inside each element
+of `assetPositions`. The Go wrapper returns a slice of typed positions, so
+the print loop does not need to decode that nested response.
+
+- **Side and contracts** belong together. Read `Side` for direction and
+  `Contracts` for size. Check `ContractSize` before converting contracts to
+  base units across venues.
+- **Unrealized PnL** is the exchange's current value for the open position.
+  A dash means the field was unavailable. Printing zero instead would make
+  an unknown value look like a break-even trade.
+- **Scope** matters. This query covers the main perpetual DEX. It does not
+  enumerate spot balances or every builder-deployed market.
+
+## If you get an empty table
+
+First confirm the account and network in the Hyperliquid UI. Then check that
+you are looking at a filled position. A resting limit order will appear in
+open orders before it creates any exposure. Finally, check whether the
+instrument belongs to a different DEX.
+
+For a dashboard, keep the exchange instance alive across refreshes and display
+the timestamp of the last successful read. A failed refresh should leave a
+visible stale-data warning rather than silently clearing all positions.
+
+See the [Hyperliquid exchange reference](/docs/exchanges/hyperliquid),
+[Go examples](/docs/examples/go) and
+[Hyperliquid account query guide](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint).

@@ -169,17 +169,18 @@ export default class hyperliquid extends Exchange {
     /**
      * @method
      * @name hyperliquid#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
+     * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trades structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest trade
+     * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
      * @param {string} [params.address] wallet address that made trades
      * @param {string} [params.user] wallet address that made trades
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
@@ -190,15 +191,66 @@ export default class hyperliquid extends Exchange {
     signMessage(message: string | Uint8Array, privateKey: string): Dict;
     constructPhantomAgent(hash: Uint8Array, isTestnet?: boolean): Dict;
     actionHash(action: Dict, vaultAddress: Str, nonce: int, expiresAfter?: Int): Uint8Array;
+    eip712DomainType(): List;
+    signatureChainIdHex(): string;
+    /**
+     * @method
+     * @name hyperliquid#l1ActionTypedData
+     * @description builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for an L1 action
+     * @param {object} action the action to sign
+     * @param {int} nonce the nonce of the request
+     * @param {string} [vaultAddress] the vault or subaccount address, without the 0x prefix
+     * @param {int} [expiresAfter] the expiration timestamp of the action
+     * @returns {object} a JSON-serialisable dictionary with domain, types, primaryType and message
+     */
+    l1ActionTypedData(action: Dict, nonce: int, vaultAddress?: Str, expiresAfter?: Int): Dict;
+    /**
+     * @method
+     * @name hyperliquid#userSignedActionTypedData
+     * @description builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for a user-signed action
+     * @param {object} messageTypes a dictionary with the single primary type and its fields
+     * @param {object} message the action fields to sign
+     * @returns {object} a JSON-serialisable dictionary with domain, types, primaryType and message
+     */
+    userSignedActionTypedData(messageTypes: Dict, message: Dict): Dict;
+    /**
+     * @method
+     * @name hyperliquid#signTypedDataWithPrivateKey
+     * @description signs EIP-712 typed data locally with the privateKey credential
+     * @param {object} typedData the typed data as returned by l1ActionTypedData or userSignedActionTypedData
+     * @returns {object} the signature as { r, s, v }
+     */
+    signTypedDataWithPrivateKey(typedData: Dict): Dict;
+    /**
+     * @method
+     * @name hyperliquid#signTypedData
+     * @description produces every signature ccxt sends to hyperliquid; override this method to sign outside of ccxt (browser wallet, hardware wallet, remote signer)
+     * @param {object} typedData { domain, types, primaryType, message } as accepted by eth_signTypedData_v4
+     * @returns {object} the signature as { 'r': '0x..', 's': '0x..', 'v': 27|28 }, see parseEthSignature for wallet hex output; without a local key set exchange.requiredCredentials['privateKey'] = false
+     */
+    signTypedData(typedData: Dict): Promise<Dict>;
+    /**
+     * @method
+     * @name hyperliquid#parseEthSignature
+     * @description converts a 65-byte hex signature returned by eth_signTypedData_v4 into { r, s, v }
+     * @param {string} signature 0x-prefixed hex string of r (32 bytes), s (32 bytes) and v (1 byte)
+     * @returns {object} the signature as { r, s, v } with v normalised to 27 or 28
+     */
+    parseEthSignature(signature: string): Dict;
+    l1ActionSignature(action: Dict, nonce: int, vaultAddress?: Str, expiresAfter?: Int): Promise<Dict>;
+    userSignedActionSignature(messageTypes: Dict, message: Dict): Promise<Dict>;
+    signL1Request(request: Dict): Promise<Dict>;
+    signL1RequestWithPrivateKey(request: Dict): Dict;
+    attachL1Signature(request: Dict, signature: Dict): Dict;
     signL1Action(action: Dict, nonce: int, vaultAdress?: Str, expiresAfter?: Int): Dict;
     signUserSignedAction(messageTypes: Dict, message: Dict): Dict;
-    buildUsdSendSig(message: Dict): Dict;
-    buildUsdClassSendSig(message: Dict): Dict;
-    buildSendAssetSig(message: Dict): Dict;
-    buildWithdrawSig(message: Dict): Dict;
-    buildUserDexAbstractionSig(message: Dict): Dict;
-    buildUserAbstractionSig(message: Dict): Dict;
-    buildApproveBuilderFeeSig(message: Dict): Dict;
+    buildUsdSendSig(message: Dict): Promise<Dict>;
+    buildUsdClassSendSig(message: Dict): Promise<Dict>;
+    buildSendAssetSig(message: Dict): Promise<Dict>;
+    buildWithdrawSig(message: Dict): Promise<Dict>;
+    buildUserDexAbstractionSig(message: Dict): Promise<Dict>;
+    buildUserAbstractionSig(message: Dict): Promise<Dict>;
+    buildApproveBuilderFeeSig(message: Dict): Promise<Dict>;
     setRef(alreadySet?: boolean): Promise<boolean>;
     approveBuilderFee(builder: string, maxFeeRate: string): Promise<Dict>;
     initializeClient(): Promise<boolean>;
@@ -256,7 +308,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
@@ -292,6 +344,7 @@ export default class hyperliquid extends Exchange {
      * @returns {object} the request to be sent to the exchange endpoint
      */
     createTrailingStopRequest(symbol: string, side: OrderSide, amount: number, params?: Dict): Dict;
+    trailingStopActionRequest(symbol: string, side: OrderSide, amount: number, params?: Dict): Dict;
     /**
      * @method
      * @name hyperliquid#createTwapOrder
@@ -322,6 +375,7 @@ export default class hyperliquid extends Exchange {
      */
     createOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
     createOrderRequest(symbol: Str, type: Str, side: Str, amount: Str, price?: Str, params?: Dict): Dict;
+    ordersActionRequest(orders: List, params?: Dict): Dict;
     createOrdersRequest(orders: List, params?: Dict): Dict;
     /**
      * @method
@@ -371,7 +425,7 @@ export default class hyperliquid extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelTwapOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
-    cancelOrdersRequest(ids: string[], symbol?: Str, params?: Dict): Dict;
+    cancelOrdersRequest(ids: string[], symbol?: Str, params?: Dict, signLocally?: boolean): Dict;
     /**
      * @method
      * @name hyperliquid#cancelOrdersForSymbols
@@ -399,6 +453,7 @@ export default class hyperliquid extends Exchange {
      * @returns {object} the api result
      */
     cancelAllOrdersAfter(timeout: Int, params?: Dict): Promise<Dict>;
+    modifyActionRequest(orders: List, params?: Dict): Dict;
     editOrdersRequest(orders: List, params?: Dict): Dict;
     /**
      * @method
@@ -829,7 +884,7 @@ export default class hyperliquid extends Exchange {
      * @returns {object} a response object
      */
     setFundingPremiumFormulas(formulas: Dict, params?: Dict): Promise<Dict>;
-    buildApproveAgentSig(message: Dict): Dict;
+    buildApproveAgentSig(message: Dict): Promise<Dict>;
     /**
      * @method
      * @name hyperliquid#approveAgent
@@ -1089,6 +1144,19 @@ export default class hyperliquid extends Exchange {
     extractTypeFromDelta(data: Dict[]): Dict[];
     formatVaultAddress(address?: Str): Str;
     handlePublicAddress(methodName: string, params: Dict): [Str, Dict];
+    /**
+     * @method
+     * @ignore
+     * @name hyperliquid#handleOptionalPublicAddress
+     * @description resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+     * @param {string} methodName the unified method whose options are read
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} [params.user] user address
+     * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.address] user address
+     * @returns {Array} the user address or undefined, and the params without the address keys that were read
+     */
+    handleOptionalPublicAddress(methodName: string, params: Dict): [Str, Dict];
     coinToMarketId(coin: Str): Str;
     handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | string | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;

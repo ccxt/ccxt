@@ -1,0 +1,60 @@
+---
+title: "How to calculate daily Bitcoin returns from Bybit candles in Go"
+description: "Use CCXT FetchOHLCV in Go on Bybit. Use BTC/USDT closes and keep the symbol in the report."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, ohlcv]
+---
+
+Use BTC/USDT closes and keep the symbol in the report. Skip the unfinished daily candle and compare only adjacent UTC days.
+
+In CCXT, `FetchOHLCV` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	rows := must(e.FetchOHLCV(s, ccxt.WithFetchOHLCVTimeframe("1d"), ccxt.WithFetchOHLCVLimit(31)))
+	for i := 1; i < len(rows)-1; i++ {
+		if rows[i].Timestamp-rows[i-1].Timestamp == 86400000 {
+			fmt.Println(s, rows[i].Timestamp, rows[i].Close/rows[i-1].Close-1)
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

@@ -144,6 +144,10 @@ public partial class BaseTest
         Assert((Precise.stringDiv("-10", "4") == "-2.5"));
         Assert((Precise.stringDiv("1", "3", 5) == "0.33333"));
         Assert((Precise.stringDiv("-1", "3", 5) == "-0.33333"));
+        Assert((Precise.stringDiv("-1.5", "1", 0) == "-1"));
+        Assert((Precise.stringDiv("-0.129", "1", 2) == "-0.12"));
+        Assert((Precise.stringDiv("-0.129", "-1", 2) == "0.12"));
+        Assert((Precise.stringDiv("-1.0000000000000000001", "1", 18) == "-1"));
         Assert((Precise.stringDiv("1", "7", 25) == "0.1428571428571428571428571"));
         // negative distance (more decimals than precision) truncates to zero
         Assert((Precise.stringDiv("0.00000000000000000000000000001", "1") == "0"));

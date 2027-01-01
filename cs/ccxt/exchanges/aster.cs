@@ -487,7 +487,7 @@ public partial class aster : Exchange
     /**
     * @method
     * @name aster#fetchTrades
-    * @description get the list of most recent trades for a particular symbol
+    * @description fetches recent trades or aggregate trades for a historical range
     * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
     * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
     * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#recent-trades-list
@@ -496,6 +496,8 @@ public partial class aster : Exchange
     * @param {int} [since] timestamp in ms of the earliest trade to fetch
     * @param {int} [limit] the maximum amount of trades to fetch
     * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.until] timestamp in ms of the latest trade to fetch
+    * @param {int} [params.fromId] inclusive aggregate trade ID to start from
     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
     */
     public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -506,26 +508,22 @@ public partial class aster : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        IDictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((limit != null))
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        bool sinceDefined = (since != null);
-        bool untilDefined = ((parameters != null && parameters.ContainsKey("until")));
-        if (sinceDefined)
+        if ((since != null))
         {
             request["startTime"] = since;
         }
-        IDictionary<string, object> paramsUntil = parameters;
-        if (untilDefined)
-        {
-            (request, paramsUntil) = this.handleUntilOption("endTime", request, parameters);
-        }
-        Dictionary<string, object> query = this.extend(request, paramsUntil);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
+        Dictionary<string, object> query = this.extend(requestUntil, paramsUntil);
+        bool hasTimeRange = ((this.safeInteger2(query, "startTime", "endTime") != null));
+        string fromId = this.safeString(query, "fromId");
         bool swap = (((bool?)(market != null && market.ContainsKey("swap") ? market["swap"] : null)) == true);
         // use historical endpoint for targeted requests
-        if (sinceDefined)
+        if ((hasTimeRange || ((fromId != null))))
         {
             List<object> trades = (((swap)) ? await this.fapiPublicGetV3AggTrades(query) : await this.sapiPublicGetV3AggTrades(query));
             //
@@ -1125,7 +1123,7 @@ public partial class aster : Exchange
     * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
     * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
     * @param {object} [params] extra parameters specific to the exchange API endpoint
-    * @param {int} [params.until] timestamp in ms of the latest funding rate
+    * @param {int} [params.until] inclusive timestamp in ms of the latest funding rate, returns the last rates up to this time when since is omitted
     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
     */
     public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -1151,7 +1149,47 @@ public partial class aster : Exchange
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
         (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("endTime", request, parameters);
-        List<object> response = await this.fapiPublicGetV3FundingRate(this.extend(requestUntil, paramsUntil));
+        Dictionary<string, object> query = this.extend(requestUntil, paramsUntil);
+        Int64? startTime = this.safeInteger(query, "startTime");
+        string endTime = this.numberToString(this.safeInteger(query, "endTime"));
+        string resultLimit = Precise.stringMin(this.numberToString(this.safeInteger(query, "limit", 100)), "1000");
+        if (((((startTime == null)) && Precise.stringGe(endTime, "0")) && Precise.stringGt(resultLimit, "0")))
+        {
+            // Aster returns the earliest rows in a bounded window. Scan windows backwards.
+            string eightHours = "28800000";
+            string window = Precise.stringMul(Precise.stringAdd(resultLimit, "1"), eightHours);
+            List<object> rows = new List<object>();
+            // Aster treats endTime=0 as unbounded and would return the most recent rates.
+            while (Precise.stringGt(endTime, "0"))
+            {
+                string windowStart = Precise.stringMax("0", Precise.stringSub(endTime, window));
+                query["limit"] = 1000;
+                query["startTime"] = this.parseToInt(windowStart);
+                query["endTime"] = this.parseToInt(endTime);
+                List<object> page = await this.fapiPublicGetV3FundingRate(query);
+                Int64 pageLength = ((page)?.Count ?? 0);
+                if ((((pageLength >= 1000L)) && Precise.stringLt(windowStart, endTime)))
+                {
+                    // A capped page may omit later rows. Retry a smaller window at the same end.
+                    window = Precise.stringDiv(Precise.stringSub(endTime, windowStart), "2", 0);
+                }
+                else
+                {
+                    rows = this.arrayConcat(page, rows);
+                    Int64 rowsLength = ((rows)?.Count ?? 0);
+                    string excess = Precise.stringSub(this.numberToString(rowsLength), resultLimit);
+                    if (Precise.stringGe(excess, "0"))
+                    {
+                        rows = this.arraySlice(rows, this.parseToInt(excess));
+                        break;
+                    }
+                    endTime = Precise.stringSub(windowStart, "1");
+                    window = Precise.stringMax("1", Precise.stringMul(window, "2"));
+                }
+            }
+            return this.parseFundingRateHistories(rows, market);
+        }
+        List<object> response = await this.fapiPublicGetV3FundingRate(query);
         //
         //     [
         //         {

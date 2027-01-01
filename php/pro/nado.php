@@ -1393,8 +1393,8 @@ class nado extends \ccxt\async\nado {
         // keep the string-size reads inline: assigning the size to a standalone
         // local is the regex transpiler's ARRAY hint and would emit php count()
         // on a string, breaking every ws parser with a TypeError
-        if (strlen($value) > 13) {
-            return $this->parse_to_int(mb_substr($value, 0, strlen($value) - 6));
+        if (mb_strlen($value) > 13) {
+            return $this->parse_to_int(mb_substr($value, 0, mb_strlen($value) - 6));
         }
         return $this->safe_integer($message, $key);
     }

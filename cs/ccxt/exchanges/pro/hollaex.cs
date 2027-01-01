@@ -8,7 +8,7 @@ public partial class hollaex : ccxt.hollaex
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchMyTrades", false }, { "watchOHLCV", false }, { "watchOrderBook", true }, { "watchOrders", true }, { "watchTicker", false }, { "watchTickers", false }, { "watchTrades", true }, { "watchTradesForSymbols", false } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", "wss://api.hollaex.com/stream" } } }, { "test", new Dictionary<string, object>() { { "ws", "wss://api.sandbox.hollaex.com/stream" } } } } }, { "options", new Dictionary<string, object>() { { "watchBalance", new Dictionary<string, object>() {} }, { "watchOrders", new Dictionary<string, object>() {} } } }, { "streaming", new Dictionary<string, object>() { { "ping", this.ping } } }, { "exceptions", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "Bearer or HMAC authentication required", typeof(BadSymbol) }, { "Error: wrong input", typeof(BadRequest) } } } } } } } });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchMyTrades", false }, { "watchOHLCV", false }, { "watchOrderBook", true }, { "watchOrders", true }, { "watchTicker", false }, { "watchTickers", false }, { "watchTrades", true }, { "unWatchTrades", true }, { "watchTradesForSymbols", false } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", "wss://api.hollaex.com/stream" } } }, { "test", new Dictionary<string, object>() { { "ws", "wss://api.sandbox.hollaex.com/stream" } } } } }, { "options", new Dictionary<string, object>() { { "watchBalance", new Dictionary<string, object>() {} }, { "watchOrders", new Dictionary<string, object>() {} } } }, { "streaming", new Dictionary<string, object>() { { "ping", this.ping } } }, { "exceptions", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "Bearer or HMAC authentication required", typeof(BadSymbol) }, { "Error: wrong input", typeof(BadRequest) } } } } } } } });
     }
 
     /**
@@ -121,6 +121,30 @@ public partial class hollaex : ccxt.hollaex
             limitResolved = trades.getLimit(symbolValue, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
+    }
+
+    /**
+    * @method
+    * @name hollaex#unWatchTrades
+    * @description unWatches the list of most recent trades for a particular symbol
+    * @see https://apidocs.hollaex.com/#sending-receiving-messages
+    * @see https://apidocs.hollaex.com/#public-events
+    * @param {string} symbol unified symbol of the market to unwatch the trades for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {any} true once hollaex acknowledges the unsubscribe
+    */
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string marketId = this.safeString(market, "id", "");
+        string subMessageHash = (("trade" + ":") + marketId);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "trades" }, { "symbols", new List<object>() { (market != null && market.ContainsKey("symbol") ? market["symbol"] : null) } } };
+        return await this.unWatchPublic<object>(subMessageHash, subscription, parameters);
     }
 
     public virtual void handleTrades(WebSocketClient client, IDictionary<string, object> message)
@@ -478,6 +502,49 @@ public partial class hollaex : ccxt.hollaex
         return await this.watch<T>(url, messageHash, message, messageHash);
     }
 
+    /**
+    * @ignore
+    * @method
+    * @name hollaex#unWatchPublic
+    * @description unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+    * @param {string} subMessageHash the channel the watch method subscribed with, like trade:btc-usdt
+    * @param {object} subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {any} true once hollaex acknowledges the unsubscribe
+    */
+    public async virtual Task<T> unWatchPublic<T>(string subMessageHash, IDictionary<string, object> subscription, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item2) == true ? _item2 : null));
+        string messageHash = ("unsubscribe:" + subMessageHash);
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "op", "unsubscribe" }, { "args", new List<object>() { subMessageHash } } };
+        Dictionary<string, object> unsubscription = this.extend(subscription, new Dictionary<string, object>() { { "unsubscribe", true }, { "subMessageHash", subMessageHash }, { "messageHash", messageHash } });
+        Dictionary<string, object> message = this.extend(request, parameters);
+        return await this.watch<T>(url, messageHash, message, messageHash, unsubscription);
+    }
+
+    public virtual void handleUnSubscription(WebSocketClient client, IDictionary<string, object> message)
+    {
+        //
+        //     { "message": "Unsubscribed from channel trade:btc-usdt" }
+        //
+        // a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+        //
+        //     { "error": "Not subscribed to channel trade:btc-usdt" }
+        //
+        string text = this.safeString2(message, "message", "error", "");
+        List<object> parts = new List<object>((text).Split(new string[] { " channel " }, StringSplitOptions.None));
+        string subMessageHash = this.safeString(parts, 1, "");
+        string messageHash = ("unsubscribe:" + subMessageHash);
+        IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash);
+        if ((subscription == null))
+        {
+            return;
+        }
+        this.cleanUnsubscription(client, subMessageHash, messageHash);
+        this.cleanCache(subscription);
+    }
+
     public async virtual Task<T> watchPrivate<T>(string messageHash, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -492,7 +559,7 @@ public partial class hollaex : ccxt.hollaex
             // that would trigger a new connection on each received message
             this.options["ws-expires"] = expires;
         }
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item2) == true ? _item2 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item3) == true ? _item3 : null));
         string auth = (("CONNECT" + "/stream") + expires);
         string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((auth) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256);
         Dictionary<string, object> authParams = new Dictionary<string, object>() { { "api-key", this.apiKey }, { "api-signature", signature }, { "api-expires", expires } };
@@ -622,6 +689,13 @@ public partial class hollaex : ccxt.hollaex
         if ((content == "pong"))
         {
             this.handlePong(client, ((Dictionary<string, object>)message));
+            return;
+        }
+        // an unsubscribe is answered in plain text naming the channel, without a request id
+        string text = this.safeString2(message, "message", "error", "");
+        if (((text).StartsWith("Unsubscribed from channel ") || (text).StartsWith("Not subscribed to channel ")))
+        {
+            this.handleUnSubscription(client, message);
             return;
         }
         string topic = this.safeString(message, "topic");

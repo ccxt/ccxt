@@ -1,0 +1,90 @@
+---
+title: "How to place an immediate-or-cancel (IOC) order on Bybit in Rust"
+description: "Place a BTC/USDT IOC limit buy on Bybit with CCXT in Rust: fill what is available up to a maximum price and cancel the rest."
+author: CCXT Team
+date: 2026-09-10T14:59:00Z
+tags: [tutorials, rust, bybit, orders]
+---
+
+An immediate-or-cancel order fills whatever it can right now, at your limit price or better, and cancels the remainder. It gives you the speed of a market order with a cap on the price. This program places one on Bybit.
+
+It is a limit order with `timeInForce` set to `IOC` in the `params`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the BTC amount; it is required. `MAX_SLIPPAGE_PCT` defaults to 0.05. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BYBIT_API_KEY` and `BYBIT_SECRET`.
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let slack: f64 = env::var("MAX_SLIPPAGE_PCT").unwrap_or("0.05".into()).parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET"));
+    }
+    let mut exchange = Bybit::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let book = exchange.fetch_order_book(symbol, Some(50), Params::none()).await?;
+    let best_ask = book.asks.first().ok_or("no asks in the book")?[0];
+    // The limit is the worst price we accept: the best ask plus the allowed slippage.
+    let limit: f64 = exchange
+        .price_to_precision(Some(symbol), best_ask * (1.0 + slack / 100.0))
+        .ok_or("cannot round the price")?
+        .parse()?;
+    let available: f64 = book.asks.iter().filter(|l| l[0] <= limit).map(|l| l[1]).sum();
+    println!("IOC buy {amount} {symbol} up to {limit} (best ask {best_ask}, {slack}% allowed)");
+    println!("{available:.4} BTC is offered at or below that price, so {:.6} would fill now", amount.min(available));
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    // IOC: fill what is available at the limit or better, cancel the rest immediately.
+    let order = exchange
+        .create_order(symbol, "limit", "buy", amount, Some(limit), Params::new().with_str("timeInForce", "IOC"))
+        .await?;
+    println!("order {:?} status {:?} filled {:?}", order.id, order.status, order.filled);
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.5 cargo run
+```
+
+## Check the result
+
+A dry run prints the plan and stops:
+
+```text
+IOC buy 0.5 BTC/USDT up to 50949.4 (best ask 50923.9, 0.05% allowed)
+4.7307 BTC is offered at or below that price, so 0.500000 would fill now
+Dry run: set SUBMIT=yes to place the order
+```
+
+The limit is the best ask plus the slippage you allow. The program reads the book to show how much is on offer up to that price.
+
+An IOC order never rests in the book. If only part is available, that part fills and the order ends; `filled` on the result can be less than the amount you asked for, or zero. Check it before assuming you hold the full size. `FOK` is the stricter variant: fill everything or nothing.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

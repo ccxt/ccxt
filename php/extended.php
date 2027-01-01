@@ -2001,7 +2001,7 @@ class extended extends Exchange {
         if ($chainId !== 'STRK') {
             throw new BadRequest($this->id . ' withdraw() only supports Starknet withdrawals with chainId STRK');
         }
-        if (strlen($address) <= 42) {
+        if (mb_strlen($address) <= 42) {
             throw new BadRequest($this->id . ' withdraw() requires a Starknet address for STRK withdrawals, EVM withdrawals require the bridge quote flow');
         }
         $account = $this->fetch_extended_account();

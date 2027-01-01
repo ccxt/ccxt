@@ -22,7 +22,7 @@ use super::*;
 
 pub async fn testFeatures(mut exchange: Value, skippedProperties: Value) -> Value {
     let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
-    let marketTypes = Arc::new(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]);
+    let marketTypes = Arc::new(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("cfd".into()), Value::Str("future".into()), Value::Str("option".into())]);
     let subTypes = Arc::new(vec![Value::Str("linear".into()), Value::Str("inverse".into())]);
     let features = exchange.features();
     let keys = Arc::new(features.as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
@@ -56,5 +56,10 @@ pub fn testFeaturesInner(exchange: &Value, skippedProperties: Option<&Dict>, fea
     for i in 0i64..(featureKeys.len() as i64) {
         shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::Str("features".into()), Value::from(&featureKeys), Value::Int(i), Value::from(&allMethods)]);
         shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::Str("features".into()), (*featureObj).clone(), Value::from(&format), Value::Null, Value::Bool(true)]);
+    }
+    let fetchOHLCV = exchange.safe_dict(featureObj, Value::Str("fetchOHLCV".into()), &[]);
+    if !matches!(&fetchOHLCV, Value::Null) {
+        let allowedVolumeUnits = Arc::new(vec![Value::Str("base".into()), Value::Str("quote".into()), Value::Str("contracts".into())]);
+        shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::Str("features".into()), fetchOHLCV, Value::Str("volume".into()), Value::Arr(allowedVolumeUnits)]);
     }
 }

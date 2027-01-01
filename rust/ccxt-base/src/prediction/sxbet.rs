@@ -252,10 +252,10 @@ impl Sxbet {
     }
 
     pub async fn fetch_markets(&mut self, params: impl Into<Params> + Send) -> Result<Vec<Market>> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut rest: Dict = self.omit_t(&(params), &["limit"], &[]);
-            let userLimit: Option<i64> = self.safe_integer_k(&(params), "limit", &[]).as_i64();
+            let userLimit: Option<i64> = self.safe_integer_k_i64(&(params), "limit");
             let mut rawMarkets: List = self.fetch_raw_markets_paged(&(rest), userLimit).await;
             let mut markets: List = List::default();
             let rawMarketsLength: i64 = ((rawMarkets).len() as i64);
@@ -277,10 +277,10 @@ impl Sxbet {
     }
 
     pub async fn fetch_raw_markets_paged(&mut self, extra: &Dict, mut userLimit: Option<i64>) -> List {
-        let pageSize: i64 = self.safe_integer_k(&(self.options), "marketsPageSize", &[]).as_i64().unwrap_or(100i64);
-        let maxPages: i64 = self.safe_integer_k(&(self.options), "maxMarketsPages", &[]).as_i64().unwrap_or(50i64);
+        let pageSize: i64 = self.safe_integer_k_i64(&(self.options), "marketsPageSize").unwrap_or(100i64);
+        let maxPages: i64 = self.safe_integer_k_i64(&(self.options), "maxMarketsPages").unwrap_or(50i64);
         let mut rawMarkets: Vec<Value> = Vec::new();
-        let collectCap: Option<i64> = self.safe_integer_k(&({ let mut __m = IndexMap::new(); __m.insert("limit".to_string(), Value::from(userLimit)); Arc::new(__m) }), "limit", &[]).as_i64();
+        let collectCap: Option<i64> = self.safe_integer_k_i64(&({ let mut __m = IndexMap::new(); __m.insert("limit".to_string(), Value::from(userLimit)); Arc::new(__m) }), "limit");
         let mut paginationKey: Option<String> = None;
         let mut page: i64 = 0i64;
         loop {
@@ -288,7 +288,7 @@ impl Sxbet {
             if (paginationKey).is_some() {
                 { let __key = ("paginationKey").to_string(); let __item = Value::from((paginationKey).as_deref()); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[extra])); self.call_method(Value::Str("sxbet_public_get_markets_active".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[extra])); self.call_method_owned_as::<crate::value::Dict>("sxbet_public_get_markets_active", __a0).await }).unwrap_or_default();
             let mut result: Dict = self.safe_dict_k_t(&(response), "data");
             let mut pageMarkets: List = self.safe_list_k_t(&(result), "markets");
             let pageMarketsLength: i64 = ((pageMarkets).len() as i64);
@@ -372,8 +372,8 @@ impl Sxbet {
         // guard against a zero sentinel for "no scheduled game time" - safeTimestamp would
         // turn it into the 1970 epoch
         let mut gameTime: Option<i64> = None;
-        if ((self.safe_integer_k(raw, "gameTime", &[]).as_i64().unwrap_or(0i64)) != (0i64)) {
-            gameTime = self.safe_timestamp_k(raw, "gameTime", &[]).as_i64();
+        if ((self.safe_integer_k_i64(raw, "gameTime").unwrap_or(0i64)) != (0i64)) {
+            gameTime = self.safe_timestamp_k_i64(raw, "gameTime");
         }
         let mut outcomeLabels: Vec<Value> = vec![Value::from(outcomeOneName), Value::from(outcomeTwoName)];
         let mut outcomes: Vec<Value> = Vec::new();
@@ -396,7 +396,7 @@ impl Sxbet {
     }
 
     pub async fn fetch_events(&mut self, params: impl Into<Params> + Send) -> Result<Vec<PredictionEvent>> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = { let __br0 = Value::from(&(params)); self.require_event_query(&[&__br0]) };
             let mut eventId: Option<String> = self.safe_string2_opt(&(params), Value::from("eventId"), Value::from("slug"), &[]);
@@ -531,7 +531,7 @@ impl Sxbet {
 
     pub async fn fetch_event(&mut self, id: &str, params: impl Into<Params> + Send) -> Result<PredictionEvent> {
         let mut id: String = id.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut page: List = { let __ca0: Dict = self.extend_t({ let mut __m = IndexMap::new(); __m.insert("sportXeventId".to_string(), Value::from((id).as_str())); Arc::new(__m) }, &[&(params)]); self.fetch_raw_markets_paged(&(__ca0), { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }).await };
             // enforce the fixture scope client-side — see filterRawMarketsByFixture
@@ -596,7 +596,7 @@ impl Sxbet {
     pub fn parse_event(&self, fixtureId: &str, rawMarkets: &List) -> Dict {
         let mut marketsList: Vec<Value> = Vec::new();
         let mut anyActive: bool = false;
-        let mut earliestGameTime: Option<i64> = self.safe_integer_k(&(Dict::default()), "gameTime", &[]).as_i64();
+        let mut earliestGameTime: Option<i64> = self.safe_integer_k_i64(&(Dict::default()), "gameTime");
         let mut teamOneName: Option<String> = None;
         let mut teamTwoName: Option<String> = None;
         let mut leagueLabel: Option<String> = None;
@@ -621,14 +621,14 @@ impl Sxbet {
                     teamTwoName = self.safe_string_k_opt(raw, "teamTwoName", &[]);
                     leagueLabel = self.safe_string_k_opt(raw, "leagueLabel", &[]);
                 }
-                let gameTime: Option<i64> = self.safe_integer_k(raw, "gameTime", &[]).as_i64();
+                let gameTime: Option<i64> = self.safe_integer_k_i64(raw, "gameTime");
                 // skip the zero sentinel for "no scheduled game time" so it can't become the epoch
                 if (((((gameTime).is_some()) && (((gameTime) != Some(0i64))))) && ((((earliestGameTime).is_none()) || (matches!((gameTime, earliestGameTime), (Some(__a), Some(__b)) if __a < __b))))) {
                     earliestGameTime = gameTime;
                 }
             }
         }
-        let end: Option<i64> = self.safe_timestamp_k(&({ let mut __m = IndexMap::new(); __m.insert("gameTime".to_string(), Value::from(earliestGameTime)); Arc::new(__m) }), "gameTime", &[]).as_i64();
+        let end: Option<i64> = self.safe_timestamp_k_i64(&({ let mut __m = IndexMap::new(); __m.insert("gameTime".to_string(), Value::from(earliestGameTime)); Arc::new(__m) }), "gameTime");
         // some fixtures carry no team names on their market rows - fall back to the fixture id
         // so the unified event handle is never empty or built from stringified nulls
         let mut title: Option<String> = None;
@@ -648,7 +648,7 @@ impl Sxbet {
         if (cached).is_some() {
             return (cached).unwrap_or_default();
         }
-        let mut response: Dict = <Dict as EndpointBody>::from_body(self.call_method(Value::Str("sxbet_public_get_metadata_obv3".into()), &[]).await).unwrap_or_default();
+        let mut response: Dict = (self.call_method_as::<crate::value::Dict>("sxbet_public_get_metadata_obv3", &[]).await).unwrap_or_default();
         let mut data: Dict = self.safe_dict_k_t(&(response), "data");
         { let __key = ("sxObv3Metadata").to_string(); let __item = Value::from(&(data)); Arc::make_mut(&mut self.options).insert(__key, __item); }
         return data;
@@ -708,14 +708,14 @@ impl Sxbet {
     }
 
     pub async fn fetch_sxbet_proxy(&mut self) -> Dict {
-        let mut response: Dict = <Dict as EndpointBody>::from_body(self.call_method(Value::Str("sxbet_private_get_user_proxy".into()), &[]).await).unwrap_or_default();
+        let mut response: Dict = (self.call_method_as::<crate::value::Dict>("sxbet_private_get_user_proxy", &[]).await).unwrap_or_default();
         let mut data: Dict = self.safe_dict_k_t(&(response), "data");
         return data;
     }
 
     pub async fn approve(&mut self, params: &Dict) -> Dict {
         let _ = self.check_required_credentials(&[]);
-        let amount: Option<f64> = self.safe_number_k(params, "amount", &[]).as_f64();
+        let amount: Option<f64> = self.safe_number_k_f64(params, "amount");
         if (amount).is_none() {
             panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " approve() requires params.amount - the USDC amount to move into the proxy wallet")));
         }
@@ -740,7 +740,7 @@ impl Sxbet {
         }
         let mut obv3: Dict = self.load_sx_obv3_metadata().await;
         let mut activeAsset: Dict = self.safe_dict_k_t(&(obv3), "activeAsset");
-        let chainId: Option<i64> = self.safe_integer_k(&(obv3), "chainId", &[]).as_i64();
+        let chainId: Option<i64> = self.safe_integer_k_i64(&(obv3), "chainId");
         let mut usdcAddress: Option<String> = self.safe_string_k_opt(&(activeAsset), "baseToken", &[]);
         // the permit spender is the venue's transfer-to-proxy executor, published in /metadata/obv3
         let mut executorAddress: Option<String> = self.safe_string_k_opt(&(obv3), "transferToProxyExecutorAddress", &[]);
@@ -769,8 +769,8 @@ impl Sxbet {
         let mut nonceHex: String = { let __v = &(self.hex_to_rlp_bytes(Value::from(nonceResultHex))); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
         let mut nonce: Option<String> = (if (((nonceHex).as_str()) == ("")) { Some(("0").to_string()) } else { self.number_to_string(&(self.hex_to_int((nonceHex).as_str()))) });
         let mut tokenName: String = self.fetch_erc20_name((rpcUrl).as_deref(), (tokenAddress).as_deref().unwrap_or("")).await;
-        let defaultDeadlineSeconds: i64 = self.safe_integer_k(&(self.options), "approveDeadlineSeconds", &[]).as_i64().unwrap_or(7200i64);
-        let deadline: i64 = self.safe_integer_k(&(paramsSpender), "deadline", &[]).as_i64().unwrap_or(((self.seconds()) + (defaultDeadlineSeconds)));
+        let defaultDeadlineSeconds: i64 = self.safe_integer_k_i64(&(self.options), "approveDeadlineSeconds").unwrap_or(7200i64);
+        let deadline: i64 = self.safe_integer_k_i64(&(paramsSpender), "deadline").unwrap_or(((self.seconds()) + (defaultDeadlineSeconds)));
         let mut value: String = { let __v = &({ let __br0 = Value::from(DECIMAL_PLACES); self.decimal_to_precision(&((if let Value::Str(__s) = Precise::stringMul(&(self.number_to_string(&(amount))), "1000000") { Some(__s.into_owned()) } else { None })), &(ROUND), &(0i64), &[&__br0]) }); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
         let mut domain: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("name".to_string(), Value::from(tokenName)); __m.insert("version".to_string(), Value::from("1")); __m.insert("chainId".to_string(), Value::from(chainId)); __m.insert("verifyingContract".to_string(), Value::from((tokenAddress).as_deref())); __m };
         let mut messageTypes: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("Permit".to_string(), Value::Arr(Arc::new(vec![Value::Dict({ let mut __m = IndexMap::new(); __m.insert("name".to_string(), Value::from("owner")); __m.insert("type".to_string(), Value::from("address")); Arc::new(__m) }), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("name".to_string(), Value::from("spender")); __m.insert("type".to_string(), Value::from("address")); Arc::new(__m) }), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("name".to_string(), Value::from("value")); __m.insert("type".to_string(), Value::from("uint256")); Arc::new(__m) }), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("name".to_string(), Value::from("nonce")); __m.insert("type".to_string(), Value::from("uint256")); Arc::new(__m) }), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("name".to_string(), Value::from("deadline")); __m.insert("type".to_string(), Value::from("uint256")); Arc::new(__m) })]))); __m };
@@ -780,7 +780,7 @@ impl Sxbet {
         let mut signature: String = { let __ca1 = { let __v = &(self.privateKey); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }; self.sign_digest((digest).as_str(), __ca1.as_str()) };
         let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(6); __m.insert("owner".to_string(), Value::from(owner)); __m.insert("spender".to_string(), Value::from(spender)); __m.insert("tokenAddress".to_string(), Value::from(tokenAddress)); __m.insert("value".to_string(), Value::from(value)); __m.insert("deadline".to_string(), Value::from(self.number_to_string(&(deadline)))); __m.insert("signature".to_string(), Value::from(signature)); __m };
         let mut rest: Dict = self.omit_t(paramsSpender, &["amount", "tokenAddress", "deadline", "rpcUrl"], &[]);
-        let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(rest)])); self.call_method(Value::Str("sxbet_private_post_user_transfer_to_proxy".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(rest)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_post_user_transfer_to_proxy", __a0).await }).unwrap_or_default();
         let mut data: Dict = self.safe_dict_k_t(&(response), "data");
         return { let mut __m = IndexMap::new(); __m.insert("info".to_string(), Value::Dict(response)); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(data), "sessionId", &[]))); Arc::new(__m) };
     }
@@ -791,7 +791,7 @@ impl Sxbet {
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
@@ -825,7 +825,7 @@ impl Sxbet {
             let mut domain: Dict = self.safe_dict_k_t(&(obv3), "domain");
             let mut activeAsset: Dict = self.safe_dict_k_t(&(obv3), "activeAsset");
             let mut baseToken: Option<String> = self.safe_string_k_opt(&(activeAsset), "baseToken", &[]);
-            let mut oddsLadderStepSize: Option<String> = self.number_to_string(&(self.safe_integer_k(&(obv3), "oddsLadderStepSize", &[]).as_i64().unwrap_or(125i64)));
+            let mut oddsLadderStepSize: Option<String> = self.number_to_string(&(self.safe_integer_k_i64(&(obv3), "oddsLadderStepSize").unwrap_or(125i64)));
             let mut roundedProbability: String = self.round_odds_to_ladder((probability).as_deref(), (oddsLadderStepSize).as_deref().unwrap_or(""));
             let mut percentageOdds: String = { let __v = &({ let __br0 = Value::from(DECIMAL_PLACES); self.decimal_to_precision(&((if let Value::Str(__s) = Precise::stringMul(&(roundedProbability), "100000000000000000000") { Some(__s.into_owned()) } else { None })), &(ROUND), &(0i64), &[&__br0]) }); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
             let mut amountStr: Option<String> = self.number_to_string(&(amount));
@@ -837,8 +837,8 @@ impl Sxbet {
             let mut saltHexRaw: String = self.int_to_base16(&(self.parse_to_int(&(saltNumber))), &[]);
             let mut saltHexPadded: String = { let __s = saltHexRaw; let __n = (64i64).max(0) as usize; let __p: &str = "0"; let __len = __s.chars().count(); if __len >= __n || __p.is_empty() { __s } else { let __need = __n - __len; let mut __out: String = __p.chars().cycle().take(__need).collect(); __out.push_str(&__s); __out } };
             let mut saltHex: String = format!("{}{}", "0x", saltHexPadded);
-            let defaultExpirySeconds: i64 = self.safe_integer_k(&(self.options), "defaultOrderExpirySeconds", &[]).as_i64().unwrap_or(86400i64);
-            let expiry: i64 = self.safe_integer_k(&(params), "expiry", &[]).as_i64().unwrap_or(((self.seconds()) + (defaultExpirySeconds)));
+            let defaultExpirySeconds: i64 = self.safe_integer_k_i64(&(self.options), "defaultOrderExpirySeconds").unwrap_or(86400i64);
+            let expiry: i64 = self.safe_integer_k_i64(&(params), "expiry").unwrap_or(((self.seconds()) + (defaultExpirySeconds)));
             let mut defaultTif: Option<String> = Some(("IOC").to_string());
             if (((type_var).as_str()) == ("limit")) {
                 defaultTif = Some(("GTC").to_string());
@@ -876,7 +876,7 @@ impl Sxbet {
             let waitForOutcome: bool = self.safe_bool_k_opt(&(paramsTimeInForce), "waitForOutcome", &[]).unwrap_or(true);
             let mut rest: Dict = self.omit_t(paramsTimeInForce, &["salt", "expiry", "clientOrderId", "waitForOutcome", "useBetCredits", "externalUserId"], &[]);
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("orders".to_string(), Value::Arr(Arc::new(vec![Value::Map(orderItem)]))); __m.insert("waitForOutcome".to_string(), Value::from(waitForOutcome)); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(rest)])); self.call_method(Value::Str("sxbet_private_post_orders_v3".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(rest)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_post_orders_v3", __a0).await }).unwrap_or_default();
             let mut data: Dict = self.safe_dict_k_t(&(response), "data");
             let mut results: List = self.safe_list_k_t(&(data), "orders");
             let mut first: Dict = self.safe_dict_or(&(results), &(0i64), Value::Null);
@@ -900,10 +900,10 @@ impl Sxbet {
                 let mut fillAmountRaw: Option<String> = self.safe_string_k_opt(&(matchOutcome), "fillAmount", &[]);
                 let mut remainingRaw: Option<String> = self.safe_string_k_opt(&(matchOutcome), "remainingAmount", &[]);
                 if (fillAmountRaw).is_some() {
-                    filled = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(fillAmountRaw), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+                    filled = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(fillAmountRaw), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
                 }
                 if (remainingRaw).is_some() {
-                    remaining = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(remainingRaw), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+                    remaining = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(remainingRaw), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
                 }
                 let mut state: Option<String> = self.safe_string_upper_k_opt(&(matchOutcome), "state", &[]);
                 if (((((state).as_deref()) == Some("RESTED"))) || ((((state).as_deref()) == Some("PARTIAL_FILL_RESTED")))) {
@@ -920,7 +920,7 @@ impl Sxbet {
                 }
             }
             let now: i64 = self.milliseconds();
-            return Value::Dict(self.safe_prediction_order(Value::Dict({ let mut __m = IndexMap::with_capacity(20); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(&(first), Value::from("orderId"), Value::from("orderHash"), &[]))); __m.insert("clientOrderId".to_string(), Value::from({ self.safe_string_k_opt(&(first), "clientOrderId", &[&(clientOrderId)]) })); __m.insert("info".to_string(), Value::Dict(response)); __m.insert("timestamp".to_string(), Value::from(now)); __m.insert("datetime".to_string(), self.iso8601(&(now))); __m.insert("status".to_string(), Value::from(orderStatus)); __m.insert("filled".to_string(), Value::from(filled)); __m.insert("remaining".to_string(), Value::from(remaining)); __m.insert("cost".to_string(), Value::from(filled)); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(outcomeId)); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "market", &[]))); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(self.parse_number(&(roundedProbability), &[]).as_f64())); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("fee".to_string(), Value::Null); __m.insert("trades".to_string(), Value::Arr(List::default())); Arc::new(__m) }), &[Value::from(&(outcomeObj))]));
+            return Value::Dict(self.safe_prediction_order(Value::Dict({ let mut __m = IndexMap::with_capacity(20); __m.insert("id".to_string(), Value::from(self.safe_string2_opt(&(first), Value::from("orderId"), Value::from("orderHash"), &[]))); __m.insert("clientOrderId".to_string(), Value::from({ self.safe_string_k_opt(&(first), "clientOrderId", &[&(clientOrderId)]) })); __m.insert("info".to_string(), Value::Dict(response)); __m.insert("timestamp".to_string(), Value::from(now)); __m.insert("datetime".to_string(), self.iso8601(&(now))); __m.insert("status".to_string(), Value::from(orderStatus)); __m.insert("filled".to_string(), Value::from(filled)); __m.insert("remaining".to_string(), Value::from(remaining)); __m.insert("cost".to_string(), Value::from(filled)); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(outcomeId)); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "market", &[]))); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(self.parse_number_f64(&(roundedProbability)))); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("fee".to_string(), Value::Null); __m.insert("trades".to_string(), Value::Arr(List::default())); Arc::new(__m) }), &[Value::from(&(outcomeObj))]));
         }).await?))
     }
 
@@ -969,11 +969,11 @@ impl Sxbet {
     pub async fn cancel_order(&mut self, id: &str, outcome: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut outcome: Option<String> = outcome.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("orders".to_string(), Value::Arr(Arc::new(vec![Value::Dict({ let mut __m = IndexMap::new(); __m.insert("orderId".to_string(), Value::from(id)); Arc::new(__m) })]))); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("sxbet_private_delete_orders_v3".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_delete_orders_v3", __a0).await }).unwrap_or_default();
             let mut orders: List = self.parse_sxbet_cancel_response(&(response));
             let mut first: Option<Dict> = self.safe_dict_or_o(&(orders), &(0i64), Value::Null);
             return (if let Some(__d) = first { Value::Dict(__d) } else { Value::Null });
@@ -983,7 +983,7 @@ impl Sxbet {
     pub async fn cancel_orders(&mut self, ids: Vec<String>, outcome: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut ids: List = Arc::new(ids.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut outcome: Option<String> = outcome.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let idsLength: i64 = ((ids).len() as i64);
@@ -992,7 +992,7 @@ impl Sxbet {
             }
             // the venue caps one cancel request at maxCancelOrders ids (100, see /metadata/obv3) -
             // chunk larger batches instead of letting the whole request 400
-            let chunkSize: i64 = self.safe_integer_k(&(self.options), "cancelOrdersBatchSize", &[]).as_i64().unwrap_or(100i64);
+            let chunkSize: i64 = self.safe_integer_k_i64(&(self.options), "cancelOrdersBatchSize").unwrap_or(100i64);
             let paddedLength: Option<i64> = self.parse_to_int(&(((idsLength) + (((chunkSize) - (1i64))))));
             let chunkCount: Option<i64> = self.parse_to_int(&(((((paddedLength).unwrap_or(0) as f64)) / (((chunkSize) as f64)))));
             let mut result: List = List::default();
@@ -1024,7 +1024,7 @@ impl Sxbet {
                         }
                     }
                     let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("orders".to_string(), Value::Array(orderItems)); __m };
-                    let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("sxbet_private_delete_orders_v3".into()), &[&__a0]).await }).unwrap_or_default();
+                    let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_delete_orders_v3", __a0).await }).unwrap_or_default();
                     result = self.array_concat_t(&(result), Value::Arr(self.parse_sxbet_cancel_response(&(response))));
                 }
             }
@@ -1034,7 +1034,7 @@ impl Sxbet {
 
     pub async fn cancel_all_orders(&mut self, outcome: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let mut eventId: Option<String> = self.safe_string2_opt(&(params), Value::from("eventId"), Value::from("sportXeventId"), &[]);
@@ -1064,10 +1064,10 @@ impl Sxbet {
             // the event route takes eventId in the QUERY string, not the body - sign() urlencodes
             // body-less DELETE params
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("eventId".to_string(), Value::from(eventId)); __m };
-            let mut scoped: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[rest])); self.call_method(Value::Str("sxbet_private_delete_orders_v3_event".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut scoped: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[rest])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_delete_orders_v3_event", __a0).await }).unwrap_or_default();
             return scoped;
         }
-        let mut all: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::from(rest); self.call_method(Value::Str("sxbet_private_delete_orders_v3_all".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut all: Dict = ({ let __a0 = Value::from(rest); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_delete_orders_v3_all", __a0).await }).unwrap_or_default();
         return all;
     }
 
@@ -1103,13 +1103,13 @@ impl Sxbet {
         let mut oneDenom: String = ("100000000000000000000").to_string();
         let mut usdcDecimals: String = ("1000000").to_string();
         let mut percentageOdds: Option<String> = self.safe_string_k_opt(order, "percentageOdds", &[]);
-        let price: Option<f64> = (if (percentageOdds).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&(percentageOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
+        let price: Option<f64> = (if (percentageOdds).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&(percentageOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None }))) } else { None });
         let mut totalBetSize: String = { let __d: &str = "0"; self.safe_string_k_opt(order, "totalBetSize", &[&__d]).unwrap_or_default() };
         let mut remainingSize: String = { self.safe_string_k_opt(order, "remainingSize", &[&(totalBetSize)]).unwrap_or_default() };
         let mut filledRaw: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&(totalBetSize), &(remainingSize)) { Some(__s.into_owned()) } else { None });
-        let amount: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(totalBetSize), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
-        let filled: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(filledRaw), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
-        let remaining: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(remainingSize), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+        let amount: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(totalBetSize), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
+        let filled: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(filledRaw), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
+        let remaining: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(remainingSize), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
         let mut orderStatus: Option<String> = self.safe_string_upper_k_opt(order, "status", &[]);
         let mut inactiveReason: Option<String> = self.safe_string_upper_k_opt(order, "inactiveReason", &[]);
         let mut status: String = ("open").to_string();
@@ -1147,7 +1147,7 @@ impl Sxbet {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut request: IndexMap<String, Value> = IndexMap::new();
             let mut outcomeObj: Option<Market> = None;
@@ -1159,7 +1159,7 @@ impl Sxbet {
             if (limit).is_some() {
                 { let __key = ("perPage").to_string(); let __item = Value::from(self.clamp_sxbet_per_page(limit)); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("sxbet_private_get_orders_v3".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_get_orders_v3", __a0).await }).unwrap_or_default();
             let mut data: Dict = self.safe_dict_k_t(&(response), "data");
             let mut rawOrders: List = self.safe_list_k_t(&(data), "orders");
             return Value::Arr(self.parse_prediction_orders(Value::Arr(rawOrders), &[(if let Some(__m) = outcomeObj { __m.raw } else { Value::Null }), Value::from(since), Value::from(limit)]));
@@ -1170,7 +1170,7 @@ impl Sxbet {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             return IntoRaw::into_raw(self.fetch_open_orders((outcome).as_deref(), since, limit, Params::from(Value::Dict(params))).await);
         }).await?))
@@ -1179,7 +1179,7 @@ impl Sxbet {
     pub async fn fetch_order(&mut self, id: &str, outcome: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut outcome: Option<String> = outcome.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             if false {
@@ -1191,7 +1191,7 @@ impl Sxbet {
                 outcomeObj = self.outcome((outcome).as_deref());
             }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("orderId".to_string(), Value::from(id)); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("sxbet_private_get_orders_v3_order_id".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_get_orders_v3_order_id", __a0).await }).unwrap_or_default();
             let mut data: Dict = self.safe_dict_k_t(&(response), "data");
             let mut row: Dict = self.safe_dict_k_or(&(data), "order", Value::from(&(data)));
             return Value::Dict((Self::__slot_parse_prediction_order(self, Some(&(row)), (outcomeObj).as_ref())).unwrap_or_default());
@@ -1202,7 +1202,7 @@ impl Sxbet {
         let mut outcome: String = outcome.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if false {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTrades() requires an outcome argument - the venue requires the trades listing to be scoped")));
@@ -1213,7 +1213,7 @@ impl Sxbet {
             if (limit).is_some() {
                 { let __key = ("perPage").to_string(); let __item = Value::from(self.clamp_sxbet_per_page(limit)); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("sxbet_public_get_trades_v3_public".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_public_get_trades_v3_public", __a0).await }).unwrap_or_default();
             let mut data: Dict = self.safe_dict_k_t(&(response), "data");
             let mut rawTrades: List = self.safe_list_k_t(&(data), "trades");
             let mut trades: List = List::default();
@@ -1238,7 +1238,7 @@ impl Sxbet {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let mut request: IndexMap<String, Value> = IndexMap::new();
@@ -1255,7 +1255,7 @@ impl Sxbet {
                 // size would truncate the page before the filter and under-fill the result
                 { let __key = ("perPage").to_string(); let __item = Value::from(self.clamp_sxbet_per_page(limit)); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("sxbet_private_get_fills_v3".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_get_fills_v3", __a0).await }).unwrap_or_default();
             let mut data: Dict = self.safe_dict_k_t(&(response), "data");
             let mut rawFills: List = self.safe_list_k_t(&(data), "fills");
             let mut trades: List = List::default();
@@ -1301,9 +1301,9 @@ impl Sxbet {
         let mut oneDenom: String = ("100000000000000000000").to_string();
         let mut usdcDecimals: String = ("1000000").to_string();
         let mut fillOdds: Option<String> = self.safe_string_k_opt(fill, "fillOdds", &[]);
-        let price: Option<f64> = (if (fillOdds).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&(fillOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
+        let price: Option<f64> = (if (fillOdds).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&(fillOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None }))) } else { None });
         let mut fillAmount: String = { let __d: &str = "0"; self.safe_string_k_opt(fill, "fillAmount", &[&__d]).unwrap_or_default() };
-        let amount: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(fillAmount), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+        let amount: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(fillAmount), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
         let timestamp: Option<i64> = self.parse8601(&(self.safe_string_k_opt(fill, "createdAt", &[])));
         // isMaker: true when the account's order was the resting one - absent on older rows
         let isMaker: Option<bool> = self.safe_bool_k_opt(fill, "isMaker", &[]);
@@ -1315,12 +1315,12 @@ impl Sxbet {
     }
 
     pub async fn fetch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut obv3: Dict = self.load_sx_obv3_metadata().await;
             let mut activeAsset: Dict = self.safe_dict_k_t(&(obv3), "activeAsset");
             let mut usdcAddress: String = self.safe_string_lower_k_opt(&(activeAsset), "baseToken", &[Value::from("")]).unwrap_or_default();
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(params); self.call_method(Value::Str("sxbet_private_get_user_balance_v3".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(params); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_get_user_balance_v3", __a0).await }).unwrap_or_default();
             //
             //     { "status": "success", "data": { "balances": [ {
             //         "userAddress": "0xC3f4...", "wallet": "0x19D1...",
@@ -1349,7 +1349,7 @@ impl Sxbet {
                     }
                     let mut free: Option<String> = (if let Value::Str(__s) = Precise::stringDivPrec(&({ let __d: &str = "0"; self.safe_string_k_opt(&(row), "availableAmount", &[&__d]).unwrap_or_default() }), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None });
                     let mut used: Option<String> = (if let Value::Str(__s) = Precise::stringDivPrec(&({ let __d: &str = "0"; self.safe_string_k_opt(&(row), "escrowedAmount", &[&__d]).unwrap_or_default() }), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None });
-                    { let __key = code; let __item = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("free".to_string(), Value::from(self.parse_number(&(free), &[]).as_f64())); __m.insert("used".to_string(), Value::from(self.parse_number(&(used), &[]).as_f64())); __m.insert("total".to_string(), Value::from(self.parse_number(&((if let Value::Str(__s) = Precise::stringAdd(&(free), &(used)) { Some(__s.into_owned()) } else { None })), &[]).as_f64())); Arc::new(__m) }); result.insert(__key, __item); }
+                    { let __key = code; let __item = Value::Dict({ let mut __m = IndexMap::new(); __m.insert("free".to_string(), Value::from(self.parse_number_f64(&(free)))); __m.insert("used".to_string(), Value::from(self.parse_number_f64(&(used)))); __m.insert("total".to_string(), Value::from(self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringAdd(&(free), &(used)) { Some(__s.into_owned()) } else { None }))))); Arc::new(__m) }); result.insert(__key, __item); }
                 }
             }
             return Value::Dict(self.safe_balance(Value::Map(result)));
@@ -1358,7 +1358,7 @@ impl Sxbet {
 
     pub async fn fetch_positions(&mut self, outcomes: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Vec<Position>> {
         let mut outcomes: Option<List> = if let Some(__v) = outcomes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             // copy to a plain list so the transpilers and the strict null checks see one shape
@@ -1383,7 +1383,7 @@ impl Sxbet {
             // list drawn from MATCHED, LOCKED, SETTLED, FAILED
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("status".to_string(), Value::from({ let __d: &str = "MATCHED,LOCKED"; self.safe_string_k_opt(&(params), "status", &[&__d]).unwrap_or_default() })); __m };
             let mut rest: Dict = self.omit_t(params, &["status"], &[]);
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(rest)])); self.call_method(Value::Str("sxbet_private_get_positions_v3".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(rest)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_get_positions_v3", __a0).await }).unwrap_or_default();
             let mut data: Dict = self.safe_dict_k_t(&(response), "data");
             let mut rawPositions: List = self.safe_list_k_t(&(data), "positions");
             let mut result: Vec<Value> = Vec::new();
@@ -1436,7 +1436,7 @@ impl Sxbet {
         } else {
             ownOdds = self.safe_string_k_opt(&(odds), "outcomeTwo", &[]);
         }
-        let entryPrice: Option<f64> = (if (ownOdds).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&(ownOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
+        let entryPrice: Option<f64> = (if (ownOdds).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&(ownOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None }))) } else { None });
         let mut totalStake: String = { let __d: &str = "0"; self.safe_string_k_opt(raw, "totalStake", &[&__d]).unwrap_or_default() };
         let mut pnl: Option<String> = self.safe_string_k_opt(raw, "pnl", &[]);
         let timestamp: Option<i64> = self.parse8601(&(self.safe_string_k_opt(raw, "betTime", &[])));
@@ -1446,8 +1446,8 @@ impl Sxbet {
         let mut market: Option<String> = self.safe_string_k_opt(&(outcomeObj), "market", &[]);
         let mut datetime: Option<String> = (self.iso8601(&(timestamp))).as_text().map(Cow::into_owned);
         let lastUpdateTimestamp: Option<i64> = self.parse8601(&(self.safe_string_k_opt(raw, "updatedAt", &[])));
-        let contracts: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(totalStake), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
-        let realizedPnl: Option<f64> = (if (pnl).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(pnl), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
+        let contracts: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(totalStake), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
+        let realizedPnl: Option<f64> = (if (pnl).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(pnl), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None }))) } else { None });
         return self.safe_prediction_position(Value::Dict({ let mut __m = IndexMap::with_capacity(14); __m.insert("outcome".to_string(), Value::from(outcome)); __m.insert("outcomeId".to_string(), Value::from(resolvedOutcomeId)); __m.insert("label".to_string(), Value::from(label)); __m.insert("market".to_string(), Value::from(market)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from(datetime)); __m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp)); __m.insert("contracts".to_string(), Value::from(contracts)); __m.insert("entryPrice".to_string(), Value::from(entryPrice)); __m.insert("markPrice".to_string(), Value::Null); __m.insert("unrealizedPnl".to_string(), Value::Null); __m.insert("realizedPnl".to_string(), Value::from(realizedPnl)); __m.insert("side".to_string(), Value::from("long")); __m.insert("info".to_string(), Value::from(raw)); Arc::new(__m) }));
     }
 
@@ -1455,7 +1455,7 @@ impl Sxbet {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.check_required_credentials(&[]);
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("status".to_string(), Value::from("SETTLED")); __m };
@@ -1474,7 +1474,7 @@ impl Sxbet {
                 // per side) - a server-side page size would under-fill the filtered result
                 { let __key = ("perPage").to_string(); let __item = Value::from(self.clamp_sxbet_per_page(limit)); request.insert(__key, __item); }
             }
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("sxbet_private_get_trades_v3".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_get_trades_v3", __a0).await }).unwrap_or_default();
             let mut data: Dict = self.safe_dict_k_t(&(response), "data");
             let mut rawTrades: List = self.safe_list_k_t(&(data), "trades");
             let mut result: Vec<Value> = Vec::new();
@@ -1517,7 +1517,7 @@ impl Sxbet {
         let mut outcomeId: String = format!("{}{}", marketHash, outcomeSuffix);
         let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = self.safe_outcome(Some((outcomeId).as_str()), market) { __m.raw } else { Value::Null })).unwrap_or_default();
         let mut settlement: Dict = self.safe_dict_k_t(trade, "settlement");
-        let winner: Option<i64> = self.safe_integer_k(&(settlement), "outcome", &[]).as_i64();
+        let winner: Option<i64> = self.safe_integer_k_i64(&(settlement), "outcome");
         let isVoid: bool = (((winner) == Some(0i64)));
         let heldNumber: i64 = (if isBettingOutcomeOne { 1i64 } else { 2i64 });
         let won: Option<bool> = (if (((winner).is_some()) && (!(isVoid))) { Some((((winner) == Some(heldNumber)))) } else { None });
@@ -1542,19 +1542,19 @@ impl Sxbet {
         if (won).is_some() {
             settlePrice = Some(((if ((won) == Some(true)) { 1i64 } else { 0i64 })) as f64);
         }
-        return { let mut __m = IndexMap::with_capacity(15); __m.insert("info".to_string(), Value::from(trade)); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(trade, "tradeId", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("outcome".to_string(), Value::from({ self.safe_string_k_opt(&(outcomeObj), "outcome", &[&(outcomeId)]).unwrap_or_default() })); __m.insert("outcomeId".to_string(), Value::from({ self.safe_string_k_opt(&(outcomeObj), "outcomeId", &[&(outcomeId)]).unwrap_or_default() })); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "market", &[]))); __m.insert("event".to_string(), Value::Null); __m.insert("result".to_string(), Value::from(resultLabel)); __m.insert("won".to_string(), (if let Some(__b) = won { Value::Bool(__b) } else { Value::Null })); __m.insert("amount".to_string(), Value::from(self.parse_number(&(stake), &[]).as_f64())); __m.insert("price".to_string(), Value::from(settlePrice)); __m.insert("cost".to_string(), Value::from(self.parse_number(&(stake), &[]).as_f64())); __m.insert("payout".to_string(), Value::from(self.parse_number(&(payout), &[]).as_f64())); __m.insert("pnl".to_string(), Value::from(self.parse_number(&(pnl), &[]).as_f64())); Arc::new(__m) };
+        return { let mut __m = IndexMap::with_capacity(15); __m.insert("info".to_string(), Value::from(trade)); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(trade, "tradeId", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("outcome".to_string(), Value::from({ self.safe_string_k_opt(&(outcomeObj), "outcome", &[&(outcomeId)]).unwrap_or_default() })); __m.insert("outcomeId".to_string(), Value::from({ self.safe_string_k_opt(&(outcomeObj), "outcomeId", &[&(outcomeId)]).unwrap_or_default() })); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "market", &[]))); __m.insert("event".to_string(), Value::Null); __m.insert("result".to_string(), Value::from(resultLabel)); __m.insert("won".to_string(), (if let Some(__b) = won { Value::Bool(__b) } else { Value::Null })); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(stake)))); __m.insert("price".to_string(), Value::from(settlePrice)); __m.insert("cost".to_string(), Value::from(self.parse_number_f64(&(stake)))); __m.insert("payout".to_string(), Value::from(self.parse_number_f64(&(payout)))); __m.insert("pnl".to_string(), Value::from(self.parse_number_f64(&(pnl)))); Arc::new(__m) };
     }
 
     pub async fn fetch_sxbet_book_snapshot(&mut self, marketHash: Option<&str>) -> Dict {
         let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("marketHash".to_string(), Value::from(marketHash)); __m };
-        let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Map(request); self.call_method(Value::Str("sxbet_public_get_orderbook_v3_snapshot".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut response: Dict = ({ let __a0 = Value::Map(request); self.call_method_owned_as::<crate::value::Dict>("sxbet_public_get_orderbook_v3_snapshot", __a0).await }).unwrap_or_default();
         let mut data: Dict = self.safe_dict_k_t(&(response), "data");
         return data;
     }
 
     pub async fn fetch_ticker(&mut self, outcome: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut outcome: String = outcome.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = self.outcome(Some((outcome).as_str())) { __m.raw } else { Value::Null })).unwrap_or_default();
@@ -1569,7 +1569,7 @@ impl Sxbet {
 
     pub async fn fetch_sxbet_best_odds(&mut self, marketHashes: &List, params: &Dict) -> List {
         let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("marketHashes".to_string(), Value::from({ let __a: &[Value] = (marketHashes).as_slice(); let __sep: &str = ","; let mut __parts: Vec<String> = Vec::with_capacity(__a.len()); for __v in __a.iter() { if matches!(__v, Value::Null) { __parts.push(String::new()); } else if let Some(__s) = __v.as_str() { __parts.push(__s.to_string()); } else { __parts.push(__v.to_string()); } } __parts.join(__sep) })); __m };
-        let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method(Value::Str("sxbet_private_get_orders_v3_odds_best".into()), &[&__a0]).await }).unwrap_or_default();
+        let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[params])); self.call_method_owned_as::<crate::value::Dict>("sxbet_private_get_orders_v3_odds_best", __a0).await }).unwrap_or_default();
         let mut data: Dict = self.safe_dict_k_t(&(response), "data");
         return self.safe_list_k_t(&(data), "bestOdds");
     }
@@ -1585,7 +1585,7 @@ impl Sxbet {
 
     pub async fn fetch_tickers(&mut self, outcomes: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut outcomes: Option<List> = if let Some(__v) = outcomes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (outcomes).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchTickers() requires an outcomes argument - sx.bet has thousands of markets and serves best odds per market list")));
@@ -1631,7 +1631,7 @@ impl Sxbet {
                 }
                 return Value::Dict(self.parse_sxbet_tickers_by_hash(&(outcomesList), &(rowsByHash)));
             }
-            let chunkSize: i64 = self.safe_integer_k(&(self.options), "bestOddsBatchSize", &[]).as_i64().unwrap_or(100i64);
+            let chunkSize: i64 = self.safe_integer_k_i64(&(self.options), "bestOddsBatchSize").unwrap_or(100i64);
             let paddedLength: Option<i64> = self.parse_to_int(&(((hashesLength) + (((chunkSize) - (1i64))))));
             let chunkCount: Option<i64> = self.parse_to_int(&(((((paddedLength).unwrap_or(0) as f64)) / (((chunkSize) as f64)))));
             {
@@ -1725,14 +1725,14 @@ impl Sxbet {
         let mut oneDenom: String = ("100000000000000000000").to_string();
         let mut ownPercentage: Option<String> = self.safe_string_k_opt(&(ownOdds), "percentageOdds", &[]);
         let mut oppositePercentage: Option<String> = self.safe_string_k_opt(&(oppositeOdds), "percentageOdds", &[]);
-        let bid: Option<f64> = (if (ownPercentage).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&(ownPercentage), &(oneDenom)) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
-        let ask: Option<f64> = (if (oppositePercentage).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringSub("1", &((if let Value::Str(__s) = Precise::stringDiv(&(oppositePercentage), &(oneDenom)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
-        let updatedAt: Option<i64> = self.safe_integer_k(&(ownOdds), "updatedAt", &[]).as_i64();
+        let bid: Option<f64> = (if (ownPercentage).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&(ownPercentage), &(oneDenom)) { Some(__s.into_owned()) } else { None }))) } else { None });
+        let ask: Option<f64> = (if (oppositePercentage).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub("1", &((if let Value::Str(__s) = Precise::stringDiv(&(oppositePercentage), &(oneDenom)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None }))) } else { None });
+        let updatedAt: Option<i64> = self.safe_integer_k_i64(&(ownOdds), "updatedAt");
         let now: i64 = self.milliseconds();
         let timestamp: Option<i64> = (if (updatedAt).is_some() { updatedAt } else { Some(now) });
         let mut average: Option<f64> = None;
         if (((bid).is_some()) && ((ask).is_some())) {
-            average = self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringAdd(&(self.number_to_string(&(bid))), &(self.number_to_string(&(ask)))) { Some(__s.into_owned()) } else { None })), "2") { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+            average = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringAdd(&(self.number_to_string(&(bid))), &(self.number_to_string(&(ask)))) { Some(__s.into_owned()) } else { None })), "2") { Some(__s.into_owned()) } else { None })));
         }
         return Some(self.safe_prediction_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(21); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from(outcomeId)); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "market", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("high".to_string(), Value::Null); __m.insert("low".to_string(), Value::Null); __m.insert("bid".to_string(), Value::from(bid)); __m.insert("bidVolume".to_string(), Value::Null); __m.insert("ask".to_string(), Value::from(ask)); __m.insert("askVolume".to_string(), Value::Null); __m.insert("open".to_string(), Value::Null); __m.insert("close".to_string(), Value::from(bid)); __m.insert("last".to_string(), Value::from(bid)); __m.insert("change".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m.insert("average".to_string(), Value::from(average)); __m.insert("baseVolume".to_string(), Value::Null); __m.insert("quoteVolume".to_string(), Value::Null); __m.insert("info".to_string(), Value::from(raw)); Arc::new(__m) }), &[Value::from(market)]));
     }
@@ -1744,7 +1744,7 @@ impl Sxbet {
     pub async fn fetch_order_book(&mut self, outcome: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut outcome: String = outcome.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = self.outcome(Some((outcome).as_str())) { __m.raw } else { Value::Null })).unwrap_or_default();
@@ -1752,7 +1752,7 @@ impl Sxbet {
             let mut outcomeId: Option<String> = self.safe_string_k_opt(&(outcomeObj), "outcomeId", &[]);
             let isOutcomeOne: bool = (((outcomeId) == (marketHash)));
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("marketHash".to_string(), Value::from(marketHash)); __m };
-            let mut response: Dict = <Dict as EndpointBody>::from_body({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method(Value::Str("sxbet_public_get_orderbook_v3_snapshot".into()), &[&__a0]).await }).unwrap_or_default();
+            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("sxbet_public_get_orderbook_v3_snapshot", __a0).await }).unwrap_or_default();
             let mut snapshot: Dict = self.safe_dict_k_t(&(response), "data");
             let mut sides: Dict = self.parse_sxbet_v3_book_sides(&(snapshot), isOutcomeOne);
             let mut sortedBids: List = self.safe_list_k_t(&(sides), "bids");
@@ -1788,8 +1788,8 @@ impl Sxbet {
                 let mut level: Option<Dict> = self.safe_dict_or_o(&(ownLevels), &(i), Value::Null);
                 let mut percentageOdds: Option<String> = self.safe_string_k_opt(&(level), "percentageOdds", &[]);
                 let mut size: String = { let __d: &str = "0"; self.safe_string_k_opt(&(level), "size", &[&__d]).unwrap_or_default() };
-                let price: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&(percentageOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
-                let amount: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(size), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+                let price: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&(percentageOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None })));
+                let amount: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(size), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
                 Arc::make_mut(&mut bids).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount)])));
             }
         }
@@ -1806,10 +1806,10 @@ impl Sxbet {
                 let mut size: String = { let __d: &str = "0"; self.safe_string_k_opt(&(level), "size", &[&__d]).unwrap_or_default() };
                 // the opposite side's resting stake mirrors into this outcome's ask - the price is the
                 // complement, and the takeable amount follows the remaining-taker-space formula
-                let price: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringSub("1", &((if let Value::Str(__s) = Precise::stringDiv(&(percentageOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+                let price: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub("1", &((if let Value::Str(__s) = Precise::stringDiv(&(percentageOdds), &(oneDenom)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None })));
                 let mut ratio: Option<String> = (if let Value::Str(__s) = Precise::stringDivPrec(&(oneDenom), &(percentageOdds), &(Value::from(12i64))) { Some(__s.into_owned()) } else { None });
                 let mut remainingTaker: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringMul(&(size), &(ratio)) { Some(__s.into_owned()) } else { None })), &(size)) { Some(__s.into_owned()) } else { None });
-                let amount: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(remainingTaker), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+                let amount: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(remainingTaker), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
                 Arc::make_mut(&mut asks).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount)])));
             }
         }
@@ -1824,7 +1824,7 @@ impl Sxbet {
 
     pub fn request_id(&mut self, url: Option<&str>) -> i64 {
         let mut options: Dict = self.safe_dict_k_t(&(self.options), "requestId");
-        let previousValue: i64 = self.safe_integer(&(options), url, &[]).as_i64().unwrap_or(0i64);
+        let previousValue: i64 = self.safe_integer_i64(&(options), url).unwrap_or(0i64);
         let newValue: i64 = ((previousValue) + (1i64));
         if (url).is_some() {
             { let __key = (url).unwrap_or("").to_string(); let __item = Value::from(newValue); Arc::make_mut(&mut options).insert(__key, __item); }
@@ -1842,7 +1842,7 @@ impl Sxbet {
         if (self.apiKey).is_none() {
             panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " websocket streaming requires the apiKey credential - the realtime token endpoint authenticates with the X-Api-Key header")));
         }
-        let mut response: Dict = <Dict as EndpointBody>::from_body(self.call_method(Value::Str("sxbet_private_get_user_realtime_token_v3_api_key".into()), &[]).await).unwrap_or_default();
+        let mut response: Dict = (self.call_method_as::<crate::value::Dict>("sxbet_private_get_user_realtime_token_v3_api_key", &[]).await).unwrap_or_default();
         let mut data: Dict = self.safe_dict_k_t(&(response), "data");
         return { let __d = self.safe_string_k_opt(&(response), "token", &[]); self.safe_string2_opt(&(data), Value::from("token"), Value::from("realtimeToken"), &[&__d]) };
     }
@@ -1992,7 +1992,7 @@ impl Sxbet {
     pub async fn watch_order_book(&mut self, outcome: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut outcome: String = outcome.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = self.outcome(Some((outcome).as_str())) { __m.raw } else { Value::Null })).unwrap_or_default();
@@ -2104,7 +2104,7 @@ impl Sxbet {
 
     pub async fn watch_ticker(&mut self, outcome: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut outcome: String = outcome.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = self.outcome(Some((outcome).as_str())) { __m.raw } else { Value::Null })).unwrap_or_default();
@@ -2193,7 +2193,7 @@ impl Sxbet {
         let mut outcome: String = outcome.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let _ = self.load_outcome(Some((outcome).as_str()), &[]).await;
             let mut outcomeObj: Dict = <Dict as EndpointBody>::from_body((if let Some(__m) = self.outcome(Some((outcome).as_str())) { __m.raw } else { Value::Null })).unwrap_or_default();
@@ -2216,9 +2216,9 @@ impl Sxbet {
         let mut oneDenom: String = ("100000000000000000000").to_string();
         let mut usdcDecimals: String = ("1000000").to_string();
         let mut odds: Option<String> = self.safe_string_k_opt(trade, "weightedAverageOdds", &[]);
-        let price: Option<f64> = (if (odds).is_some() { self.parse_number(&((if let Value::Str(__s) = Precise::stringDiv(&(odds), &(oneDenom)) { Some(__s.into_owned()) } else { None })), &[]).as_f64() } else { None });
+        let price: Option<f64> = (if (odds).is_some() { self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&(odds), &(oneDenom)) { Some(__s.into_owned()) } else { None }))) } else { None });
         let mut stake: String = { let __d: &str = "0"; self.safe_string_k_opt(trade, "totalStake", &[&__d]).unwrap_or_default() };
-        let amount: Option<f64> = self.parse_number(&((if let Value::Str(__s) = Precise::stringDivPrec(&(stake), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })), &[]).as_f64();
+        let amount: Option<f64> = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDivPrec(&(stake), &(usdcDecimals), &(Value::from(6i64))) { Some(__s.into_owned()) } else { None })));
         let timestamp: Option<i64> = self.parse8601(&(self.safe_string_k_opt(trade, "betTime", &[])));
         return self.safe_prediction_trade(Value::Dict({ let mut __m = IndexMap::with_capacity(16); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(trade, "tradeId", &[]))); __m.insert("info".to_string(), Value::from(trade)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("outcome".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "outcome", &[]))); __m.insert("outcomeId".to_string(), Value::from({ self.safe_string_k_opt(&(outcomeObj), "outcomeId", &[&(outcomeId)]).unwrap_or_default() })); __m.insert("label".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "label", &[]))); __m.insert("market".to_string(), Value::from(self.safe_string_k_opt(&(outcomeObj), "market", &[]))); __m.insert("order".to_string(), Value::Null); __m.insert("type".to_string(), Value::Null); __m.insert("side".to_string(), Value::from("buy")); __m.insert("takerOrMaker".to_string(), Value::Null); __m.insert("price".to_string(), Value::from(price)); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("cost".to_string(), Value::from(amount)); __m.insert("fee".to_string(), Value::Null); Arc::new(__m) }), &[]);
     }
@@ -2248,7 +2248,7 @@ impl Sxbet {
                     { let __d = <Dict as EndpointBody>::from_body(self.create_safe_dictionary(&[])).unwrap_or_default(); let mut __drop: Vec<String> = Vec::new(); for __k in self.trades.keys() { if !__d.contains_key(__k) { __drop.push(__k.clone()); } } for __k in __drop { self.trades.shift_remove(&__k); } for (__k, __v) in __d.iter() { let __c = Cache::from_ref(__v); CacheStore::put(&mut self.trades, __k, __c); } }
                 }
                 if !(self.trades.has(&(sym))) {
-                    let tradesLimit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+                    let tradesLimit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
                     { let __key = &(sym); let __cache = ArrayCache::new(tradesLimit); CacheStore::put(&mut self.trades, __key, __cache); }
                 }
                 let mut stored: Option<Cache> = self.trades.lookup(&(sym));
@@ -2262,7 +2262,7 @@ impl Sxbet {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.walletAddress).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchMyTrades() requires a walletAddress")));
@@ -2299,7 +2299,7 @@ impl Sxbet {
                     continue;
                 }
                 if (self.myTrades).is_none() {
-                    let myTradesLimit: i64 = self.safe_integer_k(&(self.options), "myTradesLimit", &[]).as_i64().unwrap_or(1000i64);
+                    let myTradesLimit: i64 = self.safe_integer_k_i64(&(self.options), "myTradesLimit").unwrap_or(1000i64);
                     self.myTrades = Some(ArrayCacheByOutcomeById::new(myTradesLimit));
                 }
                 let mut stored: Option<Cache> = (self.myTrades).clone();
@@ -2314,7 +2314,7 @@ impl Sxbet {
         let mut outcome: Option<String> = outcome.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.walletAddress).is_none() {
                 panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrders() requires a walletAddress")));
@@ -2347,7 +2347,7 @@ impl Sxbet {
                 let mut row: Dict = self.safe_dict_k_or(rawRow, "order", Value::from(rawRow));
                 let mut order: Dict = { let __bd0 = self.extend_t(Dict::default(), &[&(row)]); (Self::__slot_parse_prediction_order(self, Some(&__bd0), None::<&Market>)).unwrap_or_default() };
                 if (self.orders).is_none() {
-                    let cacheLimit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+                    let cacheLimit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
                     self.orders = Some(ArrayCacheByOutcomeById::new(cacheLimit));
                 }
                 let mut stored: Option<Cache> = (self.orders).clone();

@@ -617,6 +617,10 @@ class krakenfutures(Exchange, ImplicitAPI):
                 symbol = base + '/' + quote + ':' + settle
                 if future:
                     symbol = base + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry)
+            # tradeable stays true on contracts that already stopped trading
+            suspended = self.safe_bool(market, 'suspended', False)
+            expired = self.safe_bool(market, 'isExpired', False)
+            active = (self.safe_bool(market, 'tradeable') is True) and (not suspended) and (not expired)
             result.append({
                 'id': id,
                 'symbol': symbol,
@@ -633,7 +637,7 @@ class krakenfutures(Exchange, ImplicitAPI):
                 'future': future,
                 'option': False,
                 'index': index,
-                'active': self.safe_bool(market, 'tradeable'),
+                'active': active,
                 'contract': contract,
                 'linear': linear,
                 'inverse': inverse,
@@ -656,7 +660,8 @@ class krakenfutures(Exchange, ImplicitAPI):
                     },
                     'amount': {
                         'min': None,
-                        'max': None,
+                        # the venue caps the position size, it has no per-order maximum
+                        'max': self.safe_number(market, 'maxPositionSize'),
                     },
                     'price': {
                         'min': None,

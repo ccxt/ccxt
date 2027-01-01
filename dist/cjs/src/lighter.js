@@ -185,6 +185,7 @@ class lighter extends lighter$1["default"] {
                         'orderBookOrders': { 'cost': 1 },
                         'orderBooks': { 'cost': 1 },
                         'recentTrades': { 'cost': 1 },
+                        'trades': { 'cost': 1 },
                         // transaction
                         'blockTxs': { 'cost': 1 },
                         'nextNonce': { 'cost': 1 },
@@ -379,19 +380,87 @@ class lighter extends lighter$1["default"] {
                 'default': {
                     'sandbox': true,
                     'createOrder': {
+                        'marginMode': false,
+                        'triggerPrice': false,
+                        'triggerPriceType': undefined,
+                        'triggerDirection': false,
+                        'stopLossPrice': false,
+                        'takeProfitPrice': false,
+                        'attachedStopLossTakeProfit': undefined,
                         'timeInForce': {
+                            // the venue enum is IOC, GTT and post-only, and createOrderRequest maps
+                            // only 'ioc' and 'gtt', so a GTC spelling would be dropped on the wire
+                            'GTC': false,
                             'IOC': true,
-                            'FOK': true,
+                            'FOK': false,
                             'PO': true,
                             'GTD': false,
                         },
+                        'hedged': false,
                         'leverage': false,
-                        'marketBuyRequiresPrice': false,
+                        'marketBuyRequiresPrice': true,
                         'marketBuyByCost': false,
                         'selfTradePrevention': false,
                         'trailing': false,
                         'iceberg': false,
                     },
+                    'createOrders': undefined,
+                    'fetchMyTrades': {
+                        'marginMode': false,
+                        'limit': 100,
+                        'daysBack': undefined,
+                        'untilDays': undefined,
+                        'symbolRequired': false,
+                    },
+                    'fetchOrder': undefined,
+                    'fetchOpenOrders': {
+                        'marginMode': false,
+                        'limit': undefined,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': true,
+                    },
+                    'fetchOrders': undefined,
+                    'fetchClosedOrders': {
+                        'marginMode': false,
+                        'limit': 100,
+                        'daysBack': undefined,
+                        'daysBackCanceled': undefined,
+                        'untilDays': undefined,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': true,
+                    },
+                    'fetchOHLCV': {
+                        'limit': undefined,
+                    },
+                },
+                'spot': {
+                    'extends': 'default',
+                },
+                'forPerps': {
+                    'extends': 'default',
+                    'createOrder': {
+                        'triggerPrice': true,
+                        'stopLossPrice': true,
+                        'takeProfitPrice': true,
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': {
+                                'last': false,
+                                'mark': false,
+                                'index': false,
+                            },
+                            'triggerPrice': true,
+                            'type': true,
+                            'price': true,
+                        },
+                    },
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'forPerps',
+                    },
+                    'inverse': undefined,
                 },
             },
         });
@@ -775,7 +844,7 @@ class lighter extends lighter$1["default"] {
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
-         * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} price order price in units of the quote currency, required for both limit and market orders
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {int} [params.nonce] nonce for the account
          * @param {int} [params.apiKeyIndex] apiKeyIndex
@@ -1025,7 +1094,7 @@ class lighter extends lighter$1["default"] {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} price order price in units of the quote currency, required for both limit and market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
      * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number
@@ -1420,8 +1489,9 @@ class lighter extends lighter$1["default"] {
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.lighter.xyz/reference/orderbookorders
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async fetchOrderBook(symbol, limit = undefined, params = {}) {
@@ -1439,7 +1509,8 @@ class lighter extends lighter$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 250);
         }
-        const response = await this.publicGetOrderBookOrders(this.extend(request, params));
+        const query = this.extend(request, params);
+        const response = await this.publicGetOrderBookOrders(query);
         //
         //     {
         //         "code": 200,
@@ -1469,8 +1540,57 @@ class lighter extends lighter$1["default"] {
         //         ]
         //     }
         //
-        const result = this.parseOrderBook(response, market['symbol'], undefined, 'bids', 'asks', 'price', 'remaining_base_amount');
+        const requestedLimit = this.safeInteger(query, 'limit');
+        const aggregated = {
+            'bids': this.aggregateBookSide(this.safeList(response, 'bids', []), requestedLimit),
+            'asks': this.aggregateBookSide(this.safeList(response, 'asks', []), requestedLimit),
+        };
+        const result = this.parseOrderBook(aggregated, market['symbol'], undefined, 'bids', 'asks', 'price', 'remaining_base_amount');
         return result;
+    }
+    /**
+     * @method
+     * @ignore
+     * @name lighter#aggregateBookSide
+     * @description sums the resting orders of one book side into unified price levels
+     * @param {object[]} orders resting orders as returned by orderBookOrders
+     * @param {int} requestedLimit the number of orders the request asked for
+     * @returns {object[]} one entry per price, holding the summed remaining amount
+     */
+    aggregateBookSide(orders, requestedLimit) {
+        const amountByPrice = {};
+        const prices = [];
+        for (let i = 0; i < orders.length; i++) {
+            const price = this.safeString(orders[i], 'price');
+            const amount = this.safeString(orders[i], 'remaining_base_amount');
+            if ((price === undefined) || (amount === undefined)) {
+                continue;
+            }
+            const stored = this.safeString(amountByPrice, price);
+            if (stored === undefined) {
+                amountByPrice[price] = amount;
+                prices.push(price);
+            }
+            else {
+                amountByPrice[price] = Precise["default"].stringAdd(stored, amount);
+            }
+        }
+        const levels = [];
+        for (let i = 0; i < prices.length; i++) {
+            const price = prices[i];
+            levels.push({
+                'price': price,
+                'remaining_base_amount': this.safeString(amountByPrice, price),
+            });
+        }
+        const levelsLength = levels.length;
+        const ordersLength = orders.length;
+        // the venue caps resting ORDERS, so a side that filled the quota is cut
+        // inside its deepest price and that level would report a partial size
+        if ((requestedLimit !== undefined) && (ordersLength >= requestedLimit) && (levelsLength > 1)) {
+            return this.arraySlice(levels, 0, levelsLength - 1);
+        }
+        return levels;
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -2989,10 +3109,6 @@ class lighter extends lighter$1["default"] {
             return await this.fetchPaginatedCallCursor('fetchMyTrades', symbol, since, limit, paramsPaginate, 'next_cursor', 'cursor', undefined, 50);
         }
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsPaginate, 'fetchMyTrades', 'accountIndex', 'account_index');
-        const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index');
-        const strAccountIndex = this.numberToString(accountIndex);
-        const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         const request = {
             'sort_by': 'timestamp',
             'limit': 100,
@@ -3001,7 +3117,8 @@ class lighter extends lighter$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 100);
         }
-        const [until, paramsUntil] = this.handleOptionIntegerAndParams2(paramsApiKeyIndex, 'fetchMyTrades', 'until', 'from');
+        const paramsOmitted = this.omit(paramsAccountIndex, ['apiKeyIndex', 'api_key_index']);
+        const [until, paramsUntil] = this.handleOptionIntegerAndParams2(paramsOmitted, 'fetchMyTrades', 'until', 'from');
         if (until !== undefined) {
             request['from'] = until;
         }
@@ -3010,7 +3127,7 @@ class lighter extends lighter$1["default"] {
             market = this.market(symbol);
             request['market_id'] = market['id'];
         }
-        const response = await this.privateGetTrades(this.extend(request, paramsUntil));
+        const response = await this.publicGetTrades(this.extend(request, paramsUntil));
         //
         //     {
         //         "code": 200,

@@ -53,7 +53,7 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "hyperliquid"); put("name", "Hyperliquid"); put("countries", new ArrayList<Object>()); put("version", "v1"); put("rateLimit", 50L); put("certified", true); put("pro", true); put("dex", true); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", true); put("future", false); put("option", false); put("addMargin", true); put("borrowCrossMargin", false); put("borrowIsolatedMargin", false); put("cancelAllOrders", false); put("cancelAllOrdersAfter", true); put("cancelOrder", true); put("cancelOrders", true); put("cancelOrdersForSymbols", true); put("closeAllPositions", false); put("closePosition", false); put("createMarketBuyOrderWithCost", false); put("createMarketOrderWithCost", false); put("createMarketSellOrderWithCost", false); put("createOrder", true); put("createOrders", true); put("createOrderWithTakeProfitAndStopLoss", true); put("createReduceOnlyOrder", true); put("createStopOrder", true); put("createTriggerOrder", true); put("editOrder", true); put("editOrders", true); put("fetchAccounts", true); put("fetchBalance", true); put("fetchBorrowInterest", true); put("fetchBorrowRateHistories", false); put("fetchBorrowRateHistory", false); put("fetchCanceledAndClosedOrders", true); put("fetchCanceledOrders", true); put("fetchClosedOrders", true); put("fetchCrossBorrowRate", true); put("fetchCrossBorrowRates", true); put("fetchCurrencies", true); put("fetchDepositAddress", false); put("fetchDepositAddresses", false); put("fetchDeposits", true); put("fetchDepositWithdrawFee", "emulated"); put("fetchDepositWithdrawFees", false); put("fetchFundingHistory", true); put("fetchFundingRate", true); put("fetchFundingRateHistory", true); put("fetchFundingRates", true); put("fetchIndexOHLCV", false); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchLedger", true); put("fetchLeverage", true); put("fetchLeverageTiers", true); put("fetchLiquidations", false); put("fetchMarginMode", null); put("fetchMarketLeverageTiers", "emulated"); put("fetchMarkets", true); put("fetchMarkOHLCV", false); put("fetchMyLiquidations", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", true); put("fetchOpenInterestHistory", false); put("fetchOpenInterests", true); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchOrderTrades", false); put("fetchPosition", true); put("fetchPositionMode", false); put("fetchPositions", true); put("fetchPositionsRisk", false); put("fetchPremiumIndexOHLCV", false); put("fetchStatus", true); put("fetchTicker", "emulated"); put("fetchTickers", true); put("fetchTime", true); put("fetchTrades", true); put("fetchTradingFee", true); put("fetchTradingFees", false); put("fetchTransfer", false); put("fetchTransfers", false); put("fetchWithdrawal", false); put("fetchWithdrawals", true); put("reduceMargin", true); put("repayCrossMargin", false); put("repayIsolatedMargin", false); put("sandbox", true); put("setLeverage", true); put("setMarginMode", true); put("setPositionMode", false); put("transfer", true); put("withdraw", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("8h", "8h"); put("12h", "12h"); put("1d", "1d"); put("3d", "3d"); put("1w", "1w"); put("1M", "1M"); }}); put("hostname", "hyperliquid.xyz"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/550769b3-d270-461e-9e02-8e8b8c0210b8"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.{hostname}"); put("private", "https://api.{hostname}"); }}); put("test", new HashMap<String, Object>() {{ put("public", "https://api.hyperliquid-testnet.xyz"); put("private", "https://api.hyperliquid-testnet.xyz"); }}); put("www", "https://hyperliquid.xyz"); put("doc", "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api"); put("fees", "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees"); put("referral", "https://app.hyperliquid.xyz/"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("info", new HashMap<String, Object>() {{ put("cost", 10L); put("byType", new HashMap<String, Object>() {{ put("l2Book", 2L); put("allMids", 2L); put("clearinghouseState", 2L); put("orderStatus", 2L); put("spotClearinghouseState", 2L); put("exchangeStatus", 2L); put("candleSnapshot", 4L); }}); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("exchange", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("swap", new HashMap<String, Object>() {{ put("taker", Hyperliquid.this.parseNumber("0.00045")); put("maker", Hyperliquid.this.parseNumber("0.00015")); }}); put("spot", new HashMap<String, Object>() {{ put("taker", Hyperliquid.this.parseNumber("0.0007")); put("maker", Hyperliquid.this.parseNumber("0.0004")); }}); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", false); put("secret", false); put("walletAddress", true); put("privateKey", true); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>()); put("broad", new HashMap<String, Object>() {{ put("Price must be divisible by tick size.", InvalidOrder.class); put("Order must have minimum value of $10", InvalidOrder.class); put("Insufficient margin to place order.", InsufficientFunds.class); put("Reduce only order would increase position.", InvalidOrder.class); put("Post only order would have immediately matched,", InvalidOrder.class); put("Order could not immediately match against any resting orders.", InvalidOrder.class); put("Invalid TP/SL price.", InvalidOrder.class); put("No liquidity available for market order.", InvalidOrder.class); put("Order was never placed, already canceled, or filled.", OrderNotFound.class); put("User or API Wallet ", InvalidOrder.class); put("Order has invalid size", InvalidOrder.class); put("Order price cannot be more than 80% away from the reference price", InvalidOrder.class); put("Order has zero size.", InvalidOrder.class); put("Insufficient spot balance asset", InsufficientFunds.class); put("Insufficient balance for withdrawal", InsufficientFunds.class); put("Insufficient balance for token transfer", InsufficientFunds.class); put("Insufficient delegatable balance for priority order", InsufficientFunds.class); put("TWAP order value too small. Min is $1200, which is $10 per minute.", InvalidOrder.class); put("TWAP was never placed, already canceled, or filled.", OrderNotFound.class); put("Too many cumulative requests sent", RateLimitExceeded.class); }}); }}); put("precisionMode", TICK_SIZE); put("commonCurrencies", new HashMap<String, Object>()); put("options", new HashMap<String, Object>() {{ put("defaultType", "swap"); put("sandboxMode", false); put("builderFee", true); put("defaultSlippage", 0.05); put("marketHelperProps", new ArrayList<String>(Arrays.asList("hip3TokensByName", "cachedCurrenciesById"))); put("zeroAddress", "0x0000000000000000000000000000000000000000"); put("spotCurrencyMapping", new HashMap<String, Object>() {{ put("UDZ", "2Z"); put("UBONK", "BONK"); put("UBTC", "BTC"); put("UETH", "ETH"); put("UFART", "FARTCOIN"); put("HPENGU", "PENGU"); put("UPUMP", "PUMP"); put("USOL", "SOL"); put("UUUSPX", "SPX"); put("USDT0", "USDT"); put("XAUT0", "XAUT"); put("UXPL", "XPL"); }}); put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("spot", "swap", "hip3"))); put("hip3", new HashMap<String, Object>() {{ put("limit", 10L); put("dexes", new ArrayList<Object>()); }}); }}); }}); put("features", new HashMap<String, Object>() {{ put("default", new HashMap<String, Object>() {{ put("sandbox", true); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", new HashMap<String, Object>() {{ put("triggerPriceType", new HashMap<String, Object>() {{ put("last", false); put("mark", false); put("index", false); }}); put("triggerPrice", true); put("type", true); put("price", true); }}); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", false); put("PO", true); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", new HashMap<String, Object>() {{ put("max", 1000L); }}); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("daysBackCanceled", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 5000L); }}); }}); put("spot", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("forPerps", new HashMap<String, Object>() {{ put("extends", "default"); put("createOrder", new HashMap<String, Object>() {{ put("stopLossPrice", true); put("takeProfitPrice", true); put("attachedStopLossTakeProfit", null); put("trailing", true); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); }}); put("future", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); }}); }}); put("rollingWindowSize", 0L); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "hyperliquid"); put("name", "Hyperliquid"); put("countries", new ArrayList<Object>()); put("version", "v1"); put("rateLimit", 50L); put("certified", true); put("pro", true); put("dex", true); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", true); put("future", false); put("option", false); put("addMargin", true); put("borrowCrossMargin", false); put("borrowIsolatedMargin", false); put("cancelAllOrders", false); put("cancelAllOrdersAfter", true); put("cancelOrder", true); put("cancelOrders", true); put("cancelOrdersForSymbols", true); put("closeAllPositions", false); put("closePosition", false); put("createMarketBuyOrderWithCost", false); put("createMarketOrderWithCost", false); put("createMarketSellOrderWithCost", false); put("createOrder", true); put("createOrders", true); put("createOrderWithTakeProfitAndStopLoss", true); put("createReduceOnlyOrder", true); put("createStopOrder", true); put("createTriggerOrder", true); put("editOrder", true); put("editOrders", true); put("fetchAccounts", true); put("fetchBalance", true); put("fetchBorrowInterest", true); put("fetchBorrowRateHistories", false); put("fetchBorrowRateHistory", false); put("fetchCanceledAndClosedOrders", true); put("fetchCanceledOrders", true); put("fetchClosedOrders", true); put("fetchCrossBorrowRate", true); put("fetchCrossBorrowRates", true); put("fetchCurrencies", true); put("fetchDepositAddress", false); put("fetchDepositAddresses", false); put("fetchDeposits", true); put("fetchDepositWithdrawFee", "emulated"); put("fetchDepositWithdrawFees", false); put("fetchFundingHistory", true); put("fetchFundingRate", true); put("fetchFundingRateHistory", true); put("fetchFundingRates", true); put("fetchIndexOHLCV", false); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchLedger", true); put("fetchLeverage", true); put("fetchLeverageTiers", true); put("fetchLiquidations", false); put("fetchMarginMode", null); put("fetchMarketLeverageTiers", "emulated"); put("fetchMarkets", true); put("fetchMarkOHLCV", false); put("fetchMyLiquidations", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", true); put("fetchOpenInterestHistory", false); put("fetchOpenInterests", true); put("fetchOpenOrders", true); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchOrderTrades", false); put("fetchPosition", true); put("fetchPositionMode", false); put("fetchPositions", true); put("fetchPositionsRisk", false); put("fetchPremiumIndexOHLCV", false); put("fetchStatus", true); put("fetchTicker", "emulated"); put("fetchTickers", true); put("fetchTime", true); put("fetchTrades", true); put("fetchTradingFee", true); put("fetchTradingFees", false); put("fetchTransfer", false); put("fetchTransfers", false); put("fetchWithdrawal", false); put("fetchWithdrawals", true); put("reduceMargin", true); put("repayCrossMargin", false); put("repayIsolatedMargin", false); put("sandbox", true); put("setLeverage", true); put("setMarginMode", true); put("setPositionMode", false); put("transfer", true); put("withdraw", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("8h", "8h"); put("12h", "12h"); put("1d", "1d"); put("3d", "3d"); put("1w", "1w"); put("1M", "1M"); }}); put("hostname", "hyperliquid.xyz"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/550769b3-d270-461e-9e02-8e8b8c0210b8"); put("api", new HashMap<String, Object>() {{ put("public", "https://api.{hostname}"); put("private", "https://api.{hostname}"); }}); put("test", new HashMap<String, Object>() {{ put("public", "https://api.hyperliquid-testnet.xyz"); put("private", "https://api.hyperliquid-testnet.xyz"); }}); put("www", "https://hyperliquid.xyz"); put("doc", "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api"); put("fees", "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees"); put("referral", "https://app.hyperliquid.xyz/"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("info", new HashMap<String, Object>() {{ put("cost", 10L); put("byType", new HashMap<String, Object>() {{ put("l2Book", 2L); put("allMids", 2L); put("clearinghouseState", 2L); put("orderStatus", 2L); put("spotClearinghouseState", 2L); put("exchangeStatus", 2L); put("candleSnapshot", 4L); }}); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("post", new HashMap<String, Object>() {{ put("exchange", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("swap", new HashMap<String, Object>() {{ put("taker", Hyperliquid.this.parseNumber("0.00045")); put("maker", Hyperliquid.this.parseNumber("0.00015")); }}); put("spot", new HashMap<String, Object>() {{ put("taker", Hyperliquid.this.parseNumber("0.0007")); put("maker", Hyperliquid.this.parseNumber("0.0004")); }}); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", false); put("secret", false); put("walletAddress", true); put("privateKey", true); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>()); put("broad", new HashMap<String, Object>() {{ put("Price must be divisible by tick size.", InvalidOrder.class); put("Order must have minimum value of $10", InvalidOrder.class); put("Insufficient margin to place order.", InsufficientFunds.class); put("Reduce only order would increase position.", InvalidOrder.class); put("Post only order would have immediately matched,", InvalidOrder.class); put("Order could not immediately match against any resting orders.", InvalidOrder.class); put("Invalid TP/SL price.", InvalidOrder.class); put("No liquidity available for market order.", InvalidOrder.class); put("Order was never placed, already canceled, or filled.", OrderNotFound.class); put("User or API Wallet ", InvalidOrder.class); put("Order has invalid size", InvalidOrder.class); put("Order price cannot be more than 80% away from the reference price", InvalidOrder.class); put("Order has zero size.", InvalidOrder.class); put("Insufficient spot balance asset", InsufficientFunds.class); put("Insufficient balance for withdrawal", InsufficientFunds.class); put("Insufficient balance for token transfer", InsufficientFunds.class); put("Insufficient delegatable balance for priority order", InsufficientFunds.class); put("TWAP order value too small. Min is $1200, which is $10 per minute.", InvalidOrder.class); put("TWAP was never placed, already canceled, or filled.", OrderNotFound.class); put("Too many cumulative requests sent", RateLimitExceeded.class); }}); }}); put("precisionMode", TICK_SIZE); put("commonCurrencies", new HashMap<String, Object>()); put("options", new HashMap<String, Object>() {{ put("defaultType", "swap"); put("sandboxMode", false); put("builderFee", true); put("defaultSlippage", 0.05); put("marketHelperProps", new ArrayList<String>(Arrays.asList("hip3TokensByName", "cachedCurrenciesById"))); put("zeroAddress", "0x0000000000000000000000000000000000000000"); put("signatureChainId", 421614L); put("spotCurrencyMapping", new HashMap<String, Object>() {{ put("UDZ", "2Z"); put("UBONK", "BONK"); put("UBTC", "BTC"); put("UETH", "ETH"); put("UFART", "FARTCOIN"); put("HPENGU", "PENGU"); put("UPUMP", "PUMP"); put("USOL", "SOL"); put("UUUSPX", "SPX"); put("USDT0", "USDT"); put("XAUT0", "XAUT"); put("UXPL", "XPL"); }}); put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("spot", "swap", "hip3"))); put("hip3", new HashMap<String, Object>() {{ put("limit", 10L); put("dexes", new ArrayList<Object>()); }}); }}); }}); put("features", new HashMap<String, Object>() {{ put("default", new HashMap<String, Object>() {{ put("sandbox", true); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", new HashMap<String, Object>() {{ put("triggerPriceType", new HashMap<String, Object>() {{ put("last", false); put("mark", false); put("index", false); }}); put("triggerPrice", true); put("type", true); put("price", true); }}); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", false); put("PO", true); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", true); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", new HashMap<String, Object>() {{ put("max", 1000L); }}); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 2000L); put("daysBack", null); put("daysBackCanceled", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 5000L); }}); }}); put("spot", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("forPerps", new HashMap<String, Object>() {{ put("extends", "default"); put("createOrder", new HashMap<String, Object>() {{ put("stopLossPrice", true); put("takeProfitPrice", true); put("attachedStopLossTakeProfit", null); put("trailing", true); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); }}); put("future", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forPerps"); }}); }}); }}); put("rollingWindowSize", 0L); }});
     }
 
     public void setSandboxMode(Boolean enabled) {
@@ -1007,20 +1007,26 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> paramsHip3 = _arr0.second();
         Boolean hip3 = hip3Option;
         if (((symbolsNormalized) != null)) {
-            // infer from first symbol
-            String firstSymbol = this.safeString(symbolsNormalized, 0L);
-            if (((firstSymbol) != null)) {
-                Map<String, Object> market = this.market(firstSymbol);
-                if (Boolean.TRUE.equals(this.safeBool(this.safeDict(market, "info", null), "hip3", false))) {
-                    hip3 = true;
+            // the hip3 endpoint only returns hip3 markets, so use it only when every symbol is hip3
+            // otherwise a mixed list would silently lose its non-hip3 symbols
+            Long symbolsLength = Long.valueOf((long) (symbolsNormalized).size());
+            Boolean allHip3 = ((symbolsLength) != null && ((symbolsLength).longValue() > (0L)));
+            for (int i = 0; i < java.util.Objects.requireNonNullElse(symbolsLength, 0L).intValue(); i++) {
+                Map<String, Object> market = this.market(((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)));
+                if (!(Boolean.TRUE.equals(this.safeBool(this.safeDict(market, "info", null), "hip3", false)))) {
+                    allHip3 = false;
+                    break;
                 }
+            }
+            if (Boolean.TRUE.equals(allHip3)) {
+                hip3 = true;
             }
         }
         List<Object> response = this.toArray((this.requestTickerMarkets(hip3, type, paramsHip3)).join());
         // same response as under "fetchMarkets"
         Map<String, Object> result = new HashMap<String, Object>();
-        for (int i = 0; i < (int) ((long) (response).size()); i++) {
-            Map<String, Object> tickerMarket = this.safeDict(response, i, new HashMap<String, Object>());
+        for (int i2 = 0; i2 < (int) ((long) (response).size()); i2++) {
+            Map<String, Object> tickerMarket = this.safeDict(response, i2, new HashMap<String, Object>());
             Map<String, Object> info = this.safeDict(tickerMarket, "info", new HashMap<String, Object>());
             Map<String, Object> ticker = this.parseTicker(info, tickerMarket);
             String symbol = (String) (((ticker) == null ? null : (ticker).get("symbol")));
@@ -1262,6 +1268,7 @@ public class Hyperliquid extends HyperliquidApi {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1286,7 +1293,10 @@ public class Hyperliquid extends HyperliquidApi {
         _m0.put("last", this.safeNumber(ticker, "price", null));
         _m0.put("bid", this.safeNumber(bidAsk, 0L, null));
         _m0.put("ask", this.safeNumber(bidAsk, 1L, null));
+        _m0.put("baseVolume", this.safeNumber(ticker, "dayBaseVlm", null));
         _m0.put("quoteVolume", this.safeNumber(ticker, "dayNtlVlm", null));
+        _m0.put("markPrice", this.safeNumber(ticker, "markPx", null));
+        _m0.put("indexPrice", this.safeNumber(ticker, "oraclePx", null));
         _m0.put("info", ticker);
         return this.safeTicker(_m0, marketResolved);
     }
@@ -1376,13 +1386,14 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     /**
-     * @description get the list of most recent trades for a particular symbol
+     * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
-     * @param {int} [params.until] timestamp in ms of the latest trade
+     * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
      * @param {string} [params.address] wallet address that made trades
      * @param {string} [params.user] wallet address that made trades
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
@@ -1390,15 +1401,55 @@ public class Hyperliquid extends HyperliquidApi {
 
     private List<Trade> fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
         if (params == null) { params = new HashMap<String, Object>(); }
-        Pair<String, Map<String, Object>> _arr0 = this.handlePublicAddress("fetchTrades", params);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionalPublicAddress("fetchTrades", params);
         String userAddress = _arr0.first();
         Map<String, Object> paramsPublicAddress = _arr0.second();
+        String defaultMethod = (((((userAddress) == null))) ? ("recentTrades") : ("userFills"));
+        String method = this.safeString(this.handleOptionAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod), 0L);
+        Map<String, Object> paramsMethod = this.safeDict(this.handleOptionAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod), 1L, new HashMap<String, Object>());
+        if ((((!java.util.Objects.equals(method, "recentTrades"))) && ((((userAddress) == null))))) {
+            throw new ArgumentsRequired((this.id + " fetchTrades() requires a user parameter inside 'params' or the wallet address set"));
+        }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = null;
         if (((symbol) != null)) {
             market = this.market(symbol);
+        }
+        if (java.util.Objects.equals(method, "recentTrades")) {
+            if (((market) == null)) {
+                throw new ArgumentsRequired((this.id + " fetchTrades() requires a symbol argument for the market's public trades"));
+            }
+            String coin = (String) ((((Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) ? (this.safeString(market, "baseName")) : (((market) == null ? null : (market).get("id")))));
+            Map<String, Object> recentRequest = new HashMap<String, Object>();
+            recentRequest.put("type", "recentTrades");
+            recentRequest.put("coin", coin);
+            Object recentResponse = (this.publicPostInfo(this.extend(recentRequest, paramsMethod))).join();
+            List<Object> recentTrades = this.infoList(recentResponse);
+            //
+            //     [
+            //         {
+            //             "coin": "ETH",
+            //             "side": "B",
+            //             "px": "1589.3",
+            //             "sz": "0.0157",
+            //             "time": 1798358636076,
+            //             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            //             "tid": 14781995055106,
+            //             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            //         }
+            //     ]
+            //
+            // newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            // so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            Long recentLength = Long.valueOf((long) (recentTrades).size());
+            List<Object> result = new ArrayList<Object>();
+            for (int i = 0; i < java.util.Objects.requireNonNullElse(recentLength, 0L).intValue(); i++) {
+                Map<String, Object> recentTrade = this.safeDict(recentTrades, ((java.util.Objects.requireNonNullElse(recentLength, 0L).longValue() - 1L) - (long) (i)), new HashMap<String, Object>());
+                (result).add(this.parseTrade(recentTrade, market));
+            }
+            return BaseExchange.toArray(this.filterBySymbolSinceLimit(result, (String) (((market) == null ? null : (market).get("symbol"))), since, limit, false), Trade.class, Trade::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("user", userAddress);
@@ -1408,8 +1459,8 @@ public class Hyperliquid extends HyperliquidApi {
         } else {
             (request).put("type", "userFills");
         }
-        Long until = this.safeInteger(paramsPublicAddress, "until");
-        Map<String, Object> paramsOmitted = this.omit(paramsPublicAddress, "until");
+        Long until = this.safeInteger(paramsMethod, "until");
+        Map<String, Object> paramsOmitted = this.omit(paramsMethod, "until");
         if (((until) != null)) {
             (request).put("endTime", until);
         }
@@ -1508,66 +1559,238 @@ public class Hyperliquid extends HyperliquidApi {
         return (byte[]) (this.hash(this.base16ToBinary(data), keccak(), "binary"));
     }
 
-    public Map<String, Object> signL1Action(Map<String, Object> action, Long nonce, String vaultAdress, Long expiresAfter) {
-        byte[] hash = this.actionHash(action, vaultAdress, nonce, expiresAfter);
-        Boolean isTestnet = this.safeBool(this.options, "sandboxMode", false);
-        Map<String, Object> phantomAgent = this.constructPhantomAgent(hash, isTestnet);
-        // const data: Dict = {
-        //     'domain': {
-        //         'chainId': 1337,
-        //         'name': 'Exchange',
-        //         'verifyingContract': '0x0000000000000000000000000000000000000000',
-        //         'version': '1',
-        //     },
-        //     'types': {
-        //         'Agent': [
-        //             { 'name': 'source', 'type': 'string' },
-        //             { 'name': 'connectionId', 'type': 'bytes32' },
-        //         ],
-        //         'EIP712Domain': [
-        //             { 'name': 'name', 'type': 'string' },
-        //             { 'name': 'version', 'type': 'string' },
-        //             { 'name': 'chainId', 'type': 'uint256' },
-        //             { 'name': 'verifyingContract', 'type': 'address' },
-        //         ],
-        //     },
-        //     'primaryType': 'Agent',
-        //     'message': phantomAgent,
-        // };
-        String zeroAddress = this.safeString(this.options, "zeroAddress");
-        Long chainId = 1337L;
-        Map<String, Object> domain = new HashMap<String, Object>();
-        domain.put("chainId", chainId);
-        domain.put("name", "Exchange");
-        domain.put("verifyingContract", zeroAddress);
-        domain.put("version", "1");
-        Map<String, Object> messageTypes = new HashMap<String, Object>();
+    public List<Object> eip712DomainType() {
         Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("name", "source");
+        _m0.put("name", "name");
         _m0.put("type", "string");
         Map<String, Object> _m1 = new HashMap<String, Object>();
-        _m1.put("name", "connectionId");
-        _m1.put("type", "bytes32");
-        messageTypes.put("Agent", new ArrayList<Object>(Arrays.asList(_m0, _m1)));
-        byte[] msg = this.ethEncodeStructuredData(domain, messageTypes, phantomAgent);
-        Map<String, Object> signature = this.signMessage(msg, this.privateKey);
+        _m1.put("name", "version");
+        _m1.put("type", "string");
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("name", "chainId");
+        _m2.put("type", "uint256");
+        Map<String, Object> _m3 = new HashMap<String, Object>();
+        _m3.put("name", "verifyingContract");
+        _m3.put("type", "address");
+        return new ArrayList<Object>(Arrays.asList(_m0, _m1, _m2, _m3));
+    }
+
+    public String signatureChainIdHex() {
+        Long chainIdOption = this.safeInteger(this.options, "signatureChainId", 421614L);
+        Long chainId = this.parseToInt(chainIdOption);
+        String chainIdHex = this.intToBase16(chainId);
+        String chainIdHexLower = (chainIdHex).toLowerCase();
+        return ("0x" + chainIdHexLower);
+    }
+
+    /**
+     * @description builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for an L1 action
+     * @param {object} action the action to sign
+     * @param {int} nonce the nonce of the request
+     * @param {string} [vaultAddress] the vault or subaccount address, without the 0x prefix
+     * @param {int} [expiresAfter] the expiration timestamp of the action
+     * @returns {object} a JSON-serialisable dictionary with domain, types, primaryType and message
+     */
+    public Map<String, Object> l1ActionTypedData(Map<String, Object> action, Long nonce, String vaultAddress, Long expiresAfter) {
+        byte[] hash = this.actionHash(action, vaultAddress, nonce, expiresAfter);
+        Boolean isTestnet = this.safeBool(this.options, "sandboxMode", false);
+        Map<String, Object> phantomAgent = this.constructPhantomAgent(hash, isTestnet);
+        (phantomAgent).put("connectionId", ("0x" + this.binaryToBase16(hash)));
+        String zeroAddress = this.safeString(this.options, "zeroAddress");
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        Map<String, Object> _m1 = new HashMap<String, Object>();
+        _m1.put("chainId", 1337L);
+        _m1.put("name", "Exchange");
+        _m1.put("verifyingContract", zeroAddress);
+        _m1.put("version", "1");
+        _m0.put("domain", _m1);
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        Map<String, Object> _m3 = new HashMap<String, Object>();
+        _m3.put("name", "source");
+        _m3.put("type", "string");
+        Map<String, Object> _m4 = new HashMap<String, Object>();
+        _m4.put("name", "connectionId");
+        _m4.put("type", "bytes32");
+        _m2.put("Agent", new ArrayList<Object>(Arrays.asList(_m3, _m4)));
+        _m2.put("EIP712Domain", this.eip712DomainType());
+        _m0.put("types", _m2);
+        _m0.put("primaryType", "Agent");
+        _m0.put("message", phantomAgent);
+        return _m0;
+    }
+
+    /**
+     * @description builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for a user-signed action
+     * @param {object} messageTypes a dictionary with the single primary type and its fields
+     * @param {object} message the action fields to sign
+     * @returns {object} a JSON-serialisable dictionary with domain, types, primaryType and message
+     */
+    public Map<String, Object> userSignedActionTypedData(Map<String, Object> messageTypes, Map<String, Object> message) {
+        String zeroAddress = this.safeString(this.options, "zeroAddress");
+        Long chainId = this.safeInteger(this.options, "signatureChainId", 421614L);
+        List<String> typeNames = new ArrayList<String>((messageTypes).keySet());
+        String primaryType = ((typeNames) == null || (0) < 0 || (0) >= (typeNames).size() ? null : (typeNames).get(0));
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        Map<String, Object> _m1 = new HashMap<String, Object>();
+        _m1.put("chainId", chainId);
+        _m1.put("name", "HyperliquidSignTransaction");
+        _m1.put("verifyingContract", zeroAddress);
+        _m1.put("version", "1");
+        _m0.put("domain", _m1);
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("EIP712Domain", this.eip712DomainType());
+        _m0.put("types", this.extend(messageTypes, _m2));
+        _m0.put("primaryType", primaryType);
+        _m0.put("message", message);
+        return _m0;
+    }
+
+    /**
+     * @description signs EIP-712 typed data locally with the privateKey credential
+     * @param {object} typedData the typed data as returned by l1ActionTypedData or userSignedActionTypedData
+     * @returns {object} the signature as { r, s, v }
+     */
+    public Map<String, Object> signTypedDataWithPrivateKey(Map<String, Object> typedData) {
+        if ((((((this.privateKey) == null))) || ((java.util.Objects.equals(this.privateKey, ""))))) {
+            throw new AuthenticationError((this.id + " signing requires the \"privateKey\" credential, or override signTypedData() to sign externally"));
+        }
+        Map<String, Object> domain = this.safeDict(typedData, "domain", null);
+        Map<String, Object> allTypes = this.safeDict(typedData, "types", null);
+        String primaryType = this.safeString(typedData, "primaryType");
+        Map<String, Object> originalMessage = this.safeDict(typedData, "message", null);
+        if ((((((((((domain) == null))) || ((((allTypes) == null))))) || ((((primaryType) == null))))) || ((((originalMessage) == null))))) {
+            throw new BadRequest((this.id + " signTypedDataWithPrivateKey() requires domain, types, primaryType and message"));
+        }
+        Map<String, Object> messageTypes = this.omit(allTypes, "EIP712Domain");
+        Map<String, Object> message = this.extend(new HashMap<String, Object>(), originalMessage);
+        List<Object> fields = this.safeList(messageTypes, primaryType, new ArrayList<Object>());
+        Long fieldsLength = Long.valueOf((long) (fields).size());
+        for (int i = 0; i < java.util.Objects.requireNonNullElse(fieldsLength, 0L).intValue(); i++) {
+            Object field = ((fields) == null || (i) < 0 || (i) >= (fields).size() ? null : (fields).get(i));
+            if (java.util.Objects.equals(this.safeString(field, "type"), "bytes32")) {
+                String fieldName = this.safeString(field, "name", "");
+                String fieldValue = this.safeString(message, fieldName);
+                (message).put(fieldName, this.base16ToBinary(this.remove0xPrefix(fieldValue)));
+            }
+        }
+        byte[] msg = this.ethEncodeStructuredData(domain, messageTypes, message);
+        return this.signMessage(msg, this.privateKey);
+    }
+
+    /**
+     * @description produces every signature ccxt sends to hyperliquid; override this method to sign outside of ccxt (browser wallet, hardware wallet, remote signer)
+     * @param {object} typedData { domain, types, primaryType, message } as accepted by eth_signTypedData_v4
+     * @returns {object} the signature as { 'r': '0x..', 's': '0x..', 'v': 27|28 }, see parseEthSignature for wallet hex output; without a local key set exchange.requiredCredentials['privateKey'] = false
+     */
+    public CompletableFuture<Map<String, Object>> signTypedData(Map<String, Object> typedData) {
+        return BaseExchange.supplyAsync(() -> this.signTypedDataCore(typedData));
+    }
+
+    private Map<String, Object> signTypedDataCore(Map<String, Object> typedData) {
+        (this.sleep(0L)).join();
+        Map<String, Object> signature = this.signTypedDataWithPrivateKey(typedData);
         return signature;
+    }
+
+    /**
+     * @description converts a 65-byte hex signature returned by eth_signTypedData_v4 into { r, s, v }
+     * @param {string} signature 0x-prefixed hex string of r (32 bytes), s (32 bytes) and v (1 byte)
+     * @returns {object} the signature as { r, s, v } with v normalised to 27 or 28
+     */
+    public Map<String, Object> parseEthSignature(String signature) {
+        String sigHex = this.remove0xPrefix(signature);
+        if ((((long) (sigHex).length()) != (130L))) {
+            throw new BadRequest((this.id + " parseEthSignature() expects a 65-byte hex signature"));
+        }
+        String rHex = ((sigHex) == null ? null : (sigHex).substring(0, Math.min(64, (sigHex).length())));
+        String sHex = ((sigHex) == null ? null : (sigHex).substring(Math.min(64, (sigHex).length()), Math.min(128, (sigHex).length())));
+        String vHex = ((sigHex) == null ? null : (sigHex).substring(Math.min(128, (sigHex).length()), Math.min(130, (sigHex).length())));
+        String vLower = (vHex).toLowerCase();
+        Map<String, Object> vValues = new HashMap<String, Object>();
+        vValues.put("00", 27L);
+        vValues.put("01", 28L);
+        vValues.put("1b", 27L);
+        vValues.put("1c", 28L);
+        Long v = this.safeInteger(vValues, vLower);
+        if (((v) == null)) {
+            throw new BadRequest(((this.id + " parseEthSignature() got an invalid recovery id ") + vHex));
+        }
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("r", ("0x" + rHex));
+        _m0.put("s", ("0x" + sHex));
+        _m0.put("v", v);
+        return _m0;
+    }
+
+    public CompletableFuture<Map<String, Object>> l1ActionSignature(Map<String, Object> action, Long nonce, String vaultAddress, Long expiresAfter) {
+        return BaseExchange.supplyAsync(() -> this.l1ActionSignatureCore(action, nonce, vaultAddress, expiresAfter));
+    }
+
+    private Map<String, Object> l1ActionSignatureCore(Map<String, Object> action, Long nonce, String vaultAddress, Long expiresAfter) {
+        Map<String, Object> typedData = this.l1ActionTypedData(action, nonce, vaultAddress, expiresAfter);
+        Map<String, Object> signature = (this.signTypedData(typedData)).join();
+        return signature;
+    }
+
+    public CompletableFuture<Map<String, Object>> userSignedActionSignature(Map<String, Object> messageTypes, Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.userSignedActionSignatureCore(messageTypes, message));
+    }
+
+    private Map<String, Object> userSignedActionSignatureCore(Map<String, Object> messageTypes, Map<String, Object> message) {
+        Map<String, Object> typedData = this.userSignedActionTypedData(messageTypes, message);
+        Map<String, Object> signature = (this.signTypedData(typedData)).join();
+        return signature;
+    }
+
+    public CompletableFuture<Map<String, Object>> signL1Request(Map<String, Object> request) {
+        return BaseExchange.supplyAsync(() -> this.signL1RequestCore(request));
+    }
+
+    private Map<String, Object> signL1RequestCore(Map<String, Object> request) {
+        String vaultAddress = this.safeString(request, "vaultAddress");
+        Long expiresAfter = this.safeInteger(request, "expiresAfter");
+        Map<String, Object> signature = (this.l1ActionSignature((Map<String, Object>) (((request) == null ? null : (request).get("action"))), ((((request) == null ? null : (request).get("nonce"))) instanceof Number _n0 ? Long.valueOf(_n0.longValue()) : null), vaultAddress, expiresAfter)).join();
+        Map<String, Object> signedRequest = this.attachL1Signature(request, signature);
+        return signedRequest;
+    }
+
+    public Map<String, Object> signL1RequestWithPrivateKey(Map<String, Object> request) {
+        String vaultAddress = this.safeString(request, "vaultAddress");
+        Long expiresAfter = this.safeInteger(request, "expiresAfter");
+        Map<String, Object> signature = this.signL1Action((Map<String, Object>) (((request) == null ? null : (request).get("action"))), ((((request) == null ? null : (request).get("nonce"))) instanceof Number _n0 ? Long.valueOf(_n0.longValue()) : null), vaultAddress, expiresAfter);
+        return this.attachL1Signature(request, signature);
+    }
+
+    public Map<String, Object> attachL1Signature(Map<String, Object> request, Map<String, Object> signature) {
+        String vaultAddress = this.safeString(request, "vaultAddress");
+        Long expiresAfter = this.safeInteger(request, "expiresAfter");
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("signature", signature);
+        Map<String, Object> signedRequest = this.extend(this.omit(request, new ArrayList<String>(Arrays.asList("expiresAfter", "vaultAddress"))), _m0);
+        if (((expiresAfter) != null)) {
+            (signedRequest).put("expiresAfter", expiresAfter);
+        }
+        if (((vaultAddress) != null)) {
+            (signedRequest).put("vaultAddress", vaultAddress);
+        }
+        return signedRequest;
+    }
+
+    public Map<String, Object> signL1Action(Map<String, Object> action, Long nonce, String vaultAdress, Long expiresAfter) {
+        Map<String, Object> typedData = this.l1ActionTypedData(action, nonce, vaultAdress, expiresAfter);
+        return this.signTypedDataWithPrivateKey(typedData);
     }
 
     public Map<String, Object> signUserSignedAction(Map<String, Object> messageTypes, Map<String, Object> message) {
-        String zeroAddress = this.safeString(this.options, "zeroAddress");
-        Long chainId = 421614L;
-        Map<String, Object> domain = new HashMap<String, Object>();
-        domain.put("chainId", chainId);
-        domain.put("name", "HyperliquidSignTransaction");
-        domain.put("verifyingContract", zeroAddress);
-        domain.put("version", "1");
-        byte[] msg = this.ethEncodeStructuredData(domain, messageTypes, message);
-        Map<String, Object> signature = this.signMessage(msg, this.privateKey);
-        return signature;
+        Map<String, Object> typedData = this.userSignedActionTypedData(messageTypes, message);
+        return this.signTypedDataWithPrivateKey(typedData);
     }
 
-    public Map<String, Object> buildUsdSendSig(Map<String, Object> message) {
+    public CompletableFuture<Map<String, Object>> buildUsdSendSig(Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.buildUsdSendSigCore(message));
+    }
+
+    private Map<String, Object> buildUsdSendSigCore(Map<String, Object> message) {
         Map<String, Object> messageTypes = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -1582,10 +1805,15 @@ public class Hyperliquid extends HyperliquidApi {
         _m3.put("name", "time");
         _m3.put("type", "uint64");
         messageTypes.put("HyperliquidTransaction:UsdSend", new ArrayList<Object>(Arrays.asList(_m0, _m1, _m2, _m3)));
-        return this.signUserSignedAction(messageTypes, message);
+        Map<String, Object> signature = (this.userSignedActionSignature(messageTypes, message)).join();
+        return signature;
     }
 
-    public Map<String, Object> buildUsdClassSendSig(Map<String, Object> message) {
+    public CompletableFuture<Map<String, Object>> buildUsdClassSendSig(Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.buildUsdClassSendSigCore(message));
+    }
+
+    private Map<String, Object> buildUsdClassSendSigCore(Map<String, Object> message) {
         Map<String, Object> messageTypes = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -1600,10 +1828,15 @@ public class Hyperliquid extends HyperliquidApi {
         _m3.put("name", "nonce");
         _m3.put("type", "uint64");
         messageTypes.put("HyperliquidTransaction:UsdClassTransfer", new ArrayList<Object>(Arrays.asList(_m0, _m1, _m2, _m3)));
-        return this.signUserSignedAction(messageTypes, message);
+        Map<String, Object> signature = (this.userSignedActionSignature(messageTypes, message)).join();
+        return signature;
     }
 
-    public Map<String, Object> buildSendAssetSig(Map<String, Object> message) {
+    public CompletableFuture<Map<String, Object>> buildSendAssetSig(Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.buildSendAssetSigCore(message));
+    }
+
+    private Map<String, Object> buildSendAssetSigCore(Map<String, Object> message) {
         Map<String, Object> messageTypes = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -1630,10 +1863,15 @@ public class Hyperliquid extends HyperliquidApi {
         _m7.put("name", "nonce");
         _m7.put("type", "uint64");
         messageTypes.put("HyperliquidTransaction:SendAsset", new ArrayList<Object>(Arrays.asList(_m0, _m1, _m2, _m3, _m4, _m5, _m6, _m7)));
-        return this.signUserSignedAction(messageTypes, message);
+        Map<String, Object> signature = (this.userSignedActionSignature(messageTypes, message)).join();
+        return signature;
     }
 
-    public Map<String, Object> buildWithdrawSig(Map<String, Object> message) {
+    public CompletableFuture<Map<String, Object>> buildWithdrawSig(Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.buildWithdrawSigCore(message));
+    }
+
+    private Map<String, Object> buildWithdrawSigCore(Map<String, Object> message) {
         Map<String, Object> messageTypes = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -1648,10 +1886,15 @@ public class Hyperliquid extends HyperliquidApi {
         _m3.put("name", "time");
         _m3.put("type", "uint64");
         messageTypes.put("HyperliquidTransaction:Withdraw", new ArrayList<Object>(Arrays.asList(_m0, _m1, _m2, _m3)));
-        return this.signUserSignedAction(messageTypes, message);
+        Map<String, Object> signature = (this.userSignedActionSignature(messageTypes, message)).join();
+        return signature;
     }
 
-    public Map<String, Object> buildUserDexAbstractionSig(Map<String, Object> message) {
+    public CompletableFuture<Map<String, Object>> buildUserDexAbstractionSig(Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.buildUserDexAbstractionSigCore(message));
+    }
+
+    private Map<String, Object> buildUserDexAbstractionSigCore(Map<String, Object> message) {
         Map<String, Object> messageTypes = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -1666,10 +1909,15 @@ public class Hyperliquid extends HyperliquidApi {
         _m3.put("name", "nonce");
         _m3.put("type", "uint64");
         messageTypes.put("HyperliquidTransaction:UserDexAbstraction", new ArrayList<Object>(Arrays.asList(_m0, _m1, _m2, _m3)));
-        return this.signUserSignedAction(messageTypes, message);
+        Map<String, Object> signature = (this.userSignedActionSignature(messageTypes, message)).join();
+        return signature;
     }
 
-    public Map<String, Object> buildUserAbstractionSig(Map<String, Object> message) {
+    public CompletableFuture<Map<String, Object>> buildUserAbstractionSig(Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.buildUserAbstractionSigCore(message));
+    }
+
+    private Map<String, Object> buildUserAbstractionSigCore(Map<String, Object> message) {
         Map<String, Object> messageTypes = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -1684,10 +1932,15 @@ public class Hyperliquid extends HyperliquidApi {
         _m3.put("name", "nonce");
         _m3.put("type", "uint64");
         messageTypes.put("HyperliquidTransaction:UserSetAbstraction", new ArrayList<Object>(Arrays.asList(_m0, _m1, _m2, _m3)));
-        return this.signUserSignedAction(messageTypes, message);
+        Map<String, Object> signature = (this.userSignedActionSignature(messageTypes, message)).join();
+        return signature;
     }
 
-    public Map<String, Object> buildApproveBuilderFeeSig(Map<String, Object> message) {
+    public CompletableFuture<Map<String, Object>> buildApproveBuilderFeeSig(Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.buildApproveBuilderFeeSigCore(message));
+    }
+
+    private Map<String, Object> buildApproveBuilderFeeSigCore(Map<String, Object> message) {
         Map<String, Object> messageTypes = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -1702,7 +1955,8 @@ public class Hyperliquid extends HyperliquidApi {
         _m3.put("name", "nonce");
         _m3.put("type", "uint64");
         messageTypes.put("HyperliquidTransaction:ApproveBuilderFee", new ArrayList<Object>(Arrays.asList(_m0, _m1, _m2, _m3)));
-        return this.signUserSignedAction(messageTypes, message);
+        Map<String, Object> signature = (this.userSignedActionSignature(messageTypes, message)).join();
+        return signature;
     }
 
     public CompletableFuture<Boolean> setRef(Boolean alreadySet) {
@@ -1718,7 +1972,7 @@ public class Hyperliquid extends HyperliquidApi {
         action.put("type", "setReferrer");
         action.put("code", this.safeString(this.options, "ref", "CCXT1"));
         Long nonce = this.incrementingNonce();
-        Map<String, Object> signature = this.signL1Action(action, nonce, null, null);
+        Map<String, Object> signature = (this.l1ActionSignature(action, nonce, null, null)).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", action);
         request.put("nonce", nonce);
@@ -1747,10 +2001,10 @@ public class Hyperliquid extends HyperliquidApi {
         payload.put("maxFeeRate", maxFeeRate);
         payload.put("builder", builder);
         payload.put("nonce", nonce);
-        Map<String, Object> sig = this.buildApproveBuilderFeeSig(payload);
+        Map<String, Object> sig = (this.buildApproveBuilderFeeSig(payload)).join();
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("hyperliquidChain", ((payload) == null ? null : (payload).get("hyperliquidChain")));
-        action.put("signatureChainId", "0x66eee");
+        action.put("signatureChainId", this.signatureChainIdHex());
         action.put("maxFeeRate", ((payload) == null ? null : (payload).get("maxFeeRate")));
         action.put("builder", ((payload) == null ? null : (payload).get("builder")));
         action.put("nonce", nonce);
@@ -1903,10 +2157,10 @@ public class Hyperliquid extends HyperliquidApi {
         payload.put("user", userAddress);
         payload.put("abstraction", abstraction);
         payload.put("nonce", nonce);
-        Map<String, Object> sig = this.buildUserAbstractionSig(payload);
+        Map<String, Object> sig = (this.buildUserAbstractionSig(payload)).join();
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("hyperliquidChain", ((payload) == null ? null : (payload).get("hyperliquidChain")));
-        action.put("signatureChainId", "0x66eee");
+        action.put("signatureChainId", this.signatureChainIdHex());
         action.put("abstraction", ((payload) == null ? null : (payload).get("abstraction")));
         action.put("user", ((payload) == null ? null : (payload).get("user")));
         action.put("nonce", nonce);
@@ -1951,10 +2205,10 @@ public class Hyperliquid extends HyperliquidApi {
         payload.put("user", userAddress);
         payload.put("enabled", enabled);
         payload.put("nonce", nonce);
-        Map<String, Object> sig = this.buildUserDexAbstractionSig(payload);
+        Map<String, Object> sig = (this.buildUserDexAbstractionSig(payload)).join();
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("hyperliquidChain", ((payload) == null ? null : (payload).get("hyperliquidChain")));
-        action.put("signatureChainId", "0x66eee");
+        action.put("signatureChainId", this.signatureChainIdHex());
         action.put("enabled", ((payload) == null ? null : (payload).get("enabled")));
         action.put("user", ((payload) == null ? null : (payload).get("user")));
         action.put("nonce", nonce);
@@ -1993,7 +2247,7 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("type", "agentSetAbstraction");
         action.put("abstraction", abstraction);
-        Map<String, Object> signature = this.signL1Action(action, nonce, null, null);
+        Map<String, Object> signature = (this.l1ActionSignature(action, nonce, null, null)).join();
         (request).put("action", action);
         (request).put("signature", signature);
         Map<String, Object> response = (this.privatePostExchange(this.extend(request, params))).join();
@@ -2007,7 +2261,7 @@ public class Hyperliquid extends HyperliquidApi {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
      * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
@@ -2035,7 +2289,8 @@ public class Hyperliquid extends HyperliquidApi {
         if (Boolean.TRUE.equals(isTrailing)) {
             (this.initializeClient()).join();
             Map<String, Object> trailingMarket = this.market(symbol);
-            Map<String, Object> trailingRequest = this.createTrailingStopRequest(symbol, side, amount, params);
+            Map<String, Object> unsignedRequest = this.trailingStopActionRequest(symbol, side, amount, params);
+            Map<String, Object> trailingRequest = (this.signL1Request(unsignedRequest)).join();
             Map<String, Object> trailingResponse = (this.privatePostExchange(trailingRequest)).join();
             //
             //     {
@@ -2077,6 +2332,12 @@ public class Hyperliquid extends HyperliquidApi {
      */
     public Map<String, Object> createTrailingStopRequest(String symbol, String side, Object amount, Map<String, Object> params) {
         if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> request = this.trailingStopActionRequest(symbol, side, amount, params);
+        return this.signL1RequestWithPrivateKey(request);
+    }
+
+    public Map<String, Object> trailingStopActionRequest(String symbol, String side, Object amount, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> market = this.market(symbol);
         if (!(Boolean.TRUE.equals(((market) == null ? null : (market).get("swap"))))) {
             throw new NotSupported((this.id + " createOrder() supports trailing orders for swap markets only"));
@@ -2108,11 +2369,9 @@ public class Hyperliquid extends HyperliquidApi {
             (action).put("activationPx", this.priceToPrecision(symbol, trailingTriggerPrice));
         }
         Long expiresAfter = this.safeInteger(paramsVault, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", action);
         request.put("nonce", nonce);
-        request.put("signature", signature);
         if (((expiresAfter) != null)) {
             (request).put("expiresAfter", expiresAfter);
         }
@@ -2163,7 +2422,7 @@ public class Hyperliquid extends HyperliquidApi {
         orderAction.put("type", "twapOrder");
         orderAction.put("twap", orderObj);
         Long expiresAfter = this.safeInteger(paramsVault, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
+        Map<String, Object> signature = (this.l1ActionSignature(orderAction, nonce, vaultAddress, expiresAfter)).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", orderAction);
         request.put("nonce", nonce);
@@ -2217,7 +2476,8 @@ public class Hyperliquid extends HyperliquidApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.initializeClient()).join();
-        Map<String, Object> request = this.createOrdersRequest((List<Object>) (orders), params);
+        Map<String, Object> unsignedRequest = this.ordersActionRequest((List<Object>) (orders), params);
+        Map<String, Object> request = (this.signL1Request(unsignedRequest)).join();
         Map<String, Object> response = (this.privatePostExchange(request)).join();
         //
         //     {
@@ -2333,10 +2593,10 @@ public class Hyperliquid extends HyperliquidApi {
         return orderObj;
     }
 
-    public Map<String, Object> createOrdersRequest(List<Object> orders, Map<String, Object> params) {
+    public Map<String, Object> ordersActionRequest(List<Object> orders, Map<String, Object> params) {
         if (params == null) { params = new HashMap<String, Object>(); }
         /**
-         * @description create a list of trade orders
+         * @description build the unsigned request payload for creating a list of trade orders
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
          * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          */
@@ -2486,11 +2746,9 @@ public class Hyperliquid extends HyperliquidApi {
             (orderAction).put("builder", _m5);
         }
         Long expiresAfter = this.safeInteger(params2, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", orderAction);
         request.put("nonce", nonce);
-        request.put("signature", signature);
         if (((expiresAfter) != null)) {
             (request).put("expiresAfter", expiresAfter);
         }
@@ -2499,6 +2757,16 @@ public class Hyperliquid extends HyperliquidApi {
             (request).put("vaultAddress", vaultAddress);
         }
         return request;
+    }
+
+    public Map<String, Object> createOrdersRequest(List<Object> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        /**
+         * @description build the request payload signed locally with the privateKey, see ordersActionRequest for the unsigned payload
+         * @returns {object} the raw request object to be sent to the exchange
+         */
+        Map<String, Object> request = this.ordersActionRequest(orders, params);
+        return this.signL1RequestWithPrivateKey(request);
     }
 
     /**
@@ -2551,7 +2819,8 @@ public class Hyperliquid extends HyperliquidApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.initializeClient()).join();
-        Map<String, Object> request = this.cancelOrdersRequest(ids, symbol, params);
+        Map<String, Object> unsignedRequest = this.cancelOrdersRequest(ids, symbol, params, false);
+        Map<String, Object> request = (this.signL1Request(unsignedRequest)).join();
         Map<String, Object> response = (this.privatePostExchange(request)).join();
         //
         //     {
@@ -2610,7 +2879,7 @@ public class Hyperliquid extends HyperliquidApi {
         action.put("t", this.parseToNumeric(id));
         Long nonce = this.incrementingNonce();
         Long expiresAfter = this.safeInteger(params2, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
+        Map<String, Object> signature = (this.l1ActionSignature(action, nonce, vaultAddress, expiresAfter)).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", action);
         request.put("nonce", nonce);
@@ -2643,8 +2912,9 @@ public class Hyperliquid extends HyperliquidApi {
         return new Order(this.parseOrder(_m1, market));
     }
 
-    public Map<String, Object> cancelOrdersRequest(List<String> ids, String symbol, Map<String, Object> params) {
+    public Map<String, Object> cancelOrdersRequest(List<String> ids, String symbol, Map<String, Object> params, Boolean signLocally) {
         if (params == null) { params = new HashMap<String, Object>(); }
+        if (signLocally == null) { signLocally = true; }
         /**
          * @description build the request payload for cancelling multiple orders
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#cancel-order-s
@@ -2652,6 +2922,7 @@ public class Hyperliquid extends HyperliquidApi {
          * @param {string[]} ids order ids
          * @param {object} [params]
          * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, (default is false)
+         * @param {boolean} [signLocally] set to false for an unsigned request
          * @returns {object} the raw request object to be sent to the exchange
          */
         Map<String, Object> market = this.market(symbol);
@@ -2693,14 +2964,14 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddressOption = _arr2.first();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Long expiresAfter = this.safeInteger(params2, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         (request).put("action", cancelAction);
-        (request).put("signature", signature);
+        if (Boolean.TRUE.equals(signLocally)) {
+            (request).put("signature", this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter));
+        }
         if (((expiresAfter) != null)) {
             (request).put("expiresAfter", expiresAfter);
         }
         if (((vaultAddress) != null)) {
-            params2 = this.omit(params2, "vaultAddress");
             (request).put("vaultAddress", vaultAddress);
         }
         return request;
@@ -2768,7 +3039,7 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddressOption = ((_p0) == null ? null : (_p0).first());
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Long expiresAfter = this.safeInteger(params, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
+        Map<String, Object> signature = (this.l1ActionSignature(cancelAction, nonce, vaultAddress, expiresAfter)).join();
         (request).put("action", cancelAction);
         (request).put("signature", signature);
         if (((expiresAfter) != null)) {
@@ -2826,7 +3097,7 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddressOption = _arr0.first();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Long expiresAfter = this.safeInteger(params2, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
+        Map<String, Object> signature = (this.l1ActionSignature(cancelAction, nonce, vaultAddress, expiresAfter)).join();
         (request).put("action", cancelAction);
         (request).put("signature", signature);
         if (((expiresAfter) != null)) {
@@ -2846,7 +3117,7 @@ public class Hyperliquid extends HyperliquidApi {
         return response;
     }
 
-    public Map<String, Object> editOrdersRequest(List<Object> orders, Map<String, Object> params) {
+    public Map<String, Object> modifyActionRequest(List<Object> orders, Map<String, Object> params) {
         if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
         Boolean hasClientOrderId = false;
@@ -2963,11 +3234,9 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddressOption = _arr2.first();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Long expiresAfter = this.safeInteger(params2, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(modifyAction, nonce, vaultAddress, expiresAfter);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", modifyAction);
         request.put("nonce", nonce);
-        request.put("signature", signature);
         if (((expiresAfter) != null)) {
             (request).put("expiresAfter", expiresAfter);
         }
@@ -2975,6 +3244,16 @@ public class Hyperliquid extends HyperliquidApi {
             (request).put("vaultAddress", vaultAddress);
         }
         return request;
+    }
+
+    public Map<String, Object> editOrdersRequest(List<Object> orders, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        /**
+         * @description build the request payload signed locally with the privateKey, see modifyActionRequest for the unsigned payload
+         * @returns {object} the raw request object to be sent to the exchange
+         */
+        Map<String, Object> request = this.modifyActionRequest(orders, params);
+        return this.signL1RequestWithPrivateKey(request);
     }
 
     /**
@@ -3030,7 +3309,8 @@ public class Hyperliquid extends HyperliquidApi {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         (this.initializeClient()).join();
-        Map<String, Object> request = this.editOrdersRequest((List<Object>) (orders), params);
+        Map<String, Object> unsignedRequest = this.modifyActionRequest((List<Object>) (orders), params);
+        Map<String, Object> request = (this.signL1Request(unsignedRequest)).join();
         Map<String, Object> response = (this.privatePostExchange(request)).join();
         //
         //     {
@@ -3100,7 +3380,7 @@ public class Hyperliquid extends HyperliquidApi {
         action.put("description", description);
         action.put("initialUsd", usd);
         action.put("nonce", nonce);
-        Map<String, Object> signature = this.signL1Action(action, nonce, null, null);
+        Map<String, Object> signature = (this.l1ActionSignature(action, nonce, null, null)).join();
         (request).put("action", action);
         (request).put("signature", signature);
         Map<String, Object> response = (this.privatePostExchange(this.extend(request, params))).join();
@@ -4102,7 +4382,6 @@ public class Hyperliquid extends HyperliquidApi {
             size = Precise.stringAbs(size);
         }
         String rawUnrealizedPnl = this.safeString(entry, "unrealizedPnl");
-        String absRawUnrealizedPnl = Precise.stringAbs(rawUnrealizedPnl);
         String marginUsed = this.safeString(entry, "marginUsed");
         String initialMargin = null;
         if (Boolean.TRUE.equals(isIsolated)) {
@@ -4110,7 +4389,7 @@ public class Hyperliquid extends HyperliquidApi {
         } else {
             initialMargin = marginUsed;
         }
-        String percentage = Precise.stringMul(Precise.stringDiv(absRawUnrealizedPnl, marginUsed), "100");
+        String percentage = Precise.stringMul(Precise.stringDiv(rawUnrealizedPnl, marginUsed), "100");
         String positionValueString = this.safeString(entry, "positionValue");
         String markPriceString = Precise.stringDiv(positionValueString, size);
         String marginString = null;
@@ -4185,7 +4464,7 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddressOption = _arr0.first();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Long expiresAfter = this.safeInteger(params2, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
+        Map<String, Object> signature = (this.l1ActionSignature(updateAction, nonce, vaultAddress, expiresAfter)).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", updateAction);
         request.put("nonce", nonce);
@@ -4422,7 +4701,7 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddressOption = _arr0.first();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Long expiresAfter = this.safeInteger(params2, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
+        Map<String, Object> signature = (this.l1ActionSignature(updateAction, nonce, vaultAddress, expiresAfter)).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", updateAction);
         request.put("nonce", nonce);
@@ -4491,7 +4770,8 @@ public class Hyperliquid extends HyperliquidApi {
         }
         Map<String, Object> market = this.market(symbol);
         Long asset = this.parseToInt(((market) == null ? null : (market).get("baseId")));
-        Long szAbs = this.parseToInt(Precise.stringMul(this.amountToPrecision(symbol, amount), "1000000"));
+        // amount is USDC margin (6 decimals), not a position size, so the market's size precision does not apply
+        Long szAbs = this.parseToInt(Precise.stringMul(this.numberToString(amount), "1000000"));
         Long sz = (((java.util.Objects.equals(type, "reduce"))) ? (Long.valueOf((-(java.util.Objects.requireNonNullElse(szAbs, 0L).longValue())))) : (szAbs));
         Long nonce = this.incrementingNonce();
         Map<String, Object> updateAction = new HashMap<String, Object>();
@@ -4503,7 +4783,7 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddressOption = ((_p0) == null ? null : (_p0).first());
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Long expiresAfter = this.safeInteger(params, "expiresAfter");
-        Map<String, Object> signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
+        Map<String, Object> signature = (this.l1ActionSignature(updateAction, nonce, vaultAddress, expiresAfter)).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", updateAction);
         request.put("nonce", nonce);
@@ -4595,11 +4875,11 @@ public class Hyperliquid extends HyperliquidApi {
             transferPayload.put("amount", strAmountFinal);
             transferPayload.put("toPerp", toPerp);
             transferPayload.put("nonce", nonce);
-            Map<String, Object> transferSig = this.buildUsdClassSendSig(transferPayload);
+            Map<String, Object> transferSig = (this.buildUsdClassSendSig(transferPayload)).join();
             Map<String, Object> transferRequest = new HashMap<String, Object>();
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("hyperliquidChain", ((transferPayload) == null ? null : (transferPayload).get("hyperliquidChain")));
-            _m0.put("signatureChainId", "0x66eee");
+            _m0.put("signatureChainId", this.signatureChainIdHex());
             _m0.put("type", "usdClassTransfer");
             _m0.put("amount", strAmountFinal);
             _m0.put("toPerp", toPerp);
@@ -4670,11 +4950,11 @@ public class Hyperliquid extends HyperliquidApi {
                 (sendAssetPayload).put("destination", subAccountAddress);
                 (sendAssetPayload).put("fromSubAccount", "");
             }
-            Map<String, Object> sendAssetSig = this.buildSendAssetSig(sendAssetPayload);
+            Map<String, Object> sendAssetSig = (this.buildSendAssetSig(sendAssetPayload)).join();
             Map<String, Object> sendAssetRequest = new HashMap<String, Object>();
             Map<String, Object> _m4 = new HashMap<String, Object>();
             _m4.put("hyperliquidChain", ((sendAssetPayload) == null ? null : (sendAssetPayload).get("hyperliquidChain")));
-            _m4.put("signatureChainId", "0x66eee");
+            _m4.put("signatureChainId", this.signatureChainIdHex());
             _m4.put("type", "sendAsset");
             _m4.put("destination", ((sendAssetPayload) == null ? null : (sendAssetPayload).get("destination")));
             _m4.put("sourceDex", sourceDex);
@@ -4704,7 +4984,7 @@ public class Hyperliquid extends HyperliquidApi {
             action.put("subAccountUser", subAccountAddress);
             action.put("isDeposit", isDeposit);
             action.put("usd", usd);
-            Map<String, Object> sig = this.signL1Action(action, nonce, null, null);
+            Map<String, Object> sig = (this.l1ActionSignature(action, nonce, null, null)).join();
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("action", action);
             request.put("nonce", nonce);
@@ -4728,7 +5008,7 @@ public class Hyperliquid extends HyperliquidApi {
             action2.put("isDeposit", isDeposit);
             action2.put("token", ((this.safeString(currencyInfo, "name", "") + ":") + this.safeString(currencyInfo, "tokenId", "")));
             action2.put("amount", this.numberToString(amount));
-            Map<String, Object> sig2 = this.signL1Action(action2, nonce, null, null);
+            Map<String, Object> sig2 = (this.l1ActionSignature(action2, nonce, null, null)).join();
             Map<String, Object> request2 = new HashMap<String, Object>();
             request2.put("action", action2);
             request2.put("nonce", nonce);
@@ -4782,34 +5062,33 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddressOption = ((_p0) == null ? null : (_p0).first());
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
         Long nonce = this.incrementingNonce();
-        Map<String, Object> action = new HashMap<String, Object>();
-        Map<String, Object> sig = null;
         if (((vaultAddress) != null)) {
-            Map<String, Object> _m1 = new HashMap<String, Object>();
-            _m1.put("type", "vaultTransfer");
-            _m1.put("vaultAddress", ("0x" + vaultAddress));
-            _m1.put("isDeposit", false);
-            _m1.put("usd", this.parseToInt(Precise.stringMul(this.numberToString(amount), "1000000")));
-            action = _m1;
-            sig = this.signL1Action(action, nonce, null, null);
-        } else {
-            Boolean isSandboxMode = this.safeBool(this.options, "sandboxMode", false);
-            String hyperliquidChain = (((Boolean.TRUE.equals(isSandboxMode))) ? ("Testnet") : ("Mainnet"));
-            Map<String, Object> payload = new HashMap<String, Object>();
-            payload.put("hyperliquidChain", hyperliquidChain);
-            payload.put("destination", address);
-            payload.put("amount", this.numberToString(amount));
-            payload.put("time", nonce);
-            sig = this.buildWithdrawSig(payload);
-            Map<String, Object> _m2 = new HashMap<String, Object>();
-            _m2.put("hyperliquidChain", ((payload) == null ? null : (payload).get("hyperliquidChain")));
-            _m2.put("signatureChainId", "0x66eee");
-            _m2.put("destination", address);
-            _m2.put("amount", this.numberToString(amount));
-            _m2.put("time", nonce);
-            _m2.put("type", "withdraw3");
-            action = _m2;
+            Map<String, Object> vaultAction = new HashMap<String, Object>();
+            vaultAction.put("type", "vaultTransfer");
+            vaultAction.put("vaultAddress", ("0x" + vaultAddress));
+            vaultAction.put("isDeposit", false);
+            vaultAction.put("usd", this.parseToInt(Precise.stringMul(this.numberToString(amount), "1000000")));
+            Map<String, Object> vaultSignature = (this.l1ActionSignature(vaultAction, nonce, null, null)).join();
+            Map<String, Object> vaultRequest = new HashMap<String, Object>();
+            vaultRequest.put("action", vaultAction);
+            vaultRequest.put("nonce", nonce);
+            vaultRequest.put("signature", vaultSignature);
+            Map<String, Object> vaultResponse = (this.privatePostExchange(vaultRequest)).join();
+            return new Transaction(this.parseTransaction(vaultResponse, null));
         }
+        Map<String, Object> payload = new HashMap<String, Object>();
+        payload.put("hyperliquidChain", this.hyperliquidChainName());
+        payload.put("destination", address);
+        payload.put("amount", this.numberToString(amount));
+        payload.put("time", nonce);
+        Map<String, Object> sig = (this.buildWithdrawSig(payload)).join();
+        Map<String, Object> action = new HashMap<String, Object>();
+        action.put("hyperliquidChain", ((payload) == null ? null : (payload).get("hyperliquidChain")));
+        action.put("signatureChainId", this.signatureChainIdHex());
+        action.put("destination", address);
+        action.put("amount", this.numberToString(amount));
+        action.put("time", nonce);
+        action.put("type", "withdraw3");
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", action);
         request.put("nonce", nonce);
@@ -5290,10 +5569,12 @@ public class Hyperliquid extends HyperliquidApi {
         if (((coin) != null)) {
             marketId = this.coinToMarketId(coin);
         }
+        String openInterestAmount = this.safeString(interestValue, "openInterest");
+        String markPrice = this.safeString(interestValue, "markPx");
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("symbol", this.safeSymbol(marketId, null, null, null));
-        _m0.put("openInterestAmount", this.safeNumber(interestValue, "openInterest", null));
-        _m0.put("openInterestValue", null);
+        _m0.put("openInterestAmount", this.parseNumber(openInterestAmount));
+        _m0.put("openInterestValue", this.parseNumber(Precise.stringMul(openInterestAmount, markPrice)));
         _m0.put("timestamp", null);
         _m0.put("datetime", null);
         _m0.put("info", interestValue);
@@ -5377,7 +5658,12 @@ public class Hyperliquid extends HyperliquidApi {
         if (((coin) != null)) {
             marketId = this.coinToMarketId(coin);
         }
-        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, null, null, null);
+        if (((marketId) == null)) {
+            marketResolved = this.safeMarket(null, market, null, null);
+        } else if ((((((this.markets) != null))) && ((((this.markets) != null && (this.markets).containsKey(marketId)))))) {
+            marketResolved = this.market(marketId);
+        }
         String amount = this.safeString(delta, "usdc");
         String code = this.safeString(marketResolved, "settle", "USDC");
         Double rate = this.safeNumber(delta, "fundingRate", null);
@@ -5410,7 +5696,7 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("type", "reserveRequestWeight");
         action.put("weight", weight);
-        Map<String, Object> signature = this.signL1Action(action, nonce, null, null);
+        Map<String, Object> signature = (this.l1ActionSignature(action, nonce, null, null)).join();
         (request).put("action", action);
         (request).put("signature", signature);
         Map<String, Object> response = (this.privatePostExchange(this.extend(request, params))).join();
@@ -5465,7 +5751,7 @@ public class Hyperliquid extends HyperliquidApi {
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("type", "perpDeploy");
         action.put("setFundingPremiumFormulas", sortedFormulas);
-        Map<String, Object> signature = this.signL1Action(action, nonce, null, null);
+        Map<String, Object> signature = (this.l1ActionSignature(action, nonce, null, null)).join();
         (request).put("action", action);
         (request).put("signature", signature);
         //
@@ -5480,7 +5766,11 @@ public class Hyperliquid extends HyperliquidApi {
         return response;
     }
 
-    public Map<String, Object> buildApproveAgentSig(Map<String, Object> message) {
+    public CompletableFuture<Map<String, Object>> buildApproveAgentSig(Map<String, Object> message) {
+        return BaseExchange.supplyAsync(() -> this.buildApproveAgentSigCore(message));
+    }
+
+    private Map<String, Object> buildApproveAgentSigCore(Map<String, Object> message) {
         Map<String, Object> messageTypes = new HashMap<String, Object>();
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("name", "hyperliquidChain");
@@ -5495,7 +5785,8 @@ public class Hyperliquid extends HyperliquidApi {
         _m3.put("name", "nonce");
         _m3.put("type", "uint64");
         messageTypes.put("HyperliquidTransaction:ApproveAgent", new ArrayList<Object>(Arrays.asList(_m0, _m1, _m2, _m3)));
-        return this.signUserSignedAction(messageTypes, message);
+        Map<String, Object> signature = (this.userSignedActionSignature(messageTypes, message)).join();
+        return signature;
     }
 
     /**
@@ -5522,10 +5813,10 @@ public class Hyperliquid extends HyperliquidApi {
         payload.put("agentAddress", agentAddress);
         payload.put("agentName", agentNameValue);
         payload.put("nonce", nonce);
-        Map<String, Object> sig = this.buildApproveAgentSig(payload);
+        Map<String, Object> sig = (this.buildApproveAgentSig(payload)).join();
         Map<String, Object> action = new HashMap<String, Object>();
         action.put("hyperliquidChain", hyperliquidChain);
-        action.put("signatureChainId", "0x66eee");
+        action.put("signatureChainId", this.signatureChainIdHex());
         action.put("agentAddress", agentAddress);
         action.put("nonce", nonce);
         action.put("type", "approveAgent");
@@ -5600,7 +5891,7 @@ public class Hyperliquid extends HyperliquidApi {
         String vaultAddressOption = _arr0.first();
         Map<String, Object> paramsVault = _arr0.second();
         String vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        Map<String, Object> signature = this.signL1Action(action, requestNonce, vaultAddress, null);
+        Map<String, Object> signature = (this.l1ActionSignature(action, requestNonce, vaultAddress, null)).join();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("action", action);
         request.put("nonce", requestNonce);
@@ -5839,9 +6130,9 @@ public class Hyperliquid extends HyperliquidApi {
         if (params == null) { params = new HashMap<String, Object>(); }
         Map<String, Object> types = new HashMap<String, Object>();
         (types).put(primaryType, messageTypes);
-        Map<String, Object> signature = this.signUserSignedAction(types, message);
+        Map<String, Object> signature = (this.userSignedActionSignature(types, message)).join();
         Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("signatureChainId", "0x66eee");
+        _m0.put("signatureChainId", this.signatureChainIdHex());
         _m0.put("type", actionType);
         Map<String, Object> action = this.extend(message, _m0);
         Map<String, Object> request = new HashMap<String, Object>();
@@ -6350,7 +6641,7 @@ public class Hyperliquid extends HyperliquidApi {
         if (((expiresAfter) != null)) {
             (request).put("expiresAfter", expiresAfter);
         }
-        Map<String, Object> signature = this.signL1Action(action, nonce, null, expiresAfter);
+        Map<String, Object> signature = (this.l1ActionSignature(action, nonce, null, expiresAfter)).join();
         (request).put("action", action);
         (request).put("signature", signature);
         Map<String, Object> response = (this.privatePostExchange(this.extend(request, this.omit(params, "expiresAfter")))).join();
@@ -6379,6 +6670,24 @@ public class Hyperliquid extends HyperliquidApi {
     }
 
     public Pair<String, Map<String, Object>> handlePublicAddress(String methodName, Map<String, Object> params) {
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionalPublicAddress(methodName, params);
+        String user = _arr0.first();
+        Map<String, Object> paramsAddress = _arr0.second();
+        if (((user) == null)) {
+            throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a user parameter inside 'params' or the wallet address set"));
+        }
+        return new Pair<>(user, paramsAddress);
+    }
+
+    /**
+     * @description resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+     * @param {string} methodName the unified method whose options are read
+     * @param {string} [params.user] user address
+     * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.address] user address
+     * @returns {Array} the user address or undefined, and the params without the address keys that were read
+     */
+    public Pair<String, Map<String, Object>> handleOptionalPublicAddress(String methodName, Map<String, Object> params) {
         Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams2(params, methodName, "user", "subAccountAddress", null);
         String userAux = _arr0.first();
         Map<String, Object> paramsUser = _arr0.second();
@@ -6391,7 +6700,7 @@ public class Hyperliquid extends HyperliquidApi {
         if ((((((this.walletAddress) != null))) && ((!java.util.Objects.equals(this.walletAddress, ""))))) {
             return new Pair<>(this.walletAddress, paramsAddress);
         }
-        throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a user parameter inside 'params' or the wallet address set"));
+        return new Pair<>(null, paramsAddress);
     }
 
     public String coinToMarketId(String coin) {

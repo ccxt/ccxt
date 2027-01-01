@@ -43,6 +43,7 @@ class coincheck extends Exchange {
                 'fetchBorrowRatesPerSymbol' => false,
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
+                'fetchCurrencies' => false,
                 'fetchDeposits' => true,
                 'fetchFundingHistory' => false,
                 'fetchFundingInterval' => false,
@@ -222,69 +223,6 @@ class coincheck extends Exchange {
                     ),
                 ),
             ),
-            'markets' => array(
-                'BTC/JPY' => $this->safe_market_structure(array(
-                    'id' => 'btc_jpy',
-                    'symbol' => 'BTC/JPY',
-                    'base' => 'BTC',
-                    'quote' => 'JPY',
-                    'baseId' => 'btc',
-                    'quoteId' => 'jpy',
-                    'type' => 'spot',
-                    'spot' => true,
-                )),
-                // 'ETH/JPY': { 'id': 'eth_jpy', 'symbol': 'ETH/JPY', 'base': 'ETH', 'quote': 'JPY', 'baseId': 'eth', 'quoteId': 'jpy' },
-                'ETC/JPY' => $this->safe_market_structure(array(
-                    'id' => 'etc_jpy',
-                    'symbol' => 'ETC/JPY',
-                    'base' => 'ETC',
-                    'quote' => 'JPY',
-                    'baseId' => 'etc',
-                    'quoteId' => 'jpy',
-                    'type' => 'spot',
-                    'spot' => true,
-                )),
-                // 'DAO/JPY': { 'id': 'dao_jpy', 'symbol': 'DAO/JPY', 'base': 'DAO', 'quote': 'JPY', 'baseId': 'dao', 'quoteId': 'jpy' },
-                // 'LSK/JPY': { 'id': 'lsk_jpy', 'symbol': 'LSK/JPY', 'base': 'LSK', 'quote': 'JPY', 'baseId': 'lsk', 'quoteId': 'jpy' },
-                'FCT/JPY' => $this->safe_market_structure(array(
-                    'id' => 'fct_jpy',
-                    'symbol' => 'FCT/JPY',
-                    'base' => 'FCT',
-                    'quote' => 'JPY',
-                    'baseId' => 'fct',
-                    'quoteId' => 'jpy',
-                    'type' => 'spot',
-                    'spot' => true,
-                )),
-                'MONA/JPY' => $this->safe_market_structure(array(
-                    'id' => 'mona_jpy',
-                    'symbol' => 'MONA/JPY',
-                    'base' => 'MONA',
-                    'quote' => 'JPY',
-                    'baseId' => 'mona',
-                    'quoteId' => 'jpy',
-                    'type' => 'spot',
-                    'spot' => true,
-                )),
-                // 'XMR/JPY': { 'id': 'xmr_jpy', 'symbol': 'XMR/JPY', 'base': 'XMR', 'quote': 'JPY', 'baseId': 'xmr', 'quoteId': 'jpy' },
-                // 'REP/JPY': { 'id': 'rep_jpy', 'symbol': 'REP/JPY', 'base': 'REP', 'quote': 'JPY', 'baseId': 'rep', 'quoteId': 'jpy' },
-                // 'XRP/JPY': { 'id': 'xrp_jpy', 'symbol': 'XRP/JPY', 'base': 'XRP', 'quote': 'JPY', 'baseId': 'xrp', 'quoteId': 'jpy' },
-                // 'ZEC/JPY': { 'id': 'zec_jpy', 'symbol': 'ZEC/JPY', 'base': 'ZEC', 'quote': 'JPY', 'baseId': 'zec', 'quoteId': 'jpy' },
-                // 'XEM/JPY': { 'id': 'xem_jpy', 'symbol': 'XEM/JPY', 'base': 'XEM', 'quote': 'JPY', 'baseId': 'xem', 'quoteId': 'jpy' },
-                // 'LTC/JPY': { 'id': 'ltc_jpy', 'symbol': 'LTC/JPY', 'base': 'LTC', 'quote': 'JPY', 'baseId': 'ltc', 'quoteId': 'jpy' },
-                // 'DASH/JPY': { 'id': 'dash_jpy', 'symbol': 'DASH/JPY', 'base': 'DASH', 'quote': 'JPY', 'baseId': 'dash', 'quoteId': 'jpy' },
-                // 'ETH/BTC': { 'id': 'eth_btc', 'symbol': 'ETH/BTC', 'base': 'ETH', 'quote': 'BTC', 'baseId': 'eth', 'quoteId': 'btc' },
-                'ETC/BTC' => $this->safe_market_structure(array(
-                    'id' => 'etc_btc',
-                    'symbol' => 'ETC/BTC',
-                    'base' => 'ETC',
-                    'quote' => 'BTC',
-                    'baseId' => 'etc',
-                    'quoteId' => 'btc',
-                    'type' => 'spot',
-                    'spot' => true,
-                )),
-            ),
             'features' => array(
                 'spot' => array(
                     'sandbox' => false,
@@ -377,6 +315,98 @@ class coincheck extends Exchange {
             }
         }
         return $this->safe_balance($result);
+    }
+
+    public function fetch_markets($params = array()): array {
+        /**
+         * retrieves data on all markets for coincheck
+         *
+         * @see https://coincheck.com/documents/exchange/api#status-retrieval
+         *
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} an array of objects representing market data
+         */
+        $response = $this->publicGetExchangeStatus($params);
+        //
+        //     {
+        //         "exchange_status": [
+        //             {
+        //                 "pair": "btc_jpy",
+        //                 "status": "available",
+        //                 "timestamp": 1797610166,
+        //                 "availability": {
+        //                     "order": true,
+        //                     "market_order": true,
+        //                     "cancel": true
+        //                 }
+        //             }
+        //         ]
+        //     }
+        //
+        $markets = $this->safe_list($response, 'exchange_status', array());
+        return $this->parse_markets($markets);
+    }
+
+    public function parse_market(array $market): ?array {
+        $id = $this->safe_string($market, 'pair');
+        $parts = explode('_', ($id));
+        $baseId = $this->safe_string($parts, 0);
+        $quoteId = $this->safe_string($parts, 1);
+        $base = $this->safe_currency_code($baseId);
+        $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
+        $status = $this->safe_string($market, 'status');
+        return $this->safe_market_structure(array(
+            'id' => $id,
+            'symbol' => $base . '/' . $quote,
+            'base' => $base,
+            'quote' => $quote,
+            'settle' => null,
+            'baseId' => $baseId,
+            'quoteId' => $quoteId,
+            'settleId' => null,
+            'type' => 'spot',
+            'spot' => true,
+            'margin' => false,
+            'swap' => false,
+            'future' => false,
+            'option' => false,
+            'active' => ($status === 'available'),
+            'contract' => false,
+            'linear' => null,
+            'inverse' => null,
+            'contractSize' => null,
+            'expiry' => null,
+            'expiryDatetime' => null,
+            'strike' => null,
+            'optionType' => null,
+            'precision' => array(
+                'amount' => null,
+                'price' => null,
+            ),
+            'limits' => array(
+                'leverage' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'price' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'cost' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+            ),
+            'created' => null,
+            'info' => $market,
+        ));
     }
 
     public function fetch_status($params = array()): array {
@@ -594,9 +624,6 @@ class coincheck extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
-        if ($symbol !== 'BTC/JPY') {
-            throw new BadSymbol($this->id . ' fetchTicker() supports BTC/JPY only');
-        }
         if ($this->markets === null) {
             $this->load_markets();
         }

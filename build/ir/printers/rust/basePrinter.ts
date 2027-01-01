@@ -176,8 +176,13 @@ function borrowToValue(name: string, ty: RustTy): string {
 function virtualPreamble(lines: string[], name: string, args: string[], retTy: RustTy, unified: boolean): void {
     if (!ASYNC_VIRTUAL.has(name)) return;
     const result = unified ? 'Ok(FromRaw::from_raw(__v))' : coerce(typed('__v', 'Value'), retTy);
+    const dispatch = `self.dispatch_to_derived("${name}", ${name === 'sign_in' ? 'optional_args' : `&[${args.join(', ')}]`})`;
+    // The derived method raises its errors as panics (`IntoRaw for Result`). A unified method
+    // returns `Result`, so the dispatch goes through `call_typed` like the base body does;
+    // awaited bare, an error from the venue would unwind into the caller of a generic
+    // `E: TypedExchange` instead of coming back as `Err`.
     lines.push('        // async-virtual: try the derived exchange first',
-        `        if let Some(__v) = self.dispatch_to_derived("${name}", ${name === 'sign_in' ? 'optional_args' : `&[${args.join(', ')}]`}).await {`,
+        `        if let Some(__v) = ${unified ? `call_typed(${dispatch}).await?` : `${dispatch}.await`} {`,
         `            if !matches!(__v, Value::Null) { return ${result}; }`,
         '        }');
 }
@@ -338,7 +343,7 @@ export class RustBasePrinter implements IRPrinter {
                 mutatingMethods, recursiveCalls: new Set(), retTy, ownMethods, ownMethodSigs,
                 indentUnit: '    ', vars: new Map(), cacheRows: new Map(), tmpCounter: 0,
                 params: new Map(method.params.map((p, i) => [p.name, paramTys[i]])),
-                inTrySync: false, inTryAsync: false, breakFlags: new Map(), base: { calls, qualify, fallible: !!BASE_CALL_SPECS[method.name]?.tryHelper },
+                inTrySync: false, inTryAsync: false, base: { calls, qualify, fallible: !!BASE_CALL_SPECS[method.name]?.tryHelper },
             };
             if (plan.unified) this.emitUnified(lines, ctx, plan, plan.unified);
             else this.emitBase(lines, ctx, plan);

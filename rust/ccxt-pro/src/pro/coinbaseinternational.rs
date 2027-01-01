@@ -248,7 +248,7 @@ impl Coinbaseinternational {
     }
 
     pub fn request_id(&mut self) -> i64 {
-        let requestId: i64 = ((self.safe_integer_k(&(self.options), "requestId", &[]).as_i64().unwrap_or(0i64)) + (1i64));
+        let requestId: i64 = ((self.safe_integer_k_i64(&(self.options), "requestId").unwrap_or(0i64)) + (1i64));
         { let __key = ("requestId").to_string(); let __item = Value::from(requestId); Arc::make_mut(&mut self.options).insert(__key, __item); }
         return requestId;
     }
@@ -266,7 +266,7 @@ impl Coinbaseinternational {
     }
 
     pub fn ping(&mut self, client: &ClientHandle) -> Value {
-        let refreshAt: Option<i64> = self.safe_integer_k(&(self.options), "wsAuthRefreshAt", &[]).as_i64();
+        let refreshAt: Option<i64> = self.safe_integer_k_i64(&(self.options), "wsAuthRefreshAt");
         let isPrivateClient: bool = (((((client).url()).as_deref()) == Some((self.get_ws_url(true)).as_str())));
         if ((((isPrivateClient) && ((refreshAt).is_some()))) && (matches!((Some(self.milliseconds()), refreshAt), (Some(__a), Some(__b)) if __a >= __b))) {
             // re-authenticate in-band before the session expires, also while no watch call is pending
@@ -343,7 +343,7 @@ impl Coinbaseinternational {
     }
 
     pub async fn watch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchBalance", &(params));
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchBalance"), Value::from("currency"), &[Value::from("any")]);
@@ -366,7 +366,7 @@ impl Coinbaseinternational {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchMyTrades", &(params));
             if (self.markets).is_none() {
@@ -389,7 +389,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_my_trades(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchMyTrades", &(params));
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchMyTrades"), Value::from("interval"), &[Value::from("raw")]);
@@ -411,7 +411,7 @@ impl Coinbaseinternational {
         let mut channel: Option<String> = self.safe_string_k_opt(&(params), "channel", &[]);
         let mut data: List = self.safe_list_k_t(&(params), "data");
         if (self.myTrades).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "myTradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "myTradesLimit").unwrap_or(1000i64);
             self.myTrades = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut trades: List = self.parse_trades(Value::Arr(data), None::<&Market>, &[]);
@@ -432,7 +432,7 @@ impl Coinbaseinternational {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOrders", &(params));
             if (self.markets).is_none() {
@@ -461,7 +461,7 @@ impl Coinbaseinternational {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOrdersForSymbols", &(params));
             if (self.markets).is_none() {
@@ -494,7 +494,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_orders(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOrders", &(params));
             let (__d0_1, __d1_2) = self.handle_option_string_and_params(paramsResolved, Value::from("watchOrders"), Value::from("interval"), &[Value::from("raw")]);
@@ -513,7 +513,7 @@ impl Coinbaseinternational {
 
     pub fn handle_orders(&mut self, client: &ClientHandle, message: &Dict) {
         if (self.orders).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
             self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut params: Dict = self.safe_dict_k_t(message, "params");
@@ -543,7 +543,7 @@ impl Coinbaseinternational {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchPositions", &(params));
             if (self.markets).is_none() {
@@ -582,7 +582,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_positions(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchPositions", &(params));
             if (self.markets).is_none() {
@@ -647,7 +647,7 @@ impl Coinbaseinternational {
 
     pub async fn watch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<FundingRate> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchFundingRate", &(params));
             let mut ticker: Dict = <Dict as EndpointBody>::from_body(IntoRaw::into_raw(self.watch_ticker((symbol).as_str(), Params::from(Value::Dict(paramsResolved))).await)).unwrap_or_default();
@@ -657,7 +657,7 @@ impl Coinbaseinternational {
 
     pub async fn watch_funding_rates(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<FundingRates> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchFundingRates", &(params));
             if (symbols).is_none() {
@@ -687,7 +687,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_funding_rate(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchFundingRate", &(params));
             return IntoRaw::into_raw(self.un_watch_ticker((symbol).as_str(), Params::from(Value::Dict(paramsResolved))).await);
@@ -696,7 +696,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_funding_rates(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchFundingRates", &(params));
             return IntoRaw::into_raw(self.un_watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), Params::from(Value::Dict(paramsResolved))).await);
@@ -705,7 +705,7 @@ impl Coinbaseinternational {
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchTicker", &(params));
             if (self.markets).is_none() {
@@ -723,7 +723,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchTicker", &(params));
             return IntoRaw::into_raw(self.un_watch_tickers({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } Some(__out) }, Params::from(Value::Dict(paramsResolved))).await);
@@ -732,7 +732,7 @@ impl Coinbaseinternational {
 
     pub async fn watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchTickers", &(params));
             if (self.markets).is_none() {
@@ -770,7 +770,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_tickers(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchTickers", &(params));
             if (self.markets).is_none() {
@@ -797,7 +797,7 @@ impl Coinbaseinternational {
 
     pub async fn watch_mark_price(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchMarkPrice", &(params));
             return IntoRaw::into_raw(self.watch_ticker((symbol).as_str(), Params::from(Value::Dict(paramsResolved))).await);
@@ -806,7 +806,7 @@ impl Coinbaseinternational {
 
     pub async fn watch_mark_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchMarkPrices", &(params));
             return IntoRaw::into_raw(self.watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), Params::from(Value::Dict(paramsResolved))).await);
@@ -815,7 +815,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_mark_price(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchMarkPrice", &(params));
             return IntoRaw::into_raw(self.un_watch_ticker((symbol).as_str(), Params::from(Value::Dict(paramsResolved))).await);
@@ -824,7 +824,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_mark_prices(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchMarkPrices", &(params));
             return IntoRaw::into_raw(self.un_watch_tickers((if let Some(__a) = (symbols).as_ref() { let mut __out: Vec<String> = Vec::with_capacity(__a.len()); for __el in __a.iter() { __out.push(__el.to_string()); } Some(__out) } else { None }), Params::from(Value::Dict(paramsResolved))).await);
@@ -833,7 +833,7 @@ impl Coinbaseinternational {
 
     pub async fn watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Tickers> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchBidsAsks", &(params));
             if (self.markets).is_none() {
@@ -867,7 +867,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_bids_asks(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchBidsAsks", &(params));
             if (self.markets).is_none() {
@@ -925,7 +925,7 @@ impl Coinbaseinternational {
     pub fn parse_ws_bid_ask(&self, ticker: &Dict, market: Option<&Market>) -> Dict {
         let mut marketId: Option<String> = self.safe_string_k_opt(ticker, "instrument_name", &[]);
         let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
-        let timestamp: Option<i64> = self.safe_integer_k(ticker, "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(ticker, "timestamp");
         return self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(8); __m.insert("info".to_string(), Value::from(ticker)); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("bid".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_bid_price", &[]))); __m.insert("bidVolume".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_bid_amount", &[]))); __m.insert("ask".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_ask_price", &[]))); __m.insert("askVolume".to_string(), Value::from(self.safe_string_k_opt(ticker, "best_ask_amount", &[]))); Arc::new(__m) }), Some(&(marketResolved)));
     }
 
@@ -934,7 +934,7 @@ impl Coinbaseinternational {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOHLCV", &(params));
             if (self.markets).is_none() {
@@ -951,7 +951,7 @@ impl Coinbaseinternational {
         let mut symbolsAndTimeframes: List = Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOHLCVForSymbols", &(params));
             let symbolsAndTimeframesLength: i64 = ((symbolsAndTimeframes).len() as i64);
@@ -991,7 +991,7 @@ impl Coinbaseinternational {
     pub async fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOHLCV", &(params));
             return IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols((Value::Arr(Arc::new(vec![Value::Arr(Arc::new(vec![Value::from(symbol), Value::from(timeframe)]))]))).as_array().into_iter().flatten().map(Value::to_opt_str_vec).map(Option::unwrap_or_default).collect::<Vec<Vec<String>>>(), Params::from(Value::Dict(paramsResolved))).await);
@@ -1000,7 +1000,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_ohlcv_for_symbols(&mut self, symbolsAndTimeframes: Vec<Vec<String>>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbolsAndTimeframes: List = Arc::new(symbolsAndTimeframes.into_iter().map(Some).map(Value::from).collect());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOHLCVForSymbols", &(params));
             if (self.markets).is_none() {
@@ -1038,7 +1038,7 @@ impl Coinbaseinternational {
         let mut timeframe: Option<String> = self.find_timeframe(Value::from(resolution), &[Value::Dict(timeframes)]);
         CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
         if !(self.ohlcvs.shelf_text(&(symbol)).has(&((timeframe)))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64);
             { let __k0 = &(symbol); let __k1 = &(timeframe); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         }
         let mut stored: Option<Cache> = self.ohlcvs.shelf_text(&(symbol)).lookup(&(timeframe));
@@ -1050,14 +1050,14 @@ impl Coinbaseinternational {
     }
 
     pub fn parse_ws_ohlcv(&self, ohlcv: &Dict, market: Option<&Market>) -> List {
-        return Arc::new(vec![Value::from(self.safe_integer_k(ohlcv, "tick", &[]).as_i64()), Value::from(self.safe_number_k(ohlcv, "open", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "high", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "low", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "close", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "volume", &[]).as_f64())]);
+        return Arc::new(vec![Value::from(self.safe_integer_k_i64(ohlcv, "tick")), Value::from(self.safe_number_k_f64(ohlcv, "open")), Value::from(self.safe_number_k_f64(ohlcv, "high")), Value::from(self.safe_number_k_f64(ohlcv, "low")), Value::from(self.safe_number_k_f64(ohlcv, "close")), Value::from(self.safe_number_k_f64(ohlcv, "volume"))]);
     }
 
     pub async fn watch_trades(&mut self, symbol: &str, since: Option<i64>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<Vec<Trade>> {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchTrades", &(params));
             return IntoRaw::into_raw(self.watch_trades_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, since, limit, Params::from(Value::Dict(paramsResolved))).await);
@@ -1068,7 +1068,7 @@ impl Coinbaseinternational {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchTradesForSymbols", &(params));
             if (self.markets).is_none() {
@@ -1104,7 +1104,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_trades(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchTrades", &(params));
             return IntoRaw::into_raw(self.un_watch_trades_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, Params::from(Value::Dict(paramsResolved))).await);
@@ -1113,7 +1113,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_trades_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchTradesForSymbols", &(params));
             if (self.markets).is_none() {
@@ -1147,7 +1147,7 @@ impl Coinbaseinternational {
         let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
         if ((true) && (!(self.trades.has(&(symbol))))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             let mut tradesArrayCache: Cache = ArrayCache::new(limit);
             { let __key = &(symbol); let __cache = tradesArrayCache; CacheStore::put(&mut self.trades, __key, __cache); }
         }
@@ -1170,7 +1170,7 @@ impl Coinbaseinternational {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOrderBook", &(params));
             return IntoRaw::into_raw(self.watch_order_book_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, limit, Params::from(Value::Dict(paramsResolved))).await);
@@ -1180,7 +1180,7 @@ impl Coinbaseinternational {
     pub async fn watch_order_book_for_symbols(&mut self, symbols: Vec<String>, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("watchOrderBookForSymbols", &(params));
             if (self.markets).is_none() {
@@ -1224,7 +1224,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOrderBook", &(params));
             return IntoRaw::into_raw(self.un_watch_order_book_for_symbols({ let __src = &(Arc::new(vec![Value::from(symbol)])); let mut __out: Vec<String> = Vec::with_capacity(__src.len()); for __el in __src.iter() { __out.push(__el.to_string()); } __out }, Params::from(Value::Dict(paramsResolved))).await);
@@ -1233,7 +1233,7 @@ impl Coinbaseinternational {
 
     pub async fn un_watch_order_book_for_symbols(&mut self, symbols: Vec<String>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbols: List = Arc::new(symbols.into_iter().map(Value::from).collect::<Vec<Value>>());
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("unWatchOrderBookForSymbols", &(params));
             if (self.markets).is_none() {
@@ -1278,7 +1278,7 @@ impl Coinbaseinternational {
         let mut type_var: String = { let __d: &str = "snapshot"; self.safe_string_k_opt(&(data), "type", &[&__d]).unwrap_or_default() };
         let mut marketId: Option<String> = self.safe_string_k_opt(&(data), "instrument_name", &[]);
         let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), None::<&Market>, &[]).as_text().map(Cow::into_owned);
-        let timestamp: Option<i64> = self.safe_integer_k(&(data), "timestamp", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(&(data), "timestamp");
         let mut channel: Option<String> = self.safe_string_k_opt(&(params), "channel", &[]);
         if (channel).is_none() {
             panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " order book update has no channel")));
@@ -1287,7 +1287,7 @@ impl Coinbaseinternational {
         let channelPartsLength: i64 = ((channelParts).len() as i64);
         let isGrouped: bool = ((channelPartsLength) == (5i64));
         if !(self.orderbooks.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "watchOrderBookLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "watchOrderBookLimit").unwrap_or(1000i64);
             if isGrouped {
                 { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(Dict::default()), Value::from(limit)]); CacheStore::put(&mut self.orderbooks, __key, __book); }
             } else {
@@ -1295,14 +1295,14 @@ impl Coinbaseinternational {
             }
         }
         let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
-        let nonce: Option<i64> = self.safe_integer_k((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce", &[]).as_i64();
+        let nonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
         if ((((!(isGrouped)) && ((((type_var).as_str()) != ("snapshot"))))) && ((nonce).is_none())) {
             return;
         }
         if isGrouped {
             { (orderbook).reset(Value::Dict(self.parse_order_book(&(data), Value::from((symbol).as_deref()), &[Value::from(timestamp), Value::from("bids"), Value::from("asks")]))); };
         } else {
-            let previousChangeId: Option<i64> = self.safe_integer_k(&(data), "prev_change_id", &[]).as_i64();
+            let previousChangeId: Option<i64> = self.safe_integer_k_i64(&(data), "prev_change_id");
             if (((((((type_var).as_str()) != ("snapshot"))) && ((nonce).is_some()))) && (((previousChangeId) != (nonce)))) {
                 // drop the stale book and reject only this channels future
                 CacheStore::forget(&mut self.orderbooks, &(symbol));
@@ -1317,7 +1317,7 @@ impl Coinbaseinternational {
             { let __ca1: List = self.safe_list_k_t(&(data), "bids"); self.handle_deltas(Side::of((orderbook).book_field("bids")), &(__ca1)) };
         }
         orderbook.set_book_meta("symbol", Value::from((symbol).as_deref()));
-        orderbook.set_book_meta("nonce", Value::from(self.safe_integer_k(&(data), "change_id", &[]).as_i64()));
+        orderbook.set_book_meta("nonce", Value::from(self.safe_integer_k_i64(&(data), "change_id")));
         orderbook.set_book_meta("timestamp", Value::from(timestamp));
         orderbook.set_book_meta("datetime", self.iso8601(&(timestamp)));
         { let __key = &(symbol); let __book = (orderbook).clone(); CacheStore::put(&mut self.orderbooks, __key, __book); }
@@ -1346,8 +1346,8 @@ impl Coinbaseinternational {
 
     pub fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
         let mut action: Option<String> = self.safe_string_opt(delta, &(0i64), &[]);
-        let price: Option<f64> = self.safe_number(delta, Value::from(1i64), &[]).as_f64();
-        let amount: Option<f64> = self.safe_number(delta, Value::from(2i64), &[]).as_f64();
+        let price: Option<f64> = self.safe_number_f64(delta, Value::from(1i64));
+        let amount: Option<f64> = self.safe_number_f64(delta, Value::from(2i64));
         if (((((action).as_deref()) == Some("new"))) || ((((action).as_deref()) == Some("change")))) {
             { (bookside).store_array(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount), Value::from(1i64)]))); };
         } else if (((action).as_deref()) == Some("delete")) {
@@ -1480,8 +1480,8 @@ impl Coinbaseinternational {
         //     }
         //
         let mut result: Dict = self.safe_dict_k_t(message, "result");
-        let expiresIn: i64 = self.safe_integer_k(&(result), "expires_in", &[]).as_i64().unwrap_or(900i64);
-        let ratio: Option<f64> = self.safe_number_k(&(self.options), "wsAuthRefreshRatio", &[]).as_f64();
+        let expiresIn: i64 = self.safe_integer_k_i64(&(result), "expires_in").unwrap_or(900i64);
+        let ratio: Option<f64> = self.safe_number_k_f64(&(self.options), "wsAuthRefreshRatio");
         let refreshRatio: Option<f64> = (if (ratio).is_none() { Some(0.8f64) } else { ratio });
         let now: i64 = self.milliseconds();
         { let __key = ("wsAuthRefreshAt").to_string(); let __item = Value::from((if let (Some(__n0), Some(__n1),) = (Some(now), self.parse_to_int(&(((((((expiresIn) * (1000i64))) as f64)) * ((refreshRatio).unwrap_or(0.0))))),) { Some(__n0 + __n1) } else { None })); Arc::make_mut(&mut self.options).insert(__key, __item); }
@@ -1498,7 +1498,7 @@ impl Coinbaseinternational {
         let mut future: Value = (if pending { Value::from((client).get_future(Some((messageHash).as_str()))) } else { Value::Null });
         let mut subscribed: bool = ((client).has_subscription(Some((messageHash).as_str())));
         if ((subscribed) && (!(pending))) {
-            let refreshAt: Option<i64> = self.safe_integer_k(&(self.options), "wsAuthRefreshAt", &[]).as_i64();
+            let refreshAt: Option<i64> = self.safe_integer_k_i64(&(self.options), "wsAuthRefreshAt");
             if (((refreshAt).is_some()) && (matches!((Some(self.milliseconds()), refreshAt), (Some(__a), Some(__b)) if __a >= __b))) {
                 client.remove_subscription(Some((messageHash).as_str()));
                 subscribed = false;
@@ -1540,15 +1540,15 @@ impl Coinbaseinternational {
         let mut side: String = side.to_string();
         let mut amount: f64 = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("createOrderWs", &(params));
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m.insert("amount".to_string(), Value::from({ let __arg_1: Option<String> = self.parent.get_order_amount(&(market), Some(amount)); self.parse_number(&(__arg_1), &[]).as_f64() })); __m.insert("type".to_string(), Value::from((type_var).as_str())); __m };
-            let triggerPrice: Option<f64> = self.safe_number_n(&(paramsResolved), Value::Arr(Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stop_price"), Value::from("trigger_price")])), &[]).as_f64();
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instrument_name".to_string(), Value::from(((market).id).as_deref())); __m.insert("amount".to_string(), Value::from({ let __arg_1: Option<String> = self.parent.get_order_amount(&(market), Some(amount)); self.parse_number_f64(&(__arg_1)) })); __m.insert("type".to_string(), Value::from((type_var).as_str())); __m };
+            let triggerPrice: Option<f64> = self.safe_number_n_f64(&(paramsResolved), ["triggerPrice", "stopPrice", "stop_price", "trigger_price"]);
             if (triggerPrice).is_some() {
                 { let __key = ("type").to_string(); let __item = Value::from((if (((type_var).as_str()) == ("limit")) { "stop_limit" } else { "stop_market" })); request.insert(__key, __item); }
                 { let __key = ("trigger_price").to_string(); let __item = Value::from(triggerPrice); request.insert(__key, __item); }
@@ -1558,7 +1558,7 @@ impl Coinbaseinternational {
                 if (price).is_none() {
                     panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrderWs() requires a price argument for limit orders")));
                 }
-                { let __key = ("price").to_string(); let __item = Value::from(self.parse_number(&(self.price_to_precision(Some((symbol).as_str()), &(price))), &[]).as_f64()); request.insert(__key, __item); }
+                { let __key = ("price").to_string(); let __item = Value::from(self.parse_number_f64(&(self.price_to_precision(Some((symbol).as_str()), &(price))))); request.insert(__key, __item); }
             }
             let postOnly: Option<bool> = self.safe_bool2_opt(&(paramsResolved), Value::from("postOnly"), Value::from("post_only"), &[]);
             let reduceOnly: Option<bool> = self.safe_bool2_opt(&(paramsResolved), Value::from("reduceOnly"), Value::from("reduce_only"), &[]);
@@ -1598,7 +1598,7 @@ impl Coinbaseinternational {
         let mut side: String = side.to_string();
         let mut amount: Option<f64> = amount;
         let mut price: Option<f64> = price;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("editOrderWs", &(params));
             if (self.markets).is_none() {
@@ -1607,12 +1607,12 @@ impl Coinbaseinternational {
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("order_id".to_string(), Value::from(id)); __m };
             if (amount).is_some() {
-                { let __key = ("amount").to_string(); let __item = Value::from({ let __arg_1: Option<String> = self.parent.get_order_amount(&(market), amount); self.parse_number(&(__arg_1), &[]).as_f64() }); request.insert(__key, __item); }
+                { let __key = ("amount").to_string(); let __item = Value::from({ let __arg_1: Option<String> = self.parent.get_order_amount(&(market), amount); self.parse_number_f64(&(__arg_1)) }); request.insert(__key, __item); }
             }
             if (price).is_some() {
-                { let __key = ("price").to_string(); let __item = Value::from(self.parse_number(&(self.price_to_precision(Some((symbol).as_str()), &(price))), &[]).as_f64()); request.insert(__key, __item); }
+                { let __key = ("price").to_string(); let __item = Value::from(self.parse_number_f64(&(self.price_to_precision(Some((symbol).as_str()), &(price))))); request.insert(__key, __item); }
             }
-            let triggerPrice: Option<f64> = self.safe_number_n(&(paramsResolved), Value::Arr(Arc::new(vec![Value::from("triggerPrice"), Value::from("stopPrice"), Value::from("stop_price")])), &[]).as_f64();
+            let triggerPrice: Option<f64> = self.safe_number_n_f64(&(paramsResolved), ["triggerPrice", "stopPrice", "stop_price"]);
             if (triggerPrice).is_some() {
                 { let __key = ("trigger_price").to_string(); let __item = Value::from(triggerPrice); request.insert(__key, __item); }
             }
@@ -1627,7 +1627,7 @@ impl Coinbaseinternational {
     pub async fn cancel_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("cancelOrderWs", &(params));
             if (self.markets).is_none() {
@@ -1644,7 +1644,7 @@ impl Coinbaseinternational {
 
     pub async fn cancel_all_orders_ws(&mut self, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Vec<Order>> {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("cancelAllOrdersWs", &(params));
             let mut method: String = ("private/cancel_all").to_string();
@@ -1665,7 +1665,7 @@ impl Coinbaseinternational {
     pub async fn fetch_order_ws(&mut self, id: &str, symbol: Option<&str>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut id: String = id.to_string();
         let mut symbol: Option<String> = symbol.map(str::to_owned);
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchOrderWs", &(params));
             let mut market: Option<Market> = None;
@@ -1684,7 +1684,7 @@ impl Coinbaseinternational {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchOpenOrdersWs", &(params));
             if (symbol).is_none() {
@@ -1707,7 +1707,7 @@ impl Coinbaseinternational {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchOrdersWs", &(params));
             if (symbol).is_none() {
@@ -1730,7 +1730,7 @@ impl Coinbaseinternational {
     }
 
     pub async fn fetch_balance_ws(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchBalanceWs", &(params));
             let mut result: Value = self.request_ws("private/get_account_summaries", &(paramsResolved), true).await;
@@ -1755,7 +1755,7 @@ impl Coinbaseinternational {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchMyTradesWs", &(params));
             if (symbol).is_none() {
@@ -1777,7 +1777,7 @@ impl Coinbaseinternational {
 
     pub async fn fetch_positions_ws(&mut self, symbols: Option<Vec<String>>, params: impl Into<Params> + Send) -> Result<Vec<Position>> {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             let mut paramsResolved: Dict = self.parent.handle_route_and_params("fetchPositionsWs", &(params));
             if (self.markets).is_none() {

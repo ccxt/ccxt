@@ -10,7 +10,7 @@ import (
 )
 
 type Apex struct {
-	Exchange
+	ZklinkExchange
 }
 
 func newApex() *Apex {
@@ -737,8 +737,9 @@ func (this *Apex) ParseCurrency(currency any) map[string]any {
 /**
  * @method
  * @name apex#fetchMarkets
- * @description retrieves data on all markets for apex
+ * @description retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
  * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+ * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
@@ -761,6 +762,10 @@ func (this *Apex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	perpetualContract, _ := contractConfig["perpetualContract"].([]any)
 	if perpetualContract == nil {
 		perpetualContract = []any{}
+	}
+	stockContract, _ := contractConfig["stockContract"].([]any)
+	if stockContract == nil {
+		stockContract = []any{}
 	}
 	// {
 	//     "perpetualContract":[
@@ -816,7 +821,7 @@ func (this *Apex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	//         }
 	//     ]
 	// }
-	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(perpetualContract))}
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(this.ArrayConcat(perpetualContract, stockContract)))}
 }
 
 func (this *Apex) ParseMarket(market any) map[string]any {
@@ -1052,6 +1057,7 @@ func (this *Apex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optio
  * @param {int} [limit] the maximum amount of candles to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {int} [params.paginationCalls] maximum requests to scan from since, default 10
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
 func (this *Apex) FetchOHLCVAsync(symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
@@ -1080,34 +1086,94 @@ func (this *Apex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, ti
 		"interval": this.SafeString(this.Timeframes, timeframe, timeframe),
 		"symbol":   this.SafeString(market, "id2"),
 	}
-	// default is 200 when requested with `since`, max 200
+	var pageSize int64 = 200
 	var tern2 int64
-	if (limit == nil) || (*limit > 200) {
-		tern2 = 200
+	if (limit == nil) || (*limit > pageSize) {
+		tern2 = pageSize
 	} else {
 		tern2 = *limit
 	}
 	var limitResolved int64 = tern2
+	if limitResolved <= 0 {
+		ch <- AsyncResult[[]OHLCV]{Value: []OHLCV{}}
+		return
+	}
 	request["limit"] = limitResolved
 	requestUntil, paramsUntil := this.HandleUntilOption("end", request, params, 0.001)
-	if since != nil {
-		requestUntil["start"] = int64(math.Floor(float64(*since) / float64(1000)))
+	paginationCalls, paramsPagination := this.HandleOptionIntegerAndParams(paramsUntil, "fetchOHLCV", "paginationCalls", 10)
+	var maxCalls int64 = paginationCalls
+	var query map[string]any = this.Extend(requestUntil, paramsPagination)
+	var marketId *string = this.SafeString(market, "id2")
+	if since == nil {
+		r1 := <-this.PublicGetV3Klines(query)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var response map[string]any = r1.Value
+		data, _ := response["data"].(map[string]any)
+		var rows []any
+		if marketId != nil {
+			rows, _ = data[*marketId].([]any)
+		}
+		if rows == nil {
+			rows = []any{}
+		}
+		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(rows, market, *timeframe, since, &limitResolved, false))}
+		return
 	}
-	r1 := <-this.PublicGetV3Klines(this.Extend(requestUntil, paramsUntil))
-	if r1.Err != nil {
-		panic(r1.Err)
+	var start int64 = int64(math.Ceil(float64(*since) / float64(1000)))
+	var end *int64 = this.SafeInteger(query, "end", this.Seconds())
+	// Use the shortest calendar month to keep each window within the server limit.
+	var tern3 int64
+	if timeframe != nil && *timeframe == "1M" {
+		tern3 = 2419200
+	} else {
+		tern3 = this.ParseTimeframe(timeframe)
 	}
-	var response map[string]any = r1.Value
-	data, _ := response["data"].(map[string]any)
-	key3 := this.SafeString(market, "id2")
-	var OHLCVs []any
-	if key3 != nil {
-		OHLCVs, _ = data[*key3].([]any)
+	var duration int64 = tern3
+	if duration <= 0 {
+		panic(BadRequest(this.Id + " fetchOHLCV() requires a positive timeframe"))
 	}
-	if OHLCVs == nil {
-		OHLCVs = []any{}
+	var window int64 = duration * pageSize
+	var candles []any = []any{}
+	query["limit"] = pageSize
+	var cursor int64 = start
+	for i := int64(0); i < maxCalls; i++ {
+		if cursor > *end {
+			break
+		}
+		var nextStart int64 = (cursor + window)
+		var windowEnd int64 = nextStart - 1
+		query["start"] = cursor
+		var tern4 int64
+		if windowEnd < *end {
+			tern4 = windowEnd
+		} else {
+			tern4 = *end
+		}
+		query["end"] = tern4
+		r2 := <-this.PublicGetV3Klines(query)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var response map[string]any = r2.Value
+		data, _ := response["data"].(map[string]any)
+		var rows []any
+		if marketId != nil {
+			rows, _ = data[*marketId].([]any)
+		}
+		if rows == nil {
+			rows = []any{}
+		}
+		var parsed []any = this.ParseOHLCVs(rows, market, *timeframe, since, nil, false)
+		candles = this.ArrayConcat(candles, parsed)
+		var candleCount int64 = int64(len(candles))
+		if candleCount >= limitResolved {
+			break
+		}
+		cursor = nextStart
 	}
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(OHLCVs, market, *timeframe, since, &limitResolved, false))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.FilterBySinceLimit(candles, since, &limitResolved, 0, false))}
 }
 
 func (this *Apex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1208,11 +1274,10 @@ func (this *Apex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol stri
  * @description get the list of most recent trades for a particular symbol
  * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-newest-trading-data-v3
  * @param {string} symbol unified symbol of the market to fetch trades for
- * @param {int} [since] timestamp in ms of the earliest trade to fetch
+ * @param {int} [since] timestamp in ms of the earliest trade to include from the latest 500 trades
  * @param {int} [limit] the maximum amount of trades to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] the latest time in ms to fetch trades for
- * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times
+ * @param {int} [params.until] inclusive upper timestamp in ms, applied to the latest 500 trades
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
 func (this *Apex) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
@@ -1236,15 +1301,23 @@ func (this *Apex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
 	var request map[string]any = map[string]any{
 		"symbol": this.SafeString(market, "id2"),
 	}
+	var until *int64 = this.SafeInteger(params, "until")
 	var tern1 int64
-	if limit == nil {
+	if (limit == nil) || (*limit > 500) {
 		tern1 = 500
 	} else {
 		tern1 = *limit
 	}
-	var limitResolved int64 = tern1 // default is 50
-	request["limit"] = limitResolved
-	r1 := <-this.PublicGetV3Trades(this.Extend(request, params))
+	var limitResolved int64 = tern1
+	var tern2 int64
+	if (since == nil) && (until == nil) {
+		tern2 = limitResolved
+	} else {
+		tern2 = 500
+	}
+	request["limit"] = tern2
+	var query map[string]any = this.Extend(request, this.OmitDict(params, []string{"until", "paginate"}))
+	r1 := <-this.PublicGetV3Trades(query)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1270,7 +1343,19 @@ func (this *Apex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
 	//  ]
 	//
 	trades, _ := response["data"].([]any)
-	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limitResolved))}
+	if until == nil {
+		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limitResolved))}
+		return
+	}
+	var filtered []any = []any{}
+	for i := int64(0); i < int64(len(trades)); i++ {
+		trade, _ := trades[i].(map[string]any)
+		var timestamp *int64 = this.SafeInteger(trade, "T")
+		if (timestamp != nil) && (*timestamp <= *until) {
+			filtered = append(filtered, trade)
+		}
+	}
+	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(filtered, market, since, limitResolved))}
 }
 
 func (this *Apex) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -1296,7 +1381,7 @@ func (this *Apex) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var side *string = this.SafeStringLower2(trade, "S", "side")
 	var typeVar *string = this.SafeString(trade, "type")
 	var fee *string = this.SafeString(trade, "fee")
-	return this.SafeTrade(map[string]any{
+	var parsed map[string]any = map[string]any{
 		"info":         trade,
 		"id":           id,
 		"order":        nil,
@@ -1310,7 +1395,8 @@ func (this *Apex) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"amount":       amountString,
 		"cost":         nil,
 		"fee":          fee,
-	}, marketResolved)
+	}
+	return this.SafeTrade(parsed, marketResolved)
 }
 
 /**
@@ -1526,8 +1612,11 @@ func (this *Apex) ParseFundingRate(contract map[string]any, optionalArgs ...any)
  * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
  * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest funding rate
- * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {int} [params.until] exclusive upper timestamp in ms
+ * @param {int} [params.page] zero-based page number for a single server page
+ * @param {boolean} [params.paginate] whether to explicitly enable pagination and apply paginationCalls, default false
+ * @param {int} [params.paginationCalls] maximum pages when paginate is true, default 10
+ * @param {int} [params.maxEntriesPerRequest] page size for multiple requests, default 100
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
 func (this *Apex) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingRateHistory] {
@@ -1557,50 +1646,84 @@ func (this *Apex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateH
 	if since != nil {
 		request["beginTimeInclusive"] = *since
 	}
-	if limit != nil {
-		request["limit"] = *limit
-	}
 	var page *int64 = this.SafeInteger(params, "page")
-	if page != nil {
-		request["page"] = *page
+	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false)
+	paginationCalls, paramsCalls := this.HandleOptionIntegerAndParams(paramsPaginate, "fetchFundingRateHistory", "paginationCalls", 10)
+	requestedPageSize, paramsPageSize := this.HandleOptionIntegerAndParams(paramsCalls, "fetchFundingRateHistory", "maxEntriesPerRequest", 100)
+	var pageSize int64 = requestedPageSize
+	if pageSize <= 0 {
+		pageSize = 100
 	}
 	var endTimeExclusive *int64 = this.SafeIntegerN(params, []any{"endTime", "endTimeExclusive", "until"})
+	var query map[string]any = this.Extend(request, this.OmitDict(paramsPageSize, []string{"endTime", "endTimeExclusive", "until", "page"}))
+	var multiplePages bool = (paginate) || ((since != nil) && (page == nil))
 	if endTimeExclusive != nil {
-		request["endTimeExclusive"] = *endTimeExclusive
+		query["endTimeExclusive"] = *endTimeExclusive
+	} else if multiplePages {
+		query["endTimeExclusive"] = this.Milliseconds()
 	}
-	r1 := <-this.PublicGetV3HistoryFunding(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	if multiplePages {
+		query["limit"] = pageSize
+	} else if limit != nil {
+		query["limit"] = *limit
 	}
-	var response map[string]any = r1.Value
-	//
-	// {
-	//     "historyFunds": [
-	//     {
-	//         "symbol": "BTC-USD",
-	//         "rate": "0.0000125000",
-	//         "price": "31297.5000008009374142",
-	//         "fundingTime": 12315555,
-	//         "fundingTimestamp": 12315555
-	//     }
-	// ],
-	//     "totalSize": 11
-	// }
-	//
+	if (page != nil) || (multiplePages) {
+		var tern1 int64
+		if page == nil {
+			tern1 = 0
+		} else {
+			tern1 = *page
+		}
+		query["page"] = tern1
+	}
 	var rates []any = []any{}
-	data, _ := response["data"].(map[string]any)
-	resultList, _ := data["historyFunds"].([]any)
-	for i := int64(0); i < int64(len(resultList)); i++ {
-		entry, _ := resultList[i].(map[string]any)
-		var timestamp *int64 = this.SafeInteger(entry, "fundingTimestamp")
-		var marketId *string = this.SafeString(entry, "symbol")
-		rates = append(rates, map[string]any{
-			"info":        entry,
-			"symbol":      this.SafeSymbol(marketId, market),
-			"fundingRate": this.SafeNumber(entry, "rate"),
-			"timestamp":   timestamp,
-			"datetime":    this.Iso8601(timestamp),
-		})
+	var calls int64 = 0
+	var maxCalls int64 = paginationCalls
+	var tern2 int64
+	if since == nil {
+		tern2 = -(1)
+	} else {
+		tern2 = *since
+	}
+	var lowerBound int64 = tern2
+	var upperBound int64 = this.ParseToInt(this.SafeInteger(query, "endTimeExclusive", 8640000000000000))
+	for true {
+		r1 := <-this.PublicGetV3HistoryFunding(query)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var response map[string]any = r1.Value
+		data, _ := response["data"].(map[string]any)
+		resultList, _ := data["historyFunds"].([]any)
+		var pageUpperBound int64 = upperBound
+		var oldest int64 = pageUpperBound
+		for i := int64(0); i < int64(len(resultList)); i++ {
+			entry, _ := resultList[i].(map[string]any)
+			var timestamp int64 = this.ParseToInt(this.SafeInteger(entry, "fundingTimestamp", -(1)))
+			if (timestamp < 0) || (timestamp >= pageUpperBound) {
+				continue
+			}
+			var oldestSoFar int64 = oldest
+			if timestamp < oldestSoFar {
+				oldest = timestamp
+			}
+			var marketId *string = this.SafeString(entry, "symbol")
+			rates = append(rates, map[string]any{
+				"info":        entry,
+				"symbol":      this.SafeSymbol(marketId, market),
+				"fundingRate": this.SafeNumber(entry, "rate"),
+				"timestamp":   timestamp,
+				"datetime":    this.Iso8601(timestamp),
+			})
+		}
+		calls = calls + 1
+		var rowsCount int64 = int64(len(resultList))
+		var oldestTimestamp int64 = oldest
+		if ((((!(multiplePages)) || (rowsCount < pageSize)) || (oldestTimestamp == pageUpperBound)) || (oldestTimestamp <= lowerBound)) || ((paginate) && (calls >= maxCalls)) {
+			break
+		}
+		upperBound = oldestTimestamp
+		query["page"] = *this.SafeInteger(query, "page", 0) + 1
 	}
 	var sorted []any = this.SortBy(rates, "timestamp")
 	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false))}
@@ -1714,7 +1837,7 @@ func (this *Apex) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	// const average = this.omitZero (this.safeString (order, 'avg_fill_price'));
 	var remaining *string = this.OmitZero(this.SafeString(order, "remainingSize"))
 	var lastUpdateTimestamp *int64 = this.SafeInteger(order, "updatedTime")
-	return this.SafeOrder(map[string]any{
+	var parsed map[string]any = map[string]any{
 		"id":                  orderId,
 		"clientOrderId":       clientOrderId,
 		"timestamp":           timestamp,
@@ -1743,7 +1866,8 @@ func (this *Apex) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 			"currency": marketResolved["settleId"],
 		},
 		"info": order,
-	}, marketResolved)
+	}
+	return this.SafeOrder(parsed, marketResolved)
 }
 
 func (this *Apex) ParseTimeInForce(timeInForce *string) *string {
@@ -1790,50 +1914,32 @@ func (this *Apex) SafeMarket(optionalArgs ...any) map[string]any {
 	var marketType *string = GetArgStringPtr(optionalArgs, 3, nil)
 	var marketResolved map[string]any = market
 	if (market == nil) && (marketId != nil) {
-		cond2 := false
-		if !SafeMapIsNil(this.Markets) {
-			var ok1 bool
-			if this.Markets != nil && marketId != nil {
-				_, ok1 = this.Markets.Load(*marketId)
-			}
-			cond2 = (ok1)
+		var directMarket map[string]any
+		if marketId != nil {
+			directMarket, _ = SafeMapView(this.Markets)[*marketId].(map[string]any)
 		}
-		if cond2 {
-			var dict3 map[string]any
-			if marketId != nil {
-				dict3, _ = SafeMapView(this.Markets)[*marketId].(map[string]any)
+		var marketsById []any
+		if marketId != nil {
+			marketsById, _ = SafeMapView(this.Markets_by_id)[*marketId].([]any)
+		}
+		if directMarket != nil {
+			marketResolved = directMarket
+		} else if marketsById != nil {
+			var dict1 map[string]any
+			if 0 < len(marketsById) {
+				dict1, _ = marketsById[0].(map[string]any)
 			}
-			marketResolved = dict3
+			marketResolved = dict1
 		} else {
-			cond7 := false
-			if !SafeMapIsNil(this.Markets_by_id) {
-				var ok6 bool
-				if this.Markets_by_id != nil && marketId != nil {
-					_, ok6 = this.Markets_by_id.Load(*marketId)
-				}
-				cond7 = (ok6)
+			var alternateId string = this.AddHyphenBeforeUsdt(*marketId)
+			alternateMarkets, _ := SafeMapView(this.Markets_by_id)[alternateId].([]any)
+			var alternateMarket map[string]any
+			if 0 < len(alternateMarkets) {
+				alternateMarket, _ = alternateMarkets[0].(map[string]any)
 			}
-			if cond7 {
-				v8, _ := this.SafeDict(this.SafeList(this.Markets_by_id, marketId), 0).(map[string]any)
-				marketResolved = v8
-			} else {
-				var newMarketId string = this.AddHyphenBeforeUsdt(*marketId)
-				cond10 := false
-				if !SafeMapIsNil(this.Markets_by_id) {
-					_, ok9 := this.Markets_by_id.Load(newMarketId)
-					cond10 = (ok9)
-				}
-				if cond10 {
-					markets, _ := SafeMapView(this.Markets_by_id)[newMarketId].([]any)
-					var numMarkets int64 = int64(len(markets))
-					for i := int64(0); i < numMarkets; i++ {
-						var secondId *string = this.SafeString(markets[i], "id2")
-						if (i == 0) && ((marketId == nil && secondId == nil) || (marketId != nil && secondId != nil && *marketId == *secondId)) {
-							v11, _ := markets[i].(map[string]any)
-							marketResolved = v11
-						}
-					}
-				}
+			cmpl2 := this.SafeString(alternateMarket, "id2")
+			if (cmpl2 == nil && marketId == nil) || (cmpl2 != nil && marketId != nil && *cmpl2 == *marketId) {
+				marketResolved = alternateMarket
 			}
 		}
 	}
@@ -1962,7 +2068,8 @@ func (this *Apex) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	var fees map[string]any = v2
 	var taker *string = this.SafeString(fees, "taker", "0.0005")
 	var maker *string = this.SafeString(fees, "maker", "0.0002")
-	var pricePrecision *float64 = this.SafeNumber(market["precision"], "price")
+	precision, _ := market["precision"].(map[string]any)
+	var pricePrecision *float64 = this.SafeNumber(precision, "price")
 	var limitFee string = this.DecimalToPrecision(Precise.StringAdd(Precise.StringMul(Precise.StringMul(orderPrice, orderSize), taker), this.NumberToString(pricePrecision)), int64(TRUNCATE), pricePrecision, this.PrecisionMode, this.PaddingMode)
 	var timeNow int64 = this.Milliseconds()
 	var triggerPrice *string = this.SafeString(params, "triggerPrice")
@@ -3071,8 +3178,9 @@ func (this *Apex) FetchCurrencies(params ...any) (Currencies, error) {
 /**
  * @method
  * @name apex#fetchMarkets
- * @description retrieves data on all markets for apex
+ * @description retrieves crypto and stock perpetual markets for apex (stock contracts are supported for public market data only)
  * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-all-config-data-v3
+ * @see https://api-docs.omni.apex.exchange/#rwa-real-world-assets-post-create-rwa-order
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
@@ -3144,6 +3252,7 @@ func (this *Apex) FetchTickers(options ...FetchTickersOptions) (Tickers, error) 
  * @param {int} [limit] the maximum amount of candles to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {int} [params.paginationCalls] maximum requests to scan from since, default 10
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
 func (this *Apex) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]OHLCV, error) {
@@ -3196,11 +3305,10 @@ func (this *Apex) FetchOrderBook(symbol string, options ...FetchOrderBookOptions
  * @description get the list of most recent trades for a particular symbol
  * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-newest-trading-data-v3
  * @param {string} symbol unified symbol of the market to fetch trades for
- * @param {int} [since] timestamp in ms of the earliest trade to fetch
+ * @param {int} [since] timestamp in ms of the earliest trade to include from the latest 500 trades
  * @param {int} [limit] the maximum amount of trades to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] the latest time in ms to fetch trades for
- * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times
+ * @param {int} [params.until] inclusive upper timestamp in ms, applied to the latest 500 trades
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
 func (this *Apex) FetchTrades(symbol string, options ...FetchTradesOptions) ([]Trade, error) {
@@ -3279,8 +3387,11 @@ func (this *Apex) FetchFundingRate(symbol string, options ...FetchFundingRateOpt
  * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
  * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest funding rate
- * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {int} [params.until] exclusive upper timestamp in ms
+ * @param {int} [params.page] zero-based page number for a single server page
+ * @param {boolean} [params.paginate] whether to explicitly enable pagination and apply paginationCalls, default false
+ * @param {int} [params.paginationCalls] maximum pages when paginate is true, default 10
+ * @param {int} [params.maxEntriesPerRequest] page size for multiple requests, default 100
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
 func (this *Apex) FetchFundingRateHistory(options ...FetchFundingRateHistoryOptions) ([]FundingRateHistory, error) {

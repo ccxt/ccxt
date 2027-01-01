@@ -199,6 +199,9 @@ class lighter extends Exchange {
                         'recentTrades' => array(
                             'cost' => 1,
                         ),
+                        'trades' => array(
+                            'cost' => 1,
+                        ),
                         // transaction
                         'blockTxs' => array(
                             'cost' => 1,
@@ -489,19 +492,87 @@ class lighter extends Exchange {
                 'default' => array(
                     'sandbox' => true,
                     'createOrder' => array(
+                        'marginMode' => false,
+                        'triggerPrice' => false,
+                        'triggerPriceType' => null,
+                        'triggerDirection' => false,
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
+                        'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
+                            // the venue enum is IOC, GTT and post-only, and createOrderRequest maps
+                            // only 'ioc' and 'gtt', so a GTC spelling would be dropped on the wire
+                            'GTC' => false,
                             'IOC' => true,
-                            'FOK' => true,
+                            'FOK' => false,
                             'PO' => true,
                             'GTD' => false,
                         ),
+                        'hedged' => false,
                         'leverage' => false,
-                        'marketBuyRequiresPrice' => false,
+                        'marketBuyRequiresPrice' => true,
                         'marketBuyByCost' => false,
                         'selfTradePrevention' => false,
                         'trailing' => false,
                         'iceberg' => false,
                     ),
+                    'createOrders' => null,
+                    'fetchMyTrades' => array(
+                        'marginMode' => false,
+                        'limit' => 100,
+                        'daysBack' => null,
+                        'untilDays' => null,
+                        'symbolRequired' => false,
+                    ),
+                    'fetchOrder' => null,
+                    'fetchOpenOrders' => array(
+                        'marginMode' => false,
+                        'limit' => null,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOrders' => null,
+                    'fetchClosedOrders' => array(
+                        'marginMode' => false,
+                        'limit' => 100,
+                        'daysBack' => null,
+                        'daysBackCanceled' => null,
+                        'untilDays' => null,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOHLCV' => array(
+                        'limit' => null,
+                    ),
+                ),
+                'spot' => array(
+                    'extends' => 'default',
+                ),
+                'forPerps' => array(
+                    'extends' => 'default',
+                    'createOrder' => array(
+                        'triggerPrice' => true,
+                        'stopLossPrice' => true,
+                        'takeProfitPrice' => true,
+                        'attachedStopLossTakeProfit' => array(
+                            'triggerPriceType' => array(
+                                'last' => false,
+                                'mark' => false,
+                                'index' => false,
+                            ),
+                            'triggerPrice' => true,
+                            'type' => true,
+                            'price' => true,
+                        ),
+                    ),
+                ),
+                'swap' => array(
+                    'linear' => array(
+                        'extends' => 'forPerps',
+                    ),
+                    'inverse' => null,
                 ),
             ),
         ));
@@ -534,7 +605,7 @@ class lighter extends Exchange {
         }
         $privateKeyIsSet = ($this->privateKey !== null) && ($this->privateKey !== '');
         if ($privateKeyIsSet && ($apiKeyIndex !== null) && ($accountIndex !== null)) {
-            if (strlen($this->privateKey) > 66) {
+            if (mb_strlen($this->privateKey) > 66) {
                 throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
             }
             // load lighter library without creating lighter client
@@ -618,7 +689,7 @@ class lighter extends Exchange {
         if ($accountIndex === null) {
             $walletAddress = $this->walletAddress;
             if ($this->privateKey !== null) {
-                if (strlen($this->privateKey) > 66) {
+                if (mb_strlen($this->privateKey) > 66) {
                     throw new NotSupported($this->id . ' after the latest update (v4.5.50), CCXT now expects the l1 private key to be provided in the credentials. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
                 }
                 $walletAddress = $this->eth_get_address_from_private_key($this->privateKey);
@@ -919,7 +990,7 @@ class lighter extends Exchange {
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
-         * @param {float} [price] the price that the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} price order price in units of the quote currency, required for both limit and market orders
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {int} [params.nonce] nonce for the account
          * @param {int} [params.apiKeyIndex] apiKeyIndex
@@ -1174,7 +1245,7 @@ class lighter extends Exchange {
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} $price order price in units of the quote currency, required for both limit and market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
          * @param {int} [$params.clientOrderId] client order id, should be unique for each order, default is a random number
@@ -1573,8 +1644,9 @@ class lighter extends Exchange {
          * @see https://apidocs.lighter.xyz/reference/orderbookorders
          *
          * @param {string} $symbol unified symbol of the market to fetch the order book for
-         * @param {int} [$limit] the maximum amount of order book entries to return
+         * @param {int} [$limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
          * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($symbol === null) {
@@ -1591,7 +1663,8 @@ class lighter extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 250);
         }
-        $response = $this->publicGetOrderBookOrders($this->extend($request, $params));
+        $query = $this->extend($request, $params);
+        $response = $this->publicGetOrderBookOrders($query);
         //
         //     {
         //         "code": 200,
@@ -1621,8 +1694,55 @@ class lighter extends Exchange {
         //         ]
         //     }
         //
-        $result = $this->parse_order_book($response, $market['symbol'], null, 'bids', 'asks', 'price', 'remaining_base_amount');
+        $requestedLimit = $this->safe_integer($query, 'limit');
+        $aggregated = array(
+            'bids' => $this->aggregate_book_side($this->safe_list($response, 'bids', array()), $requestedLimit),
+            'asks' => $this->aggregate_book_side($this->safe_list($response, 'asks', array()), $requestedLimit),
+        );
+        $result = $this->parse_order_book($aggregated, $market['symbol'], null, 'bids', 'asks', 'price', 'remaining_base_amount');
         return $result;
+    }
+
+    public function aggregate_book_side(array $orders, ?int $requestedLimit): array {
+        /**
+         * @ignore
+         * sums the resting orders of one book side into unified price levels
+         * @param {array[]} $orders resting orders as returned by orderBookOrders
+         * @param {int} $requestedLimit the number of orders the request asked for
+         * @return {array[]} one entry per price, holding the summed remaining amount
+         */
+        $amountByPrice = array();
+        $prices = array();
+        for ($i = 0; $i < count($orders); $i++) {
+            $price = $this->safe_string($orders[$i], 'price');
+            $amount = $this->safe_string($orders[$i], 'remaining_base_amount');
+            if (($price === null) || ($amount === null)) {
+                continue;
+            }
+            $stored = $this->safe_string($amountByPrice, $price);
+            if ($stored === null) {
+                $amountByPrice[$price] = $amount;
+                $prices[] = $price;
+            } else {
+                $amountByPrice[$price] = Precise::string_add($stored, $amount);
+            }
+        }
+        $levels = array();
+        for ($i = 0; $i < count($prices); $i++) {
+            $price = $prices[$i];
+            $levels[] = array(
+                'price' => $price,
+                'remaining_base_amount' => $this->safe_string($amountByPrice, $price),
+            );
+        }
+        $levelsLength = count($levels);
+        $ordersLength = count($orders);
+        // the venue caps resting ORDERS, so a side that filled the quota is cut
+        // inside its deepest price and that level would report a partial size
+        if (($requestedLimit !== null) && ($ordersLength >= $requestedLimit) && ($levelsLength > 1)) {
+            return array_slice($levels, 0, $levelsLength - 1);
+        }
+        return $levels;
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -3165,10 +3285,6 @@ class lighter extends Exchange {
             return $this->fetch_paginated_call_cursor('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate, 'next_cursor', 'cursor', null, 50);
         }
         list($accountIndex, $paramsAccountIndex) = $this->handle_account_index($paramsPaginate, 'fetchMyTrades', 'accountIndex', 'account_index');
-        list($apiKeyIndex, $paramsApiKeyIndex) = $this->handle_api_key_index($paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index');
-        $strAccountIndex = $this->number_to_string($accountIndex);
-        $strApiKeyIndex = $this->number_to_string($apiKeyIndex);
-        $this->load_account($this->safe_integer($this->options, 'chainId'), $this->get_lighter_private_key($strAccountIndex, $strApiKeyIndex), $strApiKeyIndex, $strAccountIndex, $paramsApiKeyIndex);
         $request = array(
             'sort_by' => 'timestamp',
             'limit' => 100,
@@ -3177,7 +3293,8 @@ class lighter extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 100);
         }
-        list($until, $paramsUntil) = $this->handle_option_integer_and_params_2($paramsApiKeyIndex, 'fetchMyTrades', 'until', 'from');
+        $paramsOmitted = $this->omit($paramsAccountIndex, array('apiKeyIndex', 'api_key_index'));
+        list($until, $paramsUntil) = $this->handle_option_integer_and_params_2($paramsOmitted, 'fetchMyTrades', 'until', 'from');
         if ($until !== null) {
             $request['from'] = $until;
         }
@@ -3186,7 +3303,7 @@ class lighter extends Exchange {
             $market = $this->market($symbol);
             $request['market_id'] = $market['id'];
         }
-        $response = $this->privateGetTrades($this->extend($request, $paramsUntil));
+        $response = $this->publicGetTrades($this->extend($request, $paramsUntil));
         //
         //     {
         //         "code": 200,

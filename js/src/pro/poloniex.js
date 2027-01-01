@@ -7,7 +7,7 @@
 //  ---------------------------------------------------------------------------
 import { sha256 } from '@noble/hashes/sha2.js';
 import poloniexRest from '../poloniex.js';
-import { ArgumentsRequired, BadRequest, AuthenticationError, ExchangeError, InvalidOrder } from '../base/errors.js';
+import { ArgumentsRequired, BadRequest, AuthenticationError, ExchangeError, InvalidOrder, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
 //  ---------------------------------------------------------------------------
@@ -173,6 +173,14 @@ export default class poloniex extends poloniexRest {
         if (!this.isEmpty(symbols)) {
             if (symbols === undefined) {
                 throw new ArgumentsRequired(this.id + ' subscribe() symbols is required');
+            }
+            if (!isPrivate) {
+                for (let i = 0; i < symbols.length; i++) {
+                    const market = this.market(symbols[i]);
+                    if (!market['spot']) {
+                        throw new NotSupported(this.id + ' ' + name + ' websocket channel does not support ' + market['type'] + ' markets');
+                    }
+                }
             }
             marketIds = this.marketIds(symbols);
         }
@@ -518,6 +526,10 @@ export default class poloniex extends poloniexRest {
         const messageHashes = [];
         if (symbolsNormalized !== undefined) {
             for (let i = 0; i < symbolsNormalized.length; i++) {
+                const market = this.market(symbolsNormalized[i]);
+                if (!market['spot']) {
+                    throw new NotSupported(this.id + ' ' + name + ' websocket channel does not support ' + market['type'] + ' markets');
+                }
                 messageHashes.push(name + '::' + symbolsNormalized[i]);
             }
         }

@@ -128,11 +128,20 @@ function testDecimalToPrecision() {
     assert(exchange.decimalToPrecision('1114.5', ROUND, 4, SIGNIFICANT_DIGITS) === '1115');
     assert(exchange.decimalToPrecision('1114.5', ROUND, 5, SIGNIFICANT_DIGITS) === '1114.5');
     assert(exchange.decimalToPrecision('1115.5', ROUND, 5, SIGNIFICANT_DIGITS) === '1115.5');
+    // the minus sign is not a significant digit
+    assert(exchange.decimalToPrecision('-1114.5', ROUND, 3, SIGNIFICANT_DIGITS) === '-1110');
+    assert(exchange.decimalToPrecision('-1115.5', ROUND, 3, SIGNIFICANT_DIGITS) === '-1120');
+    assert(exchange.decimalToPrecision('-5596000', ROUND, 1, SIGNIFICANT_DIGITS) === '-6000000');
+    // a tie rounds away from zero
+    assert(exchange.decimalToPrecision('1250', ROUND, 2, SIGNIFICANT_DIGITS) === '1300');
+    assert(exchange.decimalToPrecision('-1250', ROUND, 2, SIGNIFICANT_DIGITS) === '-1300');
     // ----------------------------------------------------------------------------
     // Round To Tick Size
     assert(exchange.decimalToPrecision('0.000123456700', ROUND, 0.00012, TICK_SIZE) === '0.00012');
     assert(exchange.decimalToPrecision('0.0001234567', ROUND, 0.00013, TICK_SIZE) === '0.00013');
     assert(exchange.decimalToPrecision('0.0001234567', TRUNCATE, 0.00013, TICK_SIZE) === '0');
+    assert(exchange.decimalToPrecision('-0.0001234567', TRUNCATE, 0.00013, TICK_SIZE) === '0');
+    assert(exchange.decimalToPrecision('-35.5', TRUNCATE, 100, TICK_SIZE) === '0');
     assert(exchange.decimalToPrecision('101.000123456700', ROUND, 100, TICK_SIZE) === '100');
     assert(exchange.decimalToPrecision('0.000123456700', ROUND, 100, TICK_SIZE) === '0');
     assert(exchange.decimalToPrecision('165', TRUNCATE, 110, TICK_SIZE) === '110');
@@ -158,6 +167,16 @@ function testDecimalToPrecision() {
     assert(exchange.decimalToPrecision('-165', ROUND, 110, TICK_SIZE) === '-220');
     assert(exchange.decimalToPrecision('-1650', TRUNCATE, 1100, TICK_SIZE) === '-1100');
     assert(exchange.decimalToPrecision('-1650', ROUND, 1100, TICK_SIZE) === '-2200');
+    // a negative remainder under half a tick rounds toward zero, as a positive one does
+    assert(exchange.decimalToPrecision('-0.000123456700', ROUND, 0.00012, TICK_SIZE) === '-0.00012');
+    assert(exchange.decimalToPrecision('-101.000123456700', ROUND, 100, TICK_SIZE) === '-100');
+    assert(exchange.decimalToPrecision('-1.23454', ROUND, 0.0001, TICK_SIZE) === '-1.2345');
+    assert(exchange.decimalToPrecision('-1.23456', ROUND, 0.0001, TICK_SIZE) === '-1.2346');
+    assert(exchange.decimalToPrecision('-2.55', ROUND, 0.5, TICK_SIZE) === '-2.5');
+    assert(exchange.decimalToPrecision('-2.75', ROUND, 0.5, TICK_SIZE) === '-3');
+    assert(exchange.decimalToPrecision('-0.05', ROUND, 0.1, TICK_SIZE) === '-0.1');
+    assert(exchange.decimalToPrecision('-0.04', ROUND, 0.1, TICK_SIZE) === '0');
+    assert(exchange.decimalToPrecision('-0.000123456700', ROUND, 100, TICK_SIZE) === '0');
     assert(exchange.decimalToPrecision('0.0006', TRUNCATE, 0.0001, TICK_SIZE) === '0.0006');
     assert(exchange.decimalToPrecision('-0.0006', TRUNCATE, 0.0001, TICK_SIZE) === '-0.0006');
     assert(exchange.decimalToPrecision('0.6', TRUNCATE, 0.2, TICK_SIZE) === '0.6');
@@ -268,6 +287,9 @@ function testDecimalToPrecision() {
     assert(exchange.decimalToPrecision('10000001', TRUNCATE, 1, SIGNIFICANT_DIGITS) === '10000000');
     assert(exchange.decimalToPrecision('19999999', TRUNCATE, 1, SIGNIFICANT_DIGITS) === '10000000');
     assert(exchange.decimalToPrecision('19999999', ROUND, 1, SIGNIFICANT_DIGITS) === '20000000');
+    // Avoid rounding the input to 100 before counting its integer digits.
+    assert(exchange.decimalToPrecision('99.9999999999999999999999999999', ROUND, 1, SIGNIFICANT_DIGITS) === '100');
+    assert(exchange.decimalToPrecision('-99.9999999999999999999999999999', ROUND, 1, SIGNIFICANT_DIGITS) === '-100');
     // Precision with PAD_WITH_ZERO edge cases
     assert(exchange.decimalToPrecision('1', TRUNCATE, 0, DECIMAL_PLACES, PAD_WITH_ZERO) === '1');
     assert(exchange.decimalToPrecision('1.0', TRUNCATE, 0, DECIMAL_PLACES, PAD_WITH_ZERO) === '1');

@@ -43,7 +43,48 @@ function helper_test_sandbox_state($exchange, $expect_enabled = true) {
     }
 }
 
-function helper_test_init_sandbox() {
+function helper_test_init_sandbox_props() {
+    // todo: sandbox for real exchanges
+    $opts = array(
+        'id' => 'sampleexchange',
+        'sandbox' => false,
+        'testnet' => false,
+        'urls' => array(
+            'api' => array(
+                'public' => 'https://example.com',
+            ),
+            'test' => array(
+                'public' => 'https://testnet.org',
+            ),
+        ),
+    );
+    //
+    // CASE A: when sandbox is not enabled
+    //
+    $exchange3 = new \ccxt\async\Exchange($opts);
+    helper_test_sandbox_state($exchange3, false);
+    $exchange3->set_sandbox_mode(true);
+    helper_test_sandbox_state($exchange3, true);
+    //
+    // CASE B: when sandbox is enabled
+    //
+    $opts['sandbox'] = true;
+    $exchange4 = new \ccxt\async\Exchange($opts);
+    helper_test_sandbox_state($exchange4, true);
+    $exchange4->set_sandbox_mode(false);
+    helper_test_sandbox_state($exchange4, false);
+    //
+    // same for `testnet`
+    //
+    $opts['sandbox'] = false;
+    $opts['testnet'] = true;
+    $exchange5 = new \ccxt\async\Exchange($opts);
+    helper_test_sandbox_state($exchange5, true);
+    $exchange5->set_sandbox_mode(false);
+    helper_test_sandbox_state($exchange5, false);
+}
+
+function helper_test_init_sandbox_opts() {
     // todo: sandbox for real exchanges
     $opts = array(
         'id' => 'sampleexchange',
@@ -84,6 +125,11 @@ function helper_test_init_sandbox() {
     helper_test_sandbox_state($exchange5, true);
     $exchange5->set_sandbox_mode(false);
     helper_test_sandbox_state($exchange5, false);
+}
+
+function helper_test_init_sandbox() {
+    helper_test_init_sandbox_opts();
+    helper_test_init_sandbox_props();
 }
 
 function helper_test_init_market() {

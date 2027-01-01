@@ -3199,23 +3199,28 @@ public class Binance extends io.github.ccxt.exchanges.Binance {
                 (this.options).put(type, this.extend(options, _m4));
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                Map<String, Object> delayParams = paramsOmitted;
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                Map<String, Object> _m5 = new HashMap<String, Object>();
+                _m5.put("type", type);
+                Map<String, Object> delayParams = this.extend(paramsOmitted, _m5);
                 if (Boolean.TRUE.equals(isStock)) {
-                    Map<String, Object> _m5 = new HashMap<String, Object>();
-                    _m5.put("type", "stock");
-                    _m5.put("defaultType", "stock");
-                    delayParams = this.extend(paramsOmitted, _m5);
-                } else if (Boolean.TRUE.equals(isPortfolioMargin)) {
                     Map<String, Object> _m6 = new HashMap<String, Object>();
-                    _m6.put("portfolioMargin", true);
+                    _m6.put("type", "stock");
+                    _m6.put("defaultType", "stock");
                     delayParams = this.extend(paramsOmitted, _m6);
+                } else if (Boolean.TRUE.equals(isPortfolioMargin)) {
+                    Map<String, Object> _m7 = new HashMap<String, Object>();
+                    _m7.put("type", type);
+                    _m7.put("portfolioMargin", true);
+                    delayParams = this.extend(paramsOmitted, _m7);
                 }
                 this.scheduleCallback(listenKeyRefreshRate, this::keepAliveListenKey, delayParams);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
                 (client).resolve(listenKey, messageHash);
-            } catch (Throwable _ex7) {
-                Throwable e = (_ex7 instanceof java.util.concurrent.CompletionException && _ex7.getCause() != null) ? _ex7.getCause() : _ex7;
+            } catch (Throwable _ex8) {
+                Throwable e = (_ex8 instanceof java.util.concurrent.CompletionException && _ex8.getCause() != null) ? _ex8.getCause() : _ex8;
                 // reject the flight - waiters throw and the next caller re-leads.
                 // no rethrow here, the trailing suspension point rethrows to this
                 // caller AND attaches the handler an alone leader needs
@@ -3334,16 +3339,19 @@ public class Binance extends io.github.ccxt.exchanges.Binance {
             refreshRateKey = "stockListenKeyRefreshRate";
         }
         Long listenKeyRefreshRate = this.safeInteger(this.options, refreshRateKey, 1200000L);
-        Map<String, Object> delayParams = paramsOmitted;
+        // params had type omitted above - restore it so the next cycle routes back here
+        Map<String, Object> _m5 = new HashMap<String, Object>();
+        _m5.put("type", type);
+        Map<String, Object> delayParams = this.extend(paramsOmitted, _m5);
         if (Boolean.TRUE.equals(isStock)) {
-            // params had type omitted above - restore it so the next cycle routes back here
-            Map<String, Object> _m5 = new HashMap<String, Object>();
-            _m5.put("type", "stock");
-            delayParams = this.extend(paramsOmitted, _m5);
-        } else if (Boolean.TRUE.equals(isPortfolioMargin)) {
             Map<String, Object> _m6 = new HashMap<String, Object>();
-            _m6.put("portfolioMargin", true);
+            _m6.put("type", "stock");
             delayParams = this.extend(paramsOmitted, _m6);
+        } else if (Boolean.TRUE.equals(isPortfolioMargin)) {
+            Map<String, Object> _m7 = new HashMap<String, Object>();
+            _m7.put("type", type);
+            _m7.put("portfolioMargin", true);
+            delayParams = this.extend(paramsOmitted, _m7);
         }
         for (int i2 = 0; i2 < (int) ((long) (clients).size()); i2++) {
             Map<String, Object> clientEntry = this.safeDict(clients, i2, null);
@@ -3446,6 +3454,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance {
         message.put("params", this.signParams(this.extend(payload, paramsMethod)));
         Map<String, Object> subscription = new HashMap<String, Object>();
         subscription.put("method", "handleBalanceWs");
+        subscription.put("type", type);
         if (java.util.Objects.equals(method, "account.status")) {
             (subscription).put("method", "handleAccountStatusWs");
         }
@@ -3456,16 +3465,18 @@ public class Binance extends io.github.ccxt.exchanges.Binance {
         //
         //
         String messageHash = this.safeString(message, "id");
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, new HashMap<String, Object>());
+        String marketType = this.safeString(subscription, "type");
         Map<String, Object> result = this.safeDict(message, "result", null);
         if (((result) == null)) {
             // account.balance
             List<Object> rawBalance = this.safeList(message, "result", new ArrayList<Object>());
-            (client).resolve(this.parseBalanceList(rawBalance, null, null, null, null), messageHash);
+            (client).resolve(this.parseBalanceList(rawBalance, marketType, null, null, null), messageHash);
             return;
         }
         // account.status
         List<Object> assets = this.safeList(result, "assets", new ArrayList<Object>());
-        (client).resolve(this.parseBalanceList(assets, null, null, null, null), messageHash);
+        (client).resolve(this.parseBalanceList(assets, marketType, null, null, null), messageHash);
     }
 
     public void handleAccountStatusWs(Client client, Map<String, Object> message) {
@@ -3516,8 +3527,12 @@ public class Binance extends io.github.ccxt.exchanges.Binance {
         // swap
         //
         String messageHash = this.safeString(message, "id");
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, new HashMap<String, Object>());
+        String marketType = this.safeString(subscription, "type");
         Map<String, Object> result = this.safeDict(message, "result", new HashMap<String, Object>());
-        Map<String, Object> parsedBalances = this.parseBalanceCustom(result, null, null);
+        // spot passes no type, so its output is unchanged
+        String balanceType = (((java.util.Objects.equals(marketType, "spot"))) ? (null) : (marketType));
+        Map<String, Object> parsedBalances = this.parseBalanceCustom(result, balanceType, null);
         (client).resolve(parsedBalances, messageHash);
     }
 
@@ -5252,10 +5267,24 @@ public class Binance extends io.github.ccxt.exchanges.Binance {
             return BaseExchange.toArray(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true), Position.class, Position::new);
         }
         List<Object> newPositions = (this.<List<Object>>watch(url, messageHash, null, type, null)).join();
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolBySide positionsCache = (io.github.ccxt.ws.ArrayCache.ArrayCacheBySymbolBySide) (Object) (((this.positionsByType) == null ? null : (this.positionsByType).get(type)));
         if (this.newUpdates) {
-            return BaseExchange.toArray(newPositions, Position.class, Position::new);
+            if (this.isEmpty(newPositions)) {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return BaseExchange.toArray(newPositions, Position.class, Position::new);
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            Long newRowsCount = io.github.ccxt.ws.ArrayCache.getLimitOf(positionsCache, null, null);
+            List<Object> newRows = this.filterBySinceLimit(positionsCache, null, newRowsCount, "timestamp", true);
+            List<Object> symbolRows = (List<Object>) (this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return BaseExchange.toArray(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true), Position.class, Position::new);
         }
-        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true), Position.class, Position::new);
+        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true), Position.class, Position::new);
     }
 
     public void setPositionsCache(Client client, String type, List<String> symbols, Boolean isPortfolioMargin) {
@@ -5317,6 +5346,10 @@ public class Binance extends io.github.ccxt.exchanges.Binance {
             if ((((((contracts) != null))) && ((((contracts) != null && ((contracts).doubleValue() > (double) (0L))))))) {
                 (cache).append(position);
             }
+        }
+        if (this.newUpdates) {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            io.github.ccxt.ws.ArrayCache.getLimitOf(cache, null, null);
         }
         // don't remove the future from the .futures cache
         Map<String, io.github.ccxt.ws.Future> _m0 = client.futures;

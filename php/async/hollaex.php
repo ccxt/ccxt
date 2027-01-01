@@ -623,6 +623,11 @@ class hollaex extends Exchange {
             $networkId = $networkIds[$j];
             $networkEntry = $this->safe_dict($rawNetworks, $networkId);
             $networkCode = $this->network_id_to_code($networkId, $code);
+            // tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            $networkFee = null;
+            if ($this->safe_string($networkEntry, 'symbol') === $id) {
+                $networkFee = $this->safe_number($networkEntry, 'value');
+            }
             if ($networkCode !== null) {
                 $networks[$networkCode] = array(
                     'id' => $networkId,
@@ -630,7 +635,7 @@ class hollaex extends Exchange {
                     'active' => $this->safe_bool($networkEntry, 'active'),
                     'deposit' => null,
                     'withdraw' => null,
-                    'fee' => $this->safe_number($networkEntry, 'value'),
+                    'fee' => $networkFee,
                     'precision' => null,
                     'limits' => array(
                         'withdraw' => array(
@@ -1072,7 +1077,7 @@ class hollaex extends Exchange {
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch (max 500)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @param {int} [$params.until] upper timestamp in ms; with since and no limit, the full range is requested
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1090,15 +1095,23 @@ class hollaex extends Exchange {
             return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, $maxLimit));
         }
         $now = $this->milliseconds();
-        // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        $until = $this->safe_integer($paramsPaginate, 'until', $now);
-        $timeDelta = $this->parse_timeframe($timeframe) * $maxLimit * 1000;
+        $until = $this->safe_integer($paramsPaginate, 'until');
+        $untilResolved = ($until !== null) ? $until : $now;
+        $duration = $this->parse_timeframe($timeframe) * 1000;
+        $toSeconds = $this->parse_to_int($untilResolved / 1000);
         if ($since === null) {
-            $request['from'] = $this->parse_to_int(($until - $timeDelta) / 1000); // convert to seconds
+            // without since, look back maxLimit bars instead of limit: the exchange has few trades, so a short window may be empty
+            $request['from'] = $this->parse_to_int(($untilResolved - $duration * $maxLimit) / 1000);
         } else {
-            $request['from'] = $this->parse_to_int($since / 1000); // convert to seconds
+            $request['from'] = $this->parse_to_int($since / 1000);
+            // preserve an explicit since-until range unless the caller or paginator supplies a limit
+            if (($until === null) || ($limit !== null)) {
+                $limitValue = ($limit === null) ? $maxLimit : min($limit, $maxLimit);
+                $windowEnd = ($since + ($duration * $limitValue - 1));
+                $toSeconds = $this->parse_to_int(min($untilResolved, $windowEnd) / 1000);
+            }
         }
-        $request['to'] = $this->parse_to_int($until / 1000); // convert to seconds
+        $request['to'] = $toSeconds;
         $paramsOmitted = $this->omit($paramsPaginate, 'until');
         $response = Async\await($this->publicGetChart($this->extend($request, $paramsOmitted)));
         //
@@ -2235,7 +2248,10 @@ class hollaex extends Exchange {
                     throw new ArgumentsRequired($this->id . ' requires a networkCode argument');
                 }
                 $networkCodeUpper = strtoupper($networkCode); // default to the upper case network code
-                $withdrawalFee = $this->safe_number($value, 'value');
+                $withdrawalFee = null;
+                if ($currencyId === $this->safe_string($fee, 'symbol')) {
+                    $withdrawalFee = $this->safe_number($value, 'value');
+                }
                 $networks[$networkCodeUpper] = array(
                     'deposit' => null,
                     'withdraw' => $withdrawalFee,

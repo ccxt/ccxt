@@ -20,6 +20,11 @@
 * [fetchFundingRates](#fetchfundingrates)
 * [fetchOHLCV](#fetchohlcv)
 * [fetchTrades](#fetchtrades)
+* [l1ActionTypedData](#l1actiontypeddata)
+* [userSignedActionTypedData](#usersignedactiontypeddata)
+* [signTypedDataWithPrivateKey](#signtypeddatawithprivatekey)
+* [signTypedData](#signtypeddata)
+* [parseEthSignature](#parseethsignature)
 * [isUnifiedEnabled](#isunifiedenabled)
 * [setUserAbstraction](#setuserabstraction)
 * [enableUserDexAbstraction](#enableuserdexabstraction)
@@ -27,6 +32,7 @@
 * [createOrder](#createorder)
 * [createTwapOrder](#createtwaporder)
 * [createOrders](#createorders)
+* [ordersActionRequest](#ordersactionrequest)
 * [createOrdersRequest](#createordersrequest)
 * [cancelOrder](#cancelorder)
 * [cancelOrders](#cancelorders)
@@ -34,6 +40,7 @@
 * [cancelOrdersRequest](#cancelordersrequest)
 * [cancelOrdersForSymbols](#cancelordersforsymbols)
 * [cancelAllOrdersAfter](#cancelallordersafter)
+* [editOrdersRequest](#editordersrequest)
 * [editOrder](#editorder)
 * [editOrders](#editorders)
 * [createVault](#createvault)
@@ -434,7 +441,7 @@ hyperliquid.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 <a name="fetchTrades" id="fetchtrades"></a>
 
 ### fetchTrades{docsify-ignore}
-get the list of most recent trades for a particular symbol
+get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
 
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
 **Returns**: <code>Array&lt;Trade&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=trade-structure)
@@ -451,14 +458,114 @@ get the list of most recent trades for a particular symbol
 | since | <code>int</code> | No | the earliest time in ms to fetch trades for |
 | limit | <code>int</code> | No | the maximum number of trades structures to retrieve |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | timestamp in ms of the latest trade |
+| params.until | <code>int</code> | No | timestamp in ms of the latest trade, user trades only |
 | params.address | <code>string</code> | No | wallet address that made trades |
 | params.user | <code>string</code> | No | wallet address that made trades |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.method | <code>string</code> | No | 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side |
 
 
 ```javascript
 hyperliquid.fetchTrades (symbol, since?, limit?, params?)
+```
+
+
+<a name="l1ActionTypedData" id="l1actiontypeddata"></a>
+
+### l1ActionTypedData{docsify-ignore}
+builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for an L1 action
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a JSON-serialisable dictionary with domain, types, primaryType and message
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| action | <code>object</code> | Yes | the action to sign |
+| nonce | <code>int</code> | Yes | the nonce of the request |
+| vaultAddress | <code>string</code> | No | the vault or subaccount address, without the 0x prefix |
+| expiresAfter | <code>int</code> | No | the expiration timestamp of the action |
+
+
+```javascript
+hyperliquid.l1ActionTypedData (action, nonce, vaultAddress?, expiresAfter?)
+```
+
+
+<a name="userSignedActionTypedData" id="usersignedactiontypeddata"></a>
+
+### userSignedActionTypedData{docsify-ignore}
+builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for a user-signed action
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a JSON-serialisable dictionary with domain, types, primaryType and message
+
+
+| Param | Type | Description |
+| --- | --- | --- |
+| messageTypes | <code>object</code> | a dictionary with the single primary type and its fields |
+| message | <code>object</code> | the action fields to sign |
+
+
+```javascript
+hyperliquid.userSignedActionTypedData (messageTypes, message)
+```
+
+
+<a name="signTypedDataWithPrivateKey" id="signtypeddatawithprivatekey"></a>
+
+### signTypedDataWithPrivateKey{docsify-ignore}
+signs EIP-712 typed data locally with the privateKey credential
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - the signature as { r, s, v }
+
+
+| Param | Type | Description |
+| --- | --- | --- |
+| typedData | <code>object</code> | the typed data as returned by l1ActionTypedData or userSignedActionTypedData |
+
+
+```javascript
+hyperliquid.signTypedDataWithPrivateKey (typedData)
+```
+
+
+<a name="signTypedData" id="signtypeddata"></a>
+
+### signTypedData{docsify-ignore}
+produces every signature ccxt sends to hyperliquid; override this method to sign outside of ccxt (browser wallet, hardware wallet, remote signer)
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - the signature as { 'r': '0x..', 's': '0x..', 'v': 27|28 }, see parseEthSignature for wallet hex output; without a local key set exchange.requiredCredentials['privateKey'] = false
+
+
+| Param | Type | Description |
+| --- | --- | --- |
+| typedData | <code>object</code> | { domain, types, primaryType, message } as accepted by eth_signTypedData_v4 |
+
+
+```javascript
+hyperliquid.signTypedData (typedData)
+```
+
+
+<a name="parseEthSignature" id="parseethsignature"></a>
+
+### parseEthSignature{docsify-ignore}
+converts a 65-byte hex signature returned by eth_signTypedData_v4 into { r, s, v }
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - the signature as { r, s, v } with v normalised to 27 or 28
+
+
+| Param | Type | Description |
+| --- | --- | --- |
+| signature | <code>string</code> | 0x-prefixed hex string of r (32 bytes), s (32 bytes) and v (1 byte) |
+
+
+```javascript
+hyperliquid.parseEthSignature (signature)
 ```
 
 
@@ -568,7 +675,7 @@ create a trade order
 | type | <code>string</code> | Yes | 'market' or 'limit' |
 | side | <code>string</code> | Yes | 'buy' or 'sell' |
 | amount | <code>float</code> | Yes | how much of currency you want to trade in units of base currency |
-| price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders |
+| price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.timeInForce | <code>string</code> | No | 'Gtc', 'Ioc', 'Alo' |
 | params.postOnly | <code>bool</code> | No | true or false whether the order is post-only |
@@ -644,10 +751,10 @@ hyperliquid.createOrders (orders, params?)
 ```
 
 
-<a name="createOrdersRequest" id="createordersrequest"></a>
+<a name="ordersActionRequest" id="ordersactionrequest"></a>
 
-### createOrdersRequest{docsify-ignore}
-create a list of trade orders
+### ordersActionRequest{docsify-ignore}
+build the unsigned request payload for creating a list of trade orders
 
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
@@ -660,7 +767,21 @@ create a list of trade orders
 
 
 ```javascript
-hyperliquid.createOrdersRequest (orders)
+hyperliquid.ordersActionRequest (orders)
+```
+
+
+<a name="createOrdersRequest" id="createordersrequest"></a>
+
+### createOrdersRequest{docsify-ignore}
+build the request payload signed locally with the privateKey, see ordersActionRequest for the unsigned payload
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - the raw request object to be sent to the exchange
+
+
+```javascript
+hyperliquid.createOrdersRequest ()
 ```
 
 
@@ -771,10 +892,11 @@ build the request payload for cancelling multiple orders
 | symbol | <code>string</code> | Yes | unified market symbol |
 | params | <code>object</code> | No |  |
 | params.fast | <code>boolean</code> | No | whether to send the cancel with the fast flag, rejected for trigger orders, (default is false) |
+| signLocally | <code>boolean</code> | No | set to false for an unsigned request |
 
 
 ```javascript
-hyperliquid.cancelOrdersRequest (ids, symbol, params?)
+hyperliquid.cancelOrdersRequest (ids, symbol, params?, signLocally?)
 ```
 
 
@@ -827,6 +949,20 @@ dead man's switch, cancel all orders after the given timeout
 
 ```javascript
 hyperliquid.cancelAllOrdersAfter (timeout, params?)
+```
+
+
+<a name="editOrdersRequest" id="editordersrequest"></a>
+
+### editOrdersRequest{docsify-ignore}
+build the request payload signed locally with the privateKey, see modifyActionRequest for the unsigned payload
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - the raw request object to be sent to the exchange
+
+
+```javascript
+hyperliquid.editOrdersRequest ()
 ```
 
 

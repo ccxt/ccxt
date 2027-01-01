@@ -2299,6 +2299,9 @@ class bybit extends Exchange {
                 'swap' => array(
                     'linear' => array(
                         'extends' => 'default',
+                        'fetchOHLCV' => array(
+                            'volume' => 'base',
+                        ),
                     ),
                     'inverse' => array(
                         'extends' => 'default',
@@ -5040,7 +5043,7 @@ class bybit extends Exchange {
             );
         }
         $clientOrderId = $this->safe_string($order, 'orderLinkId');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null;
         }
         $avgPrice = $this->omit_zero($this->safe_string($order, 'avgPrice'));

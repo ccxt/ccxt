@@ -4237,7 +4237,11 @@ func (this *Binance) authenticateBody(ch chan ccxt.AsyncResult[*string], optiona
 			}))
 			// hoisted out of the delay call: the transpilers garble an inline
 			// dict literal nested inside a delay argument
-			var delayParams map[string]any = paramsOmitted
+			// carry the resolved type: keepAliveListenKey falls back to defaultType
+			// ('spot') otherwise, looks up the wrong options bucket and never renews
+			var delayParams map[string]any = this.Extend(paramsOmitted, map[string]any{
+				"type": typeVar,
+			})
 			if isStock {
 				delayParams = this.Extend(paramsOmitted, map[string]any{
 					"type":        "stock",
@@ -4245,6 +4249,7 @@ func (this *Binance) authenticateBody(ch chan ccxt.AsyncResult[*string], optiona
 				})
 			} else if isPortfolioMargin {
 				delayParams = this.Extend(paramsOmitted, map[string]any{
+					"type":            typeVar,
 					"portfolioMargin": true,
 				})
 			}
@@ -4425,14 +4430,17 @@ func (this *Binance) keepAliveListenKeyBody(ch chan ccxt.AsyncResult[bool], opti
 		refreshRateKey = &ptr9
 	}
 	var listenKeyRefreshRate int64 = *this.SafeInteger(this.Options, refreshRateKey, 1200000)
-	var delayParams map[string]any = paramsOmitted
+	// params had type omitted above - restore it so the next cycle routes back here
+	var delayParams map[string]any = this.Extend(paramsOmitted, map[string]any{
+		"type": typeVar,
+	})
 	if isStock {
-		// params had type omitted above - restore it so the next cycle routes back here
 		delayParams = this.Extend(paramsOmitted, map[string]any{
 			"type": "stock",
 		})
 	} else if isPortfolioMargin {
 		delayParams = this.Extend(paramsOmitted, map[string]any{
+			"type":            typeVar,
 			"portfolioMargin": true,
 		})
 	}
@@ -4570,6 +4578,7 @@ func (this *Binance) fetchBalanceWsBody(ch chan ccxt.AsyncResult[ccxt.Balances],
 	}
 	var subscription map[string]any = map[string]any{
 		"method": this.HandleBalanceWs,
+		"type":   typeVar,
 	}
 	if method != nil && *method == "account.status" {
 		subscription["method"] = this.HandleAccountStatusWs
@@ -4585,6 +4594,12 @@ func (this *Binance) HandleBalanceWs(client ccxt.ClientInterface, message map[st
 	//
 	//
 	var messageHash *string = this.SafeString(message, "id")
+	sub1 := client.SubscriptionDict(messageHash)
+	if sub1 == nil {
+		sub1 = map[string]any{}
+	}
+	var subscription map[string]any = sub1
+	var marketType *string = this.SafeString(subscription, "type")
 	result, _ := message["result"].(map[string]any)
 	if result == nil {
 		// account.balance
@@ -4592,7 +4607,7 @@ func (this *Binance) HandleBalanceWs(client ccxt.ClientInterface, message map[st
 		if rawBalance == nil {
 			rawBalance = []any{}
 		}
-		client.Resolve(this.ParseBalanceList(rawBalance, nil, nil, false, map[string]any{}), messageHash)
+		client.Resolve(this.ParseBalanceList(rawBalance, marketType, nil, false, map[string]any{}), messageHash)
 		return
 	}
 	// account.status
@@ -4600,7 +4615,7 @@ func (this *Binance) HandleBalanceWs(client ccxt.ClientInterface, message map[st
 	if assets == nil {
 		assets = []any{}
 	}
-	client.Resolve(this.ParseBalanceList(assets, nil, nil, false, map[string]any{}), messageHash)
+	client.Resolve(this.ParseBalanceList(assets, marketType, nil, false, map[string]any{}), messageHash)
 }
 
 func (this *Binance) HandleAccountStatusWs(client ccxt.ClientInterface, message map[string]any) {
@@ -4651,11 +4666,25 @@ func (this *Binance) HandleAccountStatusWs(client ccxt.ClientInterface, message 
 	// swap
 	//
 	var messageHash *string = this.SafeString(message, "id")
+	sub1 := client.SubscriptionDict(messageHash)
+	if sub1 == nil {
+		sub1 = map[string]any{}
+	}
+	var subscription map[string]any = sub1
+	var marketType *string = this.SafeString(subscription, "type")
 	result, _ := message["result"].(map[string]any)
 	if result == nil {
 		result = map[string]any{}
 	}
-	var parsedBalances map[string]any = this.ParseBalanceCustom(result)
+	// spot passes no type, so its output is unchanged
+	var tern2 *string
+	if marketType != nil && *marketType == "spot" {
+		tern2 = nil
+	} else {
+		tern2 = marketType
+	}
+	var balanceType *string = tern2
+	var parsedBalances map[string]any = this.ParseBalanceCustom(result, balanceType)
 	client.Resolve(parsedBalances, messageHash)
 }
 
@@ -6732,16 +6761,31 @@ func (this *Binance) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position
 		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true))}
 		return
 	}
-	r3 := <-this.WatchList(url, messageHash, nil, typeVar)
+	r3 := <-this.Watch(url, messageHash, nil, typeVar)
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	var newPositions []any = r3.Value
+	var newPositions any = r3.Value
+	// one socket read can carry several position pushes, and only the first one
+	// resolves the pending future, so read every row cached since the last call
+	// (as watchOrders does) rather than the rows of the resolving push alone;
+	// the cache is read after the wake because a snapshot load replaces it
+	var positionsCache ccxt.WsArrayCache = this.PositionsByType.Get(typeVar)
 	if this.NewUpdates {
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
+		if this.IsEmpty(newPositions) {
+			// a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+			// nothing, while the cache's update count still holds the last call's rows
+			ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
+			return
+		}
+		// the update count spans every symbol, so take the new rows before the symbol filter
+		var newRowsCount *int64 = positionsCache.GetLimit(nil, nil)
+		var newRows []any = this.FilterBySinceLimit(positionsCache, nil, newRowsCount, "timestamp", true)
+		var symbolRows []any = this.FilterByArrayList(newRows, "symbol", symbolsNormalized)
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySinceLimit(symbolRows, since, limit, "timestamp", true))}
 		return
 	}
-	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true))}
+	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true))}
 }
 
 func (this *Binance) SetPositionsCache(client ccxt.ClientInterface, typeVar string, symbols []string, isPortfolioMargin bool) {
@@ -6818,6 +6862,10 @@ func (this *Binance) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], c
 		if (contracts != nil) && (*contracts > float64(0)) {
 			cache.Append(position)
 		}
+	}
+	if this.NewUpdates {
+		// Count only subsequent pushes, even when the caller did not await the snapshot.
+		cache.GetLimit(nil, nil)
 	}
 	// don't remove the future from the .futures cache
 	_, ok2 := client.GetFutures()[messageHash]

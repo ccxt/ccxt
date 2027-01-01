@@ -756,7 +756,7 @@ class bithumb extends \ccxt\async\bithumb {
             $errorName = $this->safe_string($error, 'name', 'Error');
             $errorMessage = $this->safe_string($error, 'message', '');
             $addedMessage = '';
-            if (strlen($errorMessage) > 0) {
+            if (mb_strlen($errorMessage) > 0) {
                 $addedMessage = ' ' . $errorMessage;
             }
             $client->reject(new ExchangeError($this->id . ' websocket error ' . $errorName . $addedMessage));

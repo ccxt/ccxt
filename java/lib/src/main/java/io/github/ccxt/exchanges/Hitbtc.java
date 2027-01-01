@@ -1193,7 +1193,7 @@ public class Hitbtc extends HitbtcApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOption("until", request, paramsPaginate, 1.0);
+        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOption("till", request, paramsPaginate, 1.0);
         Map<String, Object> requestUntil = _arr1.first();
         Map<String, Object> paramsUntil = _arr1.second();
         String price = this.safeString(paramsUntil, "price");

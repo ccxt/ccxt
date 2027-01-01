@@ -2610,11 +2610,25 @@ func (this *Okx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], o
 	}
 	v1, _ := r2.Value.([]any)
 	var newPositions []any = v1
-	if this.NewUpdates {
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
+	// one socket read can carry several position pushes, and only the first one
+	// resolves the pending future, so read every row cached since the last call
+	// (as watchOrders does) rather than the rows of the resolving push alone
+	var positionsCache ccxt.WsArrayCache = this.Positions
+	if (this.NewUpdates) && (positionsCache != nil) {
+		if this.IsEmpty(newPositions) {
+			// a push without position rows appended nothing, while the cache's
+			// update count still holds the last call's rows
+			ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
+			return
+		}
+		// the update count spans every symbol, so take the new rows before the symbol filter
+		var newRowsCount *int64 = positionsCache.GetLimit(nil, nil)
+		var newRows []any = this.FilterBySinceLimit(positionsCache, nil, newRowsCount, "timestamp", true)
+		var symbolRows []any = this.FilterByArrayList(newRows, "symbol", symbolsNormalized)
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySinceLimit(symbolRows, since, limit, "timestamp", true))}
 		return
 	}
-	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(this.Positions, symbolsNormalized, since, limit, true))}
+	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true))}
 }
 
 func (this *Okx) HandlePositions(client ccxt.ClientInterface, message map[string]any) {

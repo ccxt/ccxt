@@ -28,7 +28,7 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", false); put("watchOHLCV", false); put("watchOrderBook", true); put("watchOrders", true); put("watchTicker", false); put("watchTickers", false); put("watchTrades", true); put("watchTradesForSymbols", false); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://api.hollaex.com/stream"); }}); put("test", new HashMap<String, Object>() {{ put("ws", "wss://api.sandbox.hollaex.com/stream"); }}); }}); put("options", new HashMap<String, Object>() {{ put("watchBalance", new HashMap<String, Object>()); put("watchOrders", new HashMap<String, Object>()); }}); put("streaming", new HashMap<String, Object>() {{ put("ping", "ping"); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("Bearer or HMAC authentication required", BadSymbol.class); put("Error: wrong input", BadRequest.class); }}); }}); }}); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", false); put("watchOHLCV", false); put("watchOrderBook", true); put("watchOrders", true); put("watchTicker", false); put("watchTickers", false); put("watchTrades", true); put("unWatchTrades", true); put("watchTradesForSymbols", false); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", "wss://api.hollaex.com/stream"); }}); put("test", new HashMap<String, Object>() {{ put("ws", "wss://api.sandbox.hollaex.com/stream"); }}); }}); put("options", new HashMap<String, Object>() {{ put("watchBalance", new HashMap<String, Object>()); put("watchOrders", new HashMap<String, Object>()); }}); put("streaming", new HashMap<String, Object>() {{ put("ping", "ping"); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("Bearer or HMAC authentication required", BadSymbol.class); put("Error: wrong input", BadRequest.class); }}); }}); }}); }});
     }
 
     /**
@@ -124,6 +124,31 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
         return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
+    }
+
+    /**
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://apidocs.hollaex.com/#sending-receiving-messages
+     * @see https://apidocs.hollaex.com/#public-events
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
+    }
+
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String marketId = this.safeString(market, "id", "");
+        String subMessageHash = (("trade" + ":") + marketId);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "trades");
+        subscription.put("symbols", new ArrayList<Object>(Arrays.asList(((market) == null ? null : (market).get("symbol")))));
+        return (this.unWatchPublic(subMessageHash, subscription, params)).join();
     }
 
     public void handleTrades(Client client, Map<String, Object> message) {
@@ -450,6 +475,52 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
         return (this.<Object>watch(url, messageHash, message, messageHash, null)).join();
     }
 
+    /**
+     * @description unsubscribes from a public channel, the pending unsubscription is stored under the channel because hollaex's answer names only the channel
+     * @param {string} subMessageHash the channel the watch method subscribed with, like trade:btc-usdt
+     * @param {object} subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+     * @returns {any} true once hollaex acknowledges the unsubscribe
+     */
+    public CompletableFuture<Object> unWatchPublic(String subMessageHash, Map<String, Object> subscription, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchPublicCore(subMessageHash, subscription, params));
+    }
+
+    private Object unWatchPublicCore(String subMessageHash, Map<String, Object> subscription, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
+        String messageHash = ("unsubscribe:" + subMessageHash);
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("op", "unsubscribe");
+        request.put("args", new ArrayList<String>(Arrays.asList(subMessageHash)));
+        Map<String, Object> _m1 = new HashMap<String, Object>();
+        _m1.put("unsubscribe", true);
+        _m1.put("subMessageHash", subMessageHash);
+        _m1.put("messageHash", messageHash);
+        Map<String, Object> unsubscription = this.extend(subscription, _m1);
+        Map<String, Object> message = this.extend(request, params);
+        return (this.<Object>watch(url, messageHash, message, messageHash, unsubscription)).join();
+    }
+
+    public void handleUnSubscription(Client client, Map<String, Object> message) {
+        //
+        //     { "message": "Unsubscribed from channel trade:btc-usdt" }
+        //
+        // a channel not subscribed on the connection is answered with an error, the requested state is reached all the same
+        //
+        //     { "error": "Not subscribed to channel trade:btc-usdt" }
+        //
+        String text = this.safeString2(message, "message", "error", "");
+        List<String> parts = new ArrayList<String>(Arrays.asList((text).split(java.util.regex.Pattern.quote(" channel "), -1)));
+        String subMessageHash = this.safeString(parts, 1L, "");
+        String messageHash = ("unsubscribe:" + subMessageHash);
+        Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, null);
+        if (((subscription) == null)) {
+            return;
+        }
+        this.cleanUnsubscription(client, subMessageHash, messageHash, false);
+        this.cleanCache(subscription);
+    }
+
     public CompletableFuture<Object> watchPrivate(String messageHash, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.watchPrivateCore(messageHash, params));
     }
@@ -593,6 +664,12 @@ public class Hollaex extends io.github.ccxt.exchanges.Hollaex {
         String content = this.safeString(message, "message");
         if (java.util.Objects.equals(content, "pong")) {
             this.handlePong(client, message);
+            return;
+        }
+        // an unsubscribe is answered in plain text naming the channel, without a request id
+        String text = this.safeString2(message, "message", "error", "");
+        if (((((text) != null && (text).startsWith("Unsubscribed from channel "))) || (((text) != null && (text).startsWith("Not subscribed to channel "))))) {
+            this.handleUnSubscription(client, message);
             return;
         }
         String topic = this.safeString(message, "topic");

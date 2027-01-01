@@ -371,7 +371,7 @@ func (this *P2b) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] 1-100, default=100
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+ * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *P2b) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.OrderBookInterface] {
@@ -394,22 +394,30 @@ func (this *P2b) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInter
 	var name string = "depth.subscribe"
 	s1, _ := market["symbol"].(string)
 	var messageHash string = "orderbook::" + s1
-	var interval *string = this.SafeString(params, "interval", "0.001")
-	var tern3 *int64
-	if limit == nil {
-		var ptr2 int64 = 100
+	intervalOption, paramsOmitted := this.HandleOptionAndParams(params, "watchOrderBook", "interval")
+	var tern3 *string
+	if intervalOption == nil {
+		var ptr2 string = "0"
 		tern3 = &ptr2
 	} else {
-		tern3 = limit
+		tern3 = this.NumberToString(intervalOption)
 	}
-	var limitResolved *int64 = tern3
+	var interval *string = tern3
+	var tern5 *int64
+	if limit == nil {
+		var ptr4 int64 = 100
+		tern5 = &ptr4
+	} else {
+		tern5 = limit
+	}
+	var limitResolved *int64 = tern5
 	var request []any = []any{market["id"], limitResolved, interval}
-	r1 := <-this.SubscribeAsync(name, messageHash, request, params)
+	r1 := <-this.SubscribeAsync(name, messageHash, request, paramsOmitted)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	v4, _ := r1.Value.(ccxt.OrderBookInterface)
-	var orderbook ccxt.OrderBookInterface = v4
+	v6, _ := r1.Value.(ccxt.OrderBookInterface)
+	var orderbook ccxt.OrderBookInterface = v6
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
 }
 
@@ -889,7 +897,7 @@ func (this *P2b) WatchTradesForSymbols(symbols []string, options ...ccxt.WatchTr
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] 1-100, default=100
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+ * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *P2b) WatchOrderBook(symbol string, options ...ccxt.WatchOrderBookOptions) (ccxt.OrderBook, error) {

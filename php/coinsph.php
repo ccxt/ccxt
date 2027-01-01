@@ -2290,7 +2290,7 @@ class coinsph extends Exchange {
         $address = $this->safe_string($transaction, 'address');
         $tag = $this->safe_string($transaction, 'addressTag');
         if ($tag !== null) {
-            if (strlen($tag) < 1) {
+            if (mb_strlen($tag) < 1) {
                 $tag = null;
             }
         }
@@ -2427,7 +2427,7 @@ class coinsph extends Exchange {
             }
         }
         $encodedQuery = $this->urlencode($remainingQuery);
-        if (strlen($encodedQuery) !== 0) {
+        if (mb_strlen($encodedQuery) !== 0) {
             return $encodedQuery . '&' . $encodedArrayParams;
         } else {
             return $encodedArrayParams;
@@ -2475,7 +2475,7 @@ class coinsph extends Exchange {
             );
         }
         $encodedQuery = $this->url_encode_query($query);
-        if (strlen($encodedQuery) !== 0) {
+        if (mb_strlen($encodedQuery) !== 0) {
             $url = $apiUrl . '/' . $endpoint . '?' . $encodedQuery;
         }
         return array(

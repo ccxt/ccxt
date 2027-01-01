@@ -1877,7 +1877,7 @@ public partial class cryptocom : Exchange
         double? low = this.safeNumber(ticker, "l");
         double? bid = this.safeNumber(ticker, "b");
         double? ask = this.safeNumber(ticker, "k");
-        string percentage = this.safeString(ticker, "c");
+        string percentage = Precise.stringMul(this.safeString(ticker, "c"), "100");
         string baseVolume = this.safeString(ticker, "v");
         string quoteVolume = (((((marketResolved != null && marketResolved.ContainsKey("quote") ? marketResolved["quote"] : null) is "USD"))) ? this.safeString(ticker, "vv") : null);
         return this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", datetime }, { "high", high }, { "low", low }, { "bid", bid }, { "bidVolume", null }, { "ask", ask }, { "askVolume", null }, { "vwap", null }, { "open", null }, { "close", last }, { "last", last }, { "previousClose", null }, { "change", null }, { "percentage", percentage }, { "average", null }, { "baseVolume", baseVolume }, { "quoteVolume", quoteVolume }, { "info", ticker } }, marketResolved);
@@ -2529,7 +2529,7 @@ public partial class cryptocom : Exchange
         {
             throw new BadSymbol((this.id + " fetchFundingRate() supports swap contracts only"));
         }
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "instrument_name", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "valuation_type", "estimated_funding_rate" }, { "count", 1 } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "instrument_name", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "valuation_type", "funding_rate" }, { "count", 1 } };
         Dictionary<string, object> response = await this.v1PublicGetPublicGetValuations(this.extend(request, parameters));
         //
         //     {

@@ -39,6 +39,9 @@ class Exchange extends Exchange$1["default"] {
     publicGetRecentTrades(params = {}) {
         return this.request('recentTrades', ['public'], 'GET', params, { 'cost': 1 });
     }
+    publicGetTrades(params = {}) {
+        return this.request('trades', ['public'], 'GET', params, { 'cost': 1 });
+    }
     publicGetBlockTxs(params = {}) {
         return this.request('blockTxs', ['public'], 'GET', params, { 'cost': 1 });
     }

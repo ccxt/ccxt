@@ -179,6 +179,9 @@ func TestYmd() {
 	var arg1 int64 = testMs
 	value := exchange.Ymd(&arg1, "_")
 	Assert(value == "2025_06_17")
+	endOfDayMs := (nowMs - nowMs) + int64(1750204799999)
+	var arg2 int64 = endOfDayMs
+	Assert(exchange.Ymd(&arg2, "_") == "2025_06_17")
 }
 
 func TestYmdhms() {
@@ -189,7 +192,10 @@ func TestYmdhms() {
 	testMs := (nowMs - nowMs) + int64(1750123456789)
 	var arg1 int64 = testMs
 	value := exchange.Ymdhms(&arg1, "_")
-	Assert((value == "2025-06-17_01:24:16") || (value == "2025-06-17_01:24:17"))
+	Assert(value == "2025-06-17_01:24:16")
+	endOfDayMs := (nowMs - nowMs) + int64(1750204799999)
+	var arg2 int64 = endOfDayMs
+	Assert(exchange.Ymdhms(&arg2) == "2025-06-17 23:59:59")
 }
 
 func TestDatetime() {

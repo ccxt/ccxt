@@ -93,7 +93,7 @@ create a trade order
 | type | <code>string</code> | Yes | 'market' or 'limit' |
 | side | <code>string</code> | Yes | 'buy' or 'sell' |
 | amount | <code>float</code> | Yes | how much of currency you want to trade in units of base currency |
-| price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders |
+| price | <code>float</code> | Yes | order price in units of the quote currency, required for both limit and market orders |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.timeInForce | <code>string</code> | No | 'GTT' or 'IOC', default is 'GTT' |
 | params.clientOrderId | <code>int</code> | No | client order id, should be unique for each order, default is a random number |
@@ -106,7 +106,7 @@ create a trade order
 
 
 ```javascript
-lighter.createOrder (symbol, type, side, amount, price?, params?)
+lighter.createOrder (symbol, type, side, amount, price, params?)
 ```
 
 
@@ -230,8 +230,9 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified symbol of the market to fetch the order book for |
-| limit | <code>int</code> | No | the maximum amount of order book entries to return |
+| limit | <code>int</code> | No | maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.n_sig_figs | <code>int</code> | No | 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse |
 
 
 ```javascript

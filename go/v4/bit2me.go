@@ -4,6 +4,7 @@ package ccxt
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import (
+	"math"
 	"strconv"
 	"strings"
 )
@@ -1108,10 +1109,10 @@ func (this *Bit2me) ParseTrade(trade any, optionalArgs ...any) Trade {
  * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/candle/get
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
- * @param {int} [since] timestamp in ms of the earliest candle to fetch
+ * @param {int} [since] inclusive lower timestamp in ms
  * @param {int} [limit] the maximum amount of candles to fetch, default 1000, max 1000
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {int} [params.until] exclusive upper timestamp in ms
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
@@ -1137,45 +1138,55 @@ func (this *Bit2me) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	var market map[string]any = this.Market(&symbol)
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false)
 	var maxLimit int64 = 1000
+	var duration int64 = this.ParseTimeframe(timeframe) * 1000
 	if paginate {
-		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, since, limit, timeframe, paramsPaginate, maxLimit)
+		var firstCandle *int64 = since
+		if since != nil {
+			// Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+			var ptr2 int64 = int64(math.Ceil(float64(*since)/float64(duration))) * duration
+			firstCandle = &ptr2
+		}
+		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, firstCandle, limit, timeframe, paramsPaginate, maxLimit)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(r1.Value)}
 		return
 	}
-	var tern2 int64
+	var tern3 int64
 	if limit == nil {
-		tern2 = maxLimit
+		tern3 = maxLimit
 	} else {
-		tern2 = min(*limit, maxLimit)
+		tern3 = min(*limit, maxLimit)
 	}
-	var requestLimit int64 = tern2
+	var requestLimit int64 = tern3
 	until, paramsUntil := this.HandleParamInteger(paramsPaginate, "until")
 	var request map[string]any = map[string]any{
 		"symbol":   market["id"],
 		"interval": this.SafeString(this.Timeframes, timeframe, timeframe),
 		"limit":    requestLimit,
 	}
+	var ptr4 int64 = requestLimit * duration
+	var window *int64 = &ptr4
+	// Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+	// Bit2Me excludes startTime, while CCXT includes the lower bound.
 	if since != nil {
-		request["startTime"] = *since
+		request["startTime"] = max(1, *since-1)
+		var tern5 any
+		if until == nil {
+			tern5 = this.Sum(since, window)
+		} else {
+			tern5 = until
+		}
+		request["endTime"] = tern5
+	} else if until != nil {
+		var endTime int64 = this.ParseToInt(until)
+		request["startTime"] = endTime - *window - 1
+		request["endTime"] = endTime
 	} else {
-		// the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-		var ptr3 int64 = this.ParseTimeframe(timeframe) * 1000
-		var duration *int64 = &ptr3
-		if until != nil {
-			request["startTime"] = *until - requestLimit**duration
-		} else {
-			request["startTime"] = this.Milliseconds() - requestLimit**duration
-		}
-	}
-	if until != nil {
-		if until != nil {
-			request["endTime"] = *until
-		} else {
-			request["endTime"] = nil
-		}
+		var now int64 = this.Milliseconds()
+		request["startTime"] = now - *window - 1
+		request["endTime"] = now
 	}
 	r2 := <-this.PublicGetV1TradingCandle(this.Extend(request, paramsUntil))
 	if r2.Err != nil {
@@ -2617,10 +2628,10 @@ func (this *Bit2me) FetchTrades(symbol string, options ...FetchTradesOptions) ([
  * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/candle/get
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
- * @param {int} [since] timestamp in ms of the earliest candle to fetch
+ * @param {int} [since] inclusive lower timestamp in ms
  * @param {int} [limit] the maximum amount of candles to fetch, default 1000, max 1000
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {int} [params.until] exclusive upper timestamp in ms
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */

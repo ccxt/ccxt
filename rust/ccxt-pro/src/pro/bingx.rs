@@ -208,7 +208,7 @@ impl Bingx {
 
     pub async fn watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Ticker> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -237,7 +237,7 @@ impl Bingx {
 
     pub async fn un_watch_ticker(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -352,7 +352,7 @@ impl Bingx {
         //         "b": "2.5747"
         //     }
         //
-        let timestamp: Option<i64> = self.safe_integer_k(message, "C", &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer_k_i64(message, "C");
         let mut marketId: Option<String> = self.safe_string_k_opt(message, "s", &[]);
         let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, &[]);
         let mut close: Option<String> = self.safe_string_k_opt(message, "c", &[]);
@@ -393,7 +393,7 @@ impl Bingx {
         let mut symbol: String = symbol.to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -436,7 +436,7 @@ impl Bingx {
 
     pub async fn un_watch_trades(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -551,7 +551,7 @@ impl Bingx {
             trades = Some(Arc::new(vec![Value::Dict((crate::exchange::DerivedExchange::parse_trade(&self.parent, Value::Dict(self.safe_dict_k_t(message, "data")), Some(&(market)))).unwrap_or_default())]));
         }
         if !(self.trades.has(&(symbol))) {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             { let __key = &(symbol); let __cache = ArrayCache::new(limit); CacheStore::put(&mut self.trades, __key, __cache); }
         }
         let mut stored: Option<Cache> = self.trades.lookup(&(symbol));
@@ -570,7 +570,7 @@ impl Bingx {
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -603,7 +603,7 @@ impl Bingx {
 
     pub async fn un_watch_order_book(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -620,8 +620,8 @@ impl Bingx {
     }
 
     pub fn handle_delta(&self, bookside: &mut Side, delta: &Value) {
-        let price: Option<f64> = self.safe_float2(delta, Value::from(0i64), Value::from("p"), &[]).as_f64();
-        let amount: Option<f64> = self.safe_float2(delta, Value::from(1i64), Value::from("a"), &[]).as_f64();
+        let price: Option<f64> = self.safe_float2_f64(delta, Value::from(0i64), Value::from("p"));
+        let amount: Option<f64> = self.safe_float2_f64(delta, Value::from(1i64), Value::from("a"));
         { (bookside).store(price, amount); };
     }
 
@@ -712,19 +712,19 @@ impl Bingx {
             let mut subscription: Option<Dict> = self.safe_dict_or_o(&((client).subscriptions), subscriptionHash, Value::Null);
             // see handleOHLCV — subscription.limit may be missing for non-orderbook callers;
             // default to a reasonable depth instead of throwing NPE in the Java port.
-            let limit: i64 = self.safe_integer_k(&(subscription), "limit", &[]).as_i64().unwrap_or(100i64);
+            let limit: i64 = self.safe_integer_k_i64(&(subscription), "limit").unwrap_or(100i64);
             { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(Dict::default()), Value::from(limit)]); CacheStore::put(&mut self.orderbooks, __key, __book); }
         }
         let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
         let mut snapshot: Option<Dict> = None;
-        let mut timestamp: Option<i64> = self.safe_integer2(message, Value::from("timestamp"), Value::from("ts"), &[]).as_i64();
-        timestamp = self.safe_integer2(&(data), Value::from("timestamp"), Value::from("ts"), &[]).as_i64().or(timestamp);
+        let mut timestamp: Option<i64> = self.safe_integer2_i64(message, Value::from("timestamp"), Value::from("ts"));
+        timestamp = self.safe_integer2_i64(&(data), Value::from("timestamp"), Value::from("ts")).or(timestamp);
         if (((market).inverse) == Some(true)) {
             snapshot = Some(self.parse_order_book(&(data), Value::from((symbol).as_str()), &[Value::from(timestamp), Value::from("bids"), Value::from("asks"), Value::from("p"), Value::from("a")]));
         } else {
             snapshot = Some(self.parse_order_book(&(data), Value::from((symbol).as_str()), &[Value::from(timestamp), Value::from("bids"), Value::from("asks"), Value::from(0i64), Value::from(1i64)]));
         }
-        let nonce: Option<i64> = self.safe_integer_k(&(data), "lastUpdateId", &[]).as_i64();
+        let nonce: Option<i64> = self.safe_integer_k_i64(&(data), "lastUpdateId");
         { let __key = ("nonce").to_string(); let __item = Value::from(nonce); if let Some(__d) = &mut snapshot { Arc::make_mut(__d).insert(__key, __item); } }
         { (orderbook).reset((if let Some(__d) = snapshot { Value::Dict(__d) } else { Value::Null })); };
         let mut messageHash: String = self.get_message_hash("orderbook", Some((symbol).as_str()), None);
@@ -759,7 +759,7 @@ impl Bingx {
         if self.safe_bool_k_opt(market, "swap", &[]).unwrap_or(false) {
             timestamp = Some(((if isInverse { "t" } else { "T" })).to_string());
         }
-        return Arc::new(vec![Value::from(self.safe_integer(ohlcv, &(timestamp), &[]).as_i64()), Value::from(self.safe_number_k(ohlcv, "o", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "h", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "l", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "c", &[]).as_f64()), Value::from(self.safe_number_k(ohlcv, "v", &[]).as_f64())]);
+        return Arc::new(vec![Value::from(self.safe_integer_i64(ohlcv, &(timestamp))), Value::from(self.safe_number_k_f64(ohlcv, "o")), Value::from(self.safe_number_k_f64(ohlcv, "h")), Value::from(self.safe_number_k_f64(ohlcv, "l")), Value::from(self.safe_number_k_f64(ohlcv, "c")), Value::from(self.safe_number_k_f64(ohlcv, "v"))]);
     }
 
     pub fn handle_ohlcv(&mut self, client: &ClientHandle, message: &Dict) {
@@ -864,7 +864,7 @@ impl Bingx {
             // subscription.limit is only set when watchOHLCV registers the subscription;
             // when handleMessage routes a non-OHLCV-originated subscription here (or the
             // subscription dict was reset on reconnect), fall back to the OHLCVLimit option.
-            let limit: i64 = self.safe_integer_k(&(subscription), "limit", &[]).as_i64().unwrap_or(self.safe_integer_k(&(self.options), "OHLCVLimit", &[]).as_i64().unwrap_or(1000i64));
+            let limit: i64 = self.safe_integer_k_i64(&(subscription), "limit").unwrap_or(self.safe_integer_k_i64(&(self.options), "OHLCVLimit").unwrap_or(1000i64));
             CacheShelves::ensure(&mut self.ohlcvs, &(symbol));
             { let __k0 = &(symbol); let __k1 = &(unifiedTimeframe); let __cache = ArrayCacheByTimestamp::new(limit); CacheShelves::put2(&mut self.ohlcvs, __k0, __k1, __cache); }
         }
@@ -895,7 +895,7 @@ impl Bingx {
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -941,7 +941,7 @@ impl Bingx {
     pub async fn un_watch_ohlcv(&mut self, symbol: &str, timeframe: Option<&str>, params: impl Into<Params> + Send) -> Result<Value> {
         let mut symbol: String = symbol.to_string();
         let mut timeframe: String = timeframe.unwrap_or("1m").to_string();
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -964,7 +964,7 @@ impl Bingx {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1031,7 +1031,7 @@ impl Bingx {
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1095,7 +1095,7 @@ impl Bingx {
     }
 
     pub async fn watch_balance(&mut self, params: impl Into<Params> + Send) -> Result<Balances> {
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1186,7 +1186,7 @@ impl Bingx {
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut since: Option<i64> = since;
         let mut limit: Option<i64> = limit;
-        let mut params: Dict = if let Value::Dict(__d) = params.into().into_value() { __d } else { Dict::default() };
+        let mut params: Dict = params.into().into_dict();
         Ok(FromRaw::from_raw(call_typed(async move {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
@@ -1270,7 +1270,7 @@ impl Bingx {
             let mut __first_3 = true;
             while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                 let position: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (positions).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
-                let contracts: f64 = self.safe_number_k(position, "contracts", &[]).as_f64().unwrap_or(((0i64) as f64));
+                let contracts: f64 = self.safe_number_k_f64(position, "contracts").unwrap_or(((0i64) as f64));
                 if ((true) && ((((contracts) as f64) > ((0i64) as f64)))) {
                     { (cache).append(position); };
                 }
@@ -1312,8 +1312,8 @@ impl Bingx {
             }
         }
         let mut marginMode: Option<String> = self.safe_string_k_opt(position, "mt", &[]);
-        let collateral: Option<f64> = (if (((marginMode).as_deref()) == Some("isolated")) { self.safe_number_k(position, "iw", &[]).as_f64() } else { None });
-        return self.safe_position({ let mut __m = IndexMap::with_capacity(23); __m.insert("info".to_string(), Value::from(position)); __m.insert("id".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), None::<&Market>, &[Value::Null, Value::from("swap")]).as_text().map(Cow::into_owned))); __m.insert("notional".to_string(), Value::Null); __m.insert("marginMode".to_string(), Value::from(marginMode)); __m.insert("liquidationPrice".to_string(), Value::Null); __m.insert("entryPrice".to_string(), Value::from(self.safe_number_k(position, "ep", &[]).as_f64())); __m.insert("unrealizedPnl".to_string(), Value::from(self.safe_number_k(position, "up", &[]).as_f64())); __m.insert("percentage".to_string(), Value::Null); __m.insert("contracts".to_string(), Value::from(self.parse_number(&(contractsAbs), &[]).as_f64())); __m.insert("contractSize".to_string(), Value::Null); __m.insert("markPrice".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(positionSide)); __m.insert("hedged".to_string(), Value::from(hedged)); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("maintenanceMargin".to_string(), Value::Null); __m.insert("maintenanceMarginPercentage".to_string(), Value::Null); __m.insert("collateral".to_string(), Value::from(collateral)); __m.insert("initialMargin".to_string(), Value::Null); __m.insert("initialMarginPercentage".to_string(), Value::Null); __m.insert("leverage".to_string(), Value::Null); __m.insert("marginRatio".to_string(), Value::Null); Arc::new(__m) });
+        let collateral: Option<f64> = (if (((marginMode).as_deref()) == Some("isolated")) { self.safe_number_k_f64(position, "iw") } else { None });
+        return self.safe_position({ let mut __m = IndexMap::with_capacity(23); __m.insert("info".to_string(), Value::from(position)); __m.insert("id".to_string(), Value::Null); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), None::<&Market>, &[Value::Null, Value::from("swap")]).as_text().map(Cow::into_owned))); __m.insert("notional".to_string(), Value::Null); __m.insert("marginMode".to_string(), Value::from(marginMode)); __m.insert("liquidationPrice".to_string(), Value::Null); __m.insert("entryPrice".to_string(), Value::from(self.safe_number_k_f64(position, "ep"))); __m.insert("unrealizedPnl".to_string(), Value::from(self.safe_number_k_f64(position, "up"))); __m.insert("percentage".to_string(), Value::Null); __m.insert("contracts".to_string(), Value::from(self.parse_number_f64(&(contractsAbs)))); __m.insert("contractSize".to_string(), Value::Null); __m.insert("markPrice".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(positionSide)); __m.insert("hedged".to_string(), Value::from(hedged)); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("maintenanceMargin".to_string(), Value::Null); __m.insert("maintenanceMarginPercentage".to_string(), Value::Null); __m.insert("collateral".to_string(), Value::from(collateral)); __m.insert("initialMargin".to_string(), Value::Null); __m.insert("initialMarginPercentage".to_string(), Value::Null); __m.insert("leverage".to_string(), Value::Null); __m.insert("marginRatio".to_string(), Value::Null); Arc::new(__m) });
     }
 
     pub fn handle_positions(&mut self, client: &ClientHandle, message: &Dict) {
@@ -1360,7 +1360,7 @@ impl Bingx {
                 if (symbol).is_none() {
                     continue;
                 }
-                let timestamp: Option<i64> = self.safe_integer_k(message, "E", &[]).as_i64();
+                let timestamp: Option<i64> = self.safe_integer_k_i64(message, "E");
                 { let __key = ("timestamp").to_string(); let __item = Value::from(timestamp); Arc::make_mut(&mut position).insert(__key, __item); }
                 { let __key = ("datetime").to_string(); let __item = self.iso8601(&(timestamp)); Arc::make_mut(&mut position).insert(__key, __item); }
                 Arc::make_mut(&mut newPositions).push(Value::from(&(position)));
@@ -1462,14 +1462,14 @@ impl Bingx {
             return;
         }
         // whether or not to schedule another listenKey keepAlive request
-        let listenKeyRefreshRate: i64 = self.safe_integer_k(&(self.options), "listenKeyRefreshRate", &[]).as_i64().unwrap_or(3600000i64);
+        let listenKeyRefreshRate: i64 = self.safe_integer_k_i64(&(self.options), "listenKeyRefreshRate").unwrap_or(3600000i64);
         let _ = { let __scheduled = [Value::from("keep_alive_listen_key"), Value::from(params)]; self.delay(Value::from(listenKeyRefreshRate), &__scheduled).await };
     }
 
     pub async fn authenticate(&mut self, params: &Dict) {
         let time: i64 = self.milliseconds();
-        let lastAuthenticatedTime: i64 = self.safe_integer_k(&(self.options), "lastAuthenticatedTime", &[]).as_i64().unwrap_or(0i64);
-        let listenKeyRefreshRate: i64 = self.safe_integer_k(&(self.options), "listenKeyRefreshRate", &[]).as_i64().unwrap_or(3600000i64);
+        let lastAuthenticatedTime: i64 = self.safe_integer_k_i64(&(self.options), "lastAuthenticatedTime").unwrap_or(0i64);
+        let listenKeyRefreshRate: i64 = self.safe_integer_k_i64(&(self.options), "listenKeyRefreshRate").unwrap_or(3600000i64);
         if ((true) && (((((time) - (lastAuthenticatedTime))) > (listenKeyRefreshRate)))) {
             // single-flight leader election on a never-dialed client, see
             // https://github.com/ccxt/ccxt/issues/29393: racing fetches mint
@@ -1491,7 +1491,7 @@ impl Bingx {
             // that the trailing suspension point below would panic on
             let mut future: Flight = (client).reusable_future((messageHash).as_str());
             let __try_1 = FutureExt::catch_unwind(AssertUnwindSafe(async {
-                let mut response: Dict = <Dict as EndpointBody>::from_body(self.call_method(Value::Str("user_auth_private_post_user_data_stream".into()), &[]).await).unwrap_or_default();
+                let mut response: Dict = (self.call_method_as::<crate::value::Dict>("user_auth_private_post_user_data_stream", &[]).await).unwrap_or_default();
                 let mut listenKey: Option<String> = self.safe_string_k_opt(&(response), "listenKey", &[]);
                 if (listenKey).is_none() {
                     // reject instead of caching an empty credential, so
@@ -1638,7 +1638,7 @@ impl Bingx {
         let isSpot: bool = ((message).contains_key("dataType"));
         let mut data: Dict = self.safe_dict2_t(message, Value::from("data"), Value::from("o"));
         if (self.orders).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "ordersLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "ordersLimit").unwrap_or(1000i64);
             self.orders = Some(ArrayCacheBySymbolById::new(limit));
         }
         let mut stored: Option<Cache> = (self.orders).clone();
@@ -1646,7 +1646,7 @@ impl Bingx {
         let mut parsedOrder: Dict = { let __bd0 = self.extend_t(Dict::default(), &[&(data)]); (crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&__bd0), None::<&Market>)).unwrap_or_default() };
         if !(isSpot) {
             // The envelope T is the order update time; o.T is the trade time.
-            let updateTimestamp: Option<i64> = self.safe_integer_k(message, "T", &[]).as_i64();
+            let updateTimestamp: Option<i64> = self.safe_integer_k_i64(message, "T");
             if (((updateTimestamp).is_some()) && (matches!((updateTimestamp, Some(0i64)), (Some(__a), Some(__b)) if __a > __b))) {
                 let mut orderId: Option<String> = ((parsedOrder).get("id").unwrap_or(&NULL)).as_text().map(Cow::into_owned);
                 if (orderId).is_some() {
@@ -1660,7 +1660,7 @@ impl Bingx {
                         while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                             let mut previousOrder: Value = (orderRows).row(i);
                             if ((((self.safe_string_k_opt(&(previousOrder), "id", &[])) == (orderId))) && ((((self.safe_string_k_opt(&(previousOrder), "symbol", &[])).as_deref()) == ((parsedOrder).get("symbol").unwrap_or(&NULL)).as_str()))) {
-                                let previousTimestamp: Option<i64> = self.safe_integer_k(&(previousOrder), "lastUpdateTimestamp", &[]).as_i64();
+                                let previousTimestamp: Option<i64> = self.safe_integer_k_i64(&(previousOrder), "lastUpdateTimestamp");
                                 if (((previousTimestamp).is_some()) && (matches!((updateTimestamp, previousTimestamp), (Some(__a), Some(__b)) if __a < __b))) {
                                     return;
                                 }
@@ -1745,7 +1745,7 @@ impl Bingx {
         let mut result: Dict = self.safe_dict2_t(message, Value::from("data"), Value::from("o"));
         let mut cachedTrades: Option<Cache> = (self.myTrades).clone();
         if (cachedTrades).is_none() {
-            let limit: i64 = self.safe_integer_k(&(self.options), "tradesLimit", &[]).as_i64().unwrap_or(1000i64);
+            let limit: i64 = self.safe_integer_k_i64(&(self.options), "tradesLimit").unwrap_or(1000i64);
             cachedTrades = Some(ArrayCacheBySymbolById::new(limit));
             self.myTrades = (cachedTrades).clone();
         }
@@ -1807,7 +1807,7 @@ impl Bingx {
         //
         let mut a: Dict = self.safe_dict_k_t(message, "a");
         let mut data: List = self.safe_list_k_t(&(a), "B");
-        let timestamp: Option<i64> = self.safe_integer2(message, Value::from("T"), Value::from("E"), &[]).as_i64();
+        let timestamp: Option<i64> = self.safe_integer2_i64(message, Value::from("T"), Value::from("E"));
         let mut spotUrl: Option<String> = self.safe_string_k_opt(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")), "spot", &[]);
         let isSpot: bool = ((((spotUrl).is_some())) && (((({ let __to = (client).url(); let __t: &str = __to.as_deref().unwrap_or(""); let __s: &str = (spotUrl).as_deref().unwrap_or(""); if let Some(__b) = __t.find(__s) { __t[..__b].chars().count() as i64 } else { -1i64 } }) == (0i64)))));
         let mut type_var: Option<String> = Some(("swap").to_string());

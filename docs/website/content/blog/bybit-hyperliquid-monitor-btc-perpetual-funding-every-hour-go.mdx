@@ -1,0 +1,68 @@
+---
+title: "How to monitor funding rates on Bybit and Hyperliquid in Go"
+description: "Use CCXT FetchFundingRate in Go on Bybit and Hyperliquid. Polling hourly does not establish a common funding interval."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, hyperliquid, funding, derivatives]
+---
+
+Polling hourly does not establish a common funding interval. Label the rates by venue and compare settlement schedules before taking their difference.
+
+In CCXT, `FetchFundingRate` reads the current funding estimate for a single contract.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000})
+	a := ccxt.NewHyperliquid(map[string]any{"timeout": 10000})
+	for {
+		left := must(e.FetchFundingRate("BTC/USDT:USDT"))
+		right := must(a.FetchFundingRate("BTC/USDC:USDC"))
+		fmt.Println(time.Now().UTC(), val(left.FundingRate), val(right.FundingRate))
+		time.Sleep(time.Hour)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+A funding rate of 0.0001 equals 0.01% per interval. Multiply by position notional and check the position side to estimate the transfer. Actual cash flows come from account history.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

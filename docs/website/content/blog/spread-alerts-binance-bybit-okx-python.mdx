@@ -1,0 +1,80 @@
+---
+title: "How to get BTC price spread alerts on Binance, Bybit and OKX in Python"
+description: "Watch BTC/USDT across three exchanges with CCXT, compare bids with asks and print an alert when the spread crosses 0.5%."
+author: CCXT Team
+date: 2026-12-28T15:10:00Z
+tags: [tutorials, python, market-data, arbitrage]
+---
+
+When BTC trades at 100,000 USDT on one exchange and 100,600 on another,
+a last-price monitor shows a 0.6% gap. But if the cheapest ask is 100,200
+and the highest bid is 100,500, the gap you can see in the books is only
+0.299%. Which one should wake you up?
+
+For a cross-exchange alert, compare the price to buy on one venue with
+the price to sell on another. CCXT's `fetch_order_book` gives you the
+same bids and asks on Binance, Bybit and OKX. You can skip the three
+exchange-specific response parsers.
+
+## Alert once when a pair crosses the threshold
+
+Install `python -m pip install ccxt`. Save this as `alerts.py` and run
+`python alerts.py`. It uses public spot data. Press Ctrl+C to stop.
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from itertools import permutations
+from time import monotonic, sleep
+import ccxt
+
+venues = [ccxt.binance(), ccxt.bybit(), ccxt.okx()]
+threshold = 0.005
+active = set()
+
+def best(exchange):
+    try:
+        book = exchange.fetch_order_book("BTC/USDT")
+        if book["bids"] and book["asks"]:
+            return book["bids"][0][0], book["asks"][0][0]
+    except ccxt.NetworkError as exc:
+        print(exchange.id, type(exc).__name__)
+    return None
+
+def check(quotes):
+    for buy, sell in permutations(quotes, 2):
+        pair = (buy, sell)
+        ask = quotes[buy][1]
+        bid = quotes[sell][0]
+        gap = (bid - ask) / ask
+        if gap > threshold and pair not in active:
+            print(f"{buy} ask {ask} -> {sell} bid {bid}: {gap:.3%}", flush=True)
+            active.add(pair)
+        elif gap <= threshold:
+            active.discard(pair)
+
+with ThreadPoolExecutor(max_workers=len(venues)) as pool:
+    list(pool.map(lambda ex: ex.load_markets(), venues))
+    while True:
+        start = monotonic()
+        quotes = {ex.id: q for ex, q in zip(venues, pool.map(best, venues)) if q}
+        if monotonic() - start <= 3:
+            check(quotes)
+        else:
+            print("Slow snapshot, skipping")
+        sleep(10)
+```
+
+## What counts as a new alert?
+
+If the gap goes from 0.4% to 0.6% to 0.7%, you get one line at 0.6%.
+A reading at or below 0.5% rearms that direction. A missed response
+leaves the previous alert state alone. The reverse route has its own state.
+
+The three-second check bounds how long the requests took. It cannot
+guarantee that the exchanges published their books simultaneously.
+For a faster monitor, keep a [WebSocket feed](/blog/realtime-market-data-with-websockets)
+per venue and expire stale quotes individually.
+
+The alert ignores quantity and fees. Run the
+[depth-aware scanner](/blog/crypto-arbitrage-scanner-python) to see
+whether a particular size fits at those prices.

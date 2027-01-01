@@ -1,0 +1,99 @@
+---
+title: "How to sell your entire balance of a coin on Bitget in Rust"
+description: "Read the free balance of a coin on Bitget in Rust, round it down to the amount step with amount_to_precision and sell it at market."
+author: CCXT Team
+date: 2026-01-12T10:33:00Z
+tags: [tutorials, rust, bitget, orders, balances]
+---
+
+Selling "everything" is harder than it sounds: the balance has more decimals than the market accepts, and a rounded-up amount is rejected for insufficient funds. This program sells the whole free balance of a coin on Bitget correctly.
+
+It reads the free balance, rounds it down to the market's amount step, checks the minimum order value, and sells at market.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `ASSET` is the coin to sell and defaults to BTC. Set `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let asset = env::var("ASSET").unwrap_or("BTC".into());
+    let symbol = format!("{asset}/USDT");
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Bitget::with_config(
+        Config::new()
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(&symbol)?;
+    let balance = exchange.fetch_balance(()).await?;
+    let free = balance.free.get(&asset).copied().unwrap_or(0.0);
+    // amount_to_precision panics on an amount smaller than the step, so check first.
+    if free < market.precision.amount.unwrap_or(0.0) || free <= 0.0 {
+        println!("nothing to sell: {free} {asset} is below the amount step");
+        return Ok(());
+    }
+    // Round down to the amount step so the order never asks for more than is free.
+    let amount: f64 = exchange
+        .amount_to_precision(Some(&symbol), free)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    let bid = exchange
+        .fetch_ticker(&symbol, Params::none())
+        .await?
+        .bid
+        .ok_or("ticker has no bid")?;
+    println!("free {free} {asset}, sellable {amount}, worth about {:.2} USDT", amount * bid);
+
+    if market.limits.cost.min.is_some_and(|min| amount * bid < min) {
+        println!("nothing to sell: the balance is below the minimum order value");
+        return Ok(());
+    }
+    if !live {
+        println!("Dry run: set SUBMIT=yes to sell");
+        return Ok(());
+    }
+    let order = exchange
+        .create_market_sell_order(&symbol, amount, Params::none())
+        .await?;
+    println!("order {:?}: status {:?}, filled {:?}", order.id, order.status, order.filled);
+    Ok(())
+}
+```
+
+```bash
+ASSET=BTC cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+free 0.00123456789 BTC, sellable 0.001234, worth about 62.94 USDT
+Dry run: set SUBMIT=yes to sell
+```
+
+`amount_to_precision` truncates, so the order never asks for more than is free. The remainder, 0.00000056789 BTC here, stays in the account as dust.
+
+Two guards run first. The Rust `amount_to_precision` panics on an amount smaller than the step, so the program compares the balance with the step before calling it. It also stops when the value is under the minimum order value. Only the `free` balance is used: coins held by open orders are in `used` and cannot be sold until those orders are cancelled.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

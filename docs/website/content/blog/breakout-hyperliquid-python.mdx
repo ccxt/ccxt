@@ -1,0 +1,61 @@
+---
+title: "How to detect a BTC breakout above yesterday’s high on Hyperliquid in Python"
+description: "Use CCXT to compare closed five-minute BTC perpetual candles with the previous UTC daily high and find the first confirmed breakout."
+author: CCXT Team
+date: 2026-12-28T15:42:00Z
+tags: [tutorials, python, hyperliquid, market-data]
+---
+
+BTC trades above yesterday's high for a few seconds and then drops back.
+Should that count as a breakout? This example requires a five-minute
+candle to **close** above the previous UTC day's high. A wick alone
+won't trigger the alert.
+
+The Hyperliquid perpetual uses `BTC/USDC:USDC` in CCXT. We can request
+both daily and intraday candles through `fetch_ohlcv` without constructing
+a separate candle subscription or signing a request.
+
+## Find the first confirmed close today
+
+Install `python -m pip install ccxt`. Save as `breakout.py` and run
+`python breakout.py`. You don't need a wallet address or a trading key.
+
+```python
+import ccxt
+
+exchange = ccxt.hyperliquid()
+symbol = "BTC/USDC:USDC"
+day, step = 86_400_000, 300_000
+now = exchange.milliseconds()
+today = now // day * day
+end = now // step * step
+daily = exchange.fetch_ohlcv(symbol, "1d", since=today - day, limit=2)
+previous = next((row for row in daily if row[0] == today - day), None)
+if previous is None:
+    raise ValueError("Yesterday's candle is missing")
+level = previous[2]
+print("Previous high", level)
+
+bars = exchange.fetch_ohlcv(symbol, "5m", since=today, limit=288)
+closes = {row[0]: row[4] for row in bars if today <= row[0] < end}
+for opened in range(today, end, step):
+    if opened not in closes:
+        raise ValueError("Missing bar at " + exchange.iso8601(opened))
+    if closes[opened] > level:
+        print("First breakout", exchange.iso8601(opened + step), closes[opened])
+        break
+else:
+    print("No confirmed breakout yet")
+```
+
+## Why print the end of the bar?
+
+Suppose yesterday's high was 95,000. The 09:00 bar reaches 95,120 but
+closes at 94,990. The 09:05 bar closes at 95,030. The earliest confirmed
+signal is **09:10 UTC**. Using 09:05 as the decision time would give a
+backtest information five minutes early.
+
+The scan starts at midnight, so restarting the process gives the same
+first signal if the candle history hasn't changed. Use the symbol and
+confirmation timestamp as an alert identifier. A missing bar stops the
+scan because a later close might otherwise be mistaken for the first.

@@ -1047,7 +1047,7 @@ class upbit extends Exchange {
                 $idsString = $idsString . ',';
             }
             $idsString = $idsString . $this->safe_string($ids, $i, '');
-            if (strlen($idsString) >= 4000) {
+            if (mb_strlen($idsString) >= 4000) {
                 $queries[] = $idsString;
                 $idsString = '';
             }

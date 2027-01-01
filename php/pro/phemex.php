@@ -1568,7 +1568,7 @@ class phemex extends \ccxt\async\phemex {
         //
         $id = $this->safe_string($order, 'orderID');
         $clientOrderId = $this->safe_string($order, 'clOrdID');
-        if (($clientOrderId !== null) && (strlen($clientOrderId) < 1)) {
+        if (($clientOrderId !== null) && (mb_strlen($clientOrderId) < 1)) {
             $clientOrderId = null;
         }
         $marketId = $this->safe_string($order, 'symbol');
@@ -1771,7 +1771,10 @@ class phemex extends \ccxt\async\phemex {
         $status = $this->safe_string($result, 'status');
         $messageHash = 'authenticated';
         if ($status === 'success') {
-            $client->resolve($message, $messageHash);
+            if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+                $future = $client->futures[$messageHash];
+                $future->resolve(true);
+            }
         } else {
             $error = new AuthenticationError($this->id . ' ' . $this->json($message));
             $client->reject($error, $messageHash);
@@ -1819,35 +1822,27 @@ class phemex extends \ccxt\async\phemex {
         $this->check_required_credentials();
         $url = $this->urls['api']['ws'];
         $client = $this->client($url);
-        $requestId = $this->request_id();
         $messageHash = 'authenticated';
+        $future = $client->reusableFuture($messageHash);
         $subscriptions = $client->subscriptions;
-        if (is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions)) {
-            $existingFuture = $subscriptions[$messageHash];
-            if ($existingFuture !== null) {
-                return $existingFuture;
-            }
-        }
-        $expiryDelta = $this->safe_integer($this->options, 'expires', 120);
-        $expiration = ($this->seconds() + $expiryDelta);
-        $payload = $this->apiKey . ((string) $expiration);
-        $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
-        $method = 'user.auth';
-        $request = array(
-            'method' => $method,
-            'params' => array('API', $this->apiKey, $signature, $expiration),
-            'id' => $requestId,
-        );
-        $subscriptionHash = ((string) $requestId);
-        $message = $this->extend($request, $params);
         if (!(is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions))) {
+            $requestId = $this->request_id();
+            $expiryDelta = $this->safe_integer($this->options, 'expires', 120);
+            $expiration = ($this->seconds() + $expiryDelta);
+            $payload = $this->apiKey . ((string) $expiration);
+            $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
+            $method = 'user.auth';
+            $request = array(
+                'method' => $method,
+                'params' => array('API', $this->apiKey, $signature, $expiration),
+                'id' => $requestId,
+            );
+            $subscriptionHash = ((string) $requestId);
+            $message = $this->extend($request, $params);
             $subscriptions[$subscriptionHash] = array($this, 'handle_authenticate');
             $client->subscriptions = $subscriptions;
+            $this->watch($url, $messageHash, $message, $messageHash);
         }
-        $future = Async\await($this->watch($url, $messageHash, $message, $messageHash));
-        $updatedSubscriptions = $client->subscriptions;
-        $updatedSubscriptions[$messageHash] = $future;
-        $client->subscriptions = $updatedSubscriptions;
-        return $future;
+        return Async\await($future);
     }
 }

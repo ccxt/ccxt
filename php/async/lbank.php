@@ -3322,7 +3322,7 @@ class lbank extends Exchange {
                 'api_key' => $this->apiKey,
             ), $paramsOmitted);
             $signatureMethod = null;
-            if (strlen($this->secret) > 32) {
+            if (mb_strlen($this->secret) > 32) {
                 $signatureMethod = 'RSA';
             } else {
                 $signatureMethod = 'HmacSHA256';
@@ -3376,7 +3376,7 @@ class lbank extends Exchange {
     }
 
     public function convert_secret_to_pem(string $secret): string {
-        $secretLength = strlen($secret) - 0;
+        $secretLength = mb_strlen($secret) - 0;
         $fullLines = $this->parse_to_int($secretLength / 64);
         $pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
         for ($i = 0; $i <= $fullLines; $i++) {

@@ -1,0 +1,125 @@
+---
+title: "How to build a Bybit market making bot using Binance as the fair price in Python"
+description: "Read the Binance BTC/USDT midpoint with CCXT, quote both sides on Bybit Spot and cancel only your own post-only orders before refreshing."
+author: CCXT Team
+date: 2026-12-28T16:30:00Z
+tags: [tutorials, python, market-making, binance, bybit]
+---
+
+Binance quotes BTC at 99,999 USDT bid and 100,001 ask. Where should a bot place its orders on Bybit?
+
+Start with the midpoint, 100,000 USDT. Give yourself 5 basis points on each side, or 0.05%. That puts a buy at **99,950** and a sell at **100,050**. Both orders belong on Bybit. Binance supplies the reference price and never receives an order.
+
+The midpoint is an estimate. If the two markets move apart, both your model and your orders can go stale. This bot checks Bybit's own book before quoting, leaves each pair out for a few seconds and stops after any fill.
+
+## Run the quote preview
+
+Install `python -m pip install -U ccxt`. Save as `maker.py` and run `python maker.py`. The default preview uses public BTC/USDT **spot** books for ten rounds. It needs no credentials.
+
+```python
+import os
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+import ccxt
+
+symbol = "BTC/USDT"
+live = os.getenv("BYBIT_LIVE_QUOTES") == "PLACE_REAL_ORDERS"
+binance = ccxt.binance()
+bybit = ccxt.bybit({
+    "apiKey": os.environ["BYBIT_KEY"],
+    "secret": os.environ["BYBIT_SECRET"],
+} if live else {})
+
+def top(exchange):
+    book = exchange.fetch_order_book(symbol, limit=50)
+    bid, ask = book["bids"][0][0], book["asks"][0][0]
+    if not 0 < bid < ask:
+        raise ValueError("Invalid book")
+    return bid, ask
+
+def prices(reference, local):
+    fair = sum(reference) / 2
+    if abs(sum(local) / 2 - fair) / fair > 0.001:
+        return None
+    bid = float(bybit.price_to_precision(symbol, fair * 0.9995))
+    ask = float(bybit.price_to_precision(symbol, fair * 1.0005))
+    if bid >= local[1] or ask <= local[0] or not bid < fair < ask:
+        return None
+    return bid, ask
+
+def withdraw_quotes(sent):
+    for tag in sent:
+        try:
+            bybit.cancel_order(None, symbol, {"orderLinkId": tag})
+        except ccxt.BaseError as error:
+            print("Check cancellation", tag, type(error).__name__)
+    for tag, order_id in sent.items():
+        if not order_id:
+            raise RuntimeError(f"Unknown submission. Check Bybit for {tag}")
+        for _ in range(5):
+            time.sleep(0.5)
+            order = bybit.fetch_order(order_id, symbol, {"acknowledged": True})
+            if order["status"] == "canceled" and order["filled"] == 0:
+                break
+            if order["status"] == "closed" or order.get("filled"):
+                raise RuntimeError(f"Fill detected. Reconcile inventory for {tag}")
+        else:
+            raise RuntimeError(f"Cancellation unconfirmed for {tag}")
+
+def quote_once(pair, amount, started):
+    sent = {}
+    try:
+        for side, price in zip(("buy", "sell"), pair):
+            if time.monotonic() - started > 2:
+                raise RuntimeError("Snapshot expired")
+            tag = "mm-" + uuid.uuid4().hex
+            sent[tag] = None
+            print(side, tag, flush=True)
+            order = bybit.create_order(symbol, "limit", side, amount, price,
+                                       {"postOnly": True, "clientOrderId": tag})
+            sent[tag] = order["id"]
+            if not sent[tag]:
+                raise RuntimeError("Missing order ID")
+        time.sleep(3)
+    finally:
+        withdraw_quotes(sent)
+
+with ThreadPoolExecutor(max_workers=2) as pool:
+    list(pool.map(lambda ex: ex.load_markets(), (binance, bybit)))
+    amount = float(bybit.amount_to_precision(symbol, 0.0002))
+    limits = bybit.market(symbol)["limits"]
+    for _ in range(10):
+        started = time.monotonic()
+        reference, local = pool.map(top, (binance, bybit))
+        pair = prices(reference, local)
+        if pair is None or time.monotonic() - started > 2:
+            print("Skipping stale, divergent or crossing quotes")
+        elif amount < (limits["amount"]["min"] or 0) or amount * pair[0] < (limits["cost"]["min"] or 0):
+            raise ValueError("Below Bybit's minimum order size or value")
+        else:
+            print("Fair", sum(reference) / 2, "Bybit bid/ask", pair, "BTC", amount)
+            if live:
+                quote_once(pair, amount, started)
+        time.sleep(3)
+```
+
+## What keeps the two orders from crossing?
+
+Suppose Binance still implies 100,000 but the lowest Bybit ask falls to 99,940. Our proposed bid of 99,950 would trade immediately. The local check skips this round. If the book moves **after** the check, Bybit's [post-only instruction](https://bybit-exchange.github.io/docs/v5/order/create-order) tells the exchange to cancel an order that would take liquidity.
+
+The two-second limit measures elapsed time since the requests started. It cannot guarantee the books were published together. A 10 basis point midpoint gap also pauses quoting. Those thresholds are examples to test against your own data.
+
+## Before placing real orders
+
+**Live mode places real orders on Bybit Spot.** Use a dedicated account with spot trading permission, withdrawals disabled and no automatic borrowing. It needs both BTC for the ask and USDT for the bid. Set `BYBIT_KEY` and `BYBIT_SECRET` privately. Only set `BYBIT_LIVE_QUOTES=PLACE_REAL_ORDERS` if you intend to submit the quotes. Unset it afterwards.
+
+The two submissions are separate. Either side can fill alone. At the example prices, buying and later selling 0.0002 BTC earns only 0.02 USDT gross. A hypothetical fee of 5 basis points per side consumes that entire difference. Check your actual fees and inventory before choosing a spread.
+
+Each order gets a unique client ID before submission. Even if the request times out, cleanup can attempt cancellation by that ID. A [Bybit cancellation acknowledgement](https://bybit-exchange.github.io/docs/v5/order/cancel-order) only confirms receipt. The bot requires both orders to be canceled with zero fills before quoting again. The `acknowledged` flag accepts the Bybit adapter's recent-order lookup limitation.
+
+A process crash or network failure can leave orders open. If the script stops unexpectedly, reconcile the printed IDs against open orders and fills before restarting. This short example has no persistent recovery or hedge. To see how inventory should affect the next quote, try [the TypeScript inventory simulation](/blog/bybit-inventory-skew-binance-typescript).
+
+## What CCXT handles
+
+The same `fetch_order_book` call returns bids and asks on both venues. Each client rate-limits its REST requests by default. Bybit's client also handles price increments, signing and translating `postOnly` and `clientOrderId`. Keep the same instances across rounds. When an exchange revises an endpoint, upgrading to a CCXT release that supports the new version can leave the pricing logic unchanged.

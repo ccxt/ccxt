@@ -601,6 +601,9 @@ class hashkey extends Exchange {
                 'swap' => array(
                     'linear' => array(
                         'extends' => 'forDerivatives',
+                        'fetchOHLCV' => array(
+                            'volume' => 'contracts',
+                        ),
                     ),
                     'inverse' => null,
                 ),
@@ -4951,7 +4954,7 @@ class hashkey extends Exchange {
             );
         } else {
             $query = $this->urlencode($params);
-            if (strlen($query) !== 0) {
+            if (mb_strlen($query) !== 0) {
                 $url = $apiUrl . '/' . $path . '?' . $query;
             }
         }

@@ -543,6 +543,299 @@
                 }
             }
         ],
+        "fetchTrades": [
+            {
+                "description": "the market's public trades (method in params), newest first from the exchange, returned in execution order, the oldest dropped by the limit",
+                "method": "fetchTrades",
+                "input": [
+                    "ETH/USDC:USDC",
+                    null,
+                    3,
+                    {
+                        "method": "recentTrades"
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "coin": "ETH",
+                        "side": "A",
+                        "px": "1589.1",
+                        "sz": "0.0796",
+                        "time": 1798358722063,
+                        "hash": "0x73a53be4411c05b8751e044bdebdb101dc0053c9dc1f248a176de737001fdfa3",
+                        "tid": 540932594227866,
+                        "users": [
+                            "0x1111111111111111111111111111111111111111",
+                            "0x2222222222222222222222222222222222222222"
+                        ]
+                    },
+                    {
+                        "coin": "ETH",
+                        "side": "A",
+                        "px": "1589.1",
+                        "sz": "0.0014",
+                        "time": 1798358722063,
+                        "hash": "0x73a53be4411c05b8751e044bdebdb101dc0053c9dc1f248a176de737001fdfa3",
+                        "tid": 922752983292070,
+                        "users": [
+                            "0x3333333333333333333333333333333333333333",
+                            "0x2222222222222222222222222222222222222222"
+                        ]
+                    },
+                    {
+                        "coin": "ETH",
+                        "side": "B",
+                        "px": "1589.2",
+                        "sz": "0.0157",
+                        "time": 1798358721849,
+                        "hash": "0x7b66a9ce424bc78b7ce0044bdebdae01b600c1b3dd4ee65d1f2f5521014fa176",
+                        "tid": 244923234983686,
+                        "users": [
+                            "0x4444444444444444444444444444444444444444",
+                            "0x5555555555555555555555555555555555555555"
+                        ]
+                    },
+                    {
+                        "coin": "ETH",
+                        "side": "A",
+                        "px": "1589.1",
+                        "sz": "0.0064",
+                        "time": 1798358721657,
+                        "hash": "0x2e12341b2d23df412f8b044bdebdac02011e0000c826fe13d1dadf6dec27b92b",
+                        "tid": 378230472389443,
+                        "users": [
+                            "0x3333333333333333333333333333333333333333",
+                            "0x6666666666666666666666666666666666666666"
+                        ]
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "coin": "ETH",
+                            "side": "B",
+                            "px": "1589.2",
+                            "sz": "0.0157",
+                            "time": 1798358721849,
+                            "hash": "0x7b66a9ce424bc78b7ce0044bdebdae01b600c1b3dd4ee65d1f2f5521014fa176",
+                            "tid": 244923234983686,
+                            "users": [
+                                "0x4444444444444444444444444444444444444444",
+                                "0x5555555555555555555555555555555555555555"
+                            ]
+                        },
+                        "timestamp": 1798358721849,
+                        "datetime": "2026-12-27T08:05:21.849Z",
+                        "symbol": "ETH/USDC:USDC",
+                        "id": "244923234983686",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 1589.2,
+                        "amount": 0.0157,
+                        "cost": 24.95044,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "coin": "ETH",
+                            "side": "A",
+                            "px": "1589.1",
+                            "sz": "0.0014",
+                            "time": 1798358722063,
+                            "hash": "0x73a53be4411c05b8751e044bdebdb101dc0053c9dc1f248a176de737001fdfa3",
+                            "tid": 922752983292070,
+                            "users": [
+                                "0x3333333333333333333333333333333333333333",
+                                "0x2222222222222222222222222222222222222222"
+                            ]
+                        },
+                        "timestamp": 1798358722063,
+                        "datetime": "2026-12-27T08:05:22.063Z",
+                        "symbol": "ETH/USDC:USDC",
+                        "id": "922752983292070",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 1589.1,
+                        "amount": 0.0014,
+                        "cost": 2.22474,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "coin": "ETH",
+                            "side": "A",
+                            "px": "1589.1",
+                            "sz": "0.0796",
+                            "time": 1798358722063,
+                            "hash": "0x73a53be4411c05b8751e044bdebdb101dc0053c9dc1f248a176de737001fdfa3",
+                            "tid": 540932594227866,
+                            "users": [
+                                "0x1111111111111111111111111111111111111111",
+                                "0x2222222222222222222222222222222222222222"
+                            ]
+                        },
+                        "timestamp": 1798358722063,
+                        "datetime": "2026-12-27T08:05:22.063Z",
+                        "symbol": "ETH/USDC:USDC",
+                        "id": "540932594227866",
+                        "order": null,
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 1589.1,
+                        "amount": 0.0796,
+                        "cost": 126.49236,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            },
+            {
+                "description": "trades of one timestamp at different prices keep the exchange's execution order (trade ids are not sequential), the limit keeps the newest",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USDC:USDC",
+                    null,
+                    2,
+                    {
+                        "method": "recentTrades"
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "coin": "BTC",
+                        "side": "B",
+                        "px": "49608.0",
+                        "sz": "0.00036",
+                        "time": 1798410710226,
+                        "hash": "0xf777592a9343e605f8f1044be9cbee02010600102e4704d89b40047d5247bff0",
+                        "tid": 169475683101903,
+                        "users": [
+                            "0x6666666666666666666666666666666666666666",
+                            "0x7777777777777777777777777777777777777777"
+                        ]
+                    },
+                    {
+                        "coin": "BTC",
+                        "side": "B",
+                        "px": "49607.0",
+                        "sz": "0.00201",
+                        "time": 1798410710226,
+                        "hash": "0xf777592a9343e605f8f1044be9cbee02010600102e4704d89b40047d5247bff0",
+                        "tid": 998833334344385,
+                        "users": [
+                            "0x8888888888888888888888888888888888888888",
+                            "0x9999999999999999999999999999999999999999"
+                        ]
+                    },
+                    {
+                        "coin": "BTC",
+                        "side": "B",
+                        "px": "49602.0",
+                        "sz": "0.00031",
+                        "time": 1798410710226,
+                        "hash": "0xf777592a9343e605f8f1044be9cbee02010600102e4704d89b40047d5247bff0",
+                        "tid": 981562916107736,
+                        "users": [
+                            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                        ]
+                    },
+                    {
+                        "coin": "BTC",
+                        "side": "B",
+                        "px": "49602.0",
+                        "sz": "0.00035",
+                        "time": 1798410710025,
+                        "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+                        "tid": 80256258362347,
+                        "users": [
+                            "0xcccccccccccccccccccccccccccccccccccccccc",
+                            "0xdddddddddddddddddddddddddddddddddddddddd"
+                        ]
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "coin": "BTC",
+                            "side": "B",
+                            "px": "49607.0",
+                            "sz": "0.00201",
+                            "time": 1798410710226,
+                            "hash": "0xf777592a9343e605f8f1044be9cbee02010600102e4704d89b40047d5247bff0",
+                            "tid": 998833334344385,
+                            "users": [
+                                "0x8888888888888888888888888888888888888888",
+                                "0x9999999999999999999999999999999999999999"
+                            ]
+                        },
+                        "timestamp": 1798410710226,
+                        "datetime": "2026-12-27T22:31:50.226Z",
+                        "symbol": "BTC/USDC:USDC",
+                        "id": "998833334344385",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 49607,
+                        "amount": 0.00201,
+                        "cost": 99.71007,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    },
+                    {
+                        "info": {
+                            "coin": "BTC",
+                            "side": "B",
+                            "px": "49608.0",
+                            "sz": "0.00036",
+                            "time": 1798410710226,
+                            "hash": "0xf777592a9343e605f8f1044be9cbee02010600102e4704d89b40047d5247bff0",
+                            "tid": 169475683101903,
+                            "users": [
+                                "0x6666666666666666666666666666666666666666",
+                                "0x7777777777777777777777777777777777777777"
+                            ]
+                        },
+                        "timestamp": 1798410710226,
+                        "datetime": "2026-12-27T22:31:50.226Z",
+                        "symbol": "BTC/USDC:USDC",
+                        "id": "169475683101903",
+                        "order": null,
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 49608,
+                        "amount": 0.00036,
+                        "cost": 17.85888,
+                        "fee": {
+                            "cost": null,
+                            "currency": null
+                        },
+                        "fees": []
+                    }
+                ]
+            }
+        ],
         "fetchMyTrades": [
             {
                 "description": "trades with builderFee",
@@ -2197,7 +2490,7 @@
                         "liquidationPrice": 64.2010892308,
                         "marginMode": "isolated",
                         "marginRatio": 0.402,
-                        "percentage": 0.5561172609664069
+                        "percentage": -0.5561172609664069
                     }
                 ]
             },
@@ -2551,7 +2844,7 @@
                         "liquidationPrice": 50.2724802381,
                         "marginMode": "isolated",
                         "marginRatio": 0.5415,
-                        "percentage": 3.270234664519764
+                        "percentage": -3.270234664519764
                     }
                 ]
             }
@@ -5267,7 +5560,7 @@
                 "parsedResponse": {
                     "symbol": "XYZ-XYZ100/USDC:USDC",
                     "openInterestAmount": 8867.2076,
-                    "openInterestValue": null,
+                    "openInterestValue": 274670622.6176,
                     "timestamp": null,
                     "datetime": null,
                     "info": {

@@ -3266,11 +3266,13 @@ export default class binance extends binanceRest {
                 });
                 // hoisted out of the delay call: the transpilers garble an inline
                 // dict literal nested inside a delay argument
-                let delayParams = paramsOmitted;
+                // carry the resolved type: keepAliveListenKey falls back to defaultType
+                // ('spot') otherwise, looks up the wrong options bucket and never renews
+                let delayParams = this.extend (paramsOmitted, { 'type': type });
                 if (isStock) {
                     delayParams = this.extend (paramsOmitted, { 'type': 'stock', 'defaultType': 'stock' });
                 } else if (isPortfolioMargin) {
-                    delayParams = this.extend (paramsOmitted, { 'portfolioMargin': true });
+                    delayParams = this.extend (paramsOmitted, { 'type': type, 'portfolioMargin': true });
                 }
                 this.delay (listenKeyRefreshRate, this.keepAliveListenKey, delayParams);
                 // settle the flight: client.resolve () removes the future from
@@ -3385,12 +3387,12 @@ export default class binance extends binanceRest {
             refreshRateKey = 'stockListenKeyRefreshRate';
         }
         const listenKeyRefreshRate = this.safeInteger (this.options, refreshRateKey, 1200000);
-        let delayParams = paramsOmitted;
+        // params had type omitted above - restore it so the next cycle routes back here
+        let delayParams = this.extend (paramsOmitted, { 'type': type });
         if (isStock) {
-            // params had type omitted above - restore it so the next cycle routes back here
             delayParams = this.extend (paramsOmitted, { 'type': 'stock' });
         } else if (isPortfolioMargin) {
-            delayParams = this.extend (paramsOmitted, { 'portfolioMargin': true });
+            delayParams = this.extend (paramsOmitted, { 'type': type, 'portfolioMargin': true });
         }
         for (let i = 0; i < clients.length; i++) {
             const clientEntry = this.safeDict (clients, i);
@@ -3480,6 +3482,7 @@ export default class binance extends binanceRest {
         };
         const subscription: Dict = {
             'method': this.handleBalanceWs,
+            'type': type,
         };
         if (method === 'account.status') {
             subscription['method'] = this.handleAccountStatusWs;
@@ -3491,16 +3494,18 @@ export default class binance extends binanceRest {
         //
         //
         const messageHash = this.safeString (message, 'id');
+        const subscription = this.safeDict (client.subscriptions, messageHash, {});
+        const marketType = this.safeString (subscription, 'type');
         const result = this.safeDict (message, 'result');
         if (result === undefined) {
             // account.balance
             const rawBalance = this.safeList (message, 'result', []);
-            client.resolve (this.parseBalanceList (rawBalance), messageHash);
+            client.resolve (this.parseBalanceList (rawBalance, marketType), messageHash);
             return;
         }
         // account.status
         const assets = this.safeList (result, 'assets', []);
-        client.resolve (this.parseBalanceList (assets), messageHash);
+        client.resolve (this.parseBalanceList (assets, marketType), messageHash);
     }
 
     handleAccountStatusWs (client: Client, message: Dict): void {
@@ -3551,8 +3556,12 @@ export default class binance extends binanceRest {
         // swap
         //
         const messageHash = this.safeString (message, 'id');
+        const subscription = this.safeDict (client.subscriptions, messageHash, {});
+        const marketType = this.safeString (subscription, 'type');
         const result = this.safeDict (message, 'result', {});
-        const parsedBalances = this.parseBalanceCustom (result);
+        // spot passes no type, so its output is unchanged
+        const balanceType = (marketType === 'spot') ? undefined : marketType;
+        const parsedBalances = this.parseBalanceCustom (result, balanceType);
         client.resolve (parsedBalances, messageHash);
     }
 
@@ -5265,10 +5274,24 @@ export default class binance extends binanceRest {
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
         const newPositions = await this.watch (url, messageHash, undefined, type);
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        const positionsCache: ArrayCacheBySymbolBySide = this.positionsByType[type];
         if (this.newUpdates) {
-            return newPositions;
+            if (this.isEmpty (newPositions)) {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit (undefined, undefined);
+            const newRows = this.filterBySinceLimit (positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray (newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit (symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
+        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limit, true);
     }
 
     setPositionsCache (client: Client, type: string, symbols: Strings = undefined, isPortfolioMargin: boolean = false): void {
@@ -5325,6 +5348,10 @@ export default class binance extends binanceRest {
             if ((contracts !== undefined) && (contracts > 0)) {
                 cache.append (position);
             }
+        }
+        if (this.newUpdates) {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            cache.getLimit (undefined, undefined);
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {

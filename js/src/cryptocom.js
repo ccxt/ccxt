@@ -2353,7 +2353,7 @@ export default class cryptocom extends Exchange {
         const low = this.safeNumber(ticker, 'l');
         const bid = this.safeNumber(ticker, 'b');
         const ask = this.safeNumber(ticker, 'k');
-        const percentage = this.safeString(ticker, 'c');
+        const percentage = Precise.stringMul(this.safeString(ticker, 'c'), '100');
         const baseVolume = this.safeString(ticker, 'v');
         const quoteVolume = (marketResolved['quote'] === 'USD') ? this.safeString(ticker, 'vv') : undefined;
         return this.safeTicker({
@@ -3120,7 +3120,7 @@ export default class cryptocom extends Exchange {
         }
         const request = {
             'instrument_name': market['id'],
-            'valuation_type': 'estimated_funding_rate',
+            'valuation_type': 'funding_rate', // estimated_funding_rate is the one of the next interval
             'count': 1,
         };
         const response = await this.v1PublicGetPublicGetValuations(this.extend(request, params));

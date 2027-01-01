@@ -3257,11 +3257,11 @@ class nado extends Exchange {
         }
         $subaccountName = ($subaccount === null) ? 'default' : $subaccount;
         $address = strtolower($this->remove0x_prefix($walletAddress));
-        if (strlen($address) !== 40) {
+        if (mb_strlen($address) !== 40) {
             throw new BadRequest($this->id . ' createOrder() requires a 20-byte walletAddress');
         }
         $encoded = $this->remove0x_prefix($this->string_to_base16($subaccountName));
-        if (strlen($encoded) > 24) {
+        if (mb_strlen($encoded) > 24) {
             throw new BadRequest($this->id . ' createOrder() subaccount must fit in 12 bytes');
         }
         return '0x' . $address . $this->pad_hex($encoded, 24, false);
@@ -3291,7 +3291,7 @@ class nado extends Exchange {
         $zeros = '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000';
         if ($left) {
             $paddedLeft = $zeros . $value;
-            $start = strlen($paddedLeft) - $length;
+            $start = mb_strlen($paddedLeft) - $length;
             return mb_substr($paddedLeft, $start);
         }
         $paddedRight = $value . $zeros;

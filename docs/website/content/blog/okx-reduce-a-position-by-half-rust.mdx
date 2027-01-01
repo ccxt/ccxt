@@ -1,0 +1,101 @@
+---
+title: "How to partially close a futures position on OKX in Rust"
+description: "Reduce an open BTC/USDT perpetual position on OKX by a percentage with CCXT in Rust, using a reduce-only market order."
+author: CCXT Team
+date: 2026-11-14T18:38:00Z
+tags: [tutorials, rust, okx, derivatives, positions]
+---
+
+Closing part of a position locks in some profit, or cuts some risk, while keeping the rest open. This program reduces the BTC/USDT perpetual position on an OKX account by a percentage.
+
+It trades the opposite side for part of the size, with `reduceOnly` set so the order can only shrink the position.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `PERCENT` defaults to 50. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeBase, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let percent: f64 = env::var("PERCENT").unwrap_or("50".into()).parse()?;
+    if !(0.0..=100.0).contains(&percent) || percent == 0.0 {
+        return Err("PERCENT must be above 0 and at most 100".into());
+    }
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Okx::with_config(
+        Config::new()
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let positions = exchange
+        .fetch_positions(Some(vec![symbol.to_string()]), Params::none())
+        .await?;
+    let Some(position) = positions.iter().find(|p| p.contracts.unwrap_or(0.0) > 0.0) else {
+        println!("No open position on {symbol}");
+        return Ok(());
+    };
+    let contracts = position.contracts.unwrap_or(0.0);
+    let side = position.side.as_deref().ok_or("the position has no side")?;
+    let wanted = contracts * percent / 100.0;
+    if wanted < market.precision.amount.unwrap_or(0.0) {
+        return Err("the reduction is smaller than one amount step".into());
+    }
+    let amount: f64 = exchange
+        .amount_to_precision(Some(symbol), wanted)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    // Reduce a long by selling, a short by buying.
+    let closing_side = if side == "long" { "sell" } else { "buy" };
+    println!("{side} {contracts} contracts: {closing_side} {amount} to reduce it by {percent}%");
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to reduce the position");
+        return Ok(());
+    }
+    // reduceOnly guarantees the order can only shrink the position, never flip it.
+    let order = exchange
+        .create_order(symbol, "market", closing_side, amount, None, Params::new().with_bool("reduceOnly", true))
+        .await?;
+    println!("order {:?} status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+PERCENT=50 cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+long 12 contracts: sell 6 to reduce it by 50%
+Dry run: set SUBMIT=yes to reduce the position
+```
+
+The direction is derived from the position: a long is reduced by selling, a short by buying.
+
+`reduceOnly` is the safety net. Without it, a sell larger than the long would flip you into a short. With it, the exchange caps or rejects the order instead. On OKX the amount counts contracts, and it is rounded to the contract step, so an odd position size may not split exactly in half.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

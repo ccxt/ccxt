@@ -27,7 +27,7 @@ func (this *Blofin) Describe() map[string]any {
 		"pro":       true,
 		"has": map[string]any{
 			"CORS":                                 nil,
-			"spot":                                 false,
+			"spot":                                 true,
 			"margin":                               false,
 			"swap":                                 true,
 			"future":                               false,
@@ -79,7 +79,7 @@ func (this *Blofin) Describe() map[string]any {
 			"fetchFundingRateHistory":              true,
 			"fetchFundingRates":                    false,
 			"fetchGreeks":                          false,
-			"fetchIndexOHLCV":                      false,
+			"fetchIndexOHLCV":                      true,
 			"fetchIsolatedBorrowRate":              false,
 			"fetchIsolatedBorrowRates":             false,
 			"fetchL3OrderBook":                     false,
@@ -92,7 +92,7 @@ func (this *Blofin) Describe() map[string]any {
 			"fetchMarginModes":                     false,
 			"fetchMarketLeverageTiers":             true,
 			"fetchMarkets":                         true,
-			"fetchMarkOHLCV":                       false,
+			"fetchMarkOHLCV":                       true,
 			"fetchMySettlementHistory":             false,
 			"fetchMyTrades":                        true,
 			"fetchOHLCV":                           true,
@@ -512,6 +512,12 @@ func (this *Blofin) Describe() map[string]any {
 			},
 		},
 		"fees": map[string]any{
+			"spot": map[string]any{
+				// regular tier, https://blofin.com/en/academy/guides/blofin-vip/what-is-blofin-vip
+				// (high-risk spot symbols are charged double, with no per-market flag in the instruments payload)
+				"taker": this.ParseNumber("0.00100"),
+				"maker": this.ParseNumber("0.00100"),
+			},
 			"swap": map[string]any{
 				"taker": this.ParseNumber("0.00060"),
 				"maker": this.ParseNumber("0.00020"),
@@ -582,6 +588,8 @@ func (this *Blofin) Describe() map[string]any {
 				"fetchCurrencies": map[string]any{
 					"private": true,
 				},
+				// private spot trading (spot/trade/*) is not implemented yet, only public spot data, fetchBalance and fetchMyTrades,
+				// private spot methods throw NotSupported, the structures below only declare the unsupported shape
 				"createOrder": map[string]any{
 					"marginMode":                 false,
 					"triggerPrice":               false,
@@ -591,6 +599,32 @@ func (this *Blofin) Describe() map[string]any {
 					"takeProfitPrice":            false,
 					"attachedStopLossTakeProfit": nil,
 					"hedged":                     false,
+				},
+				"createOrders": map[string]any{
+					"max": 0,
+				},
+				"fetchOrder": map[string]any{
+					"marginMode":     false,
+					"trigger":        false,
+					"trailing":       false,
+					"symbolRequired": true,
+				},
+				"fetchOpenOrders": map[string]any{
+					"marginMode":     false,
+					"limit":          0,
+					"trigger":        false,
+					"trailing":       false,
+					"symbolRequired": true,
+				},
+				"fetchClosedOrders": map[string]any{
+					"marginMode":       false,
+					"limit":            0,
+					"daysBack":         0,
+					"daysBackCanceled": 0,
+					"untilDays":        0,
+					"trigger":          false,
+					"trailing":         false,
+					"symbolRequired":   true,
 				},
 			},
 			"forDerivatives": map[string]any{
@@ -829,6 +863,35 @@ func (this *Blofin) Describe() map[string]any {
 }
 
 /**
+ * @ignore
+ * @method
+ * @name blofin#checkSpotMarket
+ * @description throws if the market is a spot market, for methods that only support swap markets
+ * @param {object} market market structure
+ * @param {string} methodName name of the calling method
+ */
+func (this *Blofin) CheckSpotMarket(market map[string]any, methodName string) {
+	if (market != nil) && (*this.SafeBool(market, "spot", false)) {
+		panic(NotSupported(this.Id + " " + methodName + "() is not supported for spot markets yet"))
+	}
+}
+
+/**
+ * @ignore
+ * @method
+ * @name blofin#checkSpotParams
+ * @description throws if params request the spot market type, for methods that only support swap markets
+ * @param {object} params extra parameters specific to the exchange API endpoint
+ * @param {string} methodName name of the calling method
+ */
+func (this *Blofin) CheckSpotParams(params map[string]any, methodName string) {
+	var typeVar *string = this.SafeString2(params, "type", "defaultType")
+	if typeVar != nil && *typeVar == "spot" {
+		panic(NotSupported(this.Id + " " + methodName + "() is not supported for spot markets yet"))
+	}
+}
+
+/**
  * @method
  * @name blofin#fetchMarkets
  * @description retrieves data on all markets for blofin
@@ -845,16 +908,34 @@ func (this *Blofin) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	r := <-this.PublicGetMarketInstruments(params)
+	var paramsOmitted map[string]any = this.OmitDict(params, []string{"type", "defaultType"})
+	r := <-this.PublicGetMarketInstruments(paramsOmitted)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var response map[string]any = r.Value
-	rows1, _ := response["data"].([]any)
+	var swapResponse map[string]any = r.Value
+	rows1, _ := swapResponse["data"].([]any)
 	if rows1 == nil {
 		rows1 = []any{}
 	}
-	var data []any = rows1
+	var swapData []any = rows1
+	// spot instruments live under a separate endpoint family and require instType,
+	// spot and swap share instIds (e.g. BTC-USDT is both BTC/USDT and BTC/USDT:USDT),
+	// so every parse path below passes the market explicitly instead of resolving by raw id
+	var spotRequest map[string]any = map[string]any{
+		"instType": "SPOT",
+	}
+	r1 := <-this.PublicGetSpotMarketInstruments(this.Extend(paramsOmitted, spotRequest))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var spotResponse map[string]any = r1.Value
+	rows2, _ := spotResponse["data"].([]any)
+	if rows2 == nil {
+		rows2 = []any{}
+	}
+	var spotData []any = rows2
+	var data []any = this.ArrayConcat(swapData, spotData)
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(data))}
 }
 
@@ -869,6 +950,9 @@ func (this *Blofin) ParseMarket(market any) map[string]any {
 	var baseId *string = this.SafeString(market, "baseCurrency")
 	var quoteId *string = this.SafeString(market, "quoteCurrency")
 	var settleId *string = this.SafeString(market, "settleCurrency", quoteId)
+	if spot {
+		settleId = nil
+	}
 	var settle *string = this.SafeCurrencyCode(settleId)
 	var base *string = this.SafeCurrencyCode(baseId)
 	var quote *string = this.SafeCurrencyCode(quoteId)
@@ -889,7 +973,11 @@ func (this *Blofin) ParseMarket(market any) map[string]any {
 	}
 	var taker *float64 = this.SafeNumber(fees, "taker")
 	var maker *float64 = this.SafeNumber(fees, "maker")
-	var maxLeverage *string = this.SafeString(market, "maxLeverage", "100")
+	var defaultMaxLeverage string = "100"
+	if spot {
+		defaultMaxLeverage = "1"
+	}
+	var maxLeverage *string = this.SafeString(market, "maxLeverage", defaultMaxLeverage)
 	maxLeverage = Precise.StringMax(maxLeverage, "1")
 	cmp1 := this.SafeString(market, "state")
 	var isActive bool = (cmp1 != nil && *cmp1 == "live")
@@ -1007,6 +1095,10 @@ func (this *Blofin) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	var request map[string]any = map[string]any{
 		"instId": market["id"],
 	}
+	var isSpot *bool = this.SafeBool(market, "spot", false)
+	if isSpot != nil && *isSpot {
+		request["instType"] = "SPOT"
+	}
 	var tern2 *int64
 	if limit == nil {
 		var ptr1 int64 = 50
@@ -1020,11 +1112,22 @@ func (this *Blofin) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	} else {
 		request["size"] = nil
 	} // max 100
-	r1 := <-this.PublicGetMarketBooks(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	b3 := (isSpot)
+	var tern4 map[string]any
+	if b3 != nil && *b3 {
+		r1 := <-this.PublicGetSpotMarketBooks(this.Extend(request, params))
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		tern4 = r1.Value
+	} else {
+		r2 := <-this.PublicGetMarketBooks(this.Extend(request, params))
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		tern4 = r2.Value
 	}
-	var response map[string]any = r1.Value
+	var response map[string]any = tern4
 	//
 	//     {
 	//         "code": "0",
@@ -1081,23 +1184,24 @@ func (this *Blofin) ParseTicker(ticker map[string]any, optionalArgs ...any) Tick
 	//
 	var timestamp *int64 = this.SafeInteger(ticker, "ts")
 	var marketId *string = this.SafeString(ticker, "instId")
-	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-")
+	// spot and swap share instIds, so without an explicit market this resolves as swap (the historical default)
+	var tern2 *string
+	if market != nil {
+		tern2 = this.SafeString(market, "type")
+	} else {
+		var ptr1 string = "swap"
+		tern2 = &ptr1
+	}
+	var marketType *string = tern2
+	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-", marketType)
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var last *string = this.SafeString(ticker, "last")
 	var open *string = this.SafeString(ticker, "open24h")
 	var spot bool = *this.SafeBool(marketResolved, "spot", false)
 	var linear *bool = this.SafeBool(marketResolved, "linear", false)
-	var tern1 *string
-	if spot {
-		tern1 = this.SafeString(ticker, "volCurrency24h")
-	} else {
-		tern1 = nil
-	}
-	var quoteVolume *string = tern1
-	// vol24h is in contracts for swaps, volCurrency24h is in base currency
-	b2 := (linear)
+	// vol24h is in contracts for swaps (null for spot), volCurrency24h is in base currency for both spot and linear swaps
 	var tern3 *string
-	if b2 != nil && *b2 {
+	if (spot) || (linear != nil && *linear) {
 		tern3 = this.SafeString(ticker, "volCurrency24h")
 	} else {
 		tern3 = this.SafeString(ticker, "vol24h")
@@ -1124,7 +1228,7 @@ func (this *Blofin) ParseTicker(ticker map[string]any, optionalArgs ...any) Tick
 		"percentage":    nil,
 		"average":       nil,
 		"baseVolume":    baseVolume,
-		"quoteVolume":   quoteVolume,
+		"quoteVolume":   nil,
 		"indexPrice":    this.SafeString(ticker, "indexPrice"),
 		"markPrice":     this.SafeString(ticker, "markPrice"),
 		"info":          ticker,
@@ -1159,11 +1263,26 @@ func (this *Blofin) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	var request map[string]any = map[string]any{
 		"instId": market["id"],
 	}
-	r1 := <-this.PublicGetMarketTickers(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	var isSpot *bool = this.SafeBool(market, "spot", false)
+	if isSpot != nil && *isSpot {
+		request["instType"] = "SPOT"
 	}
-	var response map[string]any = r1.Value
+	b1 := (isSpot)
+	var tern2 map[string]any
+	if b1 != nil && *b1 {
+		r1 := <-this.PublicGetSpotMarketTickers(this.Extend(request, params))
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		tern2 = r1.Value
+	} else {
+		r2 := <-this.PublicGetMarketTickers(this.Extend(request, params))
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		tern2 = r2.Value
+	}
+	var response map[string]any = tern2
 	data, _ := response["data"].([]any)
 	var first map[string]any
 	if 0 < len(data) {
@@ -1201,14 +1320,23 @@ func (this *Blofin) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol strin
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	if *this.SafeBool(market, "spot", false) {
+		// there is no spot mark price endpoint, the spot ticker last price is the closest equivalent
+		r1 := <-this.FetchTickerAsync(symbol, params)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		ch <- AsyncResult[Ticker]{Value: r1.Value}
+		return
+	}
 	var request map[string]any = map[string]any{
 		"instId": market["id"],
 	}
-	r1 := <-this.PublicGetMarketMarkPrice(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	r2 := <-this.PublicGetMarketMarkPrice(this.Extend(request, params))
+	if r2.Err != nil {
+		panic(r2.Err)
 	}
-	var response map[string]any = r1.Value
+	var response map[string]any = r2.Value
 	data, _ := response["data"].([]any)
 	var first map[string]any
 	if 0 < len(data) {
@@ -1227,6 +1355,7 @@ func (this *Blofin) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol strin
  * @see https://blofin.com/docs#get-tickers
  * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.type] 'spot' or 'swap', defaults to the type of the first symbol, spot and swap tickers are merged when no symbols and no type are assigned
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
 func (this *Blofin) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
@@ -1246,17 +1375,107 @@ func (this *Blofin) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
-	r1 := <-this.PublicGetMarketTickers(params)
-	if r1.Err != nil {
-		panic(r1.Err)
+	var typeParam *string = this.SafeString(params, "type")
+	var defaultTypeParam *string = this.SafeString(params, "defaultType")
+	if ((symbolsNormalized == nil) && (typeParam == nil)) && (defaultTypeParam == nil) {
+		// no symbols and no explicit type, return tickers for all markets, spot and swap combined
+		var spotParams map[string]any = this.Extend(params, map[string]any{
+			"type": "spot",
+		})
+		var swapParams map[string]any = this.Extend(params, map[string]any{
+			"type": "swap",
+		})
+		r1 := <-this.FetchTickersAsync(nil, spotParams)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var spotTickers map[string]Ticker = r1.Value
+		r2 := <-this.FetchTickersAsync(nil, swapParams)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var swapTickers map[string]Ticker = r2.Value
+		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.Extend(TickerMapToMap(spotTickers), TickerMapToMap(swapTickers)))}
+		return
 	}
-	var response map[string]any = r1.Value
-	rows1, _ := response["data"].([]any)
-	if rows1 == nil {
-		rows1 = []any{}
+	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
+	typeVar, query := this.HandleMarketTypeAndParams("fetchTickers", firstMarket, params)
+	if (typeVar == nil || *typeVar != "spot") && (typeVar == nil || *typeVar != "swap") {
+		panic(NotSupported(this.Id + " fetchTickers() does not support " + *typeVar + " markets"))
 	}
-	var tickers []any = rows1
-	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(tickers, symbolsNormalized))}
+	if symbolsNormalized != nil {
+		for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
+			var ptr1 string = symbolsNormalized[i]
+			var symbolMarket map[string]any = this.Market(&ptr1)
+			cmpl2 := this.SafeString(symbolMarket, "type")
+			if (cmpl2 == nil) != (typeVar == nil) || (cmpl2 != nil && typeVar != nil && *cmpl2 != *typeVar) {
+				panic(NotSupported(this.Id + " fetchTickers() requires symbols of a single market type, fetch spot and swap tickers separately"))
+			}
+		}
+	}
+	var request map[string]any = map[string]any{}
+	if typeVar != nil && *typeVar == "spot" {
+		request["instType"] = "SPOT"
+	}
+	var tern3 map[string]any
+	if typeVar != nil && *typeVar == "spot" {
+		r3 := <-this.PublicGetSpotMarketTickers(this.Extend(request, query))
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		tern3 = r3.Value
+	} else {
+		r4 := <-this.PublicGetMarketTickers(query)
+		if r4.Err != nil {
+			panic(r4.Err)
+		}
+		tern3 = r4.Value
+	}
+	var response map[string]any = tern3
+	rows4, _ := response["data"].([]any)
+	if rows4 == nil {
+		rows4 = []any{}
+	}
+	var tickers []any = rows4
+	// spot and swap share instIds and the spot tickers endpoint returns more rows than there are spot instruments,
+	// so resolve each row against markets of the requested type only and skip unknown ids
+	var marketsById map[string]any = map[string]any{}
+	var markets map[string]any = SafeMapToMap(this.Markets)
+	keys5 := make([]string, 0, len(markets))
+	for k := range markets {
+		keys5 = append(keys5, k)
+	}
+	var marketSymbolsList []string = keys5
+	for i := int64(0); i < int64(len(marketSymbolsList)); i++ {
+		currentMarket, _ := markets[marketSymbolsList[i]].(map[string]any)
+		if currentMarket == nil {
+			currentMarket = map[string]any{}
+		}
+		cmpl6 := this.SafeString(currentMarket, "type")
+		if (cmpl6 == nil && typeVar == nil) || (cmpl6 != nil && typeVar != nil && *cmpl6 == *typeVar) {
+			marketsById[*this.SafeString(currentMarket, "id", "")] = currentMarket
+		}
+	}
+	var result map[string]any = map[string]any{}
+	for i := int64(0); i < int64(len(tickers)); i++ {
+		ticker, _ := tickers[i].(map[string]any)
+		if ticker == nil {
+			ticker = map[string]any{}
+		}
+		var marketId *string = this.SafeString(ticker, "instId")
+		var tickerMarket map[string]any
+		if marketId != nil {
+			tickerMarket, _ = marketsById[*marketId].(map[string]any)
+		}
+		if tickerMarket == nil {
+			continue
+		}
+		var tickerSymbol *string = this.SafeString(tickerMarket, "symbol", "")
+		if (symbolsNormalized == nil) || (this.InArray(tickerSymbol, symbolsNormalized)) {
+			result[*tickerSymbol] = TickerToMap(this.ParseTicker(ticker, tickerMarket))
+		}
+	}
+	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(result)}
 }
 
 func (this *Blofin) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -1305,7 +1524,17 @@ func (this *Blofin) ParseTrade(trade any, optionalArgs ...any) Trade {
 	//
 	var id *string = this.SafeString(trade, "tradeId")
 	var marketId *string = this.SafeString(trade, "instId")
-	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-")
+	// spot and swap share instIds: an explicit market wins, spot my-trades are marked by feeCurrency, otherwise swap
+	var feeCurrencyRaw *string = this.SafeString(trade, "feeCurrency")
+	var ptr1 string = "swap"
+	var marketType *string = &ptr1
+	if market != nil {
+		marketType = this.SafeString(market, "type")
+	} else if feeCurrencyRaw != nil {
+		var ptr2 string = "spot"
+		marketType = &ptr2
+	}
+	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-", marketType)
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var timestamp *int64 = this.SafeInteger(trade, "ts")
 	var price *string = this.SafeString2(trade, "price", "fillPrice")
@@ -1410,20 +1639,34 @@ func (this *Blofin) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 		request["limit"] = *limit // default 100
 	}
 	method, paramsMethod := this.HandleOptionStringAndParams(paramsNoPaginate, "fetchTrades", "method", "publicGetMarketTrades")
-	if method == nil || *method != "publicGetMarketTrades" {
+	var isSpot *bool = this.SafeBool(market, "spot", false)
+	if isSpot != nil && *isSpot {
+		request["instType"] = "SPOT"
+	} else if method == nil || *method != "publicGetMarketTrades" {
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades([]any{}, market, since, limit))}
 		return
 	}
-	r1 := <-this.PublicGetMarketTrades(this.Extend(request, paramsMethod))
-	if r1.Err != nil {
-		panic(r1.Err)
+	b1 := (isSpot)
+	var tern2 map[string]any
+	if b1 != nil && *b1 {
+		r1 := <-this.PublicGetSpotMarketTrades(this.Extend(request, paramsMethod))
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		tern2 = r1.Value
+	} else {
+		r2 := <-this.PublicGetMarketTrades(this.Extend(request, paramsMethod))
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		tern2 = r2.Value
 	}
-	var response map[string]any = r1.Value
-	rows1, _ := response["data"].([]any)
-	if rows1 == nil {
-		rows1 = []any{}
+	var response map[string]any = tern2
+	rows3, _ := response["data"].([]any)
+	if rows3 == nil {
+		rows3 = []any{}
 	}
-	var data []any = rows1
+	var data []any = rows3
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
 }
 
@@ -1449,12 +1692,15 @@ func (this *Blofin) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @name blofin#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
  * @see https://blofin.com/docs#get-candlesticks
+ * @see https://docs.blofin.com/index.html#get-mark-price-candlesticks
+ * @see https://docs.blofin.com/index.html#get-index-candlesticks
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
  * @param {int} [limit] the maximum amount of candles to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {string} [params.price] "mark" or "index" for mark price and index price candles
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
@@ -1480,9 +1726,12 @@ func (this *Blofin) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var paginate bool = false
-	var query map[string]any = map[string]any{}
-	paginate, query = this.HandleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false)
+	paginate, query := this.HandleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false)
+	var isSpot *bool = this.SafeBool(market, "spot", false)
+	var price *string = this.SafeString(query, "price")
+	if (isSpot != nil && *isSpot) && (price != nil) {
+		panic(NotSupported(this.Id + " fetchOHLCV() does not support mark or index candles for spot markets"))
+	}
 	if paginate {
 		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, since, limit, timeframe, query, 100)
 		if r1.Err != nil {
@@ -1512,18 +1761,57 @@ func (this *Blofin) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	var until *int64 = this.SafeInteger(query, "until")
 	if until != nil {
 		request["after"] = *until
-		query = this.OmitDict(query, "until")
 	}
-	r2 := <-this.PublicGetMarketCandles(this.Extend(request, query))
-	if r2.Err != nil {
-		panic(r2.Err)
+	if isSpot != nil && *isSpot {
+		request["instType"] = "SPOT"
 	}
-	var response map[string]any = r2.Value
-	rows4, _ := response["data"].([]any)
-	if rows4 == nil {
-		rows4 = []any{}
+	var requestParams map[string]any = this.Extend(request, this.OmitDict(query, []string{"until", "price"}))
+	var data []any = []any{}
+	if isSpot != nil && *isSpot {
+		r2 := <-this.PublicGetSpotMarketCandles(requestParams)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var spotResponse map[string]any = r2.Value
+		rows4, _ := spotResponse["data"].([]any)
+		if rows4 == nil {
+			rows4 = []any{}
+		}
+		data = rows4
+	} else if price != nil && *price == "mark" {
+		r3 := <-this.PublicGetMarketMarkPriceCandles(requestParams)
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		var markResponse map[string]any = r3.Value
+		rows5, _ := markResponse["data"].([]any)
+		if rows5 == nil {
+			rows5 = []any{}
+		}
+		data = rows5
+	} else if price != nil && *price == "index" {
+		r4 := <-this.PublicGetMarketIndexCandles(requestParams)
+		if r4.Err != nil {
+			panic(r4.Err)
+		}
+		var indexResponse map[string]any = r4.Value
+		rows6, _ := indexResponse["data"].([]any)
+		if rows6 == nil {
+			rows6 = []any{}
+		}
+		data = rows6
+	} else {
+		r5 := <-this.PublicGetMarketCandles(requestParams)
+		if r5.Err != nil {
+			panic(r5.Err)
+		}
+		var response map[string]any = r5.Value
+		rows7, _ := response["data"].([]any)
+		if rows7 == nil {
+			rows7 = []any{}
+		}
+		data = rows7
 	}
-	var data []any = rows4
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, *timeframe, since, limitResolved, false))}
 }
 
@@ -1561,6 +1849,8 @@ func (this *Blofin) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRat
 			panic(r.Err)
 		}
 	}
+	var market map[string]any = this.Market(symbol)
+	this.CheckSpotMarket(market, "fetchFundingRateHistory")
 	var paginate bool = false
 	var query map[string]any = map[string]any{}
 	paginate, query = this.HandleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false)
@@ -1572,7 +1862,6 @@ func (this *Blofin) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRat
 		ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(r1.Value)}
 		return
 	}
-	var market map[string]any = this.Market(symbol)
 	var request map[string]any = map[string]any{
 		"instId": market["id"],
 	}
@@ -1622,7 +1911,7 @@ func (this *Blofin) ParseFundingRate(contract map[string]any, optionalArgs ...an
 	//    }
 	//
 	var marketId *string = this.SafeString(contract, "instId")
-	var symbol *string = this.SafeSymbol(marketId, market)
+	var symbol *string = this.SafeSymbol(marketId, market, nil, "swap")
 	var fundingTime *int64 = this.SafeInteger(contract, "fundingTime")
 	var fundingInterval *string = this.SafeString(contract, "fundingInterval")
 	var intervalUnits map[string]any = map[string]any{
@@ -1683,6 +1972,7 @@ func (this *Blofin) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbo
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	this.CheckSpotMarket(market, "fetchFundingRate")
 	if !(*this.SafeBool(market, "swap", false)) {
 		panic(ExchangeError(this.Id + " fetchFundingRate() is only valid for swap markets"))
 	}
@@ -1928,6 +2218,7 @@ func (this *Blofin) CreateOrderRequest(symbol *string, typeVar *string, side *st
 	var isMarketOrder bool = (typeVar != nil && *typeVar == "market")
 	query = this.OmitDict(query, []string{"timeInForce"})
 	var ioc bool = (timeInForce != nil && *timeInForce == "IOC") || (typeVar != nil && *typeVar == "ioc")
+	var fok bool = (timeInForce != nil && *timeInForce == "FOK") || (typeVar != nil && *typeVar == "fok")
 	var marketIOC bool = ((isMarketOrder) && (ioc))
 	if (isMarketOrder) || (marketIOC) {
 		request["orderType"] = "market"
@@ -1943,7 +2234,11 @@ func (this *Blofin) CreateOrderRequest(symbol *string, typeVar *string, side *st
 	var postOnly bool = false
 	postOnly, query = this.HandlePostOnly(isMarketOrder, (typeVar != nil && *typeVar == "post_only"), query)
 	if postOnly {
-		request["type"] = "post_only"
+		request["orderType"] = "post_only"
+	} else if (ioc) && (!(marketIOC)) {
+		request["orderType"] = "ioc"
+	} else if (fok) && (!(isMarketOrder)) {
+		request["orderType"] = "fok"
 	}
 	stopLoss, _ := query["stopLoss"].(map[string]any)
 	takeProfit, _ := query["takeProfit"].(map[string]any)
@@ -2054,7 +2349,15 @@ func (this *Blofin) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		typeVar = &ptr7
 	}
 	var marketId *string = this.SafeString(order, "instId")
-	var marketResolved map[string]any = this.SafeMarket(marketId, market)
+	// spot and swap share instIds: an explicit market wins, then the instType field when present, otherwise swap
+	var marketType *string = this.SafeStringLower(order, "instType")
+	if market != nil {
+		marketType = this.SafeString(market, "type")
+	} else if marketType == nil {
+		var ptr8 string = "swap"
+		marketType = &ptr8
+	}
+	var marketResolved map[string]any = this.SafeMarket(marketId, market, nil, marketType)
 	var symbol *string = this.SafeSymbol(marketId, marketResolved, "-")
 	var filled *string = this.SafeString(order, "filledSize")
 	var price *string = this.SafeStringN(order, []any{"px", "price", "orderPrice"})
@@ -2168,6 +2471,7 @@ func (this *Blofin) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	this.CheckSpotMarket(market, "createOrder")
 	var isStopLossPriceDefined bool = this.SafeString(params, "stopLossPrice") != nil
 	var isTakeProfitPriceDefined bool = this.SafeString(params, "takeProfitPrice") != nil
 	var isTriggerOrder bool = this.SafeString(params, "triggerPrice") != nil
@@ -2332,6 +2636,7 @@ func (this *Blofin) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 		}
 	}
 	var market map[string]any = this.Market(symbol)
+	this.CheckSpotMarket(market, "cancelOrder")
 	var request map[string]any = map[string]any{
 		"instId": market["id"],
 	}
@@ -2416,6 +2721,7 @@ func (this *Blofin) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[
 		var side *string = this.SafeString(rawOrder, "side")
 		var amount *float64 = this.SafeNumber(rawOrder, "amount")
 		var price *float64 = this.SafeNumber(rawOrder, "price")
+		this.CheckSpotMarket(this.Market(marketId), "createOrders")
 		orderParams, _ := rawOrder["params"].(map[string]any)
 		if orderParams == nil {
 			orderParams = map[string]any{}
@@ -2479,6 +2785,7 @@ func (this *Blofin) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	this.CheckSpotMarket(market, "editOrder")
 	var request map[string]any = map[string]any{
 		"instId": market["id"],
 	}
@@ -2616,6 +2923,7 @@ func (this *Blofin) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 		}
 	}
 	var market map[string]any = this.Market(symbol)
+	this.CheckSpotMarket(market, "fetchOrder")
 	r1 := <-this.RequestOrderDetailAsync(id, this.SafeString(market, "id"), params)
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -2696,6 +3004,10 @@ func (this *Blofin) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 		if r.Err != nil {
 			panic(r.Err)
 		}
+	}
+	this.CheckSpotParams(params, "fetchOpenOrders")
+	if symbol != nil {
+		this.CheckSpotMarket(this.Market(symbol), "fetchOpenOrders")
 	}
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchOpenOrders", "paginate", false)
 	if paginate {
@@ -3949,6 +4261,7 @@ func (this *Blofin) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string,
 		}
 	}
 	var market map[string]any = this.Market(symbol)
+	this.CheckSpotMarket(market, "cancelOrders")
 	var request []any = []any{}
 	option1, _ := this.HandleOptionStringAndParams(nil, "cancelOrders", "method", "privatePostTradeCancelBatchOrders")
 	var method *string = option1
@@ -4118,6 +4431,7 @@ func (this *Blofin) fetchPositionBody(ch chan AsyncResult[Position], symbol stri
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	this.CheckSpotMarket(market, "fetchPosition")
 	var request map[string]any = map[string]any{
 		"instId": market["id"],
 	}
@@ -4167,6 +4481,13 @@ func (this *Blofin) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 			panic(r.Err)
 		}
 	}
+	this.CheckSpotParams(params, "fetchPositions")
+	if symbols != nil {
+		for i := int64(0); i < int64(len(symbols)); i++ {
+			var ptr1 string = symbols[i]
+			this.CheckSpotMarket(this.Market(&ptr1), "fetchPositions")
+		}
+	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	r1 := <-this.PrivateGetAccountPositions(params)
 	if r1.Err != nil {
@@ -4210,13 +4531,18 @@ func (this *Blofin) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position], o
 			panic(r.Err)
 		}
 	}
+	this.CheckSpotParams(params, "fetchPositionsHistory")
 	var request map[string]any = map[string]any{}
 	var market map[string]any = nil
 	if symbols != nil {
+		for i := int64(0); i < int64(len(symbols)); i++ {
+			var ptr1 string = symbols[i]
+			this.CheckSpotMarket(this.Market(&ptr1), "fetchPositionsHistory")
+		}
 		var symbolsLength int64 = int64(len(symbols))
 		if symbolsLength > 0 {
-			var ptr1 string = symbols[0]
-			market = this.Market(&ptr1)
+			var ptr2 string = symbols[0]
+			market = this.Market(&ptr2)
 			request["instId"] = market["id"]
 		}
 	}
@@ -4316,7 +4642,14 @@ func (this *Blofin) ParsePosition(position map[string]any, optionalArgs ...any) 
 	//            },
 	//
 	var marketId *string = this.SafeString(position, "instId")
-	var marketResolved map[string]any = this.SafeMarket(marketId, market)
+	var marketType *string = this.SafeStringLower(position, "instType")
+	if market != nil {
+		marketType = this.SafeString(market, "type")
+	} else if marketType == nil {
+		var ptr1 string = "swap"
+		marketType = &ptr1
+	}
+	var marketResolved map[string]any = this.SafeMarket(marketId, market, nil, marketType)
 	var symbol *string = this.SafeString(marketResolved, "symbol", "")
 	var pos *string = this.SafeString(position, "positions")
 	var contractsAbs *string = Precise.StringAbs(pos)
@@ -4326,11 +4659,11 @@ func (this *Blofin) ParsePosition(position map[string]any, optionalArgs ...any) 
 	if pos != nil {
 		if side != nil && *side == "net" {
 			if Precise.StringGt(pos, "0") {
-				var ptr1 string = "long"
-				side = &ptr1
-			} else if Precise.StringLt(pos, "0") {
-				var ptr2 string = "short"
+				var ptr2 string = "long"
 				side = &ptr2
+			} else if Precise.StringLt(pos, "0") {
+				var ptr3 string = "short"
+				side = &ptr3
 			} else {
 				side = nil
 			}
@@ -4356,26 +4689,26 @@ func (this *Blofin) ParsePosition(position map[string]any, optionalArgs ...any) 
 	var marginString *string = nil
 	if marginMode != nil && *marginMode == "cross" {
 		initialMarginString = this.SafeString(position, "initialMargin")
-		var tern3 *string
+		var tern4 *string
 		if unrealizedPnlString != nil {
-			tern3 = Precise.StringAdd(initialMarginString, unrealizedPnlString)
+			tern4 = Precise.StringAdd(initialMarginString, unrealizedPnlString)
 		} else {
-			tern3 = initialMarginString
+			tern4 = initialMarginString
 		}
-		collateralString = tern3
+		collateralString = tern4
 	} else if marginMode != nil && *marginMode == "isolated" {
 		initialMarginPercentageString = Precise.StringDiv("1", leverageString)
 		var isolatedMarginString *string = this.OmitZero(this.SafeString2(position, "margin", "initialMargin"))
 		if isolatedMarginString != nil {
 			initialMarginString = isolatedMarginString
 			marginString = isolatedMarginString
-			var tern4 *string
+			var tern5 *string
 			if unrealizedPnlString != nil {
-				tern4 = Precise.StringAdd(isolatedMarginString, unrealizedPnlString)
+				tern5 = Precise.StringAdd(isolatedMarginString, unrealizedPnlString)
 			} else {
-				tern4 = isolatedMarginString
+				tern5 = isolatedMarginString
 			}
-			collateralString = tern4
+			collateralString = tern5
 		}
 	}
 	var maintenanceMarginString *string = this.SafeString(position, "maintenanceMargin")
@@ -4387,44 +4720,44 @@ func (this *Blofin) ParsePosition(position map[string]any, optionalArgs ...any) 
 		initialMarginString = Precise.StringMul(initialMarginPercentageString, notionalString)
 	}
 	var rounder string = "0.00005" // round to closest 0.01%
-	var tern5 *float64
+	var tern6 *float64
 	if maintenanceMarginPercentageString != nil {
-		tern5 = this.ParseNumber(Precise.StringDiv(Precise.StringAdd(maintenanceMarginPercentageString, rounder), "1", 4))
+		tern6 = this.ParseNumber(Precise.StringDiv(Precise.StringAdd(maintenanceMarginPercentageString, rounder), "1", 4))
 	} else {
-		tern5 = nil
+		tern6 = nil
 	}
-	var maintenanceMarginPercentage *float64 = tern5
+	var maintenanceMarginPercentage *float64 = tern6
 	var liquidationPriceString *string = this.OmitZero(this.SafeString(position, "liquidationPrice"))
 	if (((((((liquidationPriceString == nil) && (marginMode != nil && *marginMode == "isolated")) && (initialMarginString != nil)) && (entryPriceString != nil)) && (contractsAbs != nil)) && (Precise.StringGt(contractsAbs, "0"))) && (contractSizeString != nil)) && (maintenanceMarginPercentage != nil) {
 		var takerFeeRate *string = this.SafeString(marketResolved, "taker", "0.0006")
 		var mmpWithFee *string = Precise.StringAdd(this.NumberToString(maintenanceMarginPercentage), takerFeeRate)
 		var totalSize *string = Precise.StringMul(contractsAbs, contractSizeString)
 		var marginPerUnit *string = Precise.StringDiv(initialMarginString, totalSize)
-		var tern6 *string
-		if side != nil && *side == "long" {
-			tern6 = Precise.StringSub(entryPriceString, marginPerUnit)
-		} else {
-			tern6 = Precise.StringAdd(entryPriceString, marginPerUnit)
-		}
-		var num *string = tern6
 		var tern7 *string
 		if side != nil && *side == "long" {
-			tern7 = Precise.StringSub("1", mmpWithFee)
+			tern7 = Precise.StringSub(entryPriceString, marginPerUnit)
 		} else {
-			tern7 = Precise.StringAdd("1", mmpWithFee)
+			tern7 = Precise.StringAdd(entryPriceString, marginPerUnit)
 		}
-		var denom *string = tern7
+		var num *string = tern7
+		var tern8 *string
+		if side != nil && *side == "long" {
+			tern8 = Precise.StringSub("1", mmpWithFee)
+		} else {
+			tern8 = Precise.StringAdd("1", mmpWithFee)
+		}
+		var denom *string = tern8
 		if (denom != nil) && (Precise.StringGt(denom, "0")) {
 			liquidationPriceString = Precise.StringDiv(num, denom)
 		}
 	}
-	var tern8 *float64
+	var tern9 *float64
 	if (liquidationPriceString != nil) && (Precise.StringGt(liquidationPriceString, "0")) {
-		tern8 = this.ParseNumber(liquidationPriceString)
+		tern9 = this.ParseNumber(liquidationPriceString)
 	} else {
-		tern8 = nil
+		tern9 = nil
 	}
-	var liquidationPrice *float64 = tern8
+	var liquidationPrice *float64 = tern9
 	var percentageString *string = this.SafeString(position, "unrealizedPnlRatio")
 	var percentage *float64 = this.ParseNumber(Precise.StringMul(percentageString, "100"))
 	var timestamp *int64 = this.SafeInteger(position, "updateTime")
@@ -4489,6 +4822,7 @@ func (this *Blofin) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageT
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	this.CheckSpotMarket(market, "fetchMarketLeverageTiers")
 	marginMode, query := this.HandleMarginModeAndParams("fetchMarketLeverageTiers", params, "cross")
 	var request map[string]any = map[string]any{
 		"instId":     market["id"],
@@ -4530,7 +4864,7 @@ func (this *Blofin) ParseMarketLeverageTiers(info []any, optionalArgs ...any) []
 		var marketId *string = this.SafeString(tier, "symbol")
 		tiers = append(tiers, map[string]any{
 			"tier":                  (i + 1),
-			"symbol":                this.SafeSymbol(marketId, market),
+			"symbol":                this.SafeSymbol(marketId, market, nil, "swap"),
 			"currency":              this.SafeString(market, "quote"),
 			"minNotional":           this.SafeNumber(tier, "minSize"),
 			"maxNotional":           this.SafeNumber(tier, "maxSize"),
@@ -4575,6 +4909,10 @@ func (this *Blofin) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage],
 	if (marginMode == nil || *marginMode != "cross") && (marginMode == nil || *marginMode != "isolated") {
 		panic(BadRequest(this.Id + " fetchLeverages() requires a marginMode parameter that must be either cross or isolated"))
 	}
+	for i := int64(0); i < int64(len(symbols)); i++ {
+		var ptr1 string = symbols[i]
+		this.CheckSpotMarket(this.Market(&ptr1), "fetchLeverages")
+	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var marketIds []string = this.MarketIds(symbolsNormalized)
 	var request map[string]any = map[string]any{
@@ -4599,11 +4937,11 @@ func (this *Blofin) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage],
 	//         ]
 	//     }
 	//
-	rows1, _ := response["data"].([]any)
-	if rows1 == nil {
-		rows1 = []any{}
+	rows2, _ := response["data"].([]any)
+	if rows2 == nil {
+		rows2 = []any{}
 	}
-	var leverages []any = rows1
+	var leverages []any = rows2
 	ch <- AsyncResult[map[string]Leverage]{Value: LeverageMapFromMap(this.ParseLeverages(leverages, symbolsNormalized, "instId"))}
 }
 
@@ -4637,6 +4975,7 @@ func (this *Blofin) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol stri
 		panic(BadRequest(this.Id + " fetchLeverage() requires a marginMode parameter that must be either cross or isolated"))
 	}
 	var market map[string]any = this.Market(&symbol)
+	this.CheckSpotMarket(market, "fetchLeverage")
 	var request map[string]any = map[string]any{
 		"instId":     market["id"],
 		"marginMode": marginMode,
@@ -4670,7 +5009,7 @@ func (this *Blofin) ParseLeverage(leverage map[string]any, optionalArgs ...any) 
 	var leverageValue *int64 = this.SafeInteger(leverage, "leverage")
 	return LeverageFromMap(map[string]any{
 		"info":          leverage,
-		"symbol":        this.SafeSymbol(marketId, market),
+		"symbol":        this.SafeSymbol(marketId, market, nil, "swap"),
 		"marginMode":    this.SafeStringLower(leverage, "marginMode"),
 		"longLeverage":  leverageValue,
 		"shortLeverage": leverageValue,
@@ -4714,6 +5053,7 @@ func (this *Blofin) setLeverageBody(ch chan AsyncResult[map[string]any], leverag
 		}
 	}
 	var market map[string]any = this.Market(symbol)
+	this.CheckSpotMarket(market, "setLeverage")
 	marginMode, paramsMarginMode := this.HandleMarginModeAndParams("setLeverage", params, "cross")
 	if (marginMode == nil || *marginMode != "cross") && (marginMode == nil || *marginMode != "isolated") {
 		panic(BadRequest(this.Id + " setLeverage() requires a marginMode parameter that must be either cross or isolated"))
@@ -4764,11 +5104,13 @@ func (this *Blofin) closePositionBody(ch chan AsyncResult[Order], symbol string,
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	this.CheckSpotMarket(market, "closePosition")
 	var clientOrderId *string = this.SafeString(params, "clientOrderId")
 	marginMode, paramsMarginMode := this.HandleMarginModeAndParams("closePosition", params, "cross")
 	var request map[string]any = map[string]any{
 		"instId":     market["id"],
 		"marginMode": marginMode,
+		"brokerId":   this.SafeString(this.Options, "brokerId", "ec6dd3a7dd982d0b"),
 	}
 	if clientOrderId != nil {
 		request["clientOrderId"] = *clientOrderId
@@ -4815,6 +5157,10 @@ func (this *Blofin) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *
 		if r.Err != nil {
 			panic(r.Err)
 		}
+	}
+	this.CheckSpotParams(params, "fetchClosedOrders")
+	if symbol != nil {
+		this.CheckSpotMarket(this.Market(symbol), "fetchClosedOrders")
 	}
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchClosedOrders", "paginate", false)
 	if paginate {
@@ -4891,6 +5237,7 @@ func (this *Blofin) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol 
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
+	this.CheckSpotMarket(market, "fetchMarginMode")
 	r1 := <-this.PrivateGetAccountMarginMode(params)
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -4951,6 +5298,7 @@ func (this *Blofin) setMarginModeBody(ch chan AsyncResult[MarginMode], marginMod
 	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
+		this.CheckSpotMarket(market, "setMarginMode")
 	}
 	var request map[string]any = map[string]any{
 		"marginMode": marginMode,
@@ -4993,12 +5341,22 @@ func (this *Blofin) FetchPositionModeAsync(optionalArgs ...any) <-chan AsyncResu
 func (this *Blofin) fetchPositionModeBody(ch chan AsyncResult[PositionModeInfo], optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	r := <-this.PrivateGetAccountPositionMode(params)
-	if r.Err != nil {
-		panic(r.Err)
+	if symbol != nil {
+		if SafeMapIsNil(this.Markets) {
+			r := <-this.LoadMarketsAsync(false, map[string]any{})
+			if r.Err != nil {
+				panic(r.Err)
+			}
+		}
+		this.CheckSpotMarket(this.Market(symbol), "fetchPositionMode")
 	}
-	var response map[string]any = r.Value
+	r1 := <-this.PrivateGetAccountPositionMode(params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
 	data, _ := response["data"].(map[string]any)
 	if data == nil {
 		data = map[string]any{}
@@ -5037,7 +5395,17 @@ func (this *Blofin) SetPositionModeAsync(hedged bool, optionalArgs ...any) <-cha
 func (this *Blofin) setPositionModeBody(ch chan AsyncResult[map[string]any], hedged bool, optionalArgs ...any) {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	if symbol != nil {
+		if SafeMapIsNil(this.Markets) {
+			r := <-this.LoadMarketsAsync(false, map[string]any{})
+			if r.Err != nil {
+				panic(r.Err)
+			}
+		}
+		this.CheckSpotMarket(this.Market(symbol), "setPositionMode")
+	}
 	var tern1 string
 	if hedged {
 		tern1 = "long_short_mode"
@@ -5057,11 +5425,11 @@ func (this *Blofin) setPositionModeBody(ch chan AsyncResult[map[string]any], hed
 	//         }
 	//     }
 	//
-	r := <-this.PrivatePostAccountSetPositionMode(this.Extend(request, params))
-	if r.Err != nil {
-		panic(r.Err)
+	r1 := <-this.PrivatePostAccountSetPositionMode(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
-	ch <- AsyncResult[map[string]any]{Value: r.Value}
+	ch <- AsyncResult[map[string]any]{Value: r1.Value}
 }
 
 /**
@@ -5087,6 +5455,13 @@ func (this *Blofin) fetchPositionsADLRankBody(ch chan AsyncResult[[]ADL], option
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
+		}
+	}
+	this.CheckSpotParams(params, "fetchPositionsADLRank")
+	if symbols != nil {
+		for i := int64(0); i < int64(len(symbols)); i++ {
+			var ptr1 string = symbols[i]
+			this.CheckSpotMarket(this.Market(&ptr1), "fetchPositionsADLRank")
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true, true)
@@ -5124,11 +5499,11 @@ func (this *Blofin) fetchPositionsADLRankBody(ch chan AsyncResult[[]ADL], option
 	//         ]
 	//     }
 	//
-	rows1, _ := response["data"].([]any)
-	if rows1 == nil {
-		rows1 = []any{}
+	rows2, _ := response["data"].([]any)
+	if rows2 == nil {
+		rows2 = []any{}
 	}
-	var data []any = rows1
+	var data []any = rows2
 	ch <- AsyncResult[[]ADL]{Value: ADLsFromList(this.ParseADLRanks(data, symbolsNormalized))}
 }
 
@@ -5232,11 +5607,12 @@ func (this *Blofin) Sign(path string, optionalArgs ...any) map[string]any {
 	} else if apiName == "private" {
 		this.CheckRequiredCredentials(true)
 		var timestamp string = strconv.FormatInt(this.Milliseconds(), 10)
+		var nonce string = this.Uuid()
 		var signedHeaders map[string]any = map[string]any{
 			"ACCESS-KEY":        this.ApiKey,
 			"ACCESS-PASSPHRASE": this.Password,
 			"ACCESS-TIMESTAMP":  timestamp,
-			"ACCESS-NONCE":      timestamp,
+			"ACCESS-NONCE":      nonce,
 		}
 		var sign_body string = ""
 		var signedBody *string = nil
@@ -5254,7 +5630,7 @@ func (this *Blofin) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 			signedHeaders["Content-Type"] = "application/json"
 		}
-		var auth string = request + method + timestamp + timestamp + sign_body
+		var auth string = request + method + timestamp + nonce + sign_body
 		var signature string = this.StringToBase64(this.Hmac(this.Encode(auth), this.Encode(this.Secret), Sha256))
 		signedHeaders["ACCESS-SIGN"] = signature
 		var bodyResolved *string = signedBody
@@ -5385,6 +5761,7 @@ func (this *Blofin) FetchMarkPrice(symbol string, options ...FetchMarkPriceOptio
  * @see https://blofin.com/docs#get-tickers
  * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.type] 'spot' or 'swap', defaults to the type of the first symbol, spot and swap tickers are merged when no symbols and no type are assigned
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
 func (this *Blofin) FetchTickers(options ...FetchTickersOptions) (Tickers, error) {
@@ -5437,12 +5814,15 @@ func (this *Blofin) FetchTrades(symbol string, options ...FetchTradesOptions) ([
  * @name blofin#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
  * @see https://blofin.com/docs#get-candlesticks
+ * @see https://docs.blofin.com/index.html#get-mark-price-candlesticks
+ * @see https://docs.blofin.com/index.html#get-index-candlesticks
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
  * @param {int} [limit] the maximum amount of candles to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+ * @param {string} [params.price] "mark" or "index" for mark price and index price candles
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
