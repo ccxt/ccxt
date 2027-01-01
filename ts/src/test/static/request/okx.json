@@ -1099,6 +1099,48 @@
                         "trigger": true
                     }
                 ]
+            },
+            {
+                "description": "Fetch closed trigger orders with the legacy algo history method",
+                "method": "fetchClosedOrders",
+                "url": "https://www.okx.com/api/v5/trade/orders-algo-history?instType=SPOT&state=effective&ordType=trigger",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "method": "privateGetTradeOrdersAlgoHistory",
+                        "trigger": true
+                    }
+                ]
+            },
+            {
+                "description": "Fetch closed chase orders with the legacy algo history method",
+                "method": "fetchClosedOrders",
+                "url": "https://www.okx.com/api/v5/trade/orders-algo-history?instId=BTC-USDT-SWAP&instType=SWAP&state=effective&ordType=chase",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    null,
+                    {
+                        "method": "privateGetTradeOrdersAlgoHistory",
+                        "ordType": "chase",
+                        "state": "effective"
+                    }
+                ]
+            },
+            {
+                "description": "Fetch closed conditional orders by order type alone",
+                "method": "fetchClosedOrders",
+                "url": "https://www.okx.com/api/v5/trade/orders-algo-history?instType=SPOT&state=effective&ordType=conditional",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "ordType": "conditional"
+                    }
+                ]
             }
         ],
         "cancelOrder": [
