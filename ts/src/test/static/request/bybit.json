@@ -7,19 +7,6 @@
     ],
     "outputType": "json",
     "methods": {
-        "fetchCanceledAndClosedOrders": [
-            {
-                "description": "default",
-                "method": "fetchCanceledAndClosedOrders",
-                "url": "https://api.bybit.com/v5/order/history?category=linear&limit=2&orderStatus=Filled,Cancelled,Deactivated,Rejected",
-                "input": [
-                    null,
-                    null,
-                    2
-                ],
-                "output": null
-            }
-        ],
         "fetchFundingRateHistory": [
             {
                 "description": "contract with a funding interval different from 8h",
@@ -1137,7 +1124,7 @@
             {
                 "description": "Swap fetchClosedOrders",
                 "method": "fetchClosedOrders",
-                "url": "https://api-testnet.bybit.com/v5/order/history?category=linear&orderStatus=Filled",
+                "url": "https://api-testnet.bybit.com/v5/order/history?category=linear",
                 "input": []
             }
         ],
@@ -1145,7 +1132,7 @@
             {
                 "description": "Spot fetchCanceledOrders",
                 "method": "fetchCanceledOrders",
-                "url": "https://api-testnet.bybit.com/v5/order/history?category=linear&orderStatus=Cancelled",
+                "url": "https://api-testnet.bybit.com/v5/order/history?category=linear&orderStatus=Cancelled,Rejected,Deactivated",
                 "input": []
             }
         ],
