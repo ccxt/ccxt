@@ -1347,7 +1347,7 @@ export default class okx extends Exchange {
                     'paginationDirection': 'forward',
                 },
                 'fetchClosedOrders': {
-                    'method': 'privateGetTradeOrdersHistory', // privateGetTradeOrdersAlgoHistory
+                    'method': 'privateGetTradeOrdersHistory', // privateGetTradeOrdersHistoryArchive
                     'paginationDirection': 'forward',
                 },
                 'withdraw': {
@@ -5079,7 +5079,7 @@ export default class okx extends Exchange {
      * @param {string} [params.algoId] Algo ID "'433845797218942976'"
      * @param {int} [params.until] timestamp in ms to fetch orders for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
+     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory'
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -5115,16 +5115,18 @@ export default class okx extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, maxLimit); // default 100, max 100
         }
-        const options: Dict = this.options['fetchClosedOrders'];
         const algoOrderTypes: Dict = this.options['algoOrderTypes'];
-        const defaultMethod = this.safeString (options, 'method', 'privateGetTradeOrdersHistory');
-        let method = this.safeString (paramsPaginate, 'method', defaultMethod);
+        const methodString = this.safeString (paramsPaginate, 'method', this.safeString (this.options['fetchClosedOrders'], 'method'));
         const ordType = this.safeString (paramsPaginate, 'ordType');
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
+        let isAlgoEndpoint = false;
         const trailing = this.safeBool (paramsPaginate, 'trailing', false);
         if ((trailing) || (trigger === true) || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
-            method = 'privateGetTradeOrdersAlgoHistory';
+            isAlgoEndpoint = true;
             request['state'] = 'effective';
+        }
+        if (methodString !== undefined && !isAlgoEndpoint && methodString === 'privateGetTradeOrdersAlgoHistory') {
+            throw new BadRequest (this.id + ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true');
         }
         if (trailing) {
             request['ordType'] = 'move_order_stop';
@@ -5144,7 +5146,17 @@ export default class okx extends Exchange {
             request['state'] = 'filled';
         }
         const send = this.omit (query, [ 'method', 'stop', 'trigger', 'trailing' ]);
-        const response: Dict = await this.fetchOrderHistoryByMethod (method, this.extend (request, send), true);
+        let responseData: Dict = {};
+        if (isAlgoEndpoint) {
+            const response = await this.privateGetTradeOrdersAlgoHistory (this.extend (request, send));
+            responseData = response;
+        } else if (methodString === 'privateGetTradeOrdersHistoryArchive') {
+            const response = await this.privateGetTradeOrdersHistoryArchive (this.extend (request, send));
+            responseData = response;
+        } else {
+            const response = await this.privateGetTradeOrdersHistory (this.extend (request, send));
+            responseData = response;
+        }
         //
         //     {
         //         "code": "0",
@@ -5240,7 +5252,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList (response, 'data', []) as List;
+        const data = this.safeList (responseData, 'data', []) as List;
         return this.parseOrders (data, market, since, limit);
     }
 
