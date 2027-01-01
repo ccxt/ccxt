@@ -85,7 +85,11 @@ async function main (): Promise<void> {
     });
     process.on ('uncaughtException', (error: any) => {
         if (shuttingDown) {
-            process.exit (1);
+            try {
+                log ('error', 'uncaught exception during shutdown: ' + redact (String (error?.stack ?? error)));
+            } finally {
+                process.exit (1);
+            }
         }
         log ('error', 'uncaught exception: ' + redact (String (error?.stack ?? error)));
         void shutdown ('uncaught exception', 1);
