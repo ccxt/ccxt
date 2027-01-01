@@ -572,14 +572,10 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
         if ((l.ty === 'i64' || l.ty === 'f64') && (r.ty === 'i64' || r.ty === 'f64')) {
             return typed(`(((${l.code}) as f64) + ((${r.code}) as f64))`, 'f64');
         }
-        if (l.ty === 'OptI64' && r.ty === 'i64') {
-            return typed(`((${l.code}).unwrap_or(0) + (${r.code}))`, 'i64');
-        }
-        if (l.ty === 'i64' && r.ty === 'OptI64') {
-            return typed(`((${l.code}) + (${r.code}).unwrap_or(0))`, 'i64');
-        }
-        if (l.ty === 'OptI64' && r.ty === 'OptI64') {
-            return typed(`((${l.code}).unwrap_or(0) + (${r.code}).unwrap_or(0))`, 'i64');
+        if ((l.ty === 'OptI64' || l.ty === 'i64') && (r.ty === 'OptI64' || r.ty === 'i64')) {
+            const left = l.ty === 'i64' ? `(${l.code})` : coerce(l, 'i64', ctx);
+            const right = r.ty === 'i64' ? `(${r.code})` : coerce(r, 'i64', ctx);
+            return typed(`(${left} + ${right})`, 'i64');
         }
         return typed(`((${coerce(l, 'f64', ctx)}) + (${coerce(r, 'f64', ctx)}))`, 'f64');
     }

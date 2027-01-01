@@ -1120,6 +1120,7 @@ export function coerce(expr: TypedExpr, target: RustTy, ctx?: RustMethodContext)
 /** Format a `TypedExpr` as a borrowed `&str` or displayable fragment inside `format!("{}{}", ...)`. */
 export function formatArgExpr(expr: TypedExpr): string {
     const { code: c, ty } = expr;
+    if (ty === 'OptI64' && expr.parsedI64) return expr.parsedI64;
     switch (ty) {
     case 'String': case 'StrRef': case 'i64': case 'f64': case 'bool':
     case 'Precise': case 'CaughtError': case 'ExchangeError':

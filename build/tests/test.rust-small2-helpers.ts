@@ -57,6 +57,14 @@ test('Rust parseToInt preserves floating division, existing default and result s
     }
 });
 
+test('Rust consumes proven parseToInt results directly in arithmetic and formatting', () => {
+    const out = print(`
+        const plus = (this.parseToInt(ms / 1000) as int) + 99;
+        const display = (this.parseToInt(ms / 1000) as int) + 's';`);
+    assert.match(out, /plus: i64 = \(\(ms as f64 \/ 1000\.0\) as i64 \+ \(99i64\)\);/);
+    assert.match(out, /format!\("\{\}\{\}", \(ms as f64 \/ 1000\.0\) as i64, "s"\)/);
+});
+
 test('Rust parseToInt skips the numeric text round trip only for bounded integers', () => {
     const out = print(`
         const count = this.parseToInt(100);
