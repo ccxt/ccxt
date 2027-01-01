@@ -1198,7 +1198,8 @@ export default class grvt extends Exchange {
         if (since !== undefined) {
             request['start_time'] = this.numberToString (since * 1000000);
             // the exchange returns the latest candles of the range, so the range has to end after limit candles
-            const duration = this.parseTimeframe (timeframe) * 1000;
+            const unifiedTimeframe = (timeframe in this.timeframes) ? timeframe : this.findTimeframe (timeframe);
+            const duration = this.parseTimeframe (unifiedTimeframe) * 1000;
             const requestLimit = this.safeInteger (request, 'limit', maxLimit);
             request['limit'] = requestLimit;
             const endByLimit = this.sum (since, duration * requestLimit - 1);

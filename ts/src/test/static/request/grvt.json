@@ -329,6 +329,18 @@
                 "output": { "instrument": "BTC_USDT_Perp", "interval": "CI_1_H", "type": "TRADE", "limit": 10, "start_time": "1766707200000000000", "end_time": "1766743199999000000" }
             },
             {
+                "description": "fetchOHLCV with since accepts the native candle interval",
+                "method": "fetchOHLCV",
+                "url": "https://market-data.grvt.io/full/v1/kline",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "CI_1_H",
+                    1766707200000,
+                    10
+                ],
+                "output": { "instrument": "BTC_USDT_Perp", "interval": "CI_1_H", "type": "TRADE", "limit": 10, "start_time": "1766707200000000000", "end_time": "1766743199999000000" }
+            },
+            {
                 "description": "fetchOHLCV with since and no limit requests the max limit",
                 "method": "fetchOHLCV",
                 "url": "https://market-data.grvt.io/full/v1/kline",
