@@ -14,6 +14,8 @@ const source = `
             const seconds = this.parseToInt (since / 1000);
             const constant = this.parseToInt (100);
             const rounded = this.parseToInt (Math.ceil (since / 10));
+            const down = this.parseToInt (Math.floor (since / 10));
+            const nearest = this.parseToInt (Math.round (since / 10));
             const text = this.parseToInt ('1.5');
             const unknown = this.parseToInt (x);
             const nullable = this.parseToInt (maybe);
@@ -23,6 +25,9 @@ const source = `
             if (this.isEmpty (page)) { this.touch (); }
             const hasData = !this.isEmpty (data);
             const same = this.isEmpty (rows) === false;
+            const mapping: Dict = {};
+            const blank = this.isEmpty (mapping);
+            const cast = this.isEmpty (x as string[]);
             const raw = this.isEmpty (x);
             const string = this.isEmpty (s);
             const cached = this.isEmpty (cache);
@@ -62,18 +67,21 @@ test ('Python preserves float rounding on numeric division and respects shadowed
 
 test ('PHP removes redundant integer conversions but not precision-sensitive division', () => {
     lines (php, '$constant = 100;', '$rounded = ((int) ceil($since / 10));', '$seconds = $this->parse_to_int($since / 1000);',
+        '$down = ((int) floor($since / 10));', '$nearest = ((int) round($since / 10));',
         "$text = $this->parse_to_int('1.5');", '$unknown = $this->parse_to_int($x);', '$nullable = $this->parse_to_int($maybe);',
         '$large = $this->parse_to_int(9007199254740992);', '$count = $other->parse_to_int(100);');
 });
 
 test ('Python collection tests retain boolean values and comparison precedence', () => {
     lines (py, 'if rows:', 'if not page:', 'has_data = bool(data)', 'same = (not rows) is False',
+        'blank = (not mapping)', 'cast = self.is_empty(x)',
         'raw = self.is_empty(x)', 'string = self.is_empty(s)', 'cached = self.is_empty(cache)',
         'object = self.is_empty(obj)', 'check = other.is_empty(rows)');
 });
 
 test ('PHP empty only tests arrays and nullable arrays, not caches or objects', () => {
     lines (php, 'if (!empty($rows)) {', 'if (empty($page)) {', '$has_data = !empty($data);', '$same = empty($rows) === false;',
+        '$blank = empty($mapping);', '$cast = $this->is_empty($x);',
         '$raw = $this->is_empty($x);', '$string = $this->is_empty($s);', '$cached = $this->is_empty($cache);',
         '$object = $this->is_empty($obj);', '$check = $other->is_empty($rows);');
 });
