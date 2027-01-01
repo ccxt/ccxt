@@ -856,11 +856,17 @@ class xt extends xt$1["default"] {
                         'createOrder': {
                             'trailing': true,
                         },
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivatives',
                         'createOrder': {
                             'trailing': true,
+                        },
+                        'fetchOHLCV': {
+                            'volume': 'base',
                         },
                     },
                 },

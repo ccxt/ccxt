@@ -3476,8 +3476,11 @@ fetches historical funding rate prices
 | since | <code>int</code> | No | timestamp in ms of the earliest funding rate to fetch |
 | limit | <code>int</code> | No | the maximum amount of [funding rate structures](https://docs.ccxt.com/?id=funding-rate-history-structure) to fetch |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | timestamp in ms of the latest funding rate |
-| params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
+| params.until | <code>int</code> | No | exclusive upper timestamp in ms |
+| params.page | <code>int</code> | No | zero-based page number for a single server page |
+| params.paginate | <code>boolean</code> | No | whether to explicitly enable pagination and apply paginationCalls, default false |
+| params.paginationCalls | <code>int</code> | No | maximum pages when paginate is true, default 10 |
+| params.maxEntriesPerRequest | <code>int</code> | No | page size for multiple requests, default 100 |
 
 **Supported exchanges:**
 [apex](/exchanges/apex.md#fetchfundingratehistory)
@@ -3516,6 +3519,7 @@ fetches historical funding rate prices
 [pacifica](/exchanges/pacifica.md#fetchfundingratehistory)
 [paradex](/exchanges/paradex.md#fetchfundingratehistory)
 [phemex](/exchanges/phemex.md#fetchfundingratehistory)
+[poloniex](/exchanges/poloniex.md#fetchfundingratehistory)
 [polymarket](/exchanges/polymarket.md#fetchfundingratehistory)
 [toobit](/exchanges/toobit.md#fetchfundingratehistory)
 [weex](/exchanges/weex.md#fetchfundingratehistory)
@@ -4173,6 +4177,7 @@ retrieves data on all markets for alpaca
 [coinbase](/exchanges/coinbase.md#fetchmarkets)
 [coinbaseexchange](/exchanges/coinbaseexchange.md#fetchmarkets)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#fetchmarkets)
+[coincheck](/exchanges/coincheck.md#fetchmarkets)
 [coinmate](/exchanges/coinmate.md#fetchmarkets)
 [coinone](/exchanges/coinone.md#fetchmarkets)
 [coinsph](/exchanges/coinsph.md#fetchmarkets)
@@ -8163,6 +8168,7 @@ unWatches historical candlestick data containing the open, high, low, and close 
 [okx](/exchanges/okx.md#unwatchohlcv)
 [pacifica](/exchanges/pacifica.md#unwatchohlcv)
 [phemex](/exchanges/phemex.md#unwatchohlcv)
+[toobit](/exchanges/toobit.md#unwatchohlcv)
 [weex](/exchanges/weex.md#unwatchohlcv)
 [woo](/exchanges/woo.md#unwatchohlcv)
 
@@ -8192,6 +8198,7 @@ unWatches historical candlestick data containing the open, high, low, and close 
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchohlcvforsymbols)
 [nado](/exchanges/nado.md#unwatchohlcvforsymbols)
 [okx](/exchanges/okx.md#unwatchohlcvforsymbols)
+[toobit](/exchanges/toobit.md#unwatchohlcvforsymbols)
 [weex](/exchanges/weex.md#unwatchohlcvforsymbols)
 
 ---
@@ -8233,6 +8240,7 @@ unsubscribe from the orderbook channel
 [nado](/exchanges/nado.md#unwatchorderbook)
 [okx](/exchanges/okx.md#unwatchorderbook)
 [pacifica](/exchanges/pacifica.md#unwatchorderbook)
+[toobit](/exchanges/toobit.md#unwatchorderbook)
 [weex](/exchanges/weex.md#unwatchorderbook)
 [woo](/exchanges/woo.md#unwatchorderbook)
 
@@ -8264,6 +8272,7 @@ unsubscribe from the orderbook channel
 [kucoin](/exchanges/kucoin.md#unwatchorderbookforsymbols)
 [nado](/exchanges/nado.md#unwatchorderbookforsymbols)
 [okx](/exchanges/okx.md#unwatchorderbookforsymbols)
+[toobit](/exchanges/toobit.md#unwatchorderbookforsymbols)
 [weex](/exchanges/weex.md#unwatchorderbookforsymbols)
 
 ---
@@ -8355,6 +8364,7 @@ unWatches a price ticker
 [mexc](/exchanges/mexc.md#unwatchticker)
 [nado](/exchanges/nado.md#unwatchticker)
 [okx](/exchanges/okx.md#unwatchticker)
+[toobit](/exchanges/toobit.md#unwatchticker)
 [weex](/exchanges/weex.md#unwatchticker)
 [woo](/exchanges/woo.md#unwatchticker)
 
@@ -8387,6 +8397,7 @@ unWatches a price ticker, a statistical calculation with the information calcula
 [nado](/exchanges/nado.md#unwatchtickers)
 [okx](/exchanges/okx.md#unwatchtickers)
 [pacifica](/exchanges/pacifica.md#unwatchtickers)
+[toobit](/exchanges/toobit.md#unwatchtickers)
 [weex](/exchanges/weex.md#unwatchtickers)
 [woo](/exchanges/woo.md#unwatchtickers)
 
@@ -8417,6 +8428,7 @@ unsubscribe from the trades channel
 [blofin](/exchanges/blofin.md#unwatchtrades)
 [bullish](/exchanges/bullish.md#unwatchtrades)
 [bybit](/exchanges/bybit.md#unwatchtrades)
+[cex](/exchanges/cex.md#unwatchtrades)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchtrades)
 [cryptocom](/exchanges/cryptocom.md#unwatchtrades)
 [deepcoin](/exchanges/deepcoin.md#unwatchtrades)
@@ -8432,6 +8444,7 @@ unsubscribe from the trades channel
 [okx](/exchanges/okx.md#unwatchtrades)
 [pacifica](/exchanges/pacifica.md#unwatchtrades)
 [phemex](/exchanges/phemex.md#unwatchtrades)
+[toobit](/exchanges/toobit.md#unwatchtrades)
 [weex](/exchanges/weex.md#unwatchtrades)
 [woo](/exchanges/woo.md#unwatchtrades)
 
@@ -8463,6 +8476,7 @@ unsubscribe from the trades channel
 [kucoin](/exchanges/kucoin.md#unwatchtradesforsymbols)
 [nado](/exchanges/nado.md#unwatchtradesforsymbols)
 [okx](/exchanges/okx.md#unwatchtradesforsymbols)
+[toobit](/exchanges/toobit.md#unwatchtradesforsymbols)
 [weex](/exchanges/weex.md#unwatchtradesforsymbols)
 
 ---
@@ -8819,7 +8833,6 @@ watches information on multiple trades made by the user
 | since | <code>int</code> | No | the earliest time in ms to fetch trades for |
 | limit | <code>int</code> | No | the maximum number of trade structures to retrieve |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.unifiedMargin | <code>boolean</code> | No | use unified margin account |
 
 **Supported exchanges:**
 [alpaca](/exchanges/alpaca.md#watchmytrades)

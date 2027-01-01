@@ -573,7 +573,7 @@ export default class backpack extends Exchange {
         const currencies = {};
         for (let i = 0; i < response.length; i++) {
             const currency = this.parseCurrency(this.safeDict(response, i, {}));
-            if (!stock || (this.safeString(currency, 'type') === 'stock')) {
+            if (!stock || (this.safeString(currency, 'type') === 'other')) {
                 const currencyCode = this.safeString(currency, 'code', '');
                 currencies[currencyCode] = currency;
             }
@@ -625,7 +625,7 @@ export default class backpack extends Exchange {
             deposit = false;
             withdraw = false;
         }
-        const assetType = (stock) ? 'stock' : 'crypto';
+        const assetType = (stock) ? 'other' : 'crypto';
         return this.safeCurrencyStructure({
             'id': currencyId,
             'code': code,
@@ -1661,24 +1661,36 @@ export default class backpack extends Exchange {
         const untilResolved = (until !== undefined) ? until : now;
         const defaultStart = untilResolved - windowLength;
         let startSeconds = this.parseToInt(defaultStart / 1000); // convert milliseconds to seconds
-        if (since !== undefined) {
-            startSeconds = this.parseToInt(since / 1000);
-        }
         let endSeconds = this.parseToInt(untilResolved / 1000);
-        if ((since !== undefined) && (until === undefined)) {
-            const windowEnd = this.parseToInt(this.sum(since, windowLength));
-            const cappedEnd = (windowEnd > now) ? now : windowEnd;
-            endSeconds = this.parseToInt(cappedEnd / 1000);
+        if (since !== undefined) {
+            let windowStart = since;
+            // Align intraday and daily windows to the first requested candle.
+            const fixedWindow = duration <= 86400000;
+            if (fixedWindow) {
+                windowStart = this.parseToInt(Math.ceil(since / duration)) * duration;
+            }
+            startSeconds = this.parseToInt(windowStart / 1000);
+            if ((until === undefined) || (fixedWindow && (limit !== undefined))) {
+                // Cap the exclusive end to the requested number of intervals.
+                const windowEnd = this.parseToInt(this.sum(windowStart, windowLength));
+                const windowEndSeconds = this.parseToInt(windowEnd / 1000);
+                if (windowEndSeconds < endSeconds) {
+                    endSeconds = windowEndSeconds;
+                }
+            }
         }
-        request['startTime'] = startSeconds;
-        request['endTime'] = endSeconds;
-        const price = this.safeString(paramsUntil, 'price');
-        const paramsOmitted = (price !== undefined) ? this.omit(paramsUntil, 'price') : paramsUntil;
-        if (price !== undefined) {
-            request['priceType'] = this.capitalize(price);
+        let ohlcvs = [];
+        if (startSeconds < endSeconds) {
+            request['startTime'] = startSeconds;
+            request['endTime'] = endSeconds;
+            const price = this.safeString(paramsUntil, 'price');
+            const paramsOmitted = (price !== undefined) ? this.omit(paramsUntil, 'price') : paramsUntil;
+            if (price !== undefined) {
+                request['priceType'] = this.capitalize(price);
+            }
+            const response = await this.publicGetApiV1Klines(this.extend(request, paramsOmitted));
+            ohlcvs = this.toArray(response);
         }
-        const response = await this.publicGetApiV1Klines(this.extend(request, paramsOmitted));
-        const ohlcvs = this.toArray(response);
         return this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved);
     }
     parseOHLCV(ohlcv, market = undefined) {

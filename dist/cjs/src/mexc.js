@@ -874,6 +874,9 @@ class mexc extends mexc$1["default"] {
                 'swap': {
                     'linear': {
                         'extends': 'forDerivs',
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivs',

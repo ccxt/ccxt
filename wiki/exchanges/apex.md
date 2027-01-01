@@ -207,6 +207,7 @@ fetches historical candlestick data containing the open, high, low, and close pr
 | limit | <code>int</code> | No | the maximum amount of candles to fetch |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.until | <code>int</code> | No | timestamp in ms of the latest candle to fetch |
+| params.paginationCalls | <code>int</code> | No | maximum requests to scan from since, default 10 |
 
 
 ```javascript
@@ -249,11 +250,10 @@ get the list of most recent trades for a particular symbol
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified symbol of the market to fetch trades for |
-| since | <code>int</code> | No | timestamp in ms of the earliest trade to fetch |
+| since | <code>int</code> | No | timestamp in ms of the earliest trade to include from the latest 500 trades |
 | limit | <code>int</code> | No | the maximum amount of trades to fetch |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | the latest time in ms to fetch trades for |
-| params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times |
+| params.until | <code>int</code> | No | inclusive upper timestamp in ms, applied to the latest 500 trades |
 
 
 ```javascript
@@ -319,8 +319,11 @@ fetches historical funding rate prices
 | since | <code>int</code> | No | timestamp in ms of the earliest funding rate to fetch |
 | limit | <code>int</code> | No | the maximum amount of [funding rate structures](https://docs.ccxt.com/?id=funding-rate-history-structure) to fetch |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | timestamp in ms of the latest funding rate |
-| params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
+| params.until | <code>int</code> | No | exclusive upper timestamp in ms |
+| params.page | <code>int</code> | No | zero-based page number for a single server page |
+| params.paginate | <code>boolean</code> | No | whether to explicitly enable pagination and apply paginationCalls, default false |
+| params.paginationCalls | <code>int</code> | No | maximum pages when paginate is true, default 10 |
+| params.maxEntriesPerRequest | <code>int</code> | No | page size for multiple requests, default 100 |
 
 
 ```javascript
