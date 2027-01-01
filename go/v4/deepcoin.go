@@ -438,6 +438,9 @@ func (this *Deepcoin) Describe() map[string]any {
 			"swap": map[string]any{
 				"linear": map[string]any{
 					"extends": "spot",
+					"fetchOHLCV": map[string]any{
+						"volume": "contracts",
+					},
 				},
 				"inverse": map[string]any{
 					"extends": "spot",
@@ -1135,6 +1138,10 @@ func (this *Deepcoin) ParseTicker(ticker map[string]any, optionalArgs ...any) Ti
 	}
 	var high *string = this.SafeString(ticker, "high24h")
 	var low *string = this.SafeString(ticker, "low24h")
+	if (*this.SafeBool(marketResolved, "swap", false)) && (!(*this.SafeBool(marketResolved, "inverse", false))) {
+		// vol24h counts contracts on linear swaps
+		baseVolume = Precise.StringMul(baseVolume, this.SafeString(marketResolved, "contractSize"))
+	}
 	return this.SafeTicker(map[string]any{
 		"symbol":        symbol,
 		"timestamp":     timestamp,

@@ -84,6 +84,21 @@ func (this *Coincheck) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBoo
 	var messageHash string = "orderbook:" + s1
 	v2, _ := this.UrlsApi["ws"].(string)
 	var url string = v2
+	// Let watch create a new client so it applies the reconnect backoff.
+	var subscribed bool = false
+	_, ok3 := this.Clients[url]
+	if ok3 {
+		var client ccxt.ClientInterface = this.Client(url)
+		subscribed = (client.SubscriptionHas(messageHash))
+	}
+	if !(subscribed) {
+		if !(this.Orderbooks.Get(market["symbol"]) != nil) {
+			this.Orderbooks.Store(market["symbol"], this.OrderBook())
+		}
+		var storedOrderBook ccxt.OrderBookInterface = this.Orderbooks.Get(market["symbol"])
+		storedOrderBook.ClearNonce()
+		storedOrderBook.SetCache([]any{})
+	}
 	var request map[string]any = map[string]any{
 		"type":    "subscribe",
 		"channel": *this.SafeString(market, "id", "") + "-orderbook",
@@ -93,12 +108,14 @@ func (this *Coincheck) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBoo
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	v3, _ := r1.Value.(ccxt.OrderBookInterface)
-	var orderbook ccxt.OrderBookInterface = v3
+	v4, _ := r1.Value.(ccxt.OrderBookInterface)
+	var orderbook ccxt.OrderBookInterface = v4
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
 }
 
 func (this *Coincheck) HandleOrderBook(client ccxt.ClientInterface, message []any) {
+	//
+	// initial snapshot is fetched with fetchOrderBook, the feed sends only the deltas
 	//
 	//     [
 	//         "btc_jpy",
@@ -120,19 +137,119 @@ func (this *Coincheck) HandleOrderBook(client ccxt.ClientInterface, message []an
 	//     ]
 	//
 	var symbol *string = this.SafeString(this.Market(this.SafeString(message, 0)), "symbol", "")
-	var data map[string]any
+	if !(this.Orderbooks.Get(symbol) != nil) {
+		return
+	}
+	var storedOrderBook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
+	var nonce *int64 = this.SafeInteger(storedOrderBook, "nonce")
+	var delta map[string]any
 	if 1 < len(message) {
-		data, _ = message[1].(map[string]any)
+		delta, _ = message[1].(map[string]any)
 	}
-	if data == nil {
-		data = map[string]any{}
+	if delta == nil {
+		delta = map[string]any{}
 	}
-	var timestamp *int64 = this.SafeTimestamp(data, "last_update_at")
-	var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp)
-	var orderbook ccxt.OrderBookInterface = this.OrderBook(snapshot)
-	this.Orderbooks.Store(symbol, orderbook)
 	var messageHash string = "orderbook:" + *symbol
-	client.Resolve(orderbook, messageHash)
+	if nonce == nil {
+		var cache []any = storedOrderBook.GetCache()
+		var cacheLength int64 = int64(len(cache))
+		var snapshotDelay int64 = this.ParseToInt(this.HandleOption("watchOrderBook", "snapshotDelay", 6))
+		if cacheLength == snapshotDelay {
+			this.Spawn(this.FetchOrderBookSnapshotAsync, client, messageHash, map[string]any{
+				"symbol": symbol,
+			})
+		}
+		storedOrderBook.AppendCache(delta)
+		return
+	}
+	this.HandleBookDelta(storedOrderBook, delta)
+	client.Resolve(storedOrderBook, messageHash)
+}
+
+func (this *Coincheck) FetchOrderBookSnapshotAsync(client ccxt.ClientInterface, messageHash string, subscription map[string]any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.fetchOrderBookSnapshotBody(ch, client, messageHash, subscription)
+	return ch
+}
+func (this *Coincheck) fetchOrderBookSnapshotBody(ch chan ccxt.AsyncResult[bool], client ccxt.ClientInterface, messageHash string, subscription map[string]any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var symbol *string = this.SafeString(subscription, "symbol", "")
+	var caughtErr1 any
+	var tryReturned2 bool
+	func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				caughtErr1 = rec
+			}
+		}()
+		r := <-this.FetchRestOrderBookSafeAsync(*symbol)
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		var snapshot map[string]any = ccxt.StructResultMap(r.Value, ccxt.OrderBookToMap)
+		// Disconnect rejects the pending watch. Its late snapshot must not reset a reconnected book.
+		_, ok3 := client.GetFutures()[messageHash]
+		if !(ok3) {
+			ch <- ccxt.AsyncResult[bool]{Value: false}
+			tryReturned2 = true
+			return
+		}
+		if !(this.Orderbooks.Get(symbol) != nil) {
+			// if the orderbook is dropped before the snapshot is received
+			ch <- ccxt.AsyncResult[bool]{Value: false}
+			tryReturned2 = true
+			return
+		}
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
+		orderbook.Reset(snapshot)
+		// the deltas and the rest snapshot have no sequence numbers, replay the whole cache
+		var messages []any = orderbook.GetCache()
+		orderbook.SetCache([]any{})
+		for i := int64(0); i < int64(len(messages)); i++ {
+			messageItem, _ := messages[i].(map[string]any)
+			if messageItem == nil {
+				messageItem = map[string]any{}
+			}
+			this.HandleBookDelta(orderbook, messageItem)
+		}
+		this.Orderbooks.Store(symbol, orderbook)
+		client.Resolve(orderbook, messageHash)
+	}()
+	if caughtErr1 != nil {
+		e := caughtErr1
+		client.SubscriptionDel(messageHash)
+		client.Reject(e, messageHash)
+	}
+	if tryReturned2 {
+		return
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: false}
+}
+
+func (this *Coincheck) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any) {
+	var timestamp *int64 = this.SafeTimestamp(delta, "last_update_at")
+	var book ccxt.OrderBookInterface = orderbook
+	book.SetTimestamp(timestamp)
+	book.SetDatetime(this.Iso8601(timestamp))
+	book.SetNonce(this.SafeInteger(delta, "last_update_at"))
+	object2, _ := delta.(map[string]any)
+	rows1, _ := object2["asks"].([]any)
+	if rows1 == nil {
+		rows1 = []any{}
+	}
+	this.HandleDeltas(orderbook.GetAsks(), rows1)
+	object4, _ := delta.(map[string]any)
+	rows3, _ := object4["bids"].([]any)
+	if rows3 == nil {
+		rows3 = []any{}
+	}
+	this.HandleDeltas(orderbook.GetBids(), rows3)
+}
+
+func (this *Coincheck) HandleDelta(bookside ccxt.IOrderBookSide, delta any) {
+	var bidAsk []any = this.ParseOrderBookBidAsk(delta, 0, 1)
+	bookside.StoreArray(bidAsk)
 }
 
 /**

@@ -2304,6 +2304,9 @@ func (this *Bybit) Describe() map[string]any {
 			"swap": map[string]any{
 				"linear": map[string]any{
 					"extends": "default",
+					"fetchOHLCV": map[string]any{
+						"volume": "base",
+					},
 				},
 				"inverse": map[string]any{
 					"extends": "default",

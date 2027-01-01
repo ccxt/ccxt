@@ -2305,18 +2305,16 @@ func (this *Gate) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(r1.Value)}
+		var snapshot []any = this.ToArray(r1.Value)
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true))}
 		return
 	}
 	r2 := <-this.SubscribePrivateAsync(url, messageHash, ccxt.StringSliceToList(payload), channel, query, true)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var positions []any = this.ToArray(r2.Value)
-	if this.NewUpdates {
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(positions)}
-		return
-	}
+	var newPositions any = r2.Value
+	// One socket read can carry several pushes, but only the first resolves the future.
 	var tern2 ccxt.WsArrayCache
 	if this.PositionsByType.Get(typeVar) != nil {
 		tern2 = this.PositionsByType.Get(typeVar)
@@ -2324,6 +2322,24 @@ func (this *Gate) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 		tern2 = nil
 	}
 	var cache ccxt.WsArrayCache = tern2
+	if this.NewUpdates {
+		if (cache == nil) || (this.IsEmpty(newPositions)) {
+			// An empty push leaves the previous update count in the cache.
+			v3, _ := newPositions.([]any)
+			ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(v3)}
+			return
+		}
+		// The update count spans every symbol, so take the new rows before the symbol filter.
+		var newRowsCount *int64 = cache.GetLimit(nil, nil)
+		var newRows []any = this.FilterBySinceLimit(cache, nil, newRowsCount, "timestamp", true)
+		if this.IsEmpty(symbolsNormalized) {
+			ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySinceLimit(newRows, since, limit, "timestamp", true))}
+			return
+		}
+		var symbolRows []any = this.FilterByArrayList(newRows, "symbol", symbolsNormalized)
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySinceLimit(symbolRows, since, limit, "timestamp", true))}
+		return
+	}
 	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true))}
 }
 
@@ -2367,6 +2383,10 @@ func (this *Gate) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], clie
 		if (contracts != nil) && (*contracts > float64(0)) {
 			cache.Append(position)
 		}
+	}
+	if this.NewUpdates {
+		// Count only subsequent pushes, even when the caller did not await the snapshot.
+		cache.GetLimit(nil, nil)
 	}
 	// don't remove the future from the .futures cache
 	_, ok1 := client.GetFutures()[messageHash]

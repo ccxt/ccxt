@@ -33,6 +33,7 @@ func (this *Cex) Describe() map[string]any {
 			"watchTickers":          true,
 			"watchTrades":           true,
 			"watchTradesForSymbols": false,
+			"unWatchTrades":         true,
 			"watchMyTrades":         true,
 			"watchOrders":           true,
 			"watchOrderBook":        true,
@@ -240,6 +241,88 @@ func (this *Cex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol 
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limit, "timestamp", true))}
 }
 
+/**
+ * @method
+ * @name cex#unWatchTrades
+ * @description unWatches the list of most recent trades for a particular symbol
+ * @see https://cex.io/websocket-api#old-pair-room
+ * @param {string} symbol unified symbol of the market to unwatch the trades for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true once the unsubscribe request has been sent (cex does not acknowledge it)
+ */
+func (this *Cex) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Cex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
+	var symbolValue string = market.Symbol
+	var url *string = this.SafeString(this.Urls["api"], "ws", "")
+	var client ccxt.ClientInterface = this.Client(url)
+	var subscriptionHash string = "old:" + symbolValue
+	if client.SubscriptionHas(subscriptionHash) {
+		// leaves the same room watchTrades joined
+		var baseId string = market.BaseCurrency
+		var quoteId string = market.QuoteCurrency
+		var message map[string]any = map[string]any{
+			"e":     "unsubscribe",
+			"rooms": []any{"pair-" + baseId + "-" + quoteId},
+		}
+		var caughtErr1 any
+		func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					caughtErr1 = rec
+				}
+			}()
+			// use the same connection and throttle as watchTrades so we cannot overtake a queued subscribe
+			r1 := <-this.SendWsMessageAsync(url, this.DeepExtend(message, params))
+			if r1.Err != nil {
+				panic(r1.Err)
+			}
+		}()
+		if caughtErr1 != nil {
+			e := caughtErr1
+			_ = e
+			panic(ccxt.NetworkError(this.Id + " could not unsubscribe " + subscriptionHash))
+		}
+	}
+	// cex does not acknowledge an unsubscribe, it just stops sending the room's messages,
+	// so the subscription is cleaned up as soon as the request is sent
+	var currentSymbol *string = this.SafeString(ccxt.SafeMapGet(this.Options, "watchTrades"), "symbol")
+	if currentSymbol != nil && *currentSymbol == symbol {
+		// one symbol is watched at a time, its trades resolve the shared 'trades' hash
+		dict2, _ := ccxt.SafeMapGet(this.Options, "watchTrades").(map[string]any)
+		if dict2 == nil {
+			dict2 = map[string]any{}
+		}
+		var watchTradesDict map[string]any = this.Extend(map[string]any{}, dict2)
+		watchTradesDict["symbol"] = nil
+		this.Options.Store("watchTrades", watchTradesDict)
+		var ptr3 string = "trades"
+		var ptr4 string = "unsubscribe:trades"
+		this.CleanUnsubscription(ccxt.AsClient(client), &ptr3, &ptr4, false)
+	}
+	var subscription map[string]any = map[string]any{
+		"topic":   "trades",
+		"symbols": []any{symbol},
+	}
+	this.CleanCache(subscription)
+	var unsubHash string = "unsubscribe:" + subscriptionHash
+	this.CleanUnsubscription(ccxt.AsClient(client), &subscriptionHash, &unsubHash, false)
+	ch <- ccxt.AsyncResult[bool]{Value: true}
+}
+
 func (this *Cex) HandleTradesSnapshot(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//     {
@@ -304,6 +387,12 @@ func (this *Cex) HandleTrade(client ccxt.ClientInterface, message map[string]any
 	//         ]
 	//     }
 	//
+	var symbol *string = this.SafeString(ccxt.SafeMapGet(this.Options, "watchTrades"), "symbol")
+	if (symbol == nil) || (!(this.Trades.Get(symbol) != nil)) {
+		// the room sends its history snapshot first, an update before it is a late frame of
+		// a room left by unWatchTrades, which cex does not acknowledge (trade frames carry no pair)
+		return
+	}
 	this.HandleTradesInner(client, message)
 }
 
@@ -2220,6 +2309,29 @@ func (this *Cex) WatchTrades(symbol string, options ...ccxt.WatchTradesOptions) 
 	}
 	var res []ccxt.Trade = r.Value
 	return res, nil
+}
+
+/**
+ * @method
+ * @name cex#unWatchTrades
+ * @description unWatches the list of most recent trades for a particular symbol
+ * @see https://cex.io/websocket-api#old-pair-room
+ * @param {string} symbol unified symbol of the market to unwatch the trades for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true once the unsubscribe request has been sent (cex does not acknowledge it)
+ */
+func (this *Cex) UnWatchTrades(symbol string, options ...ccxt.UnWatchTradesOptions) (any, error) {
+
+	opts := ccxt.UnWatchTradesOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTradesAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**

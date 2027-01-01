@@ -1205,11 +1205,17 @@ func (this *Xt) Describe() map[string]any {
 					"createOrder": map[string]any{
 						"trailing": true,
 					},
+					"fetchOHLCV": map[string]any{
+						"volume": "contracts",
+					},
 				},
 				"inverse": map[string]any{
 					"extends": "forDerivatives",
 					"createOrder": map[string]any{
 						"trailing": true,
+					},
+					"fetchOHLCV": map[string]any{
+						"volume": "base",
 					},
 				},
 			},

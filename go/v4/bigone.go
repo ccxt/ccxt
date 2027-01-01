@@ -115,7 +115,7 @@ func (this *Bigone) Describe() map[string]any {
 				"webExchange":     "https://{hostname}/api/",
 			},
 			"www":      "https://big.one",
-			"doc":      "https://open.big.one/docs/api.html",
+			"doc":      "https://open.big.one/docs/getting-started",
 			"fees":     "https://bigone.zendesk.com/hc/en-us/articles/115001933374-BigONE-Fee-Policy",
 			"referral": "https://b1.run/users/new?code=D3LLBVFT",
 		},
@@ -681,7 +681,7 @@ func (this *Bigone) ParseCurrency(rawCurrency any) map[string]any {
  * @method
  * @name bigone#fetchMarkets
  * @description retrieves data on all markets for bigone
- * @see https://open.big.one/docs/spot_asset_pair.html
+ * @see https://open.big.one/docs/spot/rest/get-asset-pairs
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
@@ -983,7 +983,7 @@ func (this *Bigone) ParseTicker(ticker map[string]any, optionalArgs ...any) Tick
  * @method
  * @name bigone#fetchTicker
  * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
- * @see https://open.big.one/docs/spot_tickers.html
+ * @see https://open.big.one/docs/spot/rest/get-ticker
  * @param {string} symbol unified symbol of the market to fetch the ticker for
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -1052,7 +1052,7 @@ func (this *Bigone) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
  * @method
  * @name bigone#fetchTickers
  * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
- * @see https://open.big.one/docs/spot_tickers.html
+ * @see https://open.big.one/docs/spot/rest/get-tickers
  * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -1141,7 +1141,7 @@ func (this *Bigone) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
  * @method
  * @name bigone#fetchTime
  * @description fetches the current integer timestamp in milliseconds from the exchange server
- * @see https://open.big.one/docs/spot_ping.html
+ * @see https://open.big.one/docs/spot/rest/ping/get-ping
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {int} the current integer timestamp in milliseconds from the exchange server
  */
@@ -1181,7 +1181,8 @@ func (this *Bigone) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...a
  * @method
  * @name bigone#fetchOrderBook
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
- * @see https://open.big.one/docs/contract_misc.html#get-orderbook-snapshot
+ * @see https://open.big.one/docs/spot/rest/get-depth                      // spot
+ * @see https://open.big.one/docs/contract/rest/get-order-book-snapshot    // swap
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1476,7 +1477,7 @@ func (this *Bigone) ParseTrade(trade any, optionalArgs ...any) Trade {
  * @method
  * @name bigone#fetchTrades
  * @description get the list of most recent trades for a particular symbol
- * @see https://open.big.one/docs/spot_asset_pair_trade.html
+ * @see https://open.big.one/docs/spot/rest/get-market-trades
  * @param {string} symbol unified symbol of the market to fetch trades for
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
  * @param {int} [limit] the maximum amount of trades to fetch
@@ -1555,13 +1556,13 @@ func (this *Bigone) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @method
  * @name bigone#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
- * @see https://open.big.one/docs/spot_asset_pair_candle.html
+ * @see https://open.big.one/docs/spot/rest/get-candles
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
- * @param {int} [limit] the maximum amount of candles to fetch
+ * @param {int} [limit] the maximum number of candles to fetch, capped at 500
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the earliest candle to fetch
+ * @param {int} [params.until] inclusive timestamp in ms of the latest candle to fetch
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
 func (this *Bigone) FetchOHLCVAsync(symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
@@ -1592,25 +1593,25 @@ func (this *Bigone) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	var until *int64 = this.SafeInteger(params, "until")
 	var untilIsDefined bool = (until != nil)
 	var sinceIsDefined bool = (since != nil)
-	// default 100, max 500, if since and limit defined then fetch all the candles between them unless it exceeds the max of 500
+	// Use the same limit for the request and its time window because BigONE counts back from time.
 	var defaultLimit int64 = 100
 	if (sinceIsDefined) && (untilIsDefined) {
 		defaultLimit = 500
 	}
-	var tern2 *int64
+	var tern3 *int64
 	if limit == nil {
-		tern2 = &defaultLimit
+		tern3 = &defaultLimit
 	} else {
-		tern2 = limit
+		var ptr2 int64 = min(*limit, 500)
+		tern3 = &ptr2
 	}
-	var limitResolved *int64 = tern2
+	var limitResolved *int64 = tern3
 	var request map[string]any = map[string]any{
 		"asset_pair_name": market["id"],
 		"period":          this.SafeString(this.Timeframes, timeframe, timeframe),
 		"limit":           limitResolved,
 	}
 	if since != nil {
-		// const start = this.parseToInt (since / 1000);
 		var duration int64 = this.ParseTimeframe(timeframe)
 		var endByLimit int64 = (*since + *limitResolved*duration*1000)
 		if until != nil {
@@ -1683,8 +1684,8 @@ func (this *Bigone) ParseBalance(response map[string]any) map[string]any {
  * @method
  * @name bigone#fetchBalance
  * @description query for balance and get the amount of funds available for trading or funds locked in orders
- * @see https://open.big.one/docs/fund_accounts.html
- * @see https://open.big.one/docs/spot_accounts.html
+ * @see https://open.big.one/docs/wallet/rest/get-funding-accounts
+ * @see https://open.big.one/docs/spot/rest/get-accounts
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
  */
@@ -1825,7 +1826,7 @@ func (this *Bigone) ParseOrder(order map[string]any, optionalArgs ...any) Order 
  * @method
  * @name bigone#createMarketBuyOrderWithCost
  * @description create a market buy order by providing the symbol and cost
- * @see https://open.big.one/docs/spot_orders.html#create-order
+ * @see https://open.big.one/docs/spot/rest/create-order
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {float} cost how much you want to trade in units of the quote currency
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1862,7 +1863,7 @@ func (this *Bigone) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order],
  * @method
  * @name bigone#createOrder
  * @description create a trade order
- * @see https://open.big.one/docs/spot_orders.html#create-order
+ * @see https://open.big.one/docs/spot/rest/create-order
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
@@ -2007,7 +2008,7 @@ func (this *Bigone) createOrderBody(ch chan AsyncResult[Order], symbol string, t
  * @method
  * @name bigone#cancelOrder
  * @description cancels an open order
- * @see https://open.big.one/docs/spot_orders.html#cancel-order
+ * @see https://open.big.one/docs/spot/rest/cancel-order-by-id-path
  * @param {string} id order id
  * @param {string} symbol Not used by bigone cancelOrder ()
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -2059,7 +2060,7 @@ func (this *Bigone) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
  * @method
  * @name bigone#cancelAllOrders
  * @description cancel all open orders
- * @see https://open.big.one/docs/spot_orders.html#cancel-all-orders
+ * @see https://open.big.one/docs/spot/rest/cancel-all-orders
  * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -2128,7 +2129,7 @@ func (this *Bigone) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
  * @method
  * @name bigone#fetchOrder
  * @description fetches information on an order made by the user
- * @see https://open.big.one/docs/spot_orders.html#get-one-order
+ * @see https://open.big.one/docs/spot/rest/get-order-by-id
  * @param {string} id the order id
  * @param {string} symbol not used by bigone fetchOrder
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -2168,7 +2169,7 @@ func (this *Bigone) fetchOrderBody(ch chan AsyncResult[Order], id string, option
  * @method
  * @name bigone#fetchOrders
  * @description fetches information on multiple orders made by the user
- * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+ * @see https://open.big.one/docs/spot/rest/get-orders
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -2235,7 +2236,7 @@ func (this *Bigone) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string
  * @method
  * @name bigone#fetchMyTrades
  * @description fetch all trades made by the user
- * @see https://open.big.one/docs/spot_trade.html#trades-of-user
+ * @see https://open.big.one/docs/spot/rest/get-user-trades
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trades structures to retrieve
@@ -2325,7 +2326,7 @@ func (this *Bigone) ParseOrderStatus(status *string) *string {
  * @method
  * @name bigone#fetchOpenOrders
  * @description fetch all unfilled currently open orders
- * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+ * @see https://open.big.one/docs/spot/rest/get-orders
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch open orders for
  * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -2357,7 +2358,7 @@ func (this *Bigone) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *st
  * @method
  * @name bigone#fetchClosedOrders
  * @description fetches information on multiple closed orders made by the user
- * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+ * @see https://open.big.one/docs/spot/rest/get-orders
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -2443,7 +2444,7 @@ func (this *Bigone) Sign(path string, optionalArgs ...any) map[string]any {
  * @method
  * @name bigone#fetchDepositAddress
  * @description fetch the deposit address for a currency associated with this account
- * @see https://open.big.one/docs/spot_deposit.html#get-deposite-address-of-one-asset-of-user
+ * @see https://open.big.one/docs/wallet/rest/get-deposit-address
  * @param {string} code unified currency code
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
@@ -2625,7 +2626,7 @@ func (this *Bigone) ParseTransaction(transaction map[string]any, optionalArgs ..
  * @method
  * @name bigone#fetchDeposits
  * @description fetch all deposits made to an account
- * @see https://open.big.one/docs/spot_deposit.html#deposit-of-user
+ * @see https://open.big.one/docs/wallet/rest/get-deposits
  * @param {string} code unified currency code
  * @param {int} [since] the earliest time in ms to fetch deposits for
  * @param {int} [limit] the maximum number of deposits structures to retrieve
@@ -2693,7 +2694,7 @@ func (this *Bigone) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
  * @method
  * @name bigone#fetchWithdrawals
  * @description fetch all withdrawals made from an account
- * @see https://open.big.one/docs/spot_withdrawal.html#get-withdrawals-of-user
+ * @see https://open.big.one/docs/wallet/rest/get-withdrawal
  * @param {string} code unified currency code
  * @param {int} [since] the earliest time in ms to fetch withdrawals for
  * @param {int} [limit] the maximum number of withdrawals structures to retrieve
@@ -2761,7 +2762,7 @@ func (this *Bigone) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
  * @method
  * @name bigone#transfer
  * @description transfer currency internally between wallets on the same account
- * @see https://open.big.one/docs/spot_transfer.html#transfer-of-user
+ * @see https://open.big.one/docs/wallet/rest/create-transfer
  * @param {string} code unified currency code
  * @param {float} amount amount to transfer
  * @param {string} fromAccount 'SPOT', 'FUND', or 'CONTRACT'
@@ -2857,7 +2858,7 @@ func (this *Bigone) ParseTransferStatus(status *string) *string {
  * @method
  * @name bigone#withdraw
  * @description make a withdrawal
- * @see https://open.big.one/docs/spot_withdrawal.html#create-withdrawal-of-user
+ * @see https://open.big.one/docs/wallet/rest/create-withdrawal
  * @param {string} code unified currency code
  * @param {float} amount the amount to withdraw
  * @param {string} address the address to withdraw to
@@ -2987,7 +2988,7 @@ func (this *Bigone) FetchCurrencies(params ...any) (Currencies, error) {
  * @method
  * @name bigone#fetchMarkets
  * @description retrieves data on all markets for bigone
- * @see https://open.big.one/docs/spot_asset_pair.html
+ * @see https://open.big.one/docs/spot/rest/get-asset-pairs
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
@@ -3004,7 +3005,7 @@ func (this *Bigone) FetchMarkets(params ...any) ([]MarketInterface, error) {
  * @method
  * @name bigone#fetchTicker
  * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
- * @see https://open.big.one/docs/spot_tickers.html
+ * @see https://open.big.one/docs/spot/rest/get-ticker
  * @param {string} symbol unified symbol of the market to fetch the ticker for
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -3028,7 +3029,7 @@ func (this *Bigone) FetchTicker(symbol string, options ...FetchTickerOptions) (T
  * @method
  * @name bigone#fetchTickers
  * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
- * @see https://open.big.one/docs/spot_tickers.html
+ * @see https://open.big.one/docs/spot/rest/get-tickers
  * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -3052,7 +3053,7 @@ func (this *Bigone) FetchTickers(options ...FetchTickersOptions) (Tickers, error
  * @method
  * @name bigone#fetchTime
  * @description fetches the current integer timestamp in milliseconds from the exchange server
- * @see https://open.big.one/docs/spot_ping.html
+ * @see https://open.big.one/docs/spot/rest/ping/get-ping
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {int} the current integer timestamp in milliseconds from the exchange server
  */
@@ -3072,7 +3073,8 @@ func (this *Bigone) FetchTime(params ...any) (int64, error) {
  * @method
  * @name bigone#fetchOrderBook
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
- * @see https://open.big.one/docs/contract_misc.html#get-orderbook-snapshot
+ * @see https://open.big.one/docs/spot/rest/get-depth                      // spot
+ * @see https://open.big.one/docs/contract/rest/get-order-book-snapshot    // swap
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] the maximum amount of order book entries to return
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3097,7 +3099,7 @@ func (this *Bigone) FetchOrderBook(symbol string, options ...FetchOrderBookOptio
  * @method
  * @name bigone#fetchTrades
  * @description get the list of most recent trades for a particular symbol
- * @see https://open.big.one/docs/spot_asset_pair_trade.html
+ * @see https://open.big.one/docs/spot/rest/get-market-trades
  * @param {string} symbol unified symbol of the market to fetch trades for
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
  * @param {int} [limit] the maximum amount of trades to fetch
@@ -3127,13 +3129,13 @@ func (this *Bigone) FetchTrades(symbol string, options ...FetchTradesOptions) ([
  * @method
  * @name bigone#fetchOHLCV
  * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
- * @see https://open.big.one/docs/spot_asset_pair_candle.html
+ * @see https://open.big.one/docs/spot/rest/get-candles
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
  * @param {int} [since] timestamp in ms of the earliest candle to fetch
- * @param {int} [limit] the maximum amount of candles to fetch
+ * @param {int} [limit] the maximum number of candles to fetch, capped at 500
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the earliest candle to fetch
+ * @param {int} [params.until] inclusive timestamp in ms of the latest candle to fetch
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
 func (this *Bigone) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]OHLCV, error) {
@@ -3159,8 +3161,8 @@ func (this *Bigone) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]O
  * @method
  * @name bigone#fetchBalance
  * @description query for balance and get the amount of funds available for trading or funds locked in orders
- * @see https://open.big.one/docs/fund_accounts.html
- * @see https://open.big.one/docs/spot_accounts.html
+ * @see https://open.big.one/docs/wallet/rest/get-funding-accounts
+ * @see https://open.big.one/docs/spot/rest/get-accounts
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
  */
@@ -3177,7 +3179,7 @@ func (this *Bigone) FetchBalance(params ...any) (Balances, error) {
  * @method
  * @name bigone#createMarketBuyOrderWithCost
  * @description create a market buy order by providing the symbol and cost
- * @see https://open.big.one/docs/spot_orders.html#create-order
+ * @see https://open.big.one/docs/spot/rest/create-order
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {float} cost how much you want to trade in units of the quote currency
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3202,7 +3204,7 @@ func (this *Bigone) CreateMarketBuyOrderWithCost(symbol string, cost float64, op
  * @method
  * @name bigone#createOrder
  * @description create a trade order
- * @see https://open.big.one/docs/spot_orders.html#create-order
+ * @see https://open.big.one/docs/spot/rest/create-order
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
@@ -3238,7 +3240,7 @@ func (this *Bigone) CreateOrder(symbol string, typeVar string, side string, amou
  * @method
  * @name bigone#cancelOrder
  * @description cancels an open order
- * @see https://open.big.one/docs/spot_orders.html#cancel-order
+ * @see https://open.big.one/docs/spot/rest/cancel-order-by-id-path
  * @param {string} id order id
  * @param {string} symbol Not used by bigone cancelOrder ()
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3263,7 +3265,7 @@ func (this *Bigone) CancelOrder(id string, options ...CancelOrderOptions) (Order
  * @method
  * @name bigone#cancelAllOrders
  * @description cancel all open orders
- * @see https://open.big.one/docs/spot_orders.html#cancel-all-orders
+ * @see https://open.big.one/docs/spot/rest/cancel-all-orders
  * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -3287,7 +3289,7 @@ func (this *Bigone) CancelAllOrders(options ...CancelAllOrdersOptions) ([]Order,
  * @method
  * @name bigone#fetchOrder
  * @description fetches information on an order made by the user
- * @see https://open.big.one/docs/spot_orders.html#get-one-order
+ * @see https://open.big.one/docs/spot/rest/get-order-by-id
  * @param {string} id the order id
  * @param {string} symbol not used by bigone fetchOrder
  * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3312,7 +3314,7 @@ func (this *Bigone) FetchOrder(id string, options ...FetchOrderOptions) (Order, 
  * @method
  * @name bigone#fetchOrders
  * @description fetches information on multiple orders made by the user
- * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+ * @see https://open.big.one/docs/spot/rest/get-orders
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -3342,7 +3344,7 @@ func (this *Bigone) FetchOrders(options ...FetchOrdersOptions) ([]Order, error) 
  * @method
  * @name bigone#fetchMyTrades
  * @description fetch all trades made by the user
- * @see https://open.big.one/docs/spot_trade.html#trades-of-user
+ * @see https://open.big.one/docs/spot/rest/get-user-trades
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trades structures to retrieve
@@ -3372,7 +3374,7 @@ func (this *Bigone) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, err
  * @method
  * @name bigone#fetchOpenOrders
  * @description fetch all unfilled currently open orders
- * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+ * @see https://open.big.one/docs/spot/rest/get-orders
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch open orders for
  * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -3402,7 +3404,7 @@ func (this *Bigone) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order,
  * @method
  * @name bigone#fetchClosedOrders
  * @description fetches information on multiple closed orders made by the user
- * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+ * @see https://open.big.one/docs/spot/rest/get-orders
  * @param {string} symbol unified market symbol of the market orders were made in
  * @param {int} [since] the earliest time in ms to fetch orders for
  * @param {int} [limit] the maximum number of order structures to retrieve
@@ -3432,7 +3434,7 @@ func (this *Bigone) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]Or
  * @method
  * @name bigone#fetchDepositAddress
  * @description fetch the deposit address for a currency associated with this account
- * @see https://open.big.one/docs/spot_deposit.html#get-deposite-address-of-one-asset-of-user
+ * @see https://open.big.one/docs/wallet/rest/get-deposit-address
  * @param {string} code unified currency code
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
@@ -3456,7 +3458,7 @@ func (this *Bigone) FetchDepositAddress(code string, options ...FetchDepositAddr
  * @method
  * @name bigone#fetchDeposits
  * @description fetch all deposits made to an account
- * @see https://open.big.one/docs/spot_deposit.html#deposit-of-user
+ * @see https://open.big.one/docs/wallet/rest/get-deposits
  * @param {string} code unified currency code
  * @param {int} [since] the earliest time in ms to fetch deposits for
  * @param {int} [limit] the maximum number of deposits structures to retrieve
@@ -3482,7 +3484,7 @@ func (this *Bigone) FetchDeposits(options ...FetchDepositsOptions) ([]Transactio
  * @method
  * @name bigone#fetchWithdrawals
  * @description fetch all withdrawals made from an account
- * @see https://open.big.one/docs/spot_withdrawal.html#get-withdrawals-of-user
+ * @see https://open.big.one/docs/wallet/rest/get-withdrawal
  * @param {string} code unified currency code
  * @param {int} [since] the earliest time in ms to fetch withdrawals for
  * @param {int} [limit] the maximum number of withdrawals structures to retrieve
@@ -3508,7 +3510,7 @@ func (this *Bigone) FetchWithdrawals(options ...FetchWithdrawalsOptions) ([]Tran
  * @method
  * @name bigone#transfer
  * @description transfer currency internally between wallets on the same account
- * @see https://open.big.one/docs/spot_transfer.html#transfer-of-user
+ * @see https://open.big.one/docs/wallet/rest/create-transfer
  * @param {string} code unified currency code
  * @param {float} amount amount to transfer
  * @param {string} fromAccount 'SPOT', 'FUND', or 'CONTRACT'
@@ -3535,7 +3537,7 @@ func (this *Bigone) Transfer(code string, amount float64, fromAccount string, to
  * @method
  * @name bigone#withdraw
  * @description make a withdrawal
- * @see https://open.big.one/docs/spot_withdrawal.html#create-withdrawal-of-user
+ * @see https://open.big.one/docs/wallet/rest/create-withdrawal
  * @param {string} code unified currency code
  * @param {float} amount the amount to withdraw
  * @param {string} address the address to withdraw to

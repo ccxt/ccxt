@@ -5270,6 +5270,7 @@ func (this *Okx) CreateOrderRequest(symbol *string, typeVar *string, side *strin
  * @param {bool} [params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
  * @param {bool} [params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
  * @param {string} [params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -5357,6 +5358,7 @@ func (this *Okx) createOrderByMethodBody(ch chan AsyncResult[map[string]any], me
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) CreateOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -5652,6 +5654,7 @@ func (this *Okx) EditOrderRequest(id *string, symbol *string, typeVar string, si
  * @param {float} [params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
  * @param {string} [params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
  * @param {string} [params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) EditOrderAsync(id string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -5731,6 +5734,7 @@ func (this *Okx) editOrderBody(ch chan AsyncResult[Order], id string, symbol str
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
  * @param {Array} orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) EditOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -6495,7 +6499,43 @@ func (this *Okx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var filled *string = this.SafeString(order, "accFillSz")
 	var price *string = this.SafeString2(order, "px", "ordPx")
 	var average *string = this.SafeString(order, "avgPx")
-	var status *string = this.ParseOrderStatus(this.SafeString(order, "state"))
+	var rawState *string = this.SafeString(order, "state")
+	var status *string = this.ParseOrderStatus(rawState)
+	// Algo orders carry a nonempty algoId and omit accFillSz. "effective" only
+	// closes the algo lifecycle, so safeOrder must not treat that as a child fill.
+	// ordPx "-1" is the market-child placeholder. actualSz, actualPx and child ids
+	// are not fills. A live, canceled or order_failed trigger is zero-filled only
+	// when actualSz is 0 and no child order was created.
+	var algoId *string = this.SafeString(order, "algoId")
+	var isAlgoOrder bool = (algoId != nil)
+	if (isAlgoOrder) && (price != nil && *price == "-1") {
+		price = nil
+	}
+	var statusForSafeOrder *string = status
+	var restoreAlgoStatus bool = false
+	if (isAlgoOrder) && (filled == nil) {
+		if rawState != nil && *rawState == "effective" {
+			statusForSafeOrder = nil
+			restoreAlgoStatus = true
+		}
+		if (typeVar != nil && *typeVar == "trigger") && (((rawState != nil && *rawState == "live") || (rawState != nil && *rawState == "canceled")) || (rawState != nil && *rawState == "order_failed")) {
+			var actualSz *string = this.SafeString(order, "actualSz")
+			var childOrderId *string = this.SafeString(order, "ordId")
+			ordIdList, _ := order["ordIdList"].([]any)
+			// Assign length on its own so it transpiles as an array count.
+			// A missing ordIdList stays unknown.
+			var ordIdListLength *int64 = nil
+			if ordIdList != nil {
+				var ptr9 int64 = int64(len(ordIdList))
+				ordIdListLength = &ptr9
+			}
+			var noChildOrders bool = (childOrderId == nil) && (ordIdListLength != nil && *ordIdListLength == 0)
+			if ((noChildOrders) && (actualSz != nil)) && (Precise.StringEquals(actualSz, "0")) {
+				var ptr10 string = "0"
+				filled = &ptr10
+			}
+		}
+	}
 	var feeCostString *string = this.SafeString(order, "fee")
 	var amount *string = nil
 	var cost *string = nil
@@ -6542,7 +6582,7 @@ func (this *Okx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	if reduceOnlyRaw != nil {
 		reduceOnly = (reduceOnlyRaw != nil && *reduceOnlyRaw == "true")
 	}
-	return this.SafeOrder(map[string]any{
+	var parsed map[string]any = OrderToMap(this.SafeOrder(map[string]any{
 		"info":                order,
 		"id":                  id,
 		"clientOrderId":       clientOrderId,
@@ -6564,11 +6604,19 @@ func (this *Okx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		"amount":              amount,
 		"filled":              filled,
 		"remaining":           nil,
-		"status":              status,
+		"status":              statusForSafeOrder,
 		"fee":                 fee,
 		"trades":              nil,
 		"reduceOnly":          reduceOnly,
-	}, marketResolved)
+	}, marketResolved))
+	if restoreAlgoStatus {
+		if status != nil {
+			parsed["status"] = *status
+		} else {
+			parsed["status"] = nil
+		}
+	}
+	return OrderFromMap(parsed)
 }
 
 /**
@@ -9563,7 +9611,6 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	var privateHeaders map[string]any = nil
 	var hasJsonBody bool = false
 	var jsonBody string = ""
-	var batchBody string = ""
 	// const type = this.getPathAuthenticationType (path);
 	if apiName == "public" {
 		if !(this.IsEmpty(query)) {
@@ -9571,50 +9618,74 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 	} else if apiName == "private" {
 		this.CheckRequiredCredentials(true)
-		// inject id in implicit api call
-		if (method == "POST") && (((path == "trade/batch-orders") || (path == "trade/order-algo")) || (path == "trade/order")) {
+		// expTime is a request header, not a body field, for non-algo order placement and amendment
+		// https://www.okx.com/docs-v5/en/#overview-transaction-timeouts-rest-api
+		var expTime *string = nil
+		var isPlacement bool = ((path == "trade/order") || (path == "trade/batch-orders")) || (path == "trade/order-algo")
+		var isAmendment bool = (path == "trade/amend-order") || (path == "trade/amend-batch-orders")
+		hasJsonBody = (method != "GET") && ((isArray) || (!(this.IsEmpty(query))))
+		if (method == "POST") && ((isPlacement) || (isAmendment)) {
+			var supportsExpTime bool = path != "trade/order-algo"
 			var brokerId *string = this.SafeString(this.Options, "brokerId", "6b9ad766b55dBCDE")
 			rows2, _ := (params).([]any)
 			if rows2 != nil {
-				var taggedOrders []any = []any{}
+				var orders []any = []any{}
 				for i := int64(0); i < int64(len(rows2)); i++ {
-					var entry map[string]any
-					entry, _ = rows2[i].(map[string]any)
-					var clientOrderId *string = this.SafeString(entry, "clOrdId")
-					if clientOrderId == nil {
-						var taggedEntry map[string]any = this.Extend(map[string]any{}, entry)
-						taggedEntry["clOrdId"] = *brokerId + this.Uuid16()
-						if brokerId != nil {
-							taggedEntry["tag"] = *brokerId
-						} else {
-							taggedEntry["tag"] = nil
+					var entry any = rows2[i]
+					if supportsExpTime {
+						var entryExpTime *string = this.SafeString(entry, "expTime")
+						if entryExpTime != nil {
+							if (expTime != nil) && ((expTime == nil) != (entryExpTime == nil) || (expTime != nil && entryExpTime != nil && *expTime != *entryExpTime)) {
+								panic(BadRequest(this.Id + " sign() requires the same expTime for every order in a batch request"))
+							}
+							expTime = entryExpTime
 						}
-						taggedOrders = append(taggedOrders, taggedEntry)
-					} else {
-						taggedOrders = append(taggedOrders, entry)
 					}
+					var tern4 map[string]any
+					if supportsExpTime {
+						v3, _ := this.Omit(entry, "expTime").(map[string]any)
+						tern4 = v3
+					} else {
+						tern4 = this.Extend(map[string]any{}, entry)
+					}
+					var order map[string]any = tern4
+					var clientOrderId *string = this.SafeString(entry, "clOrdId")
+					if (isPlacement) && (clientOrderId == nil) {
+						order["clOrdId"] = *brokerId + this.Uuid16()
+						if brokerId != nil {
+							order["tag"] = *brokerId
+						} else {
+							order["tag"] = nil
+						}
+					}
+					orders = append(orders, order)
 				}
-				batchBody = this.Json(taggedOrders)
+				jsonBody = this.Json(orders)
 			} else {
-				var clientOrderId *string = this.SafeString(params, "clOrdId")
-				if clientOrderId == nil {
-					var taggedOrder map[string]any = this.Extend(map[string]any{}, query)
-					taggedOrder["clOrdId"] = *brokerId + this.Uuid16()
-					if brokerId != nil {
-						taggedOrder["tag"] = *brokerId
-					} else {
-						taggedOrder["tag"] = nil
-					}
-					batchBody = this.Json(taggedOrder)
+				if supportsExpTime {
+					expTime = this.SafeString(params, "expTime")
 				}
+				var tern6 map[string]any
+				if supportsExpTime {
+					v5, _ := this.Omit(query, "expTime").(map[string]any)
+					tern6 = v5
+				} else {
+					tern6 = this.Extend(map[string]any{}, query)
+				}
+				var singleOrder map[string]any = tern6
+				var clientOrderId *string = this.SafeString(params, "clOrdId")
+				if (isPlacement) && (clientOrderId == nil) {
+					singleOrder["clOrdId"] = *brokerId + this.Uuid16()
+					if brokerId != nil {
+						singleOrder["tag"] = *brokerId
+					} else {
+						singleOrder["tag"] = nil
+					}
+				}
+				jsonBody = this.Json(singleOrder)
 			}
-		}
-		hasJsonBody = (method != "GET") && ((isArray) || (!(this.IsEmpty(query))))
-		if hasJsonBody {
+		} else if hasJsonBody {
 			jsonBody = this.Json(query)
-			if batchBody != "" {
-				jsonBody = batchBody
-			}
 		}
 		var timestamp *string = this.Iso8601(this.Nonce())
 		if timestamp == nil {
@@ -9624,6 +9695,13 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 			"OK-ACCESS-KEY":        this.ApiKey,
 			"OK-ACCESS-PASSPHRASE": this.Password,
 			"OK-ACCESS-TIMESTAMP":  timestamp,
+		}
+		if expTime != nil {
+			if expTime != nil {
+				privateHeaders["expTime"] = *expTime
+			} else {
+				privateHeaders["expTime"] = nil
+			}
 		}
 		var auth string = *timestamp + method + request
 		if method == "GET" {
@@ -9643,16 +9721,16 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var requestBody *string = nil
 	if hasJsonBody {
-		var ptr3 string = jsonBody
-		requestBody = &ptr3
+		var ptr7 string = jsonBody
+		requestBody = &ptr7
 	}
-	var tern4 map[string]any
+	var tern8 map[string]any
 	if apiName == "private" {
-		tern4 = privateHeaders
+		tern8 = privateHeaders
 	} else {
-		tern4 = nil
+		tern8 = nil
 	}
-	var requestHeaders map[string]any = tern4
+	var requestHeaders map[string]any = tern8
 	return map[string]any{
 		"url":     url,
 		"method":  method,
@@ -14022,6 +14100,7 @@ func (this *Okx) CreateMarketSellOrderWithCost(symbol string, cost float64, opti
  * @param {bool} [params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
  * @param {bool} [params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
  * @param {string} [params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) CreateOrder(symbol string, typeVar string, side string, amount float64, options ...CreateOrderOptions) (Order, error) {
@@ -14054,6 +14133,7 @@ func (this *Okx) CreateOrderByMethod(method string, request map[string]any) (map
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) CreateOrders(orders []OrderRequest, options ...CreateOrdersOptions) ([]Order, error) {
@@ -14100,6 +14180,7 @@ func (this *Okx) CreateOrders(orders []OrderRequest, options ...CreateOrdersOpti
  * @param {float} [params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
  * @param {string} [params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
  * @param {string} [params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) EditOrder(id string, symbol string, typeVar string, side string, options ...EditOrderOptions) (Order, error) {
@@ -14124,6 +14205,7 @@ func (this *Okx) EditOrder(id string, symbol string, typeVar string, side string
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
  * @param {Array} orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) EditOrders(orders []OrderRequest, options ...EditOrdersOptions) ([]Order, error) {

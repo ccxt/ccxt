@@ -70,6 +70,7 @@ func (this *Aster) Describe() map[string]any {
 			},
 		},
 		"options": map[string]any{
+			"requestId": this.CreateSafeDictionary(),
 			"listenKey": map[string]any{
 				"spot": nil,
 				"swap": nil,
@@ -102,6 +103,21 @@ func (this *Aster) GetAccountTypeFromUrl(url string) string {
 		return "swap"
 	}
 	return "spot"
+}
+
+func (this *Aster) RequestId(url string) int64 {
+	this.LockId()
+	previousIds, _ := ccxt.SafeMapGet(this.Options, "requestId").(map[string]any)
+	if previousIds == nil {
+		previousIds = map[string]any{}
+	}
+	var previousValue int64 = *this.SafeInteger(previousIds, url, 0)
+	var newValue int64 = (previousValue + 1)
+	var options map[string]any = this.Extend(previousIds, map[string]any{})
+	options[url] = newValue
+	this.Options.Store("requestId", options)
+	this.UnlockId()
+	return newValue
 }
 
 /**
@@ -208,14 +224,15 @@ func (this *Aster) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true, true)
 	methodName, paramsCallerMethodName := this.HandleParamString(params, "callerMethodName", "watchTickers")
-	var symbolsLength int64 = 0
-	if symbolsNormalized != nil {
-		symbolsLength = int64(len(symbolsNormalized))
-	}
-	if (symbolsNormalized == nil) || (symbolsLength == 0) {
+	if symbolsNormalized == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " " + *methodName + "() requires a non-empty array of symbols"))
 	}
-	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
+	var symbolsList []string = symbolsNormalized
+	var numSymbols int64 = int64(len(symbolsList))
+	if numSymbols == 0 {
+		panic(ccxt.ArgumentsRequired(this.Id + " " + *methodName + "() requires a non-empty array of symbols"))
+	}
+	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsList)
 	var typeVar *string = this.SafeString(firstMarket, "type", "swap")
 	var url *string = this.SafeString(this.UrlsApiSections["ws"]["public"], typeVar)
 	if url == nil {
@@ -223,8 +240,8 @@ func (this *Aster) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 	}
 	var subscriptionArgs []string = []string{}
 	var messageHashes []string = []string{}
-	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
-		var market map[string]any = this.Market(this.SafeString(symbolsNormalized, i, ""))
+	for i := int64(0); i < numSymbols; i++ {
+		var market map[string]any = this.Market(this.SafeString(symbolsList, i, ""))
 		subscriptionArgs = append(subscriptionArgs, *this.SafeStringLower(market, "id", "")+"@ticker")
 		s1, _ := market["symbol"].(string)
 		messageHashes = append(messageHashes, "ticker:"+s1)
@@ -232,8 +249,9 @@ func (this *Aster) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 	var request map[string]any = map[string]any{
 		"method": "SUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     this.RequestId(*url),
 	}
-	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, "callerMethodName")), messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -280,32 +298,46 @@ func (this *Aster) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalAr
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true, true)
 	methodName, paramsCallerMethodName := this.HandleParamString(params, "callerMethodName", "unWatchTickers")
-	var symbolsLength int64 = 0
-	if symbolsNormalized != nil {
-		symbolsLength = int64(len(symbolsNormalized))
-	}
-	if (symbolsNormalized == nil) || (symbolsLength == 0) {
+	if symbolsNormalized == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " " + *methodName + "() requires a non-empty array of symbols"))
 	}
-	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
+	var symbolsList []string = symbolsNormalized
+	var numSymbols int64 = int64(len(symbolsList))
+	if numSymbols == 0 {
+		panic(ccxt.ArgumentsRequired(this.Id + " " + *methodName + "() requires a non-empty array of symbols"))
+	}
+	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsList)
 	var typeVar *string = this.SafeString(firstMarket, "type", "swap")
 	var url *string = this.SafeString(this.UrlsApiSections["ws"]["public"], typeVar)
 	if url == nil {
 		panic(ccxt.ExchangeError(this.Id + " has no websocket url for this endpoint"))
 	}
+	var requestId int64 = this.RequestId(*url)
 	var subscriptionArgs []string = []string{}
 	var messageHashes []string = []string{}
-	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
-		var market map[string]any = this.Market(this.SafeString(symbolsNormalized, i, ""))
+	var subMessageHashes []string = []string{}
+	for i := int64(0); i < numSymbols; i++ {
+		var market map[string]any = this.Market(this.SafeString(symbolsList, i, ""))
 		subscriptionArgs = append(subscriptionArgs, *this.SafeStringLower(market, "id", "")+"@ticker")
 		s1, _ := market["symbol"].(string)
 		messageHashes = append(messageHashes, "unsubscribe:ticker:"+s1)
+		s2, _ := market["symbol"].(string)
+		subMessageHashes = append(subMessageHashes, "ticker:"+s2)
+	}
+	var subscription map[string]any = map[string]any{
+		"id":               this.NumberToString(requestId),
+		"unsubscribe":      true,
+		"symbols":          symbolsList,
+		"topic":            "ticker",
+		"messageHashes":    messageHashes,
+		"subMessageHashes": subMessageHashes,
 	}
 	var request map[string]any = map[string]any{
 		"method": "UNSUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     requestId,
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, "callerMethodName")), messageHashes)
+	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -405,16 +437,17 @@ func (this *Aster) watchMarkPricesBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true, true)
 	methodName, paramsCallerMethodName := this.HandleParamString(params, "callerMethodName", "watchMarkPrices")
-	var symbolsLength int64 = 0
-	if symbolsNormalized != nil {
-		symbolsLength = int64(len(symbolsNormalized))
-	}
-	if (symbolsNormalized == nil) || (symbolsLength == 0) {
+	if symbolsNormalized == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " " + *methodName + "() requires a non-empty array of symbols"))
 	}
-	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
+	var symbolsList []string = symbolsNormalized
+	var numSymbols int64 = int64(len(symbolsList))
+	if numSymbols == 0 {
+		panic(ccxt.ArgumentsRequired(this.Id + " " + *methodName + "() requires a non-empty array of symbols"))
+	}
+	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsList)
 	var typeVar *string = this.SafeString(firstMarket, "type", "swap")
-	var paramsOmitted map[string]any = this.OmitDict(paramsCallerMethodName, "callerMethodName")
+	var paramsOmitted map[string]any = this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})
 	var url *string = this.SafeString(this.UrlsApiSections["ws"]["public"], typeVar)
 	if url == nil {
 		panic(ccxt.ExchangeError(this.Id + " has no websocket url for this endpoint"))
@@ -422,8 +455,8 @@ func (this *Aster) watchMarkPricesBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	var subscriptionArgs []string = []string{}
 	var messageHashes []string = []string{}
 	var use1sFreq *bool = this.SafeBool(paramsOmitted, "use1sFreq", true)
-	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
-		var market map[string]any = this.Market(this.SafeString(symbolsNormalized, i, ""))
+	for i := int64(0); i < numSymbols; i++ {
+		var market map[string]any = this.Market(this.SafeString(symbolsList, i, ""))
 		var ptr1 string = ""
 		var suffix *string = &ptr1
 		if use1sFreq != nil && *use1sFreq {
@@ -437,6 +470,7 @@ func (this *Aster) watchMarkPricesBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	var request map[string]any = map[string]any{
 		"method": "SUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     this.RequestId(*url),
 	}
 	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, paramsOmitted), messageHashes)
 	if r1.Err != nil {
@@ -484,25 +518,28 @@ func (this *Aster) unWatchMarkPricesBody(ch chan ccxt.AsyncResult[bool], optiona
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true, true)
 	methodName, paramsCallerMethodName := this.HandleParamString(params, "callerMethodName", "unWatchMarkPrices")
-	var symbolsLength int64 = 0
-	if symbolsNormalized != nil {
-		symbolsLength = int64(len(symbolsNormalized))
-	}
-	if (symbolsNormalized == nil) || (symbolsLength == 0) {
+	if symbolsNormalized == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " " + *methodName + "() requires a non-empty array of symbols"))
 	}
-	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
+	var symbolsList []string = symbolsNormalized
+	var numSymbols int64 = int64(len(symbolsList))
+	if numSymbols == 0 {
+		panic(ccxt.ArgumentsRequired(this.Id + " " + *methodName + "() requires a non-empty array of symbols"))
+	}
+	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsList)
 	var typeVar *string = this.SafeString(firstMarket, "type", "swap")
-	var paramsOmitted map[string]any = this.OmitDict(paramsCallerMethodName, "callerMethodName")
+	var paramsOmitted map[string]any = this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})
 	var url *string = this.SafeString(this.UrlsApiSections["ws"]["public"], typeVar)
 	if url == nil {
 		panic(ccxt.ExchangeError(this.Id + " has no websocket url for this endpoint"))
 	}
+	var requestId int64 = this.RequestId(*url)
 	var subscriptionArgs []string = []string{}
 	var messageHashes []string = []string{}
+	var subMessageHashes []string = []string{}
 	var use1sFreq *bool = this.SafeBool(paramsOmitted, "use1sFreq", true)
-	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
-		var market map[string]any = this.Market(this.SafeString(symbolsNormalized, i, ""))
+	for i := int64(0); i < numSymbols; i++ {
+		var market map[string]any = this.Market(this.SafeString(symbolsList, i, ""))
 		var ptr1 string = ""
 		var suffix *string = &ptr1
 		if use1sFreq != nil && *use1sFreq {
@@ -512,12 +549,23 @@ func (this *Aster) unWatchMarkPricesBody(ch chan ccxt.AsyncResult[bool], optiona
 		subscriptionArgs = append(subscriptionArgs, *this.SafeStringLower(market, "id", "")+"@markPrice"+*suffix)
 		s3, _ := market["symbol"].(string)
 		messageHashes = append(messageHashes, "unsubscribe:ticker:"+s3)
+		s4, _ := market["symbol"].(string)
+		subMessageHashes = append(subMessageHashes, "ticker:"+s4)
+	}
+	var subscription map[string]any = map[string]any{
+		"id":               this.NumberToString(requestId),
+		"unsubscribe":      true,
+		"symbols":          symbolsList,
+		"topic":            "ticker",
+		"messageHashes":    messageHashes,
+		"subMessageHashes": subMessageHashes,
 	}
 	var request map[string]any = map[string]any{
 		"method": "UNSUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     requestId,
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, paramsOmitted), messageHashes)
+	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, paramsOmitted), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -636,14 +684,15 @@ func (this *Aster) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true, true)
-	var symbolsLength int64 = 0
-	if symbolsNormalized != nil {
-		symbolsLength = int64(len(symbolsNormalized))
-	}
-	if (symbolsNormalized == nil) || (symbolsLength == 0) {
+	if symbolsNormalized == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " watchBidsAsks() requires a non-empty array of symbols"))
 	}
-	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
+	var symbolsList []string = symbolsNormalized
+	var numSymbols int64 = int64(len(symbolsList))
+	if numSymbols == 0 {
+		panic(ccxt.ArgumentsRequired(this.Id + " watchBidsAsks() requires a non-empty array of symbols"))
+	}
+	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsList)
 	var typeVar *string = this.SafeString(firstMarket, "type", "swap")
 	var url *string = this.SafeString(this.UrlsApiSections["ws"]["public"], typeVar)
 	if url == nil {
@@ -651,8 +700,8 @@ func (this *Aster) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 	}
 	var subscriptionArgs []string = []string{}
 	var messageHashes []string = []string{}
-	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
-		var market map[string]any = this.Market(this.SafeString(symbolsNormalized, i, ""))
+	for i := int64(0); i < numSymbols; i++ {
+		var market map[string]any = this.Market(this.SafeString(symbolsList, i, ""))
 		subscriptionArgs = append(subscriptionArgs, *this.SafeStringLower(market, "id", "")+"@bookTicker")
 		s1, _ := market["symbol"].(string)
 		messageHashes = append(messageHashes, "bidask:"+s1)
@@ -660,8 +709,9 @@ func (this *Aster) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 	var request map[string]any = map[string]any{
 		"method": "SUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     this.RequestId(*url),
 	}
-	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, params), messageHashes)
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, this.OmitDict(params, "id")), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -707,32 +757,46 @@ func (this *Aster) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalA
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true, true)
-	var symbolsLength int64 = 0
-	if symbolsNormalized != nil {
-		symbolsLength = int64(len(symbolsNormalized))
-	}
-	if (symbolsNormalized == nil) || (symbolsLength == 0) {
+	if symbolsNormalized == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " unWatchBidsAsks() requires a non-empty array of symbols"))
 	}
-	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
+	var symbolsList []string = symbolsNormalized
+	var numSymbols int64 = int64(len(symbolsList))
+	if numSymbols == 0 {
+		panic(ccxt.ArgumentsRequired(this.Id + " unWatchBidsAsks() requires a non-empty array of symbols"))
+	}
+	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsList)
 	var typeVar *string = this.SafeString(firstMarket, "type", "swap")
 	var url *string = this.SafeString(this.UrlsApiSections["ws"]["public"], typeVar)
 	if url == nil {
 		panic(ccxt.ExchangeError(this.Id + " has no websocket url for this endpoint"))
 	}
+	var requestId int64 = this.RequestId(*url)
 	var subscriptionArgs []string = []string{}
 	var messageHashes []string = []string{}
-	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
-		var market map[string]any = this.Market(this.SafeString(symbolsNormalized, i, ""))
+	var subMessageHashes []string = []string{}
+	for i := int64(0); i < numSymbols; i++ {
+		var market map[string]any = this.Market(this.SafeString(symbolsList, i, ""))
 		subscriptionArgs = append(subscriptionArgs, *this.SafeStringLower(market, "id", "")+"@bookTicker")
 		s1, _ := market["symbol"].(string)
 		messageHashes = append(messageHashes, "unsubscribe:bidask:"+s1)
+		s2, _ := market["symbol"].(string)
+		subMessageHashes = append(subMessageHashes, "bidask:"+s2)
+	}
+	var subscription map[string]any = map[string]any{
+		"id":               this.NumberToString(requestId),
+		"unsubscribe":      true,
+		"symbols":          symbolsList,
+		"topic":            "bidsasks",
+		"messageHashes":    messageHashes,
+		"subMessageHashes": subMessageHashes,
 	}
 	var request map[string]any = map[string]any{
 		"method": "UNSUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     requestId,
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, params), messageHashes)
+	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(params, "id")), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -900,9 +964,9 @@ func (this *Aster) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Tra
 	var request map[string]any = map[string]any{
 		"method": "SUBSCRIBE",
 		"params": subscriptionArgs,
-		"id":     1,
+		"id":     this.RequestId(*url),
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, "callerMethodName")), messageHashes)
+	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -960,19 +1024,32 @@ func (this *Aster) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], s
 	if url == nil {
 		panic(ccxt.ExchangeError(this.Id + " has no websocket url for this endpoint"))
 	}
+	var requestId int64 = this.RequestId(*url)
 	var subscriptionArgs []string = []string{}
 	var messageHashes []string = []string{}
+	var subMessageHashes []string = []string{}
 	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
 		var market map[string]any = this.Market(this.SafeString(symbolsNormalized, i, ""))
 		subscriptionArgs = append(subscriptionArgs, *this.SafeStringLower(market, "id", "")+"@aggTrade")
 		s1, _ := market["symbol"].(string)
 		messageHashes = append(messageHashes, "unsubscribe:trade:"+s1)
+		s2, _ := market["symbol"].(string)
+		subMessageHashes = append(subMessageHashes, "trade::"+s2)
+	}
+	var subscription map[string]any = map[string]any{
+		"id":               this.NumberToString(requestId),
+		"unsubscribe":      true,
+		"symbols":          symbolsNormalized,
+		"topic":            "trades",
+		"messageHashes":    messageHashes,
+		"subMessageHashes": subMessageHashes,
 	}
 	var request map[string]any = map[string]any{
 		"method": "UNSUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     requestId,
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, "callerMethodName")), messageHashes)
+	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1300,8 +1377,9 @@ func (this *Aster) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Or
 	var request map[string]any = map[string]any{
 		"method": "SUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     this.RequestId(*url),
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, "callerMethodName")), messageHashes)
+	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1343,7 +1421,7 @@ func (this *Aster) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool]
 	var typeVar *string = this.SafeString(firstMarket, "type", "swap")
 	var symbolsLength int64 = int64(len(symbolsNormalized))
 	methodName, paramsCallerMethodName := this.HandleParamString(params, "callerMethodName", "unWatchOrderBookForSymbols")
-	var paramsOmitted map[string]any = this.OmitDict(paramsCallerMethodName, "callerMethodName")
+	var paramsOmitted map[string]any = this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})
 	if symbolsLength == 0 {
 		panic(ccxt.ArgumentsRequired(this.Id + " " + *methodName + "() requires a non-empty array of symbols"))
 	}
@@ -1351,8 +1429,10 @@ func (this *Aster) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool]
 	if url == nil {
 		panic(ccxt.ExchangeError(this.Id + " has no websocket url for this endpoint"))
 	}
+	var requestId int64 = this.RequestId(*url)
 	var subscriptionArgs []string = []string{}
 	var messageHashes []string = []string{}
+	var subMessageHashes []string = []string{}
 	var limit *float64 = this.SafeNumber(paramsOmitted, "limit")
 	var depthSuffix string = "@depth20"
 	if limit != nil && *limit == float64(5) {
@@ -1365,12 +1445,23 @@ func (this *Aster) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool]
 		subscriptionArgs = append(subscriptionArgs, *this.SafeStringLower(market, "id", "")+depthSuffix)
 		s1, _ := market["symbol"].(string)
 		messageHashes = append(messageHashes, "unsubscribe:orderbook:"+s1)
+		s2, _ := market["symbol"].(string)
+		subMessageHashes = append(subMessageHashes, "orderbook:"+s2)
+	}
+	var subscription map[string]any = map[string]any{
+		"id":               this.NumberToString(requestId),
+		"unsubscribe":      true,
+		"symbols":          symbolsNormalized,
+		"topic":            "orderbook",
+		"messageHashes":    messageHashes,
+		"subMessageHashes": subMessageHashes,
 	}
 	var request map[string]any = map[string]any{
 		"method": "UNSUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     requestId,
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsOmitted, "limit")), messageHashes)
+	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsOmitted, "limit")), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1553,8 +1644,9 @@ func (this *Aster) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]
 	var request map[string]any = map[string]any{
 		"method": "SUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     this.RequestId(*url),
 	}
-	r1 := <-this.WatchMultipleList(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, "callerMethodName")), messageHashes)
+	r1 := <-this.WatchMultipleList(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})), messageHashes)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1608,8 +1700,11 @@ func (this *Aster) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 	if url == nil {
 		panic(ccxt.ExchangeError(this.Id + " has no websocket url for this endpoint"))
 	}
+	var requestId int64 = this.RequestId(*url)
 	var subscriptionArgs []string = []string{}
 	var messageHashes []string = []string{}
+	var subMessageHashes []string = []string{}
+	var symbolsAndTimeframesResolved []any = []any{}
 	for i := int64(0); i < symbolsLength; i++ {
 		var data []any
 		if i >= 0 && i < int64(len(symbolsAndTimeframes)) {
@@ -1626,12 +1721,25 @@ func (this *Aster) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 		subscriptionArgs = append(subscriptionArgs, *this.SafeStringLower(market, "id", "")+"@kline_"+*timeframeId)
 		s2, _ := market["symbol"].(string)
 		messageHashes = append(messageHashes, "unsubscribe:ohlcv:"+s2+":"+*unfiedTimeframe)
+		s3, _ := market["symbol"].(string)
+		subMessageHashes = append(subMessageHashes, "ohlcv:"+s3+":"+*unfiedTimeframe)
+		symbolsAndTimeframesResolved = append(symbolsAndTimeframesResolved, []any{symbolString, unfiedTimeframe})
+	}
+	var subscription map[string]any = map[string]any{
+		"id":                   this.NumberToString(requestId),
+		"unsubscribe":          true,
+		"symbols":              marketSymbols,
+		"symbolsAndTimeframes": symbolsAndTimeframesResolved,
+		"topic":                "ohlcv",
+		"messageHashes":        messageHashes,
+		"subMessageHashes":     subMessageHashes,
 	}
 	var request map[string]any = map[string]any{
 		"method": "UNSUBSCRIBE",
 		"params": subscriptionArgs,
+		"id":     requestId,
 	}
-	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, "callerMethodName")), messageHashes)
+	r1 := <-this.WatchMultiple(url, messageHashes, this.Extend(request, this.OmitDict(paramsCallerMethodName, []string{"callerMethodName", "id"})), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2864,7 +2972,64 @@ func (this *Aster) HandleMessage(client ccxt.ClientInterface, message map[string
 		case 8:
 			this.HandleOrderUpdate(client, messageInner)
 		}
+	} else if (event == nil) && (this.SafeString(message, "id") != nil) {
+		this.HandleSubscriptionStatus(client, message)
 	}
+}
+
+func (this *Aster) HandleSubscriptionStatus(client ccxt.ClientInterface, message map[string]any) {
+	//
+	// every SUBSCRIBE and UNSUBSCRIBE request is answered with its id
+	//
+	//     {
+	//         "result": null,
+	//         "id": 2
+	//     }
+	//
+	var messageId *string = this.SafeString(message, "id")
+	var subscriptionHashes []string = client.SubscriptionKeys()
+	for i := int64(0); i < int64(len(subscriptionHashes)); i++ {
+		// the subscriptions of the watch* methods are stored as `true`, safeDict skips them
+		var subscription map[string]any = client.SubscriptionDict(subscriptionHashes[i])
+		if subscription != nil {
+			var subscriptionId *string = this.SafeString(subscription, "id")
+			var isUnSubscription *bool = this.SafeBool(subscription, "unsubscribe", false)
+			if (isUnSubscription != nil && *isUnSubscription) && ((subscriptionId == nil && messageId == nil) || (subscriptionId != nil && messageId != nil && *subscriptionId == *messageId)) {
+				_, ok1 := message["code"]
+				cond3 := (ok1)
+				if !cond3 {
+					_, ok2 := message["error"]
+					cond3 = (ok2)
+				}
+				if cond3 {
+					// A rejected unsubscribe leaves the original streams and their caches active.
+					var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
+					for j := int64(0); j < int64(len(messageHashes)); j++ {
+						var messageHash string = messageHashes[j]
+						client.SubscriptionDel(messageHash)
+						client.Reject(ccxt.ExchangeError(this.Id+" "+this.Json(message)), messageHash)
+					}
+				} else {
+					_, ok5 := message["result"]
+					if (ok5) && (message["result"] == nil) {
+						this.HandleUnSubscription(client, subscription)
+					}
+				}
+				break
+			}
+		}
+	}
+}
+
+func (this *Aster) HandleUnSubscription(client ccxt.ClientInterface, subscription map[string]any) {
+	var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
+	var subMessageHashes any = this.SafeList(subscription, "subMessageHashes", []any{})
+	for i := int64(0); i < int64(len(messageHashes)); i++ {
+		var unsubHash string = messageHashes[i]
+		var subHash *string = this.SafeString(subMessageHashes, i)
+		this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash, false)
+	}
+	this.CleanCache(subscription)
 }
 
 func NewAster(userConfig map[string]any) *Aster {
