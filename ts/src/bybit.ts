@@ -5762,7 +5762,7 @@ export default class bybit extends Exchange {
         const orderStatusArray = [ 'Filled' ];
         const [ includeCanceled, params2 ] = this.handleParamBool (params, 'includeCanceled', false);
         if (includeCanceled) {
-            orderStatusArray.push ('Canceled,Deactivated,Rejected');
+            orderStatusArray.push ('Cancelled,Deactivated,Rejected');
         }
         const request: Dict = {
             'orderStatus': orderStatusArray.join (','),

@@ -1124,7 +1124,7 @@
             {
                 "description": "include canceled",
                 "method": "fetchClosedOrders",
-                "url": "https://api.bybit.com/v5/order/history?category=linear&limit=2&orderStatus=Filled,Canceled,Deactivated,Rejected",
+                "url": "https://api.bybit.com/v5/order/history?category=linear&limit=2&orderStatus=Filled,Cancelled,Deactivated,Rejected",
                 "input": [
                     null,
                     null,
