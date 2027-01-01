@@ -1362,7 +1362,7 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
     case 'mathBinary':
         return printMathBinary(ctx, e.op, e.left, e.right, printStmtList);
     case 'parseInt':
-        return `${ctx.thisRefExpr()}.parseToInt(${printExpr(ctx, e.arg, printStmtList)})`;
+        return printParseToInt(ctx, e.arg, printStmtList);
     case 'parseFloat':
         return `${ctx.thisRefExpr()}.parseNumber(${printExpr(ctx, e.arg, printStmtList)})`;
     case 'dateNow':
@@ -1720,6 +1720,24 @@ function printStrPad(
         ? `(${pad}).repeat(${len} - (${t}).length()) + (${t})`
         : `(${t}) + (${pad}).repeat(${len} - (${t}).length())`;
     return `((${t}) == null ? null : ((${t}).length() >= ${len} ? (${t}) : ${padded}))`;
+}
+
+function printParseToInt(ctx: JavaPrintContext, arg: IRExpr, printStmtList?: PrintStmtListFn): string {
+    const div = arg.kind === 'arith' && arg.op === 'div' ? arg : undefined;
+    const value = div?.left ?? arg;
+    const bounded = value.kind === 'strLen' || value.kind === 'arrLen' || value.kind === 'dictLen'
+        || value.kind === 'bytesLen' || exprJavaType(ctx, value) === 'int';
+    if (div?.right?.kind === 'intLit' && Number.isSafeInteger(div.right.value) && div.right.value > 0) {
+        if (bounded) return `Long.valueOf(${printExpr(ctx, value, printStmtList)} / ${div.right.value}L)`;
+        // A full-width Long can round across a quotient boundary when converted to double.
+        if (value.kind === 'varRef' && exprJavaType(ctx, value) === 'Long' && ctx.lookupVar(value.name)?.nonNull) {
+            return `Long.valueOf((long) (${printExpr(ctx, value)} / ${div.right.value}.0))`;
+        }
+    }
+    const raw = printExpr(ctx, arg, printStmtList);
+    if ((!div && bounded) || (arg.kind === 'intLit' && Number.isSafeInteger(arg.value))
+        || (arg.kind === 'mathUnary' && exprJavaType(ctx, arg) === 'long')) return `Long.valueOf(${raw})`;
+    return `${ctx.thisRefExpr()}.parseToInt(${raw})`;
 }
 
 function printNumBinary(
@@ -2257,6 +2275,7 @@ function printMethodCall(
             }
             return `${self}.${e.method}(${args.join(', ')})`;
         }
+        if (e.method === 'parseToInt' && e.args.length === 1) return printParseToInt(ctx, e.args[0], printStmtList);
         // Implicit API or other BaseExchange method (e.g. safeString, hmac, hash, extend, etc.)
         const args = e.args.map((a) => printExpr(ctx, a, printStmtList));
         return `${self}.${e.method}(${args.join(', ')})`;

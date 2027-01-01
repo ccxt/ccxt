@@ -938,7 +938,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
         const cond = printCondition(ctx, s.cond, printBody);
         flushPrelude(ctx.popPreludeFrame(), ind, out);
         out.push(`${ind}if (${cond}) {`);
-        ctx.pushScope();
+        ctx.pushScope(s.cond);
         out.push(...printStmtList(ctx, s.thenBody, level + 1));
         ctx.popScope();
         if (s.elseBody && s.elseBody.length > 0) {
