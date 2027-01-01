@@ -2513,10 +2513,7 @@ function emitBoolCond(ctx: GoEmitCtx, expr: IRExpr, nonNilLocal?: string): strin
             return `*${safeGoName(test.name)}`;
         }
     }
-    if (expr.kind === 'logical' && expr.op === 'not') {
-        const inner = emitBoolCond(ctx, expr.left);
-        return `!(${stripOuterParens(inner)})`;
-    }
+    if (expr.kind === 'logical' && expr.op === 'not') return emitLogical(ctx, expr).code;
     if (expr.kind === 'truthy') {
         return emitTruthiness(ctx, expr.expr);
     }
@@ -4526,8 +4523,20 @@ function stringFieldGuard(test: IRExpr): string | undefined {
     if (value.kind === 'nullLit' || (value.kind === 'strLit' && value.value === '')) return `${test.op}:${field.prop}`;
 }
 
+function emitIsEmpty(ctx: GoEmitCtx, arg: IRExpr, negated = false): GoExprResult {
+    const value = emitExpr(ctx, arg);
+    if ((value.goType.startsWith('[]') || value.goType.startsWith('map[')) && !ctx.lookupVarType('len')) {
+        return { code: `len(${value.code}) ${negated ? '!=' : '=='} 0`, goType: 'bool' };
+    }
+    const call = `this.IsEmpty(${value.code})`;
+    return { code: negated ? `!(${call})` : call, goType: 'bool' };
+}
+
 function emitLogical(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'logical' }>): GoExprResult {
     if (expr.op === 'not') {
+        const test = expr.left;
+        if (test.kind === 'methodCall' && test.receiver.kind === 'thisRef' && test.method === 'isEmpty'
+            && test.args.length === 1 && !test.isImplicitApi && !ctx.ownSigs.has(test.method)) return emitIsEmpty(ctx, test.args[0], true);
         const cond = emitBoolCond(ctx, expr.left);
         return { code: `!(${stripOuterParens(cond)})`, goType: 'bool' };
     }
@@ -5686,7 +5695,17 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             const type = ctx.lookupVarType(expr.args[0].name);
             if (type === 'string' || type === '*string') return emitExpr(ctx, expr.args[0]);
         }
-        if (mName === 'parseToInt' && expr.args.length === 1) {
+        if (mName === 'isEmpty' && expr.args.length === 1 && !ctx.locals?.standaloneCalls.has(expr)) {
+            return emitIsEmpty(ctx, expr.args[0]);
+        }
+        if (mName === 'encode' && expr.args.length === 1 && !ctx.locals?.standaloneCalls.has(expr)) {
+            const arg = expr.args[0];
+            const value = emitExpr(ctx, arg);
+            if (value.goType === 'string') return { code: value.code, goType: 'string' };
+            if (value.goType === '*string' && ctx.locals?.narrowedScalar(arg)) return { code: `*${value.code}`, goType: 'string' };
+            return { code: `this.Encode(${value.code})`, goType: 'string' };
+        }
+        if (mName === 'parseToInt' && expr.args.length === 1 && !ctx.locals?.standaloneCalls.has(expr)) {
             const arg = expr.args[0];
             const value = arg.kind === 'arith' && arg.op === 'div' ? emitArith(ctx, arg, 'truncate') : emitExpr(ctx, arg);
             // Preserve full-width integers; keep literal expressions typed
