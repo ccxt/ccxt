@@ -1,5 +1,7 @@
 package io.github.ccxt.ws;
 
+import io.github.ccxt.types.TypedMap;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -407,7 +409,9 @@ public class ArrayCache extends ArrayList<Object> {
 
         @Override
         @SuppressWarnings("unchecked")
-        public synchronized void append(Object item) {
+        public synchronized void append(Object row) {
+            // the fields of a typed view never see a merge, so keep the payload and let each read project it
+            Object item = row instanceof TypedMap view ? view.raw() : row;
             String key = keyOf(fieldOf(item, this.keyField));
             String subKey = this.subKeyOf(item);
             Map<String, Object> byId = this.bucket(key);
