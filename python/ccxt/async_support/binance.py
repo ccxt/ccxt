@@ -3546,6 +3546,9 @@ class binance(Exchange, ImplicitAPI):
                         'fetchOrders': {
                             'symbolRequired': False,
                         },
+                        'fetchOHLCV': {
+                            'volume': 'base',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivatives',
@@ -5817,16 +5820,37 @@ class binance(Exchange, ImplicitAPI):
                     result[code] = accountFunding
         else:
             balances = response
+            linearSettles = []
+            if (type != 'inverse') and (self.symbols is not None) and (self.markets is not None):
+                symbolsLength = len(self.symbols)
+                for j in range(0, symbolsLength):
+                    marketSymbol = self.safe_string(self.symbols, j)
+                    if marketSymbol is None:
+                        continue
+                    market = self.market(marketSymbol)
+                    marketType = self.safe_string(market, 'type')
+                    isLinear = self.safe_bool(market, 'linear', False)
+                    isActive = self.safe_bool(market, 'active', False)
+                    if isLinear and isActive and ((marketType == 'swap') or (marketType == 'future')):
+                        settle = self.safe_string(market, 'settle')
+                        if (settle is not None) and (settle not in linearSettles):
+                            linearSettles.append(settle)
             for i in range(0, len(balances)):
                 balance = self.safe_dict(balances, i)
-                # skip stale/uninitialized assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
-                updateTime = self.safe_integer(balance, 'updateTime')
-                if updateTime == 0:
-                    continue
                 currencyId = self.safe_string(balance, 'asset')
                 code = self.safe_currency_code(currencyId)
+                availableBalance = self.safe_string(balance, 'availableBalance')
+                # skip never-moved assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
+                # the exception is the settle currencies of active linear markets with a non-zero availableBalance,
+                # in Multi-Assets mode those rows carry the live shared margin pool, single-asset accounts list them with 0
+                # a kept never-moved row has free = availableBalance = the shared Multi-Assets pool expressed in this coin, and total = marginBalance = 0,
+                # so free + used can exceed total for it, and free is the same pool on every coin: it must not be summed across coins
+                updateTime = self.safe_integer(balance, 'updateTime')
+                if updateTime == 0:
+                    if (code not in linearSettles) or (availableBalance is None) or Precise.string_eq(availableBalance, '0'):
+                        continue
                 accountFutures = self.account()
-                accountFutures['free'] = self.safe_string(balance, 'availableBalance')
+                accountFutures['free'] = availableBalance
                 accountFutures['used'] = self.safe_string(balance, 'initialMargin')
                 accountFutures['total'] = self.safe_string_2(balance, 'marginBalance', 'balance')
                 if code is not None:

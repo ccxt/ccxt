@@ -124,7 +124,7 @@ class bigone(Exchange, ImplicitAPI):
                     'webExchange': 'https://{hostname}/api/',
                 },
                 'www': 'https://big.one',
-                'doc': 'https://open.big.one/docs/api.html',
+                'doc': 'https://open.big.one/docs/getting-started',
                 'fees': 'https://bigone.zendesk.com/hc/en-us/articles/115001933374-BigONE-Fee-Policy',
                 'referral': 'https://b1.run/users/new?code=D3LLBVFT',
             },
@@ -660,7 +660,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         retrieves data on all markets for bigone
 
-        https://open.big.one/docs/spot_asset_pair.html
+        https://open.big.one/docs/spot/rest/get-asset-pairs
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
@@ -929,7 +929,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
-        https://open.big.one/docs/spot_tickers.html
+        https://open.big.one/docs/spot/rest/get-ticker
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -971,7 +971,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
 
-        https://open.big.one/docs/spot_tickers.html
+        https://open.big.one/docs/spot/rest/get-tickers
 
         :param str[] [symbols]: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1031,7 +1031,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetches the current integer timestamp in milliseconds from the exchange server
 
-        https://open.big.one/docs/spot_ping.html
+        https://open.big.one/docs/spot/rest/ping/get-ping
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int: the current integer timestamp in milliseconds from the exchange server
@@ -1054,7 +1054,8 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
-        https://open.big.one/docs/contract_misc.html#get-orderbook-snapshot
+        https://open.big.one/docs/spot/rest/get-depth                      // spot
+        https://open.big.one/docs/contract/rest/get-order-book-snapshot    // swap
 
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
@@ -1282,7 +1283,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         get the list of most recent trades for a particular symbol
 
-        https://open.big.one/docs/spot_asset_pair_trade.html
+        https://open.big.one/docs/spot/rest/get-market-trades
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
@@ -1347,14 +1348,14 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
-        https://open.big.one/docs/spot_asset_pair_candle.html
+        https://open.big.one/docs/spot/rest/get-candles
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch
+        :param int [limit]: the maximum number of candles to fetch, capped at 500
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the earliest candle to fetch
+        :param int [params.until]: inclusive timestamp in ms of the latest candle to fetch
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1365,18 +1366,17 @@ class bigone(Exchange, ImplicitAPI):
         until = self.safe_integer(params, 'until')
         untilIsDefined = (until is not None)
         sinceIsDefined = (since is not None)
-        # default 100, max 500, if since and limit defined then fetch all the candles between them unless it exceeds the max of 500
+        # Use the same limit for the request and its time window because BigONE counts back from time.
         defaultLimit = 100
         if sinceIsDefined and untilIsDefined:
             defaultLimit = 500
-        limitResolved = defaultLimit if (limit is None) else limit
+        limitResolved = defaultLimit if (limit is None) else min(limit, 500)
         request = {
             'asset_pair_name': market['id'],
             'period': self.safe_string(self.timeframes, timeframe, timeframe),
             'limit': limitResolved,
         }
         if since is not None:
-            # const start = this.parseToInt (since / 1000);
             duration = self.parse_timeframe(timeframe)
             endByLimit = self.parse_to_int((since + (limitResolved * duration * 1000)))
             if until is not None:
@@ -1435,8 +1435,8 @@ class bigone(Exchange, ImplicitAPI):
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
 
-        https://open.big.one/docs/fund_accounts.html
-        https://open.big.one/docs/spot_accounts.html
+        https://open.big.one/docs/wallet/rest/get-funding-accounts
+        https://open.big.one/docs/spot/rest/get-accounts
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
@@ -1544,7 +1544,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         create a market buy order by providing the symbol and cost
 
-        https://open.big.one/docs/spot_orders.html#create-order
+        https://open.big.one/docs/spot/rest/create-order
 
         :param str symbol: unified symbol of the market to create an order in
         :param float cost: how much you want to trade in units of the quote currency
@@ -1563,7 +1563,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         create a trade order
 
-        https://open.big.one/docs/spot_orders.html#create-order
+        https://open.big.one/docs/spot/rest/create-order
 
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -1661,7 +1661,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         cancels an open order
 
-        https://open.big.one/docs/spot_orders.html#cancel-order
+        https://open.big.one/docs/spot/rest/cancel-order-by-id-path
 
         :param str id: order id
         :param str symbol: Not used by bigone cancelOrder ()
@@ -1693,7 +1693,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         cancel all open orders
 
-        https://open.big.one/docs/spot_orders.html#cancel-all-orders
+        https://open.big.one/docs/spot/rest/cancel-all-orders
 
         :param str [symbol]: unified market symbol, only orders in the market of this symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1742,7 +1742,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetches information on an order made by the user
 
-        https://open.big.one/docs/spot_orders.html#get-one-order
+        https://open.big.one/docs/spot/rest/get-order-by-id
 
         :param str id: the order id
         :param str symbol: not used by bigone fetchOrder
@@ -1762,7 +1762,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetches information on multiple orders made by the user
 
-        https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+        https://open.big.one/docs/spot/rest/get-orders
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -1808,7 +1808,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetch all trades made by the user
 
-        https://open.big.one/docs/spot_trade.html#trades-of-user
+        https://open.big.one/docs/spot/rest/get-user-trades
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
@@ -1876,7 +1876,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetch all unfilled currently open orders
 
-        https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+        https://open.big.one/docs/spot/rest/get-orders
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
@@ -1893,7 +1893,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetches information on multiple closed orders made by the user
 
-        https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+        https://open.big.one/docs/spot/rest/get-orders
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
@@ -1953,7 +1953,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetch the deposit address for a currency associated with this account
 
-        https://open.big.one/docs/spot_deposit.html#get-deposite-address-of-one-asset-of-user
+        https://open.big.one/docs/wallet/rest/get-deposit-address
 
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -2106,7 +2106,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetch all deposits made to an account
 
-        https://open.big.one/docs/spot_deposit.html#deposit-of-user
+        https://open.big.one/docs/wallet/rest/get-deposits
 
         :param str code: unified currency code
         :param int [since]: the earliest time in ms to fetch deposits for
@@ -2152,7 +2152,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         fetch all withdrawals made from an account
 
-        https://open.big.one/docs/spot_withdrawal.html#get-withdrawals-of-user
+        https://open.big.one/docs/wallet/rest/get-withdrawal
 
         :param str code: unified currency code
         :param int [since]: the earliest time in ms to fetch withdrawals for
@@ -2198,7 +2198,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         transfer currency internally between wallets on the same account
 
-        https://open.big.one/docs/spot_transfer.html#transfer-of-user
+        https://open.big.one/docs/wallet/rest/create-transfer
 
         :param str code: unified currency code
         :param float amount: amount to transfer
@@ -2268,7 +2268,7 @@ class bigone(Exchange, ImplicitAPI):
         """
         make a withdrawal
 
-        https://open.big.one/docs/spot_withdrawal.html#create-withdrawal-of-user
+        https://open.big.one/docs/wallet/rest/create-withdrawal
 
         :param str code: unified currency code
         :param float amount: the amount to withdraw

@@ -1223,6 +1223,9 @@ class mexc(MexcExchange, ImplicitAPI):
                 'swap': {
                     'linear': {
                         'extends': 'forDerivs',
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivs',

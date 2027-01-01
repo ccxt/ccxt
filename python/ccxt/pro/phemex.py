@@ -1611,7 +1611,9 @@ class phemex(ccxt.async_support.phemex):
         status = self.safe_string(result, 'status')
         messageHash = 'authenticated'
         if status == 'success':
-            client.resolve(message, messageHash)
+            if messageHash in client.futures:
+                future = client.futures[messageHash]
+                future.resolve(True)
         else:
             error = AuthenticationError(self.id + ' ' + self.json(message))
             client.reject(error, messageHash)
@@ -1644,30 +1646,24 @@ class phemex(ccxt.async_support.phemex):
         self.check_required_credentials()
         url = self.urls['api']['ws']
         client = self.client(url)
-        requestId = self.request_id()
         messageHash = 'authenticated'
+        future = client.reusableFuture(messageHash)
         subscriptions = client.subscriptions
-        if messageHash in subscriptions:
-            existingFuture = subscriptions[messageHash]
-            if existingFuture is not None:
-                return existingFuture
-        expiryDelta = self.safe_integer(self.options, 'expires', 120)
-        expiration = (self.seconds() + expiryDelta)
-        payload = self.apiKey + str(expiration)
-        signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256)
-        method = 'user.auth'
-        request = {
-            'method': method,
-            'params': ['API', self.apiKey, signature, expiration],
-            'id': requestId,
-        }
-        subscriptionHash = str(requestId)
-        message = self.extend(request, params)
         if not (messageHash in subscriptions):
+            requestId = self.request_id()
+            expiryDelta = self.safe_integer(self.options, 'expires', 120)
+            expiration = (self.seconds() + expiryDelta)
+            payload = self.apiKey + str(expiration)
+            signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256)
+            method = 'user.auth'
+            request = {
+                'method': method,
+                'params': ['API', self.apiKey, signature, expiration],
+                'id': requestId,
+            }
+            subscriptionHash = str(requestId)
+            message = self.extend(request, params)
             subscriptions[subscriptionHash] = self.handle_authenticate
             client.subscriptions = subscriptions
-        future = await self.watch(url, messageHash, message, messageHash)
-        updatedSubscriptions = client.subscriptions
-        updatedSubscriptions[messageHash] = future
-        client.subscriptions = updatedSubscriptions
-        return future
+            self.watch(url, messageHash, message, messageHash)
+        return await future
