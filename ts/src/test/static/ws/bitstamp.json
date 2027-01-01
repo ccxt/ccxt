@@ -323,6 +323,148 @@
                     }
                 ]
             }
+        ],
+        "watchOrderBook": [
+            {
+                "description": "an update buffered after the rest snapshot is applied on top of it, the last frame repeats it to start the snapshot request",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "url": "wss://ws.bitstamp.net",
+                "options": {
+                    "watchOrderBook": {
+                        "snapshotDelay": 2
+                    }
+                },
+                "httpResponse": {
+                    "timestamp": "1789459694",
+                    "microtimestamp": "1789459694000001",
+                    "bids": [
+                        [
+                            "100",
+                            "1"
+                        ],
+                        [
+                            "99",
+                            "2"
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            "101",
+                            "3"
+                        ],
+                        [
+                            "102",
+                            "4"
+                        ]
+                    ]
+                },
+                "messages": [
+                    {
+                        "event": "bts:subscription_succeeded",
+                        "channel": "diff_order_book_btcusdt",
+                        "data": {}
+                    },
+                    {
+                        "event": "data",
+                        "channel": "diff_order_book_btcusdt",
+                        "data": {
+                            "timestamp": "1789459694",
+                            "microtimestamp": "1789459694000001",
+                            "bids": [
+                                [
+                                    "98",
+                                    "9"
+                                ]
+                            ],
+                            "asks": []
+                        }
+                    },
+                    {
+                        "event": "data",
+                        "channel": "diff_order_book_btcusdt",
+                        "data": {
+                            "timestamp": "1789459694",
+                            "microtimestamp": "1789459694000002",
+                            "bids": [
+                                [
+                                    "100",
+                                    "0"
+                                ],
+                                [
+                                    "98",
+                                    "5"
+                                ]
+                            ],
+                            "asks": [
+                                [
+                                    "101",
+                                    "6"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "event": "data",
+                        "channel": "diff_order_book_btcusdt",
+                        "data": {
+                            "timestamp": "1789459694",
+                            "microtimestamp": "1789459694000002",
+                            "bids": [
+                                [
+                                    "100",
+                                    "0"
+                                ],
+                                [
+                                    "98",
+                                    "5"
+                                ]
+                            ],
+                            "asks": [
+                                [
+                                    "101",
+                                    "6"
+                                ]
+                            ]
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "event": "bts:subscribe",
+                        "data": {
+                            "channel": "diff_order_book_btcusdt"
+                        }
+                    }
+                ],
+                "parsedResponse": {
+                    "symbol": "BTC/USDT",
+                    "bids": [
+                        [
+                            99,
+                            2
+                        ],
+                        [
+                            98,
+                            5
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            101,
+                            6
+                        ],
+                        [
+                            102,
+                            4
+                        ]
+                    ],
+                    "timestamp": 1789459694000,
+                    "datetime": "2026-09-15T08:08:14.000Z",
+                    "nonce": 1789459694000002
+                }
+            }
         ]
     }
 }
