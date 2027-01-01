@@ -1,5 +1,5 @@
 import Exchange from './abstract/coinbaseinternational.js';
-import type { Int, Num, OrderSide, OrderType, Order, Trade, Ticker, Str, Transaction, Balances, Tickers, Strings, Market, MarketInterface, Currency, CurrencyInterface, TransferEntry, Position, FundingRateHistory, Currencies, Dict, NullableDict, int, OHLCV, Leverage, Bool } from './base/types.js';
+import type { Int, Num, OrderSide, OrderType, Order, Trade, Ticker, Str, Transaction, Balances, Tickers, Strings, Market, MarketInterface, Currency, CurrencyInterface, TransferEntry, Position, FundingRateHistory, Currencies, Dict, NullableDict, int, OHLCV, Leverage, Bool, List, OrderBook, FundingRate } from './base/types.js';
 /**
  * @class coinbaseinternational
  * @augments Exchange
@@ -59,7 +59,7 @@ export default class coinbaseinternational extends Exchange {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict | List, market?: Market): OHLCV;
     /**
      * @method
      * @name coinbaseinternational#fetchFundingRateHistory
@@ -77,25 +77,7 @@ export default class coinbaseinternational extends Exchange {
      */
     fetchFundingRateHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingRateHistory[]>;
     parseFundingRateHistory(info: Dict, market?: Market): FundingRateHistory;
-    parseFundingRate(contract: NullableDict, market?: Market): {
-        info: NullableDict;
-        symbol: string;
-        markPrice: undefined;
-        indexPrice: Num;
-        interestRate: undefined;
-        estimatedSettlePrice: undefined;
-        timestamp: Int;
-        datetime: string | undefined;
-        fundingRate: Num;
-        fundingTimestamp: Int;
-        fundingDatetime: string | undefined;
-        nextFundingRate: undefined;
-        nextFundingTimestamp: undefined;
-        nextFundingDatetime: undefined;
-        previousFundingRate: undefined;
-        previousFundingTimestamp: undefined;
-        previousFundingDatetime: undefined;
-    };
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
     /**
      * @method
      * @name coinbaseinternational#fetchTickers
@@ -133,7 +115,7 @@ export default class coinbaseinternational extends Exchange {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<import("./base/types.js").OrderBook>;
+    fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     /**
      * @method
      * @name coinbaseinternational#fetchBalance
@@ -147,7 +129,7 @@ export default class coinbaseinternational extends Exchange {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     fetchBalance(params?: Dict): Promise<Balances>;
-    parseBalanceList(response: any, summaries: Dict[]): Balances;
+    parseBalanceList(response: Dict | List, summaries: Dict[]): Balances;
     /**
      * @method
      * @name coinbaseinternational#fetchTransfers
@@ -480,6 +462,6 @@ export default class coinbaseinternational extends Exchange {
      * @param {string} [route] auto (default), deribit, or coinbase
      * @returns {boolean} true for native Deribit, false for Coinbase
      */
-    resolveRoute(route?: any): boolean;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    resolveRoute(route?: Str): boolean;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

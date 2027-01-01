@@ -1,0 +1,50 @@
+---
+title: "How to filter your open KuCoin orders by symbol in PHP"
+description: "Use CCXT fetch_open_orders in PHP on KuCoin. Pass the selected pair into the request and verify it again before displaying results."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, kucoin, orders, rest-api]
+---
+
+Pass the selected pair into the request and verify it again before displaying results. Use the slash-separated market symbol.
+
+In CCXT, `fetch_open_orders` lists orders that may still execute.
+
+## Run the example
+
+Save the code as `example.php`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. Use a read-only key. Set `SYMBOL` in the environment or keep the defaults shown in the code.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\kucoin([
+    'apiKey' => getenv('KUCOIN_API_KEY'),
+    'secret' => getenv('KUCOIN_SECRET'),
+    'password' => getenv('KUCOIN_PASSPHRASE'),
+]);
+$s = 'BTC/USDT';
+$pair = getenv('SYMBOL') ?: $s;
+foreach ($e->fetch_open_orders($pair) as $o) {
+    if ($o['symbol'] === $pair) {
+        print_r([$o['id'], $o['remaining']]);
+    }
+}
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

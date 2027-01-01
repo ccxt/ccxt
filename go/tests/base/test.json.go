@@ -8,17 +8,11 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestJson() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "regirock",
-	}, map[string]any{}, exchange)
-	// Test: object
-	var obj map[string]any = map[string]any{
-		"k": "v",
-	}
-	var objJson string = exchange.Json(obj)
-	Assert((objJson == "{\"k\":\"v\"}"))
-	// Test: list
-	var list []any = []any{1, 2}
-	var listJson string = exchange.Json(list)
-	Assert((listJson == "[1,2]"))
+	exchange.InitParent(map[string]any{"id": "regirock"}, map[string]any{}, exchange)
+	obj := map[string]any{"k": "v"}
+	objJson := exchange.Json(obj)
+	Assert(objJson == "{\"k\":\"v\"}")
+	list := []any{1, 2}
+	listJson := exchange.Json(list)
+	Assert(listJson == "[1,2]")
 }

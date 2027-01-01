@@ -1,0 +1,64 @@
+---
+title: "How to convert BTC into OKX perpetual contracts in TypeScript"
+description: "Read OKX contract size and quantity increments with CCXT and convert a BTC target into a valid linear perpetual order amount."
+author: CCXT Team
+date: 2026-12-28T15:49:00Z
+tags: [tutorials, typescript, okx, derivatives]
+---
+
+A spot order for 0.025 BTC and a perpetual order for 0.025 contracts
+can have very different exposure. Before passing an amount to a swap
+order, read how much BTC one contract represents.
+
+For a linear market, divide the desired BTC exposure by `contractSize`.
+Then format the result using the market's contract increment. The OKX
+instrument metadata is available through CCXT's `loadMarkets` call.
+
+## Preview a BTC/USDT perpetual quantity
+
+Install `npm install ccxt` and `npm install -D tsx`, save as `size.mts`
+and run `npx tsx size.mts 0.025`. No account credentials are needed.
+
+```typescript
+import ccxt from 'ccxt'
+
+const target = Number(process.argv[2])
+if (!Number.isFinite(target) || target <= 0) throw new Error('Pass a positive BTC target')
+const exchange = new ccxt.okx()
+const symbol = 'BTC/USDT:USDT'
+try {
+    await exchange.loadMarkets()
+    const market = exchange.market(symbol)
+    const size = market.contractSize
+    if (!market.swap || !market.linear || !size || size <= 0) {
+        throw new Error('Expected a linear swap with a contract size')
+    }
+    const raw = target / size
+    const amount = Number(exchange.amountToPrecision(symbol, raw))
+    if (amount <= 0 || amount < (market.limits?.amount?.min ?? 0) ||
+        amount > (market.limits?.amount?.max ?? Infinity)) {
+        throw new Error('Quantity outside contract limits')
+    }
+    const btc = amount * size
+    console.log({ target, btcPerContract: size, rawContracts: raw,
+        contracts: amount, actualBTC: btc, residualBTC: (target - btc).toFixed(8) })
+} finally {
+    await exchange.close()
+}
+```
+
+## Read the residual
+
+Suppose one contract represents 0.01 BTC. The target of 0.025 BTC gives
+2.5 contracts. A market allowing tenths can represent that quantity
+exactly. A whole-contract market would truncate it to 2 contracts,
+leaving 0.005 BTC outside the order. The script reads the current market
+rules so you don't have to assume either increment.
+
+Some tiny inputs fail inside `amountToPrecision` because the result
+would round to zero. Treat that as a sizing error. The preview checks
+quantity only. Price-dependent limits, available margin and account
+position mode still matter when placing an order.
+
+For inverse contracts the face value can be in quote currency. The
+linear formula above deliberately rejects those instruments.

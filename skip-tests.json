@@ -854,16 +854,10 @@
         }
     },
     "coincheck": {
-        "skipWs": true,
         "skipMethods": {
             "loadMarkets": {
-                "info": "not provided",
-                "precision": "not provided",
-                "active": "is undefined",
-                "taker": "is undefined",
-                "maker": "is undefined"
+                "precision": "not provided"
             },
-            "fetchCurrencies": "todo: doesnt return more than 1 coins",
             "orderBook": {
                 "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L4893"
             },
@@ -1085,7 +1079,8 @@
                 "precision": "not provided"
             },
             "ticker": {
-                "compareQuoteVolumeBaseVolume": "https://github.com/ccxt/ccxt/actions/runs/15016394551/job/42195664486?pr=25955#step:11:304"
+                "compareQuoteVolumeBaseVolume": "https://github.com/ccxt/ccxt/actions/runs/15016394551/job/42195664486?pr=25955#step:11:304",
+                "compareOHLC": "c is rounded to 4 decimals, so the derived open can land just past high/low on thin markets, e.g. ARPA/USD c -0.0360 gives open 0.00778112 with high 0.007781"
             },
             "fetchPositions": {
                 "entryPrice": "entryPrice is not provided",
@@ -1387,6 +1382,9 @@
     },
     "foxbit": {
         "skipMethods": {
+            "watchOrderBook": {
+                "timestamp": "the orderbook snapshot frame carries no timestamp, only the updates do"
+            },
             "ticker": {
                 "lastBetweenBidAsk": "low liquidity, stale last price outside the current bid-ask range"
             },
@@ -1411,7 +1409,11 @@
         }
     },
     "gate": {
+        "until": "2027-03-21",
         "skipMethods": {
+            "fetchTrades": {
+                "sideSequence": "Gate spot trades can have distinct fractional create_time_ms values within one unified millisecond. Consecutive buys 243581541 and 243581542 had increasing sequence IDs but decreasing prices."
+            },
             "loadMarkets": {
                 "currencyIdAndCode": "messed codes",
                 "limits": "max should be above min",
@@ -1631,7 +1633,6 @@
             "loadMarkets": {
                 "currencyIdAndCode": "different"
             },
-            "fetchTrades": "private",
             "fetchCurrencies": {
                 "id": "skip",
                 "precision": "skip",
@@ -1653,17 +1654,8 @@
         "predictionNote": "testnet 10 USD min notional (500*0.02); World Cup market valid through ~2026-07; update the outcome if it resolves"
     },
     "hollaex": {
-        "skipWs": "temp",
         "skipMethods": {
-            "orderBook": {
-                "timestamp": "temporary issue at 31.03.2026, should revisit fixed obs in few weeks https://forum.hollaex.com/t/bug-in-orderbooks-api/2156"
-            },
-            "watchOrderBook": {
-                "nonce": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4957"
-            },
-            "fetchCurrencies": {
-                "type": "todo"
-            },
+            "watchTrades": "the trade topic pushes a 50-trade snapshot first, then the test waits for a new trade that the thin market often does not make within the 120s ws timeout (3 of 4 runs timed out, measured 2026-11-29)",
             "fetchTickers": {
                 "checkActiveSymbols": "todo"
             },
@@ -1671,7 +1663,8 @@
                 "sideSequence": "todo check"
             },
             "fetchOHLCV": {
-                "compareDuration": "todo review - exchange api might be broken"
+                "compareDuration": "todo review - exchange api might be broken",
+                "compareTimestampToLimit": "the venue ignores to on windows far in the past and returns up to 1000 bars after it"
             }
         }
     },
@@ -2814,7 +2807,8 @@
                 "timestamp": "not provided"
             },
             "fetchOHLCV": {
-                "compareTimestampToLimit": "todo review - exchange api might be broken"
+                "compareTimestampToLimit": "todo review - exchange api might be broken",
+                "ohlcvVolumeNotional": "Deepcoin's ticker is the current UTC day, not a rolling 24h"
             }
         }
     },
@@ -2888,8 +2882,7 @@
             },
             "fetchOrderBook": {
                 "timestamp": "not provided",
-                "spread": "bid-ask crossing",
-                "compareToNextItem": "tmp"
+                "spread": "bid-ask crossing"
             },
             "fetchCurrencies": {
                 "withdraw": "not provided",

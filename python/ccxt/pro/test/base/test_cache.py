@@ -40,16 +40,20 @@ def test_ws_cache():
         'symbol': 'BTC/USDT',
         'data': 4,
     })
-    assert(equals(array_cache, [{
-    'symbol': 'BTC/USDT',
-    'data': 2,
-}, {
-    'symbol': 'BTC/USDT',
-    'data': 3,
-}, {
-    'symbol': 'BTC/USDT',
-    'data': 4,
-}]))
+    assert equals(array_cache, [
+        {
+            'symbol': 'BTC/USDT',
+            'data': 2,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'data': 3,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'data': 4,
+        },
+    ])
     array_cache.append({
         'symbol': 'BTC/USDT',
         'data': 5,
@@ -66,25 +70,31 @@ def test_ws_cache():
         'symbol': 'BTC/USDT',
         'data': 8,
     })
-    assert(equals(array_cache, [{
-    'symbol': 'BTC/USDT',
-    'data': 6,
-}, {
-    'symbol': 'BTC/USDT',
-    'data': 7,
-}, {
-    'symbol': 'BTC/USDT',
-    'data': 8,
-}]))
+    assert equals(array_cache, [
+        {
+            'symbol': 'BTC/USDT',
+            'data': 6,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'data': 7,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'data': 8,
+        },
+    ])
     array_cache.clear()
     array_cache.append({
         'symbol': 'BTC/USDT',
         'data': 1,
     })
-    assert(equals(array_cache, [{
-    'symbol': 'BTC/USDT',
-    'data': 1,
-}]))
+    assert equals(array_cache, [
+        {
+            'symbol': 'BTC/USDT',
+            'data': 1,
+        },
+    ])
     # ----------------------------------------------------------------------------
     arraycache2 = ArrayCache(1)
     arraycache2.append({
@@ -95,10 +105,12 @@ def test_ws_cache():
         'symbol': 'BTC/USDT',
         'data': 2,
     })
-    assert(equals(arraycache2, [{
-    'symbol': 'BTC/USDT',
-    'data': 2,
-}]))
+    assert equals(arraycache2, [
+        {
+            'symbol': 'BTC/USDT',
+            'data': 2,
+        },
+    ])
     # ----------------------------------------------------------------------------
     timestamp_cache = ArrayCacheByTimestamp()
     ohlcv1 = [100, 1, 2, 3]
@@ -138,189 +150,231 @@ def test_ws_cache():
             'id': str(i),
             'i': i,
         })
-    assert(equals(cache_symbol_id_5, [{
-    'symbol': 'BTC/USDT',
-    'id': '6',
-    'i': 6,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '7',
-    'i': 7,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '8',
-    'i': 8,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '9',
-    'i': 9,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '10',
-    'i': 10,
-}]))
+    assert equals(cache_symbol_id_5, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': '6',
+            'i': 6,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '7',
+            'i': 7,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '8',
+            'i': 8,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '9',
+            'i': 9,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '10',
+            'i': 10,
+        },
+    ])
     for i in range(1, 11):
         cache_symbol_id_5.append({
             'symbol': 'BTC/USDT',
             'id': str(i),
             'i': i + 10,
         })
-    assert(equals(cache_symbol_id_5, [{
-    'symbol': 'BTC/USDT',
-    'id': '6',
-    'i': 16,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '7',
-    'i': 17,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '8',
-    'i': 18,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '9',
-    'i': 19,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '10',
-    'i': 20,
-}]))
+    assert equals(cache_symbol_id_5, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': '6',
+            'i': 16,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '7',
+            'i': 17,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '8',
+            'i': 18,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '9',
+            'i': 19,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '10',
+            'i': 20,
+        },
+    ])
     middle = {
         'symbol': 'BTC/USDT',
         'id': '8',
         'i': 28,
     }
     cache_symbol_id_5.append(middle)
-    assert(equals(cache_symbol_id_5, [{
-    'symbol': 'BTC/USDT',
-    'id': '6',
-    'i': 16,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '7',
-    'i': 17,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '9',
-    'i': 19,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '10',
-    'i': 20,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '8',
-    'i': 28,
-}]))
+    assert equals(cache_symbol_id_5, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': '6',
+            'i': 16,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '7',
+            'i': 17,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '9',
+            'i': 19,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '10',
+            'i': 20,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '8',
+            'i': 28,
+        },
+    ])
     other_middle = {
         'symbol': 'BTC/USDT',
         'id': '7',
         'i': 27,
     }
     cache_symbol_id_5.append(other_middle)
-    assert(equals(cache_symbol_id_5, [{
-    'symbol': 'BTC/USDT',
-    'id': '6',
-    'i': 16,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '9',
-    'i': 19,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '10',
-    'i': 20,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '8',
-    'i': 28,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '7',
-    'i': 27,
-}]))
+    assert equals(cache_symbol_id_5, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': '6',
+            'i': 16,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '9',
+            'i': 19,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '10',
+            'i': 20,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '8',
+            'i': 28,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '7',
+            'i': 27,
+        },
+    ])
     for i in range(30, 33):
         cache_symbol_id_5.append({
             'symbol': 'BTC/USDT',
             'id': str(i),
             'i': i + 10,
         })
-    assert(equals(cache_symbol_id_5, [{
-    'symbol': 'BTC/USDT',
-    'id': '8',
-    'i': 28,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '7',
-    'i': 27,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '30',
-    'i': 40,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '31',
-    'i': 41,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '32',
-    'i': 42,
-}]))
+    assert equals(cache_symbol_id_5, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': '8',
+            'i': 28,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '7',
+            'i': 27,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '30',
+            'i': 40,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '31',
+            'i': 41,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '32',
+            'i': 42,
+        },
+    ])
     first = {
         'symbol': 'BTC/USDT',
         'id': '8',
         'i': 38,
     }
     cache_symbol_id_5.append(first)
-    assert(equals(cache_symbol_id_5, [{
-    'symbol': 'BTC/USDT',
-    'id': '7',
-    'i': 27,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '30',
-    'i': 40,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '31',
-    'i': 41,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '32',
-    'i': 42,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '8',
-    'i': 38,
-}]))
+    assert equals(cache_symbol_id_5, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': '7',
+            'i': 27,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '30',
+            'i': 40,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '31',
+            'i': 41,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '32',
+            'i': 42,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '8',
+            'i': 38,
+        },
+    ])
     another = {
         'symbol': 'BTC/USDT',
         'id': '30',
         'i': 50,
     }
     cache_symbol_id_5.append(another)
-    assert(equals(cache_symbol_id_5, [{
-    'symbol': 'BTC/USDT',
-    'id': '7',
-    'i': 27,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '31',
-    'i': 41,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '32',
-    'i': 42,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '8',
-    'i': 38,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '30',
-    'i': 50,
-}]))
+    assert equals(cache_symbol_id_5, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': '7',
+            'i': 27,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '31',
+            'i': 41,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '32',
+            'i': 42,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '8',
+            'i': 38,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '30',
+            'i': 50,
+        },
+    ])
     # ----------------------------------------------------------------------------
     # test ArrayCacheBySymbolById limit with symbol set
     symbol = 'BTC/USDT'
@@ -602,37 +656,45 @@ def test_ws_cache():
         'side': 'long',
         'contracts': 3,
     })  # create short position
-    assert(equals(cache_symbol_side_4, [{
-    'symbol': symbol,
-    'side': 'long',
-    'contracts': 1,
-}, {
-    'symbol': symbol2,
-    'side': 'long',
-    'contracts': 2,
-}, {
-    'symbol': symbol3,
-    'side': 'long',
-    'contracts': 3,
-}]))
+    assert equals(cache_symbol_side_4, [
+        {
+            'symbol': symbol,
+            'side': 'long',
+            'contracts': 1,
+        },
+        {
+            'symbol': symbol2,
+            'side': 'long',
+            'contracts': 2,
+        },
+        {
+            'symbol': symbol3,
+            'side': 'long',
+            'contracts': 3,
+        },
+    ])
     cache_symbol_side_4.append({
         'symbol': symbol2,
         'side': 'long',
         'contracts': 4,
     })  # update first position
-    assert(equals(cache_symbol_side_4, [{
-    'symbol': symbol,
-    'side': 'long',
-    'contracts': 1,
-}, {
-    'symbol': symbol3,
-    'side': 'long',
-    'contracts': 3,
-}, {
-    'symbol': symbol2,
-    'side': 'long',
-    'contracts': 4,
-}]))
+    assert equals(cache_symbol_side_4, [
+        {
+            'symbol': symbol,
+            'side': 'long',
+            'contracts': 1,
+        },
+        {
+            'symbol': symbol3,
+            'side': 'long',
+            'contracts': 3,
+        },
+        {
+            'symbol': symbol2,
+            'side': 'long',
+            'contracts': 4,
+        },
+    ])
     array_length = len(cache_symbol_side_4)
     assert array_length == 3
     # ----------------------------------------------------------------------------
@@ -663,15 +725,18 @@ def test_ws_cache():
         'id': 'b',
         'i': 4,
     })
-    assert(equals(cache_clear_by_id, [{
-    'symbol': 'BTC/USDT',
-    'id': 'a',
-    'i': 3,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': 'b',
-    'i': 4,
-}]))
+    assert equals(cache_clear_by_id, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': 'a',
+            'i': 3,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': 'b',
+            'i': 4,
+        },
+    ])
     # ----------------------------------------------------------------------------
     # test clear () really resets ArrayCacheByTimestamp - a re-appended timestamp
     # used to merge into a reference that was no longer in the array, so the candle
@@ -683,7 +748,9 @@ def test_ws_cache():
     assert len(cache_clear_timestamp) == 0
     assert cache_clear_timestamp.get_limit(None, 10) == 0  # no phantom updates
     cache_clear_timestamp.append([100, 7, 8, 9])
-    assert equals(cache_clear_timestamp, [[100, 7, 8, 9]])
+    assert equals(cache_clear_timestamp, [
+        [100, 7, 8, 9],
+    ])
     # ----------------------------------------------------------------------------
     # test clear () really resets ArrayCacheBySymbolBySide
     cache_clear_by_side = ArrayCacheBySymbolBySide()
@@ -712,15 +779,18 @@ def test_ws_cache():
     })
     reappended_by_side_length = len(cache_clear_by_side)
     assert reappended_by_side_length == 2
-    assert(equals(cache_clear_by_side, [{
-    'symbol': 'BTC/USDT',
-    'side': 'long',
-    'contracts': 3,
-}, {
-    'symbol': 'ETH/USDT',
-    'side': 'long',
-    'contracts': 4,
-}]))
+    assert equals(cache_clear_by_side, [
+        {
+            'symbol': 'BTC/USDT',
+            'side': 'long',
+            'contracts': 3,
+        },
+        {
+            'symbol': 'ETH/USDT',
+            'side': 'long',
+            'contracts': 4,
+        },
+    ])
     # ----------------------------------------------------------------------------
     # test a falsy maxSize means unbounded, it must not swallow rows
     cache_unbounded = ArrayCache(0)
@@ -754,13 +824,15 @@ def test_ws_cache():
         'status': 'closed',
     })
     assert len(cache_partial) == 1
-    assert(equals(cache_partial, [{
-    'symbol': 'BTC/USDT',
-    'id': 'a1',
-    'status': 'closed',
-    'amount': 5,
-    'fee': 7,
-}]))
+    assert equals(cache_partial, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': 'a1',
+            'status': 'closed',
+            'amount': 5,
+            'fee': 7,
+        },
+    ])
     # ----------------------------------------------------------------------------
     # test the symbol and the id are matched as two separate fields - concatenating
     # them makes ('BTC/USDT1', '2') collide with ('BTC/USDT', '12')
@@ -776,15 +848,18 @@ def test_ws_cache():
         'i': 2,
     })
     assert len(cache_colliding) == 2
-    assert(equals(cache_colliding, [{
-    'symbol': 'BTC/USDT1',
-    'id': '2',
-    'i': 1,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': '12',
-    'i': 2,
-}]))
+    assert equals(cache_colliding, [
+        {
+            'symbol': 'BTC/USDT1',
+            'id': '2',
+            'i': 1,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': '12',
+            'i': 2,
+        },
+    ])
     # ----------------------------------------------------------------------------
     # test two symbols may share one order id - matching on the id alone splices
     # out the wrong row, so assert the positional contents and not just the count
@@ -804,15 +879,18 @@ def test_ws_cache():
         'id': 'shared',
         'i': 3,
     })
-    assert(equals(cache_shared_id, [{
-    'symbol': 'ETH/USDT',
-    'id': 'shared',
-    'i': 2,
-}, {
-    'symbol': 'BTC/USDT',
-    'id': 'shared',
-    'i': 3,
-}]))
+    assert equals(cache_shared_id, [
+        {
+            'symbol': 'ETH/USDT',
+            'id': 'shared',
+            'i': 2,
+        },
+        {
+            'symbol': 'BTC/USDT',
+            'id': 'shared',
+            'i': 3,
+        },
+    ])
     # ----------------------------------------------------------------------------
     # test ArrayCacheByTimestamp eviction. Re-appending an evicted timestamp must
     # create a fresh row at the end, which proves the hashmap entry went away with
@@ -820,9 +898,17 @@ def test_ws_cache():
     cache_timestamp_limited = ArrayCacheByTimestamp(3)
     for i in range(1, 7):
         cache_timestamp_limited.append([i * 100, i, i, i])
-    assert equals(cache_timestamp_limited, [[400, 4, 4, 4], [500, 5, 5, 5], [600, 6, 6, 6]])
+    assert equals(cache_timestamp_limited, [
+        [400, 4, 4, 4],
+        [500, 5, 5, 5],
+        [600, 6, 6, 6],
+    ])
     cache_timestamp_limited.append([100, 9, 9, 9])
-    assert equals(cache_timestamp_limited, [[500, 5, 5, 5], [600, 6, 6, 6], [100, 9, 9, 9]])
+    assert equals(cache_timestamp_limited, [
+        [500, 5, 5, 5],
+        [600, 6, 6, 6],
+        [100, 9, 9, 9],
+    ])
     # ----------------------------------------------------------------------------
     # test a shorter OHLCV update does not leave a stale tail behind - merging
     # [ 100, 9, 9 ] onto [ 100, 1, 2, 3, 4, 5 ] used to yield [ 100, 9, 9, 3, 4, 5 ]
@@ -830,7 +916,9 @@ def test_ws_cache():
     cache_short_ohlcv.append([100, 1, 2, 3, 4, 5])
     cache_short_ohlcv.append([100, 9, 9])
     assert len(cache_short_ohlcv) == 1
-    assert equals(cache_short_ohlcv, [[100, 9, 9]])
+    assert equals(cache_short_ohlcv, [
+        [100, 9, 9],
+    ])
     # ----------------------------------------------------------------------------
     # test ArrayCacheByOutcomeById keys the first nesting level on the outcome and
     # not on the symbol - prediction markets stream several outcomes of the same
@@ -855,17 +943,20 @@ def test_ws_cache():
         'id': 'o1',
         'i': 3,
     })
-    assert(equals(cache_by_outcome, [{
-    'symbol': 'TRUMP-2024',
-    'outcome': 'no',
-    'id': 'o1',
-    'i': 2,
-}, {
-    'symbol': 'TRUMP-2024',
-    'outcome': 'yes',
-    'id': 'o1',
-    'i': 3,
-}]))
+    assert equals(cache_by_outcome, [
+        {
+            'symbol': 'TRUMP-2024',
+            'outcome': 'no',
+            'id': 'o1',
+            'i': 2,
+        },
+        {
+            'symbol': 'TRUMP-2024',
+            'outcome': 'yes',
+            'id': 'o1',
+            'i': 3,
+        },
+    ])
     # ----------------------------------------------------------------------------
     # test a numeric id is matched the same way a string one is - exchanges do send
     # integer order ids, and the lookup must neither throw nor miss and append a
@@ -883,12 +974,14 @@ def test_ws_cache():
         'status': 'closed',
     })
     assert len(cache_numeric_id) == 1
-    assert(equals(cache_numeric_id, [{
-    'symbol': 'BTC/USDT',
-    'id': 1,
-    'status': 'closed',
-    'amount': 5,
-}]))
+    assert equals(cache_numeric_id, [
+        {
+            'symbol': 'BTC/USDT',
+            'id': 1,
+            'status': 'closed',
+            'amount': 5,
+        },
+    ])
     # ----------------------------------------------------------------------------
     # test eviction removes the emptied outer bucket too - a stream of short-lived
     # symbols used to leak one empty object per symbol into the hashmap forever,

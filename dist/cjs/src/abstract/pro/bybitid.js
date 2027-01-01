@@ -597,6 +597,12 @@ class bybit extends bybit$1["default"] {
     privateGetV5FiatBalanceQuery(params = {}) {
         return this.request('v5/fiat/balance-query', ['private'], 'GET', params, { 'cost': 5 });
     }
+    privateGetV5ComplianceAppealList(params = {}) {
+        return this.request('v5/compliance/appeal/list', ['private'], 'GET', params, { 'cost': 5 });
+    }
+    privateGetV5ComplianceAppealDetail(params = {}) {
+        return this.request('v5/compliance/appeal/detail', ['private'], 'GET', params, { 'cost': 5 });
+    }
     privateGetV5UserQuerySubMembers(params = {}) {
         return this.request('v5/user/query-sub-members', ['private'], 'GET', params, { 'cost': 5 });
     }
@@ -1139,6 +1145,15 @@ class bybit extends bybit$1["default"] {
     }
     privatePostV5FiatTradeExecute(params = {}) {
         return this.request('v5/fiat/trade-execute', ['private'], 'POST', params, { 'cost': 10 });
+    }
+    privatePostV5ComplianceAppealCommit(params = {}) {
+        return this.request('v5/compliance/appeal/commit', ['private'], 'POST', params, { 'cost': 5 });
+    }
+    privatePostV5FileGetFileUploadSign(params = {}) {
+        return this.request('v5/file/get-file-upload-sign', ['private'], 'POST', params, { 'cost': 5 });
+    }
+    privatePostV5FileReportFileUpload(params = {}) {
+        return this.request('v5/file/report-file-upload', ['private'], 'POST', params, { 'cost': 5 });
     }
     privatePostV5UserCreateSubMember(params = {}) {
         return this.request('v5/user/create-sub-member', ['private'], 'POST', params, { 'cost': 10 });

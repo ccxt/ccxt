@@ -1,7 +1,7 @@
 
 // ----------------------------------------------------------------------------
 
-import { Dictionary, IndexType } from '../types.js';
+import { Dict, Dictionary, IndexType } from '../types.js';
 import { isNumber, isDict, isArray } from './type.js';
 
 // ----------------------------------------------------------------------------
@@ -9,7 +9,13 @@ import { isNumber, isDict, isArray } from './type.js';
 const keys = Object.keys; // eslint-disable-line padding-line-between-statements
 const values = (x: any[] | Dictionary<any>): any[] => ((!isArray (x)) ? Object.values (x) : x); // don't copy arrays if they're already arrays
 const index = (x: any[]): Set<any> => new Set (values (x));
-const extend = (...args: any[]) => Object.assign ({}, ...args); // NB: side-effect free
+// With a known base and open parameters, keys survive but the parameters can overwrite their values.
+type KnownRecord<T> = string extends keyof T ? never : keyof T extends never ? never : T;
+type OpenRecord<T> = unknown extends T ? never : string extends keyof T ? T : never;
+const extend: {
+    <T extends Dictionary<unknown>, U extends Dictionary<unknown>> (base: KnownRecord<T>, params: OpenRecord<U>): Dict & { [K in keyof T]: T[K] | U[string] };
+    (...args: unknown[]): any;
+} = (...args: unknown[]) => Object.assign ({}, ...args); // NB: side-effect free
 const clone = (x: any) => (isArray (x) ? Array.from (x) : extend (x)); // clone arrays or objects
 
 // ----------------------------------------------------------------------------
@@ -44,7 +50,10 @@ const isEmpty = (object: any[] | Dictionary<any> | null | undefined): boolean =>
     return false;
 };
 
-const keysort = (x: Dictionary<any> | undefined, out: Dictionary<any> = {}): Dictionary<any> => {
+const keysort: {
+    <T extends Dictionary<unknown>> (x: T): { [K in keyof T as K extends string ? K : never]: T[K] } & Dict;
+    (x: Dict | undefined, out?: Dict): Dict;
+} = (x: Dict | undefined, out: Dict = {}): Dict => {
     if (x === undefined) {
         return out;
     }
@@ -189,7 +198,10 @@ const sum = (...xs: any[]) => {
     return (ns.length > 0) ? ns.reduce ((a, b) => a + b, 0) : undefined;
 };
 
-const deepExtend = function (...args: any) {
+const deepExtend: {
+    <T extends Dictionary<unknown>, U extends Dictionary<unknown>> (first: OpenRecord<T>, second: OpenRecord<U>): Dict;
+    (...args: unknown[]): any;
+} = function (...args: any) {
     let result: any = null;
     let resultIsObject = false;
 

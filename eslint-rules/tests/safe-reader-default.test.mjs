@@ -20,6 +20,8 @@ test ('safe-reader-default', () => {
             wrap ("const marketSymbol = this.safeString (market, 'symbol', '');\nthrow new Error (this.id + ' price of ' + marketSymbol);"),
             // a guard that exits first
             wrap ("const marketId = this.safeString (message, 'market');\nif (marketId === undefined) {\n    return;\n}\nconst parts = marketId.split ('-');"),
+            wrap ("for (let i = 0; i < message.length; i++) {\n    const marketId = this.safeString (message, i);\n    if (marketId === undefined) {\n        continue;\n    }\n    const parts = marketId.split ('-');\n}"),
+            wrap ("for (let i = 0; i < message.length; i++) {\n    const marketId = this.safeString (message, i);\n    if (marketId === undefined) {\n        break;\n    }\n    const parts = marketId.split ('-');\n}"),
             // && chain and ternary guards
             wrap ("const ts = this.safeInteger (message, 'timestamp');\nconst late = (ts !== undefined) && (ts < 1000);\nconst t2 = (ts === undefined) ? 0 : ts + 1;"),
             // no operator use: passed on, compared for equality, stored
@@ -42,6 +44,7 @@ test ('safe-reader-default', () => {
             { 'code': wrap ("const ts = this.safeInteger (message, 'timestamp');\nif (ts > 1000) {\n    return;\n}"), 'errors': [ err ('safeInteger', '>') ] },
             // string method
             { 'code': wrap ("const marketId = this.safeString (message, 'market');\nconst parts = marketId.split ('-');"), 'errors': [ err ('safeString', '.split ()') ] },
+            { 'code': wrap ("for (let i = 0; i < message.length; i++) {\n    const marketId = this.safeString (message, i);\n    if (marketId === undefined) {\n        const ok = true;\n    }\n    const parts = marketId.split ('-');\n}"), 'errors': [ err ('safeString', '.split ()') ] },
             // safeNumber arithmetic
             { 'code': wrap ("const amount = this.safeNumber (message, 'amount');\nlet total = 0;\ntotal += amount;"), 'errors': [ err ('safeNumber', '+=') ] },
             // a declared string / number local without a default fails tsc on the farm (TS2322)

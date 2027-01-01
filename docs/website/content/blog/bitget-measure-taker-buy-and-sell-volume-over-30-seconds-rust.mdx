@@ -1,0 +1,79 @@
+---
+title: "How to measure taker buy and sell volume on Bitget in Rust"
+description: "Stream BTC/USDT trades from Bitget with watch_trades from the ccxt-pro crate in Rust and total the taker buy and sell volume over a 30-second window."
+author: CCXT Team
+date: 2026-04-22T13:03:00Z
+tags: [tutorials, rust, bitget, websockets, trades]
+---
+
+Which side is more aggressive right now, buyers or sellers? This program listens to the BTC/USDT trade stream on Bitget for 30 seconds and totals the volume by taker side.
+
+The window is measured with the trades' own timestamps. It starts at the first trade received and ends once a trade arrives 30 seconds later.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add ccxt-pro --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::Params;
+use ccxt_pro::{Bitget, ExchangeRuntime};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let window_ms: i64 = 30_000;
+
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let (mut bought, mut sold, mut count) = (0.0, 0.0, 0);
+    let mut first: Option<i64> = None;
+    'stream: loop {
+        let trades = exchange.watch_trades(symbol, None, None, Params::none()).await?;
+        for t in &trades {
+            let (Some(timestamp), Some(amount)) = (t.timestamp, t.amount) else { continue };
+            let start = *first.get_or_insert(timestamp);
+            if timestamp - start >= window_ms {
+                break 'stream;
+            }
+            match t.side.as_deref() {
+                Some("buy") => bought += amount,
+                Some("sell") => sold += amount,
+                _ => {}
+            }
+            count += 1;
+        }
+    }
+    println!("{symbol} over {} seconds: {count} trades", window_ms / 1000);
+    println!("taker bought {bought:.4} BTC, taker sold {sold:.4} BTC, net {:+.4} BTC", bought - sold);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT over 30 seconds: 160 trades
+taker bought 0.6001 BTC, taker sold 0.1231 BTC, net +0.4769 BTC
+```
+
+A positive net means takers bought more than they sold in the window: more market orders lifted asks than hit bids.
+
+Using exchange timestamps keeps the window honest when the network delivers a burst of trades late. The cost is that the program only ends when a trade arrives after the window, so on a very quiet market it waits for that trade. The labelled `'stream` loop lets the inner loop over a batch end the outer one.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

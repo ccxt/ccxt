@@ -12,36 +12,21 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-public class Binancecoinm extends io.github.ccxt.exchanges.Binancecoinm
-{
-   public Binancecoinm () {
-       super();
-   }
+public class Binancecoinm extends io.github.ccxt.exchanges.Binancecoinm {
+    public Binancecoinm() {
+        super();
+    }
 
-   public Binancecoinm (Object options) {
-       super(options);
-   }
+    public Binancecoinm(Object options) {
+        super(options);
+    }
 
-    public Map<String, Object> describe()
-    {
+    public Map<String, Object> describe() {
         // eslint-disable-next-line new-cap
-        var restInstance = new io.github.ccxt.exchanges.Binancecoinm();
-        Map<String, Object> restDescribe = restInstance.describe();
+        io.github.ccxt.exchanges.Binancecoinm restInstance = new io.github.ccxt.exchanges.Binancecoinm();
+        Map<String, Object> restDescribe = (restInstance).describe();
         Map<String, Object> parentWsDescribe = new io.github.ccxt.exchanges.pro.Binance().describeData();
-        Map<String,Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
-        return this.deepExtend(extended, new HashMap<String, Object>() {{
-            put( "id", "binancecoinm" );
-            put( "name", "Binance COIN-M" );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "logo", "https://user-images.githubusercontent.com/1294454/117738721-668c8d80-b205-11eb-8c49-3fad84c4a07f.jpg" );
-                put( "doc", "https://developers.binance.com/en" );
-            }} );
-            put( "options", new HashMap<String, Object>() {{
-                put( "fetchMarkets", new HashMap<String, Object>() {{
-                    put( "types", new ArrayList<Object>(Arrays.asList("inverse")) );
-                }} );
-                put( "defaultSubType", "inverse" );
-            }} );
-        }});
+        Map<String, Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
+        return this.deepExtend(extended, new HashMap<String, Object>() {{ put("id", "binancecoinm"); put("name", "Binance COIN-M"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/117738721-668c8d80-b205-11eb-8c49-3fad84c4a07f.jpg"); put("doc", "https://developers.binance.com/en"); }}); put("options", new HashMap<String, Object>() {{ put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("inverse"))); }}); put("defaultSubType", "inverse"); }}); }});
     }
 }

@@ -662,11 +662,12 @@ class coinsph extends coinsph$1["default"] {
                 };
             }
         }
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure({
             'id': id,
             'name': this.safeString(rawCurrency, 'name'),
             'code': code,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'precision': this.parseNumber(this.parsePrecision(this.safeString(rawCurrency, 'transferPrecision'))),
             'info': rawCurrency,
             'active': undefined,
@@ -710,7 +711,7 @@ class coinsph extends coinsph$1["default"] {
                 }
             }
         }
-        return this.safeValue(config, 'cost', 1);
+        return this.safeNumber(config, 'cost', 1);
     }
     /**
      * @method
@@ -911,18 +912,9 @@ class coinsph extends coinsph$1["default"] {
             request['symbols'] = ids;
         }
         const defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
-        const options = this.safeDict(this.options, 'fetchTickers', {});
+        const options = this.options['fetchTickers'];
         const method = this.safeString(options, 'method', defaultMethod);
-        let tickers = [];
-        if (method === 'publicGetOpenapiQuoteV1TickerPrice') {
-            tickers = await this.publicGetOpenapiQuoteV1TickerPrice(this.extend(request, params));
-        }
-        else if (method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
-            tickers = await this.publicGetOpenapiQuoteV1TickerBookTicker(this.extend(request, params));
-        }
-        else {
-            tickers = await this.publicGetOpenapiQuoteV1Ticker24hr(this.extend(request, params));
-        }
+        const tickers = await this.fetchTickerByMethod(method, this.extend(request, params));
         return this.parseTickers(tickers, symbols, params);
     }
     /**
@@ -945,19 +937,19 @@ class coinsph extends coinsph$1["default"] {
             'symbol': market['id'],
         };
         const defaultMethod = 'publicGetOpenapiQuoteV1Ticker24hr';
-        const options = this.safeDict(this.options, 'fetchTicker', {});
+        const options = this.options['fetchTicker'];
         const method = this.safeString(options, 'method', defaultMethod);
-        let ticker = {};
+        const ticker = await this.fetchTickerByMethod(method, this.extend(request, params));
+        return this.parseTicker(this.extend({}, ticker), market);
+    }
+    async fetchTickerByMethod(method, request) {
         if (method === 'publicGetOpenapiQuoteV1TickerPrice') {
-            ticker = await this.publicGetOpenapiQuoteV1TickerPrice(this.extend(request, params));
+            return await this.publicGetOpenapiQuoteV1TickerPrice(request);
         }
         else if (method === 'publicGetOpenapiQuoteV1TickerBookTicker') {
-            ticker = await this.publicGetOpenapiQuoteV1TickerBookTicker(this.extend(request, params));
+            return await this.publicGetOpenapiQuoteV1TickerBookTicker(request);
         }
-        else {
-            ticker = await this.publicGetOpenapiQuoteV1Ticker24hr(this.extend(request, params));
-        }
-        return this.parseTicker(this.extend({}, ticker), market);
+        return await this.publicGetOpenapiQuoteV1Ticker24hr(request);
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -1423,7 +1415,7 @@ class coinsph extends coinsph$1["default"] {
             'type': orderType,
             'side': orderSide,
         };
-        const options = this.safeDict(this.options, 'createOrder', {});
+        const options = this.options['createOrder'];
         const newOrderRespTypes = this.safeDict(options, 'newOrderRespType', {});
         let newOrderRespType = 'FULL';
         // if limit order
@@ -1478,13 +1470,8 @@ class coinsph extends coinsph$1["default"] {
         }
         request['newOrderRespType'] = newOrderRespType;
         const paramsRequest = this.omit(paramsQuote, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty');
-        let response = undefined;
-        if (testOrder) {
-            response = await this.privatePostOpenapiV1OrderTest(this.extend(request, paramsRequest));
-        }
-        else {
-            response = await this.privatePostOpenapiV1Order(this.extend(request, paramsRequest));
-        }
+        const orderRequest = this.extend(request, paramsRequest);
+        const response = testOrder ? await this.privatePostOpenapiV1OrderTest(orderRequest) : await this.privatePostOpenapiV1Order(orderRequest);
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -1924,7 +1911,7 @@ class coinsph extends coinsph$1["default"] {
      */
     async withdraw(code, amount, address, params = {}) {
         const [tag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
-        const options = this.safeDict(this.options, 'withdraw');
+        const options = this.options['withdraw'];
         const warning = this.safeBool(options, 'warning', true);
         if (warning) {
             throw new errors.InvalidAddress(this.id + " withdraw() makes a withdrawals only to coins_ph account, add .options['withdraw']['warning'] = false to make a withdrawal to your coins_ph account");
@@ -2121,8 +2108,7 @@ class coinsph extends coinsph$1["default"] {
             }
         }
         const txid = this.safeString(transaction, 'txId');
-        const currencyId = this.safeString(transaction, 'coin');
-        const code = this.safeCurrencyCode(currencyId, currency);
+        const code = this.safeCurrencyCode(this.safeString(transaction, 'coin'), currency);
         let timestamp = undefined;
         timestamp = this.safeInteger2(transaction, 'insertTime', 'applyTime');
         let type = undefined;

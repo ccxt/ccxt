@@ -27,13 +27,21 @@ function test_ledger_entry($exchange, $skipped_properties, $method, $entry, $req
         'datetime' => '2021-11-30T00:00:00.000Z',
         'type' => 'deposit',
     );
-    $empty_allowed_for = ['referenceId', 'referenceAccount', 'id'];
+    $empty_allowed_for = array('referenceId', 'referenceAccount', 'id');
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry, $now);
-    assert_currency_code($exchange, $skipped_properties, $method, $entry, $entry['currency'], $requested_code);
+    assert_currency_code($exchange, $skipped_properties, $method, $entry, ($entry)['currency'], $requested_code);
     //
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'direction', ['in', 'out']);
-    assert_in_array($exchange, $skipped_properties, $method, $entry, 'type', ['trade', 'transaction', 'margin', 'cashback', 'referral', 'transfer', 'fee']);
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'direction', array('in', 'out'));
+    assert_in_array($exchange, $skipped_properties, $method, $entry, 'type', array(
+        'trade',
+        'transaction',
+        'margin',
+        'cashback',
+        'referral',
+        'transfer',
+        'fee',
+    ));
     // testSharedMethods.assertInArray (exchange, skippedProperties, method, entry, 'account', ['spot', 'swap', .. ]); // todo
     assert_greater_or_equal($exchange, $skipped_properties, $method, $entry, 'amount', '0');
     assert_greater_or_equal($exchange, $skipped_properties, $method, $entry, 'before', '0');

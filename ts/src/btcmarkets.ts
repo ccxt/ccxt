@@ -6,7 +6,7 @@ import Exchange from './abstract/btcmarkets.js';
 import { ArgumentsRequired, ExchangeError, OrderNotFound, InvalidOrder, InsufficientFunds, BadRequest } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type{ Balances, Currency, Dict, NullableDict, FeeString, List, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Endpoint, Bool } from './base/types.js';
+import type{ BalanceAccount, Balances, Currency, Dict, NullableDict, FeeString, List, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -315,15 +315,18 @@ export default class btcmarkets extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        let response = undefined;
-        if (method === 'privateGetTransfers') {
-            response = await this.privateGetTransfers (this.extend (request, params));
-        } else if (method === 'privateGetDeposits') {
-            response = await this.privateGetDeposits (this.extend (request, params));
-        } else {
-            response = await this.privateGetWithdrawals (this.extend (request, params));
-        }
+        const response: List = await this.fetchTransferHistory (method, this.extend (request, params));
         return this.parseTransactions (response, currency, since, limit);
+    }
+
+    async fetchTransferHistory (method: string, request: Dict): Promise<List> {
+        if (method === 'privateGetTransfers') {
+            return await this.privateGetTransfers (request);
+        } else if (method === 'privateGetDeposits') {
+            return await this.privateGetDeposits (request);
+        } else {
+            return await this.privateGetWithdrawals (request);
+        }
     }
 
     /**
@@ -530,7 +533,7 @@ export default class btcmarkets extends Exchange {
             return undefined;
         }
         const symbol = base + '/' + quote;
-        const fees = this.safeDict (this.safeDict (this.options, 'fees', {}), quote, this.fees);
+        const fees = this.safeDict (this.options['fees'], quote, this.fees);
         const pricePrecision = this.parseNumber (this.parsePrecision (this.safeString (market, 'priceDecimals')));
         const minAmount = this.safeNumber (market, 'minOrderAmount');
         const maxAmount = this.safeNumber (market, 'maxOrderAmount');
@@ -616,7 +619,7 @@ export default class btcmarkets extends Exchange {
             const balance = this.safeDict (response, i);
             const currencyId = this.safeString (balance, 'assetName');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['used'] = this.safeString (balance, 'locked');
             account['total'] = this.safeString (balance, 'balance');
             if (code !== undefined) {
@@ -642,7 +645,7 @@ export default class btcmarkets extends Exchange {
         return this.parseBalanceList (response);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         "2020-09-12T18:30:00.000000Z",
@@ -967,12 +970,13 @@ export default class btcmarkets extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const sideValue = (side === 'buy') ? 'Bid' : 'Ask';
         const request: Dict = {
             'marketId': market['id'],
             // 'price': this.priceToPrecision (symbol, price),
             'amount': this.amountToPrecision (symbol, amount),
             // 'type': 'Limit', // "Limit", "Market", "Stop Limit", "Stop", "Take Profit"
-            'side': (side === 'buy') ? 'Bid' : 'Ask',
+            'side': sideValue,
             // 'triggerPrice': this.priceToPrecision (symbol, triggerPrice), // required for Stop, Stop Limit, Take Profit orders
             // 'targetAmount': this.amountToPrecision (symbol, targetAmount), // target amount when a desired target outcome is required for order execution
             // 'timeInForce': 'GTC', // GTC, FOK, IOC
@@ -1125,7 +1129,7 @@ export default class btcmarkets extends Exchange {
         return this.parseOrder (response);
     }
 
-    override calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker: any = 'taker', params: Dict = {}) {
+    override calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker: 'taker' | 'maker' = 'taker', params: Dict = {}): { type: string, currency: Str, rate: number, cost: number } {
         /**
          * @method
          * @name btcmarkets#calculateFee
@@ -1143,13 +1147,13 @@ export default class btcmarkets extends Exchange {
         let currency: Str = undefined;
         let cost: Str = undefined;
         if (market['quote'] === 'AUD') {
-            currency = this.safeString (market, 'quote');
+            currency = market['quote'];
             cost = this.costToPrecision (symbol, Precise.stringMul (this.numberToString (amount), this.numberToString (price)));
         } else {
-            currency = this.safeString (market, 'base');
+            currency = market['base'];
             cost = this.amountToPrecision (symbol, amount);
         }
-        const rate = this.safeValue (market, takerOrMaker);
+        const rate = this.safeNumber (market, takerOrMaker) as number;
         const rateCost = Precise.stringMul (this.numberToString (rate), cost);
         let feeCost = this.feeToPrecision (symbol, rateCost);
         if (feeCost === undefined) {
@@ -1483,7 +1487,7 @@ export default class btcmarkets extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

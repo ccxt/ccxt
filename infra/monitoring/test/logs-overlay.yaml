@@ -1,0 +1,30 @@
+# Test overlay for scripts/test-logs.sh: merged on top of ../otelcol/config.yaml, it replays the
+# fixture logs through the REAL receivers and processors and writes the result to a file instead of
+# PostHog. Only the log sources that can run off-box are wired in (journald needs a real journal).
+receivers:
+  file_log/nginx_access:
+    start_at: beginning
+  file_log/nginx_error:
+    start_at: beginning
+  file_log/docker:
+    start_at: beginning
+  file_log/services:
+    start_at: beginning
+
+exporters:
+  file/test:
+    path: /out/logs.json
+
+service:
+  pipelines:
+    logs:
+      receivers: [file_log/nginx_access, file_log/nginx_error, file_log/services, file_log/docker]
+      exporters: [file/test]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/test]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/test]

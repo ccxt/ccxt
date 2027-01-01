@@ -784,6 +784,21 @@ exchange.cancel_order(order['id'], 'RGOOGL/USDT')
 
 The option applies to every method of that instance, so keep a separate instance without it for crypto trading. A few venue limits apply to stock markets: `fetch_order_book` and `fetch_trades` are private endpoints that need an API key whitelisted for stock trading, `fetch_order_book` takes no `limit`, `fetch_trades` takes no `since` or `paginate`, and only market and limit orders are supported, so trigger, stop-loss, take-profit and trailing orders are rejected.
 
+## How to trade stocks and ETFs at Gate.io?
+
+Open a [Gate Stocks Account](https://www.gate.com/help/tradfi/stock-spot/50974/gate-stocks-faqs) and transfer USDT into it before buying. Use `stock=True` to load stocks and ETFs. The `.US` suffix identifies US listings, such as Apple (`AAPL.US/USD`) and the SPY ETF (`SPY.US/USD`).
+
+```python
+import ccxt
+
+exchange = ccxt.gate({'apiKey': 'YOUR_API_KEY', 'secret': 'YOUR_SECRET'})
+exchange.load_markets(params={'stock': True})
+print(exchange.fetch_ticker('SPY.US/USD')['ask'])
+
+# Uncomment to place a real limit order for 0.01 Apple shares at $300 per share.
+# exchange.create_order('AAPL.US/USD', 'limit', 'buy', 0.01, 300)
+```
+
 ## How to use the Prediction Exchanges in CCXT?
 
 Prediction-market exchanges (Polymarket, Kalshi, Hyperliquid, Limitless, Myriad) live in their own `prediction` namespace and work like any other CCXT exchange, with one key difference: instead of a market `symbol` you address an **outcome** — a handle of the form `MARKET:LABEL` (for example `TRUMP_WIN_2024:YES`). Wherever an outcome is accepted you can pass either the unified handle or the venue's raw `outcomeId` (a Polymarket token id, a Kalshi ticker, ...) — both resolve to the same outcome. Prices are probabilities between 0 and 1, amounts are shares, and costs are in the collateral currency (usually USDC/USD).
@@ -873,6 +888,61 @@ Notes:
 - Accounts created recently use the **deposit wallet** flow and work with the defaults shown above.
 - Older accounts (browser-wallet / Gnosis-Safe proxies) need the signature type switched: `exchange.options['signatureType'] = 2` — and if you pass your EOA as `walletAddress`, also set `exchange.options['funder']` to the proxy wallet that holds the USDC.
 - Alternatively to the `privateKey`, you can supply previously created L2 API credentials directly as `apiKey`, `secret` and `password` (the POLY passphrase).
+
+### How to call relayer actions on Polymarket (redeem positions)?
+
+Some Polymarket actions are not available through the REST API (CLOB) at all, because they are **on-chain contract calls**. Claiming the payout of a resolved market is one of them: `redeemPosition` and `redeemPositions` sign the contract call with your `privateKey` and send it through the **Polymarket relayer**, which broadcasts the transaction and pays the gas for you.
+
+The relayer is a separate service and does **not** accept the trading credentials (`apiKey`, `secret`, `password`). It needs a credential of its own, on top of the usual `privateKey` and `walletAddress`:
+
+- `options['relayerApiKey']`: a **Relayer API Key**, created at polymarket.com → Settings → API Keys → Relayer API Keys. It must be created by the same account as the `privateKey`. It can only be created on the website, not through the API.
+- or, if you have a builder profile, a **Builder API Key** (Settings → Builders): `options['builderApiKey']`, `options['builderSecret']` and `options['builderPassphrase']`.
+
+```Python
+exchange = ccxt.prediction.polymarket({
+    'privateKey': '0x...',       # EOA private key, signs the redemption
+    'walletAddress': '0x...',    # polymarket account wallet that holds the positions
+    'options': {
+        'relayerApiKey': 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+    },
+})
+
+# claim every resolved winning position of the wallet in one transaction
+result = await exchange.redeem_positions()
+
+# or claim a single market, by outcome token id or by condition id
+result = await exchange.redeem_position('<outcome token id>')
+result = await exchange.redeem_position(None, {'conditionId': '0x...'})
+
+print(result['id'], result['status'])  # relayer transaction id and state
+```
+
+The result is `{ info, id, status, conditionIds, skipped, remaining }`. The methods return as soon as the relayer accepts the transaction and do not wait for it to confirm. To follow it, poll the relayer with the transaction id until the state is `STATE_CONFIRMED` (or `STATE_FAILED` / `STATE_INVALID`):
+
+```Python
+status = await exchange.relayerPrivateGetV1AccountTransactionsId({'id': result['id']})
+print(status['state'], status['transaction_hash'])
+```
+
+Funding a Polymarket **perps** account works the same way. `deposit` moves pUSD from your polymarket wallet into the perps account of the same key (an on-chain call sent through the relayer, so it needs the same relayer credential), and `transfer` sends collateral from that perps account to another perps account (signed by the `privateKey`, no relayer involved):
+
+```Python
+# polymarket wallet -> your perps account; approve lets the deposit contract pull exactly this amount
+tx = await exchange.deposit('PUSD', 25, {'approve': True})
+
+# your perps account -> another perps account
+transfer = await exchange.transfer('PUSD', 10, 'perps', '0x<receiving account address>')
+```
+
+Notes:
+
+- Supported wallets are the **deposit wallet** (the default) and the **Gnosis Safe** (`options['signatureType'] = 2`). A plain EOA or a legacy email/Magic proxy wallet cannot use the relayer from CCXT and has to redeem on-chain.
+- The payout is credited in the collateral token (pUSD) to the wallet that held the position.
+- For a market that is already resolved, pass the outcome **token id** or `params['conditionId']`; a unified `MARKET:LABEL` handle only works if it was loaded before the market closed.
+- The redeeming contract must be approved for your outcome tokens. If a redemption fails because the approval is missing, pass `{'approve': True}` to include the approval in the same transaction.
+- One transaction redeems up to 20 markets (`params['maxConditions']`); the count that did not fit is returned in `remaining`, so call the method again after the first transaction confirms. A wallet can only have one relayer transaction in flight at a time.
+- Markets on Polymarket's newer protocol (V2) need the exact token balance, which CCXT reads from a public Polygon node (`urls['api']['rpc']`, by default `https://polygon.drpc.org`). Point it at your own node if the public one is slow or rate-limited. When you redeem a V2 market directly by condition id, also pass `{'version': 'v2'}`.
+- The relayer is rate-limited (25 submissions per minute) and builder keys have a daily transaction quota.
 
 ## How to use the Prediction Exchange Kalshi?
 

@@ -586,13 +586,13 @@ class coinbase extends coinbase$1["default"] {
                     this.safeNumber(candle, 'close'),
                     this.safeNumber(candle, 'volume'),
                 ];
-                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-                let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
-                if (stored === undefined) {
+                const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+                if (!(timeframe in symbolOhlcvs)) {
                     const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                    stored = new Cache.ArrayCacheByTimestamp(limit);
-                    this.ohlcvs[symbol][timeframe] = stored;
+                    this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                    this.ohlcvs[symbol][timeframe] = new Cache.ArrayCacheByTimestamp(limit);
                 }
+                const stored = this.ohlcvs[symbol][timeframe];
                 stored.append(parsed);
                 const messageHash = 'candles::' + symbol;
                 client.resolve(stored, messageHash);
@@ -736,7 +736,7 @@ class coinbase extends coinbase$1["default"] {
         }
         const name = 'level2';
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const orderbook = await this.subscribe(name, false, symbolValue, params);
         return orderbook.limit();
     }
@@ -809,12 +809,11 @@ class coinbase extends coinbase$1["default"] {
         const marketId = this.safeString(trade, 'product_id');
         const symbol = this.safeSymbol(marketId);
         const messageHash = 'market_trades::' + symbol;
-        let tradesArray = this.safeValue(this.trades, symbol);
-        if (tradesArray === undefined) {
+        if (!(symbol in this.trades)) {
             const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            tradesArray = new Cache.ArrayCacheBySymbolById(tradesLimit);
-            this.trades[symbol] = tradesArray;
+            this.trades[symbol] = new Cache.ArrayCacheBySymbolById(tradesLimit);
         }
+        const tradesArray = this.trades[symbol];
         for (let i = 0; i < events.length; i++) {
             const currentEvent = this.safeDict(events, i);
             const currentTrades = this.safeList(currentEvent, 'trades');
@@ -955,8 +954,17 @@ class coinbase extends coinbase$1["default"] {
             const side = this.safeString(this.options['sides'], sideId);
             const price = this.safeNumber(trade, 'price_level');
             const amount = this.safeNumber(trade, 'new_quantity');
-            const orderbookSide = this.safeValue(orderbook, side);
-            orderbookSide.store(price, amount);
+            if (side === 'asks') {
+                const asks = orderbook['asks'];
+                asks.store(price, amount);
+            }
+            else if (side === 'bids') {
+                const bids = orderbook['bids'];
+                bids.store(price, amount);
+            }
+            else {
+                throw new errors.ExchangeError(this.id + ' invalid order book side');
+            }
         }
     }
     handleOrderBook(client, message) {
@@ -1064,7 +1072,7 @@ class coinbase extends coinbase$1["default"] {
             if (messageHashes !== undefined) {
                 for (let i = 0; i < messageHashes.length; i++) {
                     const messageHash = messageHashes[i];
-                    const subHash = subMessageHashes[i];
+                    const subHash = this.safeString(subMessageHashes, i);
                     this.cleanUnsubscription(client, subHash, messageHash);
                 }
             }
@@ -1113,8 +1121,8 @@ class coinbase extends coinbase$1["default"] {
             }
             throw new errors.ExchangeError(errorMessageValue);
         }
-        const method = this.safeValue(methods, channel);
-        if (method !== undefined) {
+        if ((channel !== undefined) && (channel in methods)) {
+            const method = methods[channel];
             method.call(this, client, message);
         }
     }

@@ -12,43 +12,21 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-public class Binanceusdm extends io.github.ccxt.exchanges.Binanceusdm
-{
-   public Binanceusdm () {
-       super();
-   }
+public class Binanceusdm extends io.github.ccxt.exchanges.Binanceusdm {
+    public Binanceusdm() {
+        super();
+    }
 
-   public Binanceusdm (Object options) {
-       super(options);
-   }
+    public Binanceusdm(Object options) {
+        super(options);
+    }
 
-    public Map<String, Object> describe()
-    {
+    public Map<String, Object> describe() {
         // eslint-disable-next-line new-cap
-        var restInstance = new io.github.ccxt.exchanges.Binanceusdm();
-        Map<String, Object> restDescribe = restInstance.describe();
+        io.github.ccxt.exchanges.Binanceusdm restInstance = new io.github.ccxt.exchanges.Binanceusdm();
+        Map<String, Object> restDescribe = (restInstance).describe();
         Map<String, Object> parentWsDescribe = new io.github.ccxt.exchanges.pro.Binance().describeData();
-        Map<String,Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
-        return this.deepExtend(extended, new HashMap<String, Object>() {{
-            put( "id", "binanceusdm" );
-            put( "name", "Binance USDⓈ-M" );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "logo", "https://user-images.githubusercontent.com/1294454/117738721-668c8d80-b205-11eb-8c49-3fad84c4a07f.jpg" );
-                put( "doc", "https://developers.binance.com/en" );
-            }} );
-            put( "options", new HashMap<String, Object>() {{
-                put( "fetchMarkets", new HashMap<String, Object>() {{
-                    put( "types", new ArrayList<Object>(Arrays.asList("linear")) );
-                }} );
-                put( "defaultSubType", "linear" );
-            }} );
-            put( "exceptions", new HashMap<String, Object>() {{
-                put( "exact", new HashMap<String, Object>() {{
-                    put( "-5021", InvalidOrder.class );
-                    put( "-5022", InvalidOrder.class );
-                    put( "-5028", InvalidOrder.class );
-                }} );
-            }} );
-        }});
+        Map<String, Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
+        return this.deepExtend(extended, new HashMap<String, Object>() {{ put("id", "binanceusdm"); put("name", "Binance USDⓈ-M"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/1294454/117738721-668c8d80-b205-11eb-8c49-3fad84c4a07f.jpg"); put("doc", "https://developers.binance.com/en"); }}); put("options", new HashMap<String, Object>() {{ put("fetchMarkets", new HashMap<String, Object>() {{ put("types", new ArrayList<String>(Arrays.asList("linear"))); }}); put("defaultSubType", "linear"); }}); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("-5021", InvalidOrder.class); put("-5022", InvalidOrder.class); put("-5028", InvalidOrder.class); }}); }}); }});
     }
 }

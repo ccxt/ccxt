@@ -263,7 +263,7 @@ class bit2me extends bit2me$1["default"] {
         let unifiedSymbol = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            const marketSymbol = this.safeString(market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             messageHash = 'orders:' + marketSymbol;
             unifiedSymbol = marketSymbol;
         }
@@ -390,7 +390,7 @@ class bit2me extends bit2me$1["default"] {
         let unifiedSymbol = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            const marketSymbol = this.safeString(market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             messageHash = 'myTrades:' + marketSymbol;
             unifiedSymbol = marketSymbol;
         }
@@ -729,8 +729,7 @@ class bit2me extends bit2me$1["default"] {
         const client = this.client(url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (this.safeBool(client.subscriptions, messageHash) === undefined) {
             // the token is valid for one minute, it is only used to open the session
             const response = await this.privatePostV1SigninApikey(params);
             //
@@ -754,7 +753,7 @@ class bit2me extends bit2me$1["default"] {
         const error = this.safeString(message, 'error');
         if (error === undefined) {
             // the future is reusable, every later authenticate() call awaits the same resolved value
-            const future = this.safeValue(client.futures, messageHash);
+            const future = client.futures[messageHash];
             future.resolve(message);
         }
         else {
@@ -833,7 +832,7 @@ class bit2me extends bit2me$1["default"] {
                 if ((name === 'my-orders') || (name === 'my-trades')) {
                     // the private channels are account-wide, a symbol-scoped watchOrders / watchMyTrades waits on orders:SYMBOL / myTrades:SYMBOL
                     const scopedPrefix = messageHash + ':';
-                    const pendingHashes = Object.keys(client.futures);
+                    const pendingHashes = this.findMessageHashes(client, '');
                     for (let i = 0; i < pendingHashes.length; i++) {
                         const pendingHash = pendingHashes[i];
                         if (pendingHash.startsWith(scopedPrefix)) {
@@ -857,8 +856,7 @@ class bit2me extends bit2me$1["default"] {
             this.handleAuthenticate(client, message);
             return;
         }
-        const error = this.safeValue(message, 'error');
-        if (error !== undefined) {
+        if ((this.safeDict(message, 'error') !== undefined) || (this.safeString(message, 'error') !== undefined)) {
             this.handleErrorMessage(client, message);
             return;
         }
@@ -875,8 +873,8 @@ class bit2me extends bit2me$1["default"] {
             'subscribe': this.handleSubscriptionStatus,
             'unsubscribe': this.handleSubscriptionStatus,
         };
-        const method = this.safeValue(methods, event);
-        if (method !== undefined) {
+        if ((event !== undefined) && (event in methods)) {
+            const method = methods[event];
             method.call(this, client, message);
         }
     }

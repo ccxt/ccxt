@@ -8,10 +8,6 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestBase64ToBinary() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
-	//
-
-	assert((exchange.SafeString(nil, "key") == nil), "GO_WORKAROUND")
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
+	Assert(exchange.SafeString(nil, "key") == nil, "GO_WORKAROUND")
 }

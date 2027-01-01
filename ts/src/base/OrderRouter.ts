@@ -43,6 +43,7 @@
 //  ---------------------------------------------------------------------------
 
 import { ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, ExchangeNotAvailable, InsufficientFunds, NotSupported, PermissionDenied, RateLimitExceeded, RequestTimeout } from './errors.js';
+import { dynamicImport } from './functions/dynamicImport.js';
 import { Dict } from './types.js';
 
 //  ---------------------------------------------------------------------------
@@ -1323,7 +1324,7 @@ class OrderRouter {
         //  nor Node's own global one can set request headers. Imported dynamically so a browser
         //  bundle that never calls watchRoute does not pull it in.
         try {
-            const loaded: any = await import ('ws');
+            const loaded: any = await dynamicImport ('ws');
             this.webSocketImpl = (loaded['default'] !== undefined) ? loaded['default'] : loaded;
             return this.webSocketImpl;
         } catch (e) {

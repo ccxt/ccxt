@@ -1,10 +1,11 @@
 import bitvavoRest from '../bitvavo.js';
-import { Int, Str, OrderSide, OrderType, OrderBook, Ticker, Trade, Order, OHLCV, Balances, Num, TradingFees, Dict, Strings, Tickers, Currencies, Market, Transaction, type int } from '../base/types.js';
+import { Int, Str, OrderSide, OrderType, OrderBook, Ticker, Trade, Order, OHLCV, Balances, Num, TradingFees, Dict, Dictionary, List, Strings, Tickers, Currencies, Market, Transaction, type int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class bitvavo extends bitvavoRest {
     describe(): Dict;
-    watchPublic(name: string, symbol: string, params?: Dict): Promise<any>;
+    watchPublic(name: string, symbol: string, params?: Dict): Promise<unknown>;
     watchPublicMultiple(methodName: string, channelName: string, symbols: string[], params?: Dict): Promise<Ticker[]>;
     /**
      * @method
@@ -72,7 +73,7 @@ export default class bitvavo extends bitvavoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name bitvavo#unWatchTradesForSymbols
@@ -82,7 +83,7 @@ export default class bitvavo extends bitvavoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name bitvavo#watchOHLCV
@@ -108,7 +109,7 @@ export default class bitvavo extends bitvavoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [symbol, timeframe] keyed arrays of candles ordered as timestamp, open, high, low, close, volume
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
     /**
      * @method
      * @name bitvavo#unWatchOHLCV
@@ -119,7 +120,7 @@ export default class bitvavo extends bitvavoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name bitvavo#unWatchOHLCVForSymbols
@@ -129,7 +130,7 @@ export default class bitvavo extends bitvavoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<any>;
+    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name bitvavo#watchOrderBook
@@ -160,7 +161,7 @@ export default class bitvavo extends bitvavoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name bitvavo#unWatchOrderBookForSymbols
@@ -170,16 +171,16 @@ export default class bitvavo extends bitvavoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<any>;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List): void;
     handleOrderBookMessage(client: Client, message: Dict, orderbook: WsOrderBook): WsOrderBook;
     handleOrderBook(client: Client, message: Dict): void;
-    watchOrderBookSnapshot(client: Client, message: Dict, subscription: Dict): Promise<WsOrderBook | undefined>;
+    watchOrderBookSnapshot(client: Client, message: Dict, subscription: Dict): Promise<OrderBook | undefined>;
     handleOrderBookSnapshot(client: Client, message: Dict): void;
     handleOrderBookSubscription(client: Client, message: Dict, subscription: Dict): void;
-    handleOrderBookSubscriptions(client: Client, message: Dict, marketIds: any[]): void;
-    unWatchChannels(topic: string, channels: any[], subMessageHashes: string[], subscriptionArgs: Dict, params?: Dict): Promise<any>;
+    handleOrderBookSubscriptions(client: Client, message: Dict, marketIds: string[]): void;
+    unWatchChannels(topic: string, channels: Dict[], subMessageHashes: string[], subscriptionArgs: Dict, params?: Dict): Promise<unknown>;
     handleUnsubscriptionStatus(client: Client, message: Dict): Dict;
     /**
      * @method
@@ -289,7 +290,7 @@ export default class bitvavo extends bitvavoRest {
      */
     fetchOrdersWs(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     requestId(): int;
-    watchRequest(action: string, request: Dict): Promise<any>;
+    watchRequest(action: string, request: Dict): Promise<unknown>;
     /**
      * @method
      * @name bitvavo#fetchOpenOrdersWs
@@ -383,7 +384,7 @@ export default class bitvavo extends bitvavoRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    fetchMarketsWs(params?: Dict): Promise<any>;
+    fetchMarketsWs(params?: Dict): Promise<Market[]>;
     /**
      * @method
      * @name bitvavo#fetchCurrenciesWs
@@ -413,7 +414,7 @@ export default class bitvavo extends bitvavoRest {
     handleOrder(client: Client, message: Dict): void;
     handleMyTrade(client: Client, message: Dict): void;
     handleSubscriptionStatus(client: Client, message: Dict): Dict;
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<Dict>;
     handleAuthenticationMessage(client: Client, message: Dict): void;
     handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;

@@ -1,0 +1,107 @@
+---
+title: "How to value your Binance portfolio in USDT with Rust"
+description: "Fetch the spot balances on Binance with fetch_balance in Rust, price every coin held with one fetch_tickers call and print the portfolio value in USDT."
+author: CCXT Team
+date: 2026-06-11T15:56:00Z
+tags: [tutorials, rust, binance, portfolio, balances]
+---
+
+A balance lists coins. To know what the account is worth you have to price them. This program values a Binance spot account in USDT and shows the share of each coin.
+
+It reads the balances, then asks for the tickers of all the coins held in a single `fetch_tickers` call.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Binance::with_config(
+        Config::new()
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let balance = exchange.fetch_balance(()).await?;
+    let held: Vec<(&String, f64)> = balance
+        .total
+        .iter()
+        .filter(|(_, total)| **total > 0.0)
+        .map(|(code, total)| (code, *total))
+        .collect();
+
+    // Ask for the tickers of the coins held, in one request.
+    let listed = exchange.symbols();
+    let symbols: Vec<String> = held
+        .iter()
+        .map(|(code, _)| format!("{code}/USDT"))
+        .filter(|symbol| listed.contains(symbol))
+        .collect();
+    let tickers = if symbols.is_empty() {
+        Default::default()
+    } else {
+        exchange.fetch_tickers(Some(symbols), Params::none()).await?
+    };
+
+    let mut rows: Vec<(&String, f64, Option<f64>)> = held
+        .iter()
+        .map(|(code, total)| {
+            let value = if code.as_str() == "USDT" {
+                Some(*total)
+            } else {
+                tickers.get(&format!("{code}/USDT")).and_then(|t| t.last).map(|price| price * total)
+            };
+            (*code, *total, value)
+        })
+        .collect();
+    rows.sort_by(|a, b| b.2.unwrap_or(0.0).total_cmp(&a.2.unwrap_or(0.0)));
+
+    let portfolio: f64 = rows.iter().filter_map(|r| r.2).sum();
+    for (code, total, value) in &rows {
+        match value {
+            Some(value) => println!("{code:<8} {total:<18} {value:>12.2} USDT {:>6.2}%", value / portfolio * 100.0),
+            None => println!("{code:<8} {total:<18} no USDT market, not valued"),
+        }
+    }
+    println!("portfolio value {portfolio:.2} USDT");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+BTC      0.024              1219.93 USDT  61.30%
+USDT     520.5               520.50 USDT  26.16%
+ETH      0.153               249.76 USDT  12.55%
+LDBNB    0.0412             no USDT market, not valued
+portfolio value 1990.19 USDT
+```
+
+Not every balance has a USDT market. Tokens that represent a savings or staking product, like the last line above, are listed but not valued, so the total covers only what could be priced. Check for such lines before trusting the total.
+
+The program builds the symbol list from the coins held and keeps only symbols that exist, because asking for a ticker of an unknown symbol is an error. USDT itself is valued at 1. Prices are last-trade prices, so the total is an estimate, not what a sale of everything would return.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

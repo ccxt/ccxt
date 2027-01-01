@@ -14,369 +14,522 @@ function test_sort_by_1() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
     ));
-    $arr = [array(
-    'x' => 5,
-), array(
-    'x' => 2,
-), array(
-    'x' => 4,
-), array(
-    'x' => 0,
-), array(
-    'x' => 1,
-), array(
-    'x' => 3,
-)];
+    $arr = array(
+        array(
+            'x' => 5,
+        ),
+        array(
+            'x' => 2,
+        ),
+        array(
+            'x' => 4,
+        ),
+        array(
+            'x' => 0,
+        ),
+        array(
+            'x' => 1,
+        ),
+        array(
+            'x' => 3,
+        ),
+    );
     $new_array = $exchange->sort_by($arr, 'x');
-    assert_deep_equal($exchange, null, 'sortBy', $new_array, [array(
-    'x' => 0,
-), array(
-    'x' => 1,
-), array(
-    'x' => 2,
-), array(
-    'x' => 3,
-), array(
-    'x' => 4,
-), array(
-    'x' => 5,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy', $new_array, array(
+        array(
+            'x' => 0,
+        ),
+        array(
+            'x' => 1,
+        ),
+        array(
+            'x' => 2,
+        ),
+        array(
+            'x' => 3,
+        ),
+        array(
+            'x' => 4,
+        ),
+        array(
+            'x' => 5,
+        ),
+    ));
     $new_array_descending = $exchange->sort_by($arr, 'x', true);
-    assert_deep_equal($exchange, null, 'sortBy', $new_array_descending, [array(
-    'x' => 5,
-), array(
-    'x' => 4,
-), array(
-    'x' => 3,
-), array(
-    'x' => 2,
-), array(
-    'x' => 1,
-), array(
-    'x' => 0,
-)]);
-    $empty_array = $exchange->sort_by([], 'x');
-    assert_deep_equal($exchange, null, 'sortBy', $empty_array, []);
+    assert_deep_equal($exchange, null, 'sortBy', $new_array_descending, array(
+        array(
+            'x' => 5,
+        ),
+        array(
+            'x' => 4,
+        ),
+        array(
+            'x' => 3,
+        ),
+        array(
+            'x' => 2,
+        ),
+        array(
+            'x' => 1,
+        ),
+        array(
+            'x' => 0,
+        ),
+    ));
+    $empty_array = $exchange->sort_by(array(), 'x');
+    assert_deep_equal($exchange, null, 'sortBy', $empty_array, array());
     // regression: keys crossing a digit-count boundary must sort numerically, a lexicographic comparison yields 1, 10, 2 .. 9
-    $arr_two_digits = [array(
-    'x' => 10,
-), array(
-    'x' => 1,
-), array(
-    'x' => 3,
-), array(
-    'x' => 7,
-), array(
-    'x' => 2,
-), array(
-    'x' => 9,
-), array(
-    'x' => 5,
-), array(
-    'x' => 8,
-), array(
-    'x' => 4,
-), array(
-    'x' => 6,
-)];
+    $arr_two_digits = array(
+        array(
+            'x' => 10,
+        ),
+        array(
+            'x' => 1,
+        ),
+        array(
+            'x' => 3,
+        ),
+        array(
+            'x' => 7,
+        ),
+        array(
+            'x' => 2,
+        ),
+        array(
+            'x' => 9,
+        ),
+        array(
+            'x' => 5,
+        ),
+        array(
+            'x' => 8,
+        ),
+        array(
+            'x' => 4,
+        ),
+        array(
+            'x' => 6,
+        ),
+    );
     $sorted_two_digits = $exchange->sort_by($arr_two_digits, 'x');
-    assert_deep_equal($exchange, null, 'sortBy', $sorted_two_digits, [array(
-    'x' => 1,
-), array(
-    'x' => 2,
-), array(
-    'x' => 3,
-), array(
-    'x' => 4,
-), array(
-    'x' => 5,
-), array(
-    'x' => 6,
-), array(
-    'x' => 7,
-), array(
-    'x' => 8,
-), array(
-    'x' => 9,
-), array(
-    'x' => 10,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy', $sorted_two_digits, array(
+        array(
+            'x' => 1,
+        ),
+        array(
+            'x' => 2,
+        ),
+        array(
+            'x' => 3,
+        ),
+        array(
+            'x' => 4,
+        ),
+        array(
+            'x' => 5,
+        ),
+        array(
+            'x' => 6,
+        ),
+        array(
+            'x' => 7,
+        ),
+        array(
+            'x' => 8,
+        ),
+        array(
+            'x' => 9,
+        ),
+        array(
+            'x' => 10,
+        ),
+    ));
     // immutability - original array should not be modified (ascending)
-    $original = [array(
-    'x' => 5,
-), array(
-    'x' => 2,
-), array(
-    'x' => 4,
-), array(
-    'x' => 0,
-), array(
-    'x' => 1,
-), array(
-    'x' => 3,
-)];
+    $original = array(
+        array(
+            'x' => 5,
+        ),
+        array(
+            'x' => 2,
+        ),
+        array(
+            'x' => 4,
+        ),
+        array(
+            'x' => 0,
+        ),
+        array(
+            'x' => 1,
+        ),
+        array(
+            'x' => 3,
+        ),
+    );
     $exchange->sort_by($original, 'x');
-    assert_deep_equal($exchange, null, 'sortBy', $original, [array(
-    'x' => 5,
-), array(
-    'x' => 2,
-), array(
-    'x' => 4,
-), array(
-    'x' => 0,
-), array(
-    'x' => 1,
-), array(
-    'x' => 3,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy', $original, array(
+        array(
+            'x' => 5,
+        ),
+        array(
+            'x' => 2,
+        ),
+        array(
+            'x' => 4,
+        ),
+        array(
+            'x' => 0,
+        ),
+        array(
+            'x' => 1,
+        ),
+        array(
+            'x' => 3,
+        ),
+    ));
     // immutability - original array should not be modified (descending)
-    $original_descending = [array(
-    'x' => 5,
-), array(
-    'x' => 2,
-), array(
-    'x' => 4,
-), array(
-    'x' => 0,
-), array(
-    'x' => 1,
-), array(
-    'x' => 3,
-)];
+    $original_descending = array(
+        array(
+            'x' => 5,
+        ),
+        array(
+            'x' => 2,
+        ),
+        array(
+            'x' => 4,
+        ),
+        array(
+            'x' => 0,
+        ),
+        array(
+            'x' => 1,
+        ),
+        array(
+            'x' => 3,
+        ),
+    );
     $exchange->sort_by($original_descending, 'x', true);
-    assert_deep_equal($exchange, null, 'sortBy', $original_descending, [array(
-    'x' => 5,
-), array(
-    'x' => 2,
-), array(
-    'x' => 4,
-), array(
-    'x' => 0,
-), array(
-    'x' => 1,
-), array(
-    'x' => 3,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy', $original_descending, array(
+        array(
+            'x' => 5,
+        ),
+        array(
+            'x' => 2,
+        ),
+        array(
+            'x' => 4,
+        ),
+        array(
+            'x' => 0,
+        ),
+        array(
+            'x' => 1,
+        ),
+        array(
+            'x' => 3,
+        ),
+    ));
     // immutability - array rows (orderbook-style numeric keys) should not be modified
-    $original_rows = [[3000.5, 1], [2900.5, 2], [2950.5, 3]];
+    $original_rows = array(
+        array(3000.5, 1),
+        array(2900.5, 2),
+        array(2950.5, 3),
+    );
     $exchange->sort_by($original_rows, 0);
-    assert_deep_equal($exchange, null, 'sortBy', $original_rows, [[3000.5, 1], [2900.5, 2], [2950.5, 3]]);
+    assert_deep_equal($exchange, null, 'sortBy', $original_rows, array(
+        array(3000.5, 1),
+        array(2900.5, 2),
+        array(2950.5, 3),
+    ));
     $exchange->sort_by($original_rows, 0, true);
-    assert_deep_equal($exchange, null, 'sortBy', $original_rows, [[3000.5, 1], [2900.5, 2], [2950.5, 3]]);
+    assert_deep_equal($exchange, null, 'sortBy', $original_rows, array(
+        array(3000.5, 1),
+        array(2900.5, 2),
+        array(2950.5, 3),
+    ));
 }
-
 
 function test_sort_by_2() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',
     ));
     // sort ascending by key1, then key2 (key1 values are all distinct here)
-    $arr = [array(
-    'x' => 3,
-    'y' => 1,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 2,
-    'y' => 3,
-), array(
-    'x' => 0,
-    'y' => 4,
-)];
+    $arr = array(
+        array(
+            'x' => 3,
+            'y' => 1,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+        array(
+            'x' => 0,
+            'y' => 4,
+        ),
+    );
     $sorted = $exchange->sort_by_2($arr, 'x', 'y');
-    assert_deep_equal($exchange, null, 'sortBy2', $sorted, [array(
-    'x' => 0,
-    'y' => 4,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 2,
-    'y' => 3,
-), array(
-    'x' => 3,
-    'y' => 1,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy2', $sorted, array(
+        array(
+            'x' => 0,
+            'y' => 4,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+        array(
+            'x' => 3,
+            'y' => 1,
+        ),
+    ));
     // sort descending by key1
-    $arr2 = [array(
-    'x' => 3,
-    'y' => 1,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 2,
-    'y' => 3,
-), array(
-    'x' => 0,
-    'y' => 4,
-)];
+    $arr2 = array(
+        array(
+            'x' => 3,
+            'y' => 1,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+        array(
+            'x' => 0,
+            'y' => 4,
+        ),
+    );
     $sorted_descending = $exchange->sort_by_2($arr2, 'x', 'y', true);
-    assert_deep_equal($exchange, null, 'sortBy2', $sorted_descending, [array(
-    'x' => 3,
-    'y' => 1,
-), array(
-    'x' => 2,
-    'y' => 3,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 0,
-    'y' => 4,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy2', $sorted_descending, array(
+        array(
+            'x' => 3,
+            'y' => 1,
+        ),
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 0,
+            'y' => 4,
+        ),
+    ));
     // when key1 values are equal, sort by key2 ascending
-    $arr3 = [array(
-    'x' => 1,
-    'y' => 5,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 1,
-    'y' => 9,
-), array(
-    'x' => 1,
-    'y' => 1,
-)];
+    $arr3 = array(
+        array(
+            'x' => 1,
+            'y' => 5,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 1,
+            'y' => 9,
+        ),
+        array(
+            'x' => 1,
+            'y' => 1,
+        ),
+    );
     $sorted_by_key_2 = $exchange->sort_by_2($arr3, 'x', 'y');
-    assert_deep_equal($exchange, null, 'sortBy2', $sorted_by_key_2, [array(
-    'x' => 1,
-    'y' => 1,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 1,
-    'y' => 5,
-), array(
-    'x' => 1,
-    'y' => 9,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy2', $sorted_by_key_2, array(
+        array(
+            'x' => 1,
+            'y' => 1,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 1,
+            'y' => 5,
+        ),
+        array(
+            'x' => 1,
+            'y' => 9,
+        ),
+    ));
     // when key1 values are equal, sort by key2 descending
-    $arr4 = [array(
-    'x' => 1,
-    'y' => 5,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 1,
-    'y' => 9,
-), array(
-    'x' => 1,
-    'y' => 1,
-)];
+    $arr4 = array(
+        array(
+            'x' => 1,
+            'y' => 5,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 1,
+            'y' => 9,
+        ),
+        array(
+            'x' => 1,
+            'y' => 1,
+        ),
+    );
     $sorted_by_key2_descending = $exchange->sort_by_2($arr4, 'x', 'y', true);
-    assert_deep_equal($exchange, null, 'sortBy2', $sorted_by_key2_descending, [array(
-    'x' => 1,
-    'y' => 9,
-), array(
-    'x' => 1,
-    'y' => 5,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 1,
-    'y' => 1,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy2', $sorted_by_key2_descending, array(
+        array(
+            'x' => 1,
+            'y' => 9,
+        ),
+        array(
+            'x' => 1,
+            'y' => 5,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 1,
+            'y' => 1,
+        ),
+    ));
     // mixed: sort by key1 first, then key2 as tiebreaker
-    $arr5 = [array(
-    'x' => 2,
-    'y' => 3,
-), array(
-    'x' => 1,
-    'y' => 5,
-), array(
-    'x' => 2,
-    'y' => 1,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 2,
-    'y' => 2,
-)];
+    $arr5 = array(
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+        array(
+            'x' => 1,
+            'y' => 5,
+        ),
+        array(
+            'x' => 2,
+            'y' => 1,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 2,
+            'y' => 2,
+        ),
+    );
     $sorted_mixed = $exchange->sort_by_2($arr5, 'x', 'y');
-    assert_deep_equal($exchange, null, 'sortBy2', $sorted_mixed, [array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 1,
-    'y' => 5,
-), array(
-    'x' => 2,
-    'y' => 1,
-), array(
-    'x' => 2,
-    'y' => 2,
-), array(
-    'x' => 2,
-    'y' => 3,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy2', $sorted_mixed, array(
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 1,
+            'y' => 5,
+        ),
+        array(
+            'x' => 2,
+            'y' => 1,
+        ),
+        array(
+            'x' => 2,
+            'y' => 2,
+        ),
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+    ));
     // empty array
-    $empty_array = $exchange->sort_by_2([], 'x', 'y');
-    assert_deep_equal($exchange, null, 'sortBy2', $empty_array, []);
+    $empty_array = $exchange->sort_by_2(array(), 'x', 'y');
+    assert_deep_equal($exchange, null, 'sortBy2', $empty_array, array());
     // immutability - original array should not be modified (ascending)
-    $original = [array(
-    'x' => 3,
-    'y' => 1,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 2,
-    'y' => 3,
-), array(
-    'x' => 0,
-    'y' => 4,
-)];
+    $original = array(
+        array(
+            'x' => 3,
+            'y' => 1,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+        array(
+            'x' => 0,
+            'y' => 4,
+        ),
+    );
     $exchange->sort_by_2($original, 'x', 'y');
-    assert_deep_equal($exchange, null, 'sortBy2', $original, [array(
-    'x' => 3,
-    'y' => 1,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 2,
-    'y' => 3,
-), array(
-    'x' => 0,
-    'y' => 4,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy2', $original, array(
+        array(
+            'x' => 3,
+            'y' => 1,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+        array(
+            'x' => 0,
+            'y' => 4,
+        ),
+    ));
     // immutability - original array should not be modified (descending)
-    $original_descending = [array(
-    'x' => 3,
-    'y' => 1,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 2,
-    'y' => 3,
-), array(
-    'x' => 0,
-    'y' => 4,
-)];
+    $original_descending = array(
+        array(
+            'x' => 3,
+            'y' => 1,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+        array(
+            'x' => 0,
+            'y' => 4,
+        ),
+    );
     $exchange->sort_by_2($original_descending, 'x', 'y', true);
-    assert_deep_equal($exchange, null, 'sortBy2', $original_descending, [array(
-    'x' => 3,
-    'y' => 1,
-), array(
-    'x' => 1,
-    'y' => 2,
-), array(
-    'x' => 2,
-    'y' => 3,
-), array(
-    'x' => 0,
-    'y' => 4,
-)]);
+    assert_deep_equal($exchange, null, 'sortBy2', $original_descending, array(
+        array(
+            'x' => 3,
+            'y' => 1,
+        ),
+        array(
+            'x' => 1,
+            'y' => 2,
+        ),
+        array(
+            'x' => 2,
+            'y' => 3,
+        ),
+        array(
+            'x' => 0,
+            'y' => 4,
+        ),
+    ));
 }
-
 
 function test_sort_by() {
     test_sort_by_1();

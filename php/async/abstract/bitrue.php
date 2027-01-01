@@ -10,817 +10,817 @@ abstract class bitrue extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_kline_public_get_public_json($params = array()) {
+    public function spot_kline_public_get_public_json($params = array()): \React\Promise\PromiseInterface {
         return $this->request('public.json', array('spot', 'kline', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_kline_public_get_public_currency_json($params = array()) {
+    public function spot_kline_public_get_public_currency_json($params = array()): \React\Promise\PromiseInterface {
         return $this->request('public{currency}.json', array('spot', 'kline', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_public_get_ping($params = array()) {
+    public function spot_v1_public_get_ping($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ping', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_public_get_time($params = array()) {
+    public function spot_v1_public_get_time($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_public_get_exchangeinfo($params = array()) {
+    public function spot_v1_public_get_exchangeinfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchangeInfo', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_public_get_depth($params = array()) {
+    public function spot_v1_public_get_depth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depth', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 1, "byLimit" => [[100, 0.24], [500, 1.2], [1000, 2.4]]));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spot_v1_public_get_trades($params = array()) {
+    public function spot_v1_public_get_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spot_v1_public_get_historicaltrades($params = array()) {
+    public function spot_v1_public_get_historicaltrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalTrades', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 1.2));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spot_v1_public_get_aggtrades($params = array()) {
+    public function spot_v1_public_get_aggtrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('aggTrades', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spot_v1_public_get_ticker_24hr($params = array()) {
+    public function spot_v1_public_get_ticker_24hr($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/24hr', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24, "noSymbol" => 9.6));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_public_get_ticker_price($params = array()) {
+    public function spot_v1_public_get_ticker_price($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/price', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_public_get_ticker_bookticker($params = array()) {
+    public function spot_v1_public_get_ticker_bookticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/bookTicker', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_public_get_market_kline($params = array()) {
+    public function spot_v1_public_get_market_kline($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/kline', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_private_get_order($params = array()) {
+    public function spot_v1_private_get_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_private_get_openorders($params = array()) {
+    public function spot_v1_private_get_openorders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('openOrders', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spot_v1_private_get_allorders($params = array()) {
+    public function spot_v1_private_get_allorders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('allOrders', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 25));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_private_get_account($params = array()) {
+    public function spot_v1_private_get_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 25));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spot_v1_private_get_mytrades($params = array()) {
+    public function spot_v1_private_get_mytrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('myTrades', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 25));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_private_get_etf_net_value_symbol($params = array()) {
+    public function spot_v1_private_get_etf_net_value_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('etf/net-value/{symbol}', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_private_get_withdraw_history($params = array()) {
+    public function spot_v1_private_get_withdraw_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdraw/history', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 120));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_private_get_deposit_history($params = array()) {
+    public function spot_v1_private_get_deposit_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposit/history', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 120));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_private_post_order($params = array()) {
+    public function spot_v1_private_post_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('spot', 'v1', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_private_post_withdraw_commit($params = array()) {
+    public function spot_v1_private_post_withdraw_commit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdraw/commit', array('spot', 'v1', 'private'), 'POST', $params, array("cost" => 120));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spot_v1_private_delete_order($params = array()) {
+    public function spot_v1_private_delete_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('spot', 'v1', 'private'), 'DELETE', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spot_v2_private_get_mytrades($params = array()) {
+    public function spot_v2_private_get_mytrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('myTrades', array('spot', 'v2', 'private'), 'GET', $params, array("cost" => 1.2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v1_public_get_ping($params = array()) {
+    public function fapi_v1_public_get_ping($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ping', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v1_public_get_time($params = array()) {
+    public function fapi_v1_public_get_time($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function fapi_v1_public_get_contracts($params = array()) {
+    public function fapi_v1_public_get_contracts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('contracts', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v1_public_get_depth($params = array()) {
+    public function fapi_v1_public_get_depth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depth', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function fapi_v1_public_get_ticker($params = array()) {
+    public function fapi_v1_public_get_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function fapi_v1_public_get_klines($params = array()) {
+    public function fapi_v1_public_get_klines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('klines', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_get_mytrades($params = array()) {
+    public function fapi_v2_private_get_mytrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('myTrades', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_get_openorders($params = array()) {
+    public function fapi_v2_private_get_openorders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('openOrders', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_get_order($params = array()) {
+    public function fapi_v2_private_get_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_get_account($params = array()) {
+    public function fapi_v2_private_get_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_get_leveragebracket($params = array()) {
+    public function fapi_v2_private_get_leveragebracket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('leverageBracket', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_get_commissionrate($params = array()) {
+    public function fapi_v2_private_get_commissionrate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('commissionRate', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_get_futures_transfer_history($params = array()) {
+    public function fapi_v2_private_get_futures_transfer_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('futures_transfer_history', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_get_forceordershistory($params = array()) {
+    public function fapi_v2_private_get_forceordershistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('forceOrdersHistory', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_post_positionmargin($params = array()) {
+    public function fapi_v2_private_post_positionmargin($params = array()): \React\Promise\PromiseInterface {
         return $this->request('positionMargin', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_post_level_edit($params = array()) {
+    public function fapi_v2_private_post_level_edit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('level_edit', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_post_cancel($params = array()) {
+    public function fapi_v2_private_post_cancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_post_order($params = array()) {
+    public function fapi_v2_private_post_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 25));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_post_allopenorders($params = array()) {
+    public function fapi_v2_private_post_allopenorders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('allOpenOrders', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapi_v2_private_post_futures_transfer($params = array()) {
+    public function fapi_v2_private_post_futures_transfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('futures_transfer', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v1_public_get_ping($params = array()) {
+    public function dapi_v1_public_get_ping($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ping', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v1_public_get_time($params = array()) {
+    public function dapi_v1_public_get_time($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function dapi_v1_public_get_contracts($params = array()) {
+    public function dapi_v1_public_get_contracts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('contracts', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v1_public_get_depth($params = array()) {
+    public function dapi_v1_public_get_depth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depth', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function dapi_v1_public_get_ticker($params = array()) {
+    public function dapi_v1_public_get_ticker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function dapi_v1_public_get_klines($params = array()) {
+    public function dapi_v1_public_get_klines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('klines', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_get_mytrades($params = array()) {
+    public function dapi_v2_private_get_mytrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('myTrades', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_get_openorders($params = array()) {
+    public function dapi_v2_private_get_openorders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('openOrders', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_get_order($params = array()) {
+    public function dapi_v2_private_get_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_get_account($params = array()) {
+    public function dapi_v2_private_get_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_get_leveragebracket($params = array()) {
+    public function dapi_v2_private_get_leveragebracket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('leverageBracket', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_get_commissionrate($params = array()) {
+    public function dapi_v2_private_get_commissionrate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('commissionRate', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_get_futures_transfer_history($params = array()) {
+    public function dapi_v2_private_get_futures_transfer_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('futures_transfer_history', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_get_forceordershistory($params = array()) {
+    public function dapi_v2_private_get_forceordershistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('forceOrdersHistory', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_post_positionmargin($params = array()) {
+    public function dapi_v2_private_post_positionmargin($params = array()): \React\Promise\PromiseInterface {
         return $this->request('positionMargin', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_post_level_edit($params = array()) {
+    public function dapi_v2_private_post_level_edit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('level_edit', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_post_cancel($params = array()) {
+    public function dapi_v2_private_post_cancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_post_order($params = array()) {
+    public function dapi_v2_private_post_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_post_allopenorders($params = array()) {
+    public function dapi_v2_private_post_allopenorders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('allOpenOrders', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapi_v2_private_post_futures_transfer($params = array()) {
+    public function dapi_v2_private_post_futures_transfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('futures_transfer', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function open_v1_private_post_poseidon_api_v1_listenkey($params = array()) {
+    public function open_v1_private_post_poseidon_api_v1_listenkey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('poseidon/api/v1/listenKey', array('open', 'v1', 'private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function open_v1_private_put_poseidon_api_v1_listenkey_listenkey($params = array()) {
+    public function open_v1_private_put_poseidon_api_v1_listenkey_listenkey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('poseidon/api/v1/listenKey/{listenKey}', array('open', 'v1', 'private'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function open_v1_private_delete_poseidon_api_v1_listenkey_listenkey($params = array()) {
+    public function open_v1_private_delete_poseidon_api_v1_listenkey_listenkey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('poseidon/api/v1/listenKey/{listenKey}', array('open', 'v1', 'private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotKlinePublicGetPublicJson($params = array()) {
+    public function spotKlinePublicGetPublicJson($params = array()): \React\Promise\PromiseInterface {
         return $this->request('public.json', array('spot', 'kline', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotKlinePublicGetPublicCurrencyJson($params = array()) {
+    public function spotKlinePublicGetPublicCurrencyJson($params = array()): \React\Promise\PromiseInterface {
         return $this->request('public{currency}.json', array('spot', 'kline', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PublicGetPing($params = array()) {
+    public function spotV1PublicGetPing($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ping', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PublicGetTime($params = array()) {
+    public function spotV1PublicGetTime($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PublicGetExchangeInfo($params = array()) {
+    public function spotV1PublicGetExchangeInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchangeInfo', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PublicGetDepth($params = array()) {
+    public function spotV1PublicGetDepth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depth', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 1, "byLimit" => [[100, 0.24], [500, 1.2], [1000, 2.4]]));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spotV1PublicGetTrades($params = array()) {
+    public function spotV1PublicGetTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spotV1PublicGetHistoricalTrades($params = array()) {
+    public function spotV1PublicGetHistoricalTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('historicalTrades', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 1.2));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spotV1PublicGetAggTrades($params = array()) {
+    public function spotV1PublicGetAggTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('aggTrades', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spotV1PublicGetTicker24hr($params = array()) {
+    public function spotV1PublicGetTicker24hr($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/24hr', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24, "noSymbol" => 9.6));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PublicGetTickerPrice($params = array()) {
+    public function spotV1PublicGetTickerPrice($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/price', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PublicGetTickerBookTicker($params = array()) {
+    public function spotV1PublicGetTickerBookTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/bookTicker', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PublicGetMarketKline($params = array()) {
+    public function spotV1PublicGetMarketKline($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/kline', array('spot', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PrivateGetOrder($params = array()) {
+    public function spotV1PrivateGetOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PrivateGetOpenOrders($params = array()) {
+    public function spotV1PrivateGetOpenOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('openOrders', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spotV1PrivateGetAllOrders($params = array()) {
+    public function spotV1PrivateGetAllOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('allOrders', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 25));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PrivateGetAccount($params = array()) {
+    public function spotV1PrivateGetAccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 25));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spotV1PrivateGetMyTrades($params = array()) {
+    public function spotV1PrivateGetMyTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('myTrades', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 25));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PrivateGetEtfNetValueSymbol($params = array()) {
+    public function spotV1PrivateGetEtfNetValueSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('etf/net-value/{symbol}', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PrivateGetWithdrawHistory($params = array()) {
+    public function spotV1PrivateGetWithdrawHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdraw/history', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 120));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PrivateGetDepositHistory($params = array()) {
+    public function spotV1PrivateGetDepositHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposit/history', array('spot', 'v1', 'private'), 'GET', $params, array("cost" => 120));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PrivatePostOrder($params = array()) {
+    public function spotV1PrivatePostOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('spot', 'v1', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PrivatePostWithdrawCommit($params = array()) {
+    public function spotV1PrivatePostWithdrawCommit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdraw/commit', array('spot', 'v1', 'private'), 'POST', $params, array("cost" => 120));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function spotV1PrivateDeleteOrder($params = array()) {
+    public function spotV1PrivateDeleteOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('spot', 'v1', 'private'), 'DELETE', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function spotV2PrivateGetMyTrades($params = array()) {
+    public function spotV2PrivateGetMyTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('myTrades', array('spot', 'v2', 'private'), 'GET', $params, array("cost" => 1.2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV1PublicGetPing($params = array()) {
+    public function fapiV1PublicGetPing($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ping', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV1PublicGetTime($params = array()) {
+    public function fapiV1PublicGetTime($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function fapiV1PublicGetContracts($params = array()) {
+    public function fapiV1PublicGetContracts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('contracts', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV1PublicGetDepth($params = array()) {
+    public function fapiV1PublicGetDepth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depth', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function fapiV1PublicGetTicker($params = array()) {
+    public function fapiV1PublicGetTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function fapiV1PublicGetKlines($params = array()) {
+    public function fapiV1PublicGetKlines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('klines', array('fapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivateGetMyTrades($params = array()) {
+    public function fapiV2PrivateGetMyTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('myTrades', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivateGetOpenOrders($params = array()) {
+    public function fapiV2PrivateGetOpenOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('openOrders', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivateGetOrder($params = array()) {
+    public function fapiV2PrivateGetOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivateGetAccount($params = array()) {
+    public function fapiV2PrivateGetAccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivateGetLeverageBracket($params = array()) {
+    public function fapiV2PrivateGetLeverageBracket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('leverageBracket', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivateGetCommissionRate($params = array()) {
+    public function fapiV2PrivateGetCommissionRate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('commissionRate', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivateGetFuturesTransferHistory($params = array()) {
+    public function fapiV2PrivateGetFuturesTransferHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('futures_transfer_history', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivateGetForceOrdersHistory($params = array()) {
+    public function fapiV2PrivateGetForceOrdersHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('forceOrdersHistory', array('fapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivatePostPositionMargin($params = array()) {
+    public function fapiV2PrivatePostPositionMargin($params = array()): \React\Promise\PromiseInterface {
         return $this->request('positionMargin', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivatePostLevelEdit($params = array()) {
+    public function fapiV2PrivatePostLevelEdit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('level_edit', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivatePostCancel($params = array()) {
+    public function fapiV2PrivatePostCancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivatePostOrder($params = array()) {
+    public function fapiV2PrivatePostOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 25));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivatePostAllOpenOrders($params = array()) {
+    public function fapiV2PrivatePostAllOpenOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('allOpenOrders', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function fapiV2PrivatePostFuturesTransfer($params = array()) {
+    public function fapiV2PrivatePostFuturesTransfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('futures_transfer', array('fapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV1PublicGetPing($params = array()) {
+    public function dapiV1PublicGetPing($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ping', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV1PublicGetTime($params = array()) {
+    public function dapiV1PublicGetTime($params = array()): \React\Promise\PromiseInterface {
         return $this->request('time', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function dapiV1PublicGetContracts($params = array()) {
+    public function dapiV1PublicGetContracts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('contracts', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV1PublicGetDepth($params = array()) {
+    public function dapiV1PublicGetDepth($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depth', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function dapiV1PublicGetTicker($params = array()) {
+    public function dapiV1PublicGetTicker($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function dapiV1PublicGetKlines($params = array()) {
+    public function dapiV1PublicGetKlines($params = array()): \React\Promise\PromiseInterface {
         return $this->request('klines', array('dapi', 'v1', 'public'), 'GET', $params, array("cost" => 0.24));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivateGetMyTrades($params = array()) {
+    public function dapiV2PrivateGetMyTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('myTrades', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivateGetOpenOrders($params = array()) {
+    public function dapiV2PrivateGetOpenOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('openOrders', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivateGetOrder($params = array()) {
+    public function dapiV2PrivateGetOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivateGetAccount($params = array()) {
+    public function dapiV2PrivateGetAccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivateGetLeverageBracket($params = array()) {
+    public function dapiV2PrivateGetLeverageBracket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('leverageBracket', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivateGetCommissionRate($params = array()) {
+    public function dapiV2PrivateGetCommissionRate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('commissionRate', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivateGetFuturesTransferHistory($params = array()) {
+    public function dapiV2PrivateGetFuturesTransferHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('futures_transfer_history', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivateGetForceOrdersHistory($params = array()) {
+    public function dapiV2PrivateGetForceOrdersHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('forceOrdersHistory', array('dapi', 'v2', 'private'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivatePostPositionMargin($params = array()) {
+    public function dapiV2PrivatePostPositionMargin($params = array()): \React\Promise\PromiseInterface {
         return $this->request('positionMargin', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivatePostLevelEdit($params = array()) {
+    public function dapiV2PrivatePostLevelEdit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('level_edit', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivatePostCancel($params = array()) {
+    public function dapiV2PrivatePostCancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivatePostOrder($params = array()) {
+    public function dapiV2PrivatePostOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivatePostAllOpenOrders($params = array()) {
+    public function dapiV2PrivatePostAllOpenOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('allOpenOrders', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function dapiV2PrivatePostFuturesTransfer($params = array()) {
+    public function dapiV2PrivatePostFuturesTransfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('futures_transfer', array('dapi', 'v2', 'private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function openV1PrivatePostPoseidonApiV1ListenKey($params = array()) {
+    public function openV1PrivatePostPoseidonApiV1ListenKey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('poseidon/api/v1/listenKey', array('open', 'v1', 'private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function openV1PrivatePutPoseidonApiV1ListenKeyListenKey($params = array()) {
+    public function openV1PrivatePutPoseidonApiV1ListenKeyListenKey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('poseidon/api/v1/listenKey/{listenKey}', array('open', 'v1', 'private'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function openV1PrivateDeletePoseidonApiV1ListenKeyListenKey($params = array()) {
+    public function openV1PrivateDeletePoseidonApiV1ListenKeyListenKey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('poseidon/api/v1/listenKey/{listenKey}', array('open', 'v1', 'private'), 'DELETE', $params, array("cost" => 1));
     }
 }

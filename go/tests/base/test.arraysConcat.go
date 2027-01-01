@@ -8,8 +8,6 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestArraysConcat() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]any{
-		"id": "sampleexchange",
-	}, map[string]any{}, exchange)
+	exchange.InitParent(map[string]any{"id": "sampleexchange"}, map[string]any{}, exchange)
 	AssertDeepEqual(exchange, nil, "testArraysConcat", exchange.ArraysConcat([]any{[]any{"b"}, []any{"a", "c"}}), []any{"b", "a", "c"})
 }

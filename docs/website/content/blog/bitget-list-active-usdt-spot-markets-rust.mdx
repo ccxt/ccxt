@@ -1,0 +1,73 @@
+---
+title: "How to list all USDT trading pairs on Bitget in Rust"
+description: "Load the Bitget market list in Rust and filter it to the active spot markets quoted in USDT, with their exchange ids and price ticks."
+author: CCXT Team
+date: 2026-10-29T11:12:00Z
+tags: [tutorials, rust, bitget, markets, market-data]
+---
+
+Before trading a pair you need to know that it exists, that it is active, and what the exchange calls it. This program lists the active USDT spot markets on Bitget.
+
+`load_markets` downloads the market list once and caches it. `markets()` then returns it as a `Vec<Market>`, which the program filters with ordinary iterator methods.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bitget, ExchangeRuntime};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let mut spot: Vec<_> = exchange
+        .markets()
+        .into_iter()
+        .filter(|m| m.spot && m.quote == "USDT" && m.active == Some(true))
+        .collect();
+    spot.sort_by(|a, b| a.symbol.cmp(&b.symbol));
+
+    println!("{} active USDT spot markets on Bitget", spot.len());
+    for m in spot.iter().take(10) {
+        println!(
+            "{:<14} id {:<12} min amount {:?} price tick {:?}",
+            m.symbol,
+            m.id.as_deref().unwrap_or("-"),
+            m.limits.amount.min,
+            m.precision.price
+        );
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+3555 active USDT spot markets on Bitget
+0G/USDT        id 0GUSDT       min amount Some(0.0) price tick Some(0.0001)
+1INCH/USDT     id 1INCHUSDT    min amount Some(0.0) price tick Some(1e-5)
+AAVE/USDT      id AAVEUSDT     min amount Some(0.0) price tick Some(0.01)
+```
+
+`symbol` is the unified name you pass to CCXT methods (`AAVE/USDT`); `id` is the name the exchange uses (`AAVEUSDT`). Always pass the unified symbol and let CCXT translate.
+
+`active` is an `Option<bool>`, so the filter compares it with `Some(true)`. A market that is listed but suspended is excluded. The filter is local: after `load_markets` it costs no further request.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

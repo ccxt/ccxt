@@ -2,37 +2,34 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIsEmpty() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    assert!(exchange.is_empty(Value::Null).as_bool() == Some(true));
-    assert!(exchange.is_empty(Value::Null).as_bool() == Some(true));
-    assert!(exchange.is_empty(Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-})).as_bool() == Some(true));
-    assert!(exchange.is_empty(Value::from(vec![])).as_bool() == Some(true));
-    assert!(!(exchange.is_empty(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("foo".to_string(), Value::Int(1));
-    m
-})).as_bool() == Some(true)));
-    assert!(!(exchange.is_empty(Value::from(vec![Value::Int(1), Value::Int(2)])).as_bool() == Some(true)));
-    // below are scalars, so they are not checked.
-    // @ts-expect-error
-    assert!(!(exchange.is_empty(Value::Str("".into())).as_bool() == Some(true)));
-    // @ts-expect-error
-    assert!(!(exchange.is_empty(Value::Int(0)).as_bool() == Some(true)));
-    // @ts-expect-error
-    assert!(!(exchange.is_empty(Value::Bool(false)).as_bool() == Some(true)));
-    // @ts-expect-error
-    assert!(!(exchange.is_empty(Value::Str("non-empty string".into())).as_bool() == Some(true)));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    assert!(Truthy::truthy(&exchange.is_empty(Value::Null)));
+    assert!(Truthy::truthy(&exchange.is_empty(Value::Null)));
+    assert!(Truthy::truthy(&exchange.is_empty(Value::Map(IndexMap::new()))));
+    assert!(Truthy::truthy(&exchange.is_empty(Value::Array(Vec::<Value>::new()))));
+    assert!(!(Truthy::truthy(&exchange.is_empty(Value::Map(IndexMap::from([("foo".to_string(), Value::Int(1i64))]))))));
+    assert!(!(Truthy::truthy(&exchange.is_empty(Value::Array(vec![Value::Int(1i64), Value::Int(2i64)])))));
+    assert!(!(Truthy::truthy(&exchange.is_empty(Value::Str("".into())))));
+    assert!(!(Truthy::truthy(&exchange.is_empty(Value::Int(0i64)))));
+    assert!(!(Truthy::truthy(&exchange.is_empty(Value::Bool(false)))));
+    assert!(!(Truthy::truthy(&exchange.is_empty(Value::Str("non-empty string".into())))));
 }

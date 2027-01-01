@@ -7,19 +7,14 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 
 func TestSetMarketsFromExchangeAsync() <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testSetMarketsFromExchangeBody(ch)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		emptyExchange := ccxt.NewExchange().(*ccxt.Exchange)
+		emptyExchange.DerivedExchange = emptyExchange
+		emptyExchange.InitParent(map[string]any{"id": "sample0"}, map[string]any{}, emptyExchange)
+		emptyExchange.Describe()
+		ch <- ccxt.AsyncResult[any]{Value: true}
+	}()
 	return ch
-}
-func testSetMarketsFromExchangeBody(ch chan ccxt.AsyncResult[any]) any {
-	defer close(ch)
-	defer ccxt.ReturnPanicError(ch)
-	emptyExchange := ccxt.NewExchange().(*ccxt.Exchange)
-	emptyExchange.DerivedExchange = emptyExchange
-	emptyExchange.InitParent(map[string]any{
-		"id": "sample0",
-	}, map[string]any{}, emptyExchange)
-	//
-
-	emptyExchange.Describe() // avoid unused var
-	return nil
 }

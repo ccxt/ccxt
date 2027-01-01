@@ -9,6 +9,7 @@
 // it measures the `Value -> ccxt::types::Market` decode the typed exchange methods do
 // on every `fetch_markets()` call.
 use ccxt::types::Market;
+use ccxt::value::KeyRead;
 use ccxt::Value;
 use std::env;
 use std::fs;
@@ -26,7 +27,7 @@ fn main() {
 
     // text -> Value (one-shot cost, reported separately)
     let json_t0 = Instant::now();
-    let parsed = ccxt::runtime::json_parse(&Value::Str(text.into()));
+    let parsed = serde_json::from_str::<serde_json::Value>(&text).map(Value::from).unwrap_or(Value::Null);
     let json_ms = json_t0.elapsed().as_secs_f64() * 1000.0;
 
     // Accept either a top-level array or an object wrapping one under a common key.
@@ -35,14 +36,14 @@ fn main() {
         _ => {
             let mut v = Value::Null;
             for k in ["markets", "symbols", "result", "data"] {
-                let candidate = ccxt::get_value(&parsed, &Value::Str(k.to_string().into()));
+                let candidate = parsed.key_read(k);
                 if matches!(candidate, Value::Arr(_)) { v = candidate; break; }
             }
             v
         }
     };
     let items: &Vec<Value> = match &markets {
-        Value::Arr(a) => a,
+        Value::Arr(a) => a.as_ref(),
         _ => { eprintln!("no market array found in {path}"); std::process::exit(2); }
     };
     eprintln!("json_parse: {json_ms:.2} ms — market objects: {}", items.len());

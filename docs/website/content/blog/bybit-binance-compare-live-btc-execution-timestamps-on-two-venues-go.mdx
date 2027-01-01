@@ -1,0 +1,80 @@
+---
+title: "How to compare live trade timestamps on Bybit and Binance in Go"
+description: "Use CCXT WatchTrades in Go on Bybit and Binance. Receive both streams concurrently and keep a separate age for each feed."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, binance, market-data, websockets]
+---
+
+Receive both streams concurrently and keep a separate age for each feed. A quiet market can produce old trade timestamps even with a healthy connection. A failure on one stream is logged and retried with a backoff while the other keeps running.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4/pro
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
+	"log"
+	"time"
+)
+
+func main() {
+	e := ccxtpro.NewBybit(map[string]any{"timeout": 10000})
+	a := ccxtpro.NewBinance(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	type Event struct {
+		Venue, Pair   string
+		Ms            int64
+		Price, Amount float64
+	}
+	ch := make(chan Event, 100)
+	stream := func(id, pair string, read func(string, ...ccxt.WatchTradesOptions) ([]ccxt.Trade, error)) {
+		delay := time.Second
+		for {
+			rows, err := read(pair)
+			if err != nil {
+				log.Print(id, " stream failure: ", err)
+				time.Sleep(delay)
+				delay = min(30*time.Second, 2*delay)
+				continue
+			}
+			delay = time.Second
+			for _, t := range rows {
+				if t.Timestamp != nil && t.Price != nil && t.Amount != nil {
+					ch <- Event{id, pair, *t.Timestamp, *t.Price, *t.Amount}
+				}
+			}
+		}
+	}
+	go stream("bybit", s, e.WatchTrades)
+	go stream("binance", s, a.WatchTrades)
+	latest := map[string]int64{}
+	for t := range ch {
+		latest[t.Venue] = t.Ms
+		fmt.Println(t, "age ms", time.Now().UnixMilli()-t.Ms, latest)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

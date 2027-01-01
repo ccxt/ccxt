@@ -46,9 +46,9 @@ def test_balance(exchange, skipped_properties, method, entry):
         assert code in total_dict, 'code ' + code + ' not in total' + log_text
         assert code in free_dict, 'code ' + code + ' not in free' + log_text
         assert code in used_dict, 'code ' + code + ' not in used' + log_text
-        total = exchange.safe_string(entry['total'], code)
-        free = exchange.safe_string(entry['free'], code)
-        used = exchange.safe_string(entry['used'], code)
+        total = exchange.safe_string((entry)['total'], code)
+        free = exchange.safe_string((entry)['free'], code)
+        used = exchange.safe_string((entry)['used'], code)
         assert total is not None, 'total is undefined' + log_text
         assert free is not None, 'free is undefined' + log_text
         assert used is not None, 'used is undefined' + log_text

@@ -1,0 +1,66 @@
+---
+title: "How to place multiple orders at once on OKX in Python"
+description: "Use CCXT create_orders in Python on OKX. One successful HTTP response can include several order outcomes."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, okx, orders]
+---
+
+One successful HTTP response can include several order outcomes. Retain the exchange code for each row and check the accepted IDs against open orders.
+
+In CCXT, `create_orders` sends several orders in one request. If every order fails, CCXT raises an exception instead of returning rows.
+
+## Run the example
+
+Save the code as `example.py`. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. `SIZE` is required and has no default: it is the BTC amount of each of the five bids. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.okx(
+    {
+        "apiKey": os.environ["OKX_API_KEY"],
+        "secret": os.environ["OKX_SECRET"],
+        "password": os.environ["OKX_PASSPHRASE"],
+    }
+)
+s = "BTC/USDT"
+size = float(os.environ["SIZE"])
+bid = exchange.fetch_order_book(s)["bids"][0][0]
+orders = [
+    dict(symbol=s, type="limit", side="buy", amount=size, price=bid * (1 - i / 1000))
+    for i in range(1, 6)
+]
+rows = exchange.create_orders(orders)
+for row in rows:
+    print(
+        row.get("id"),
+        row.get("status"),
+        row["info"].get("sCode"),
+        row["info"].get("sMsg"),
+    )
+open_ids = {o["id"] for o in exchange.fetch_open_orders(s)}
+print("open", [row["id"] for row in rows if row.get("id") in open_ids])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

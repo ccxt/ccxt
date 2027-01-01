@@ -10,9 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
-
-
-print('CCXT Version:', ccxt.version)
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 # ------------------------------------------------------------------------------
@@ -37,7 +36,7 @@ async def example():
     # const ask_price = ticker['ask'];
     # const bid_price = ticker['bid'];
     # if (order_type === 'limit') {
-    #     price = (side === 'buy') ? bid_price * 0.95 : ask_price * 1.05; # i.e. 5% from current price
+    #     price = (side === 'buy') ? bid_price * 0.95 : ask_price * 1.05; // i.e. 5% from current price
     # }
     params = {
         'leverage': leverage,
@@ -46,6 +45,7 @@ async def example():
     print('Going to open a position', 'for', amount, 'worth', amount, market['base'], '~', market['settle'], 'using', side, order_type, 'order (', (exchange.price_to_precision(symbol, price) if order_type == 'limit' else ''), '), using the following params:')
     print(params)
     print('-----------------------------------------------------------------------')
+    # exchange.verbose = True  // uncomment for debugging purposes if necessary
     try:
         created_order = await exchange.create_order(symbol, order_type, side, amount, price, params)
         print('Created an order', created_order)
@@ -57,8 +57,8 @@ async def example():
         print('Fetched all your positions for this symbol', all_open_positions)
     except Exception as e:
         print(str(e))
-
     await exchange.close()
 
+print('CCXT Version:', ccxt.version)
 
 asyncio.run(example())

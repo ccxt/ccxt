@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/bitbank.js';
 import { ExchangeError, AuthenticationError, InvalidNonce, InsufficientFunds, InvalidOrder, OrderNotFound, PermissionDenied } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, Dict, Int, Market, Num, NullableDict, FeeString, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction, int, DepositAddress, Endpoint, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currency, Dict, Int, List, Market, Num, NullableDict, FeeString, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction, int, DepositAddress, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -248,6 +248,7 @@ export default class bitbank extends Exchange {
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
+                    '10010': PermissionDenied, // undocumented: HTTP 403 when the request comes from a blocked IP address or region
                     '20001': AuthenticationError,
                     '20002': AuthenticationError,
                     '20003': AuthenticationError,
@@ -578,7 +579,7 @@ export default class bitbank extends Exchange {
         return result;
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [
         //         "0.02501786",
@@ -668,7 +669,7 @@ export default class bitbank extends Exchange {
             const balance = this.safeDict (assets, i);
             const currencyId = this.safeString (balance, 'asset');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (balance, 'free_amount');
             account['used'] = this.safeString (balance, 'locked_amount');
             account['total'] = this.safeString (balance, 'onhand_amount');
@@ -1154,7 +1155,7 @@ export default class bitbank extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -1167,6 +1168,7 @@ export default class bitbank extends Exchange {
                 '10002': 'Invalid JSON format. Please check the contents of transmission',
                 '10003': 'A system error occurred. Please contact support',
                 '10005': 'A timeout error occurred. Please wait for a while and try again',
+                '10010': 'Access denied, the request comes from a blocked IP address or region',
                 '20001': 'API authentication failed',
                 '20002': 'Illegal API key',
                 '20003': 'API key does not exist',

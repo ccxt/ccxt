@@ -1,12 +1,13 @@
 import Exchange from './abstract/lighter.js';
-import type { Dict, FundingRate, FundingRates, Int, int, Market, OHLCV, OrderBook, Strings, Ticker, Tickers, OrderType, OrderSide, Num, Order, Balances, Position, Str, Bool, TransferEntry, Currency, CurrencyInterface, Currencies, Transaction, Trade, Account, MarginModification, NullableDict, Status } from './base/types.js';
+import type { Dict, FundingRate, FundingRates, Int, List, int, Market, OHLCV, OrderBook, Strings, Ticker, Tickers, OrderType, OrderSide, Num, Order, Balances, Position, Str, Bool, TransferEntry, Currency, CurrencyInterface, Currencies, Transaction, Trade, Account, MarginModification, NullableDict, Status } from './base/types.js';
 /**
  * @class lighter
  * @augments Exchange
  */
 export default class lighter extends Exchange {
     describe(): Dict;
-    loadAccount(chainId: any, privateKey: Str, apiKeyIndex: string, accountIndex: string, params?: Dict): Promise<any>;
+    getLighterSigner(auth: Dict): unknown;
+    loadAccount(chainId: Int, privateKey: Str, apiKeyIndex: string, accountIndex: string, params?: Dict): Promise<unknown>;
     setAuthEntry(accIdx: string, keyIdx: string, entry: Dict): void;
     initAuthObject(strAccountIndex: string, strApiKeyIndex: string): void;
     getLighterPrivateKey(strAccountIndex: string, strApiKeyIndex: string): Str;
@@ -18,8 +19,8 @@ export default class lighter extends Exchange {
      * @returns {boolean} true if the signer was loaded, false otherwise
      */
     preLoadLighterLibrary(params?: Dict): Promise<boolean>;
-    handleApiKeyIndex(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: any): [int, Dict];
-    handleAccountIndex(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: any): Promise<[int, Dict]>;
+    handleApiKeyIndex(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: Int): [int, Dict];
+    handleAccountIndex(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: Int): Promise<[int, Dict]>;
     createSubAccount(name: string, params?: Dict): Promise<Dict>;
     createAuth(params?: Dict): Str;
     pow(n: string, m: string): Str;
@@ -29,11 +30,11 @@ export default class lighter extends Exchange {
     handleBuilderFeeApproval(accountIndex: number, apiKeyIndex: number): Promise<boolean>;
     checkIfStandardTier(accountIndex: number): Promise<boolean>;
     approveBuilderFee(builder: number, takerFeeRate: number, makerFeeRate: number, accountIndex: number, apiKeyIndex: number, params?: Dict): Promise<Dict>;
-    changeApiKey(params?: Dict): Promise<any>;
+    changeApiKey(params?: Dict): Promise<unknown>;
     setSandboxMode(enable: boolean): void;
     createOrderRequest(symbol: string, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict[];
     fetchNonce(accountIndex: Int, apiKeyIndex: Int, params?: Dict): Promise<Int>;
-    signAndCreateOrder(method: string, symbol: string, type: OrderType, side: OrderSide, amount: Num, price?: Num, params?: Dict): Promise<any[]>;
+    signAndCreateOrder(method: string, symbol: string, type: OrderType, side: OrderSide, amount: Num, price?: Num, params?: Dict): Promise<List>;
     /**
      * @method
      * @name lighter#createOrder
@@ -42,7 +43,7 @@ export default class lighter extends Exchange {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} price order price in units of the quote currency, required for both limit and market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'GTT' or 'IOC', default is 'GTT'
      * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number
@@ -114,11 +115,22 @@ export default class lighter extends Exchange {
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.lighter.xyz/reference/orderbookorders
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
+    /**
+     * @method
+     * @ignore
+     * @name lighter#aggregateBookSide
+     * @description sums the resting orders of one book side into unified price levels
+     * @param {object[]} orders resting orders as returned by orderBookOrders
+     * @param {int} requestedLimit the number of orders the request asked for
+     * @returns {object[]} one entry per price, holding the summed remaining amount
+     */
+    aggregateBookSide(orders: List, requestedLimit: Int): List;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
@@ -140,7 +152,7 @@ export default class lighter extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name lighter#fetchOHLCV
@@ -379,7 +391,7 @@ export default class lighter extends Exchange {
      */
     setMarginMode(marginMode: string, symbol?: Str, params?: Dict): Promise<Dict>;
     modifyLeverageAndMarginMode(leverage: int, marginMode: string, symbol?: Str, params?: Dict): Promise<Dict>;
-    signAndCancelOrder(method: string, id: string, symbol?: Str, params?: Dict): Promise<any[]>;
+    signAndCancelOrder(method: string, id: string, symbol?: Str, params?: Dict): Promise<List>;
     /**
      * @method
      * @name lighter#cancelOrder
@@ -392,7 +404,7 @@ export default class lighter extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
-    signAndCancelAllOrders(method: string, symbol?: Str, params?: Dict): Promise<any[]>;
+    signAndCancelAllOrders(method: string, symbol?: Str, params?: Dict): Promise<List>;
     /**
      * @method
      * @name lighter#cancelAllOrders
@@ -446,16 +458,6 @@ export default class lighter extends Exchange {
      */
     setMargin(symbol: string, amount: number, params?: Dict): Promise<MarginModification>;
     parseMarginModification(data: Dict, market?: Market): MarginModification;
-    sign(path: string, api?: string[], method?: string, params?: {}): {
-        url: string;
-        method: string;
-        body: {};
-        headers: Dict;
-    } | {
-        url: string;
-        method: string;
-        body: undefined;
-        headers: NullableDict;
-    };
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

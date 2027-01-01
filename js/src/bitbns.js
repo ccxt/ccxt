@@ -310,7 +310,7 @@ export default class bitbns extends Exchange {
             // INR markets don't need a _INR prefix
             let uppercaseId = baseId;
             if (usdt) {
-                uppercaseId = (baseId + '_' + quoteId);
+                uppercaseId = (baseId + '_USDT');
             }
             result.push({
                 'id': id,
@@ -719,13 +719,8 @@ export default class bitbns extends Exchange {
         if (trailRate !== undefined) {
             request['trail_rate'] = this.priceToPrecision(symbol, trailRate);
         }
-        let response = undefined;
-        if (type === 'limit') {
-            response = await this.v2PostOrders(this.extend(request, paramsOmitted));
-        }
-        else {
-            response = await this.v1PostPlaceMarketOrderQntySymbol(this.extend(request, paramsOmitted));
-        }
+        const requestParams = this.extend(request, paramsOmitted);
+        const response = (type === 'limit') ? await this.v2PostOrders(requestParams) : await this.v1PostPlaceMarketOrderQntySymbol(requestParams);
         //
         //     {
         //         "data":"Successfully placed bid to purchase currency",
@@ -856,10 +851,11 @@ export default class bitbns extends Exchange {
         if (market['quoteId'] === 'USDT') {
             quoteSide = 'usdtListOpen';
         }
+        const side = (isTrigger === true) ? (quoteSide + 'StopOrders') : (quoteSide + 'Orders');
         const request = {
             'symbol': market['uppercaseId'],
             'page': 0,
-            'side': (isTrigger === true) ? (quoteSide + 'StopOrders') : (quoteSide + 'Orders'),
+            'side': side,
         };
         const response = await this.v2PostGetordersnew(this.extend(request, paramsOmitted));
         //

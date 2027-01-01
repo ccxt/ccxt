@@ -166,7 +166,7 @@ the latest known information on the availability of the exchange API
 
 - https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-service-status
 - https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-service-status
-- https://www.kucoin.com/docs-new/rest/ua/get-service-status
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-service-status
 
 
 | Param | Type | Required | Description |
@@ -193,7 +193,7 @@ retrieves data on all markets for kucoin
 **See**
 
 - https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-symbols
-- https://www.kucoin.com/docs-new/rest/ua/get-symbol
+- https://www.kucoin.com/docs-new/v2/rest/ua/instrument
 - https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-symbols
 
 
@@ -239,7 +239,7 @@ fetches all available currencies on an exchange
 **See**
 
 - https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-currencies
-- https://www.kucoin.com/docs-new/rest/ua/get-currencies
+- https://www.kucoin.com/docs-new/v2/rest/ua/currencies
 
 
 | Param | Type | Required | Description |
@@ -329,7 +329,7 @@ fetches price tickers for multiple markets, statistical information calculated o
 
 - https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-tickers
 - https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-tickers
-- https://www.kucoin.com/docs-new/rest/ua/get-ticker
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
 
 
 | Param | Type | Required | Description |
@@ -379,7 +379,7 @@ fetches a price ticker, a statistical calculation with the information calculate
 
 - https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-24hr-stats
 - https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-ticker
-- https://www.kucoin.com/docs-new/rest/ua/get-ticker
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
 
 
 | Param | Type | Required | Description |
@@ -431,7 +431,7 @@ fetches historical candlestick data containing the open, high, low, and close pr
 
 - https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-klines
 - https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
-- https://www.kucoin.com/docs-new/rest/ua/get-klines
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
 
 
 | Param | Type | Required | Description |
@@ -483,7 +483,7 @@ fetch the deposit address for a currency associated with this account
 **See**
 
 - https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-- https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+- https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
 
 
 | Param | Type | Required | Description |
@@ -532,7 +532,7 @@ fetch the deposit address for a currency associated with this account
 **See**
 
 - https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-- https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+- https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
 
 
 | Param | Type | Required | Description |
@@ -596,7 +596,7 @@ Create an order on the exchange
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order-test
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-take-profit-and-stop-loss-order
-- https://www.kucoin.com/docs-new/rest/ua/place-order
+- https://www.kucoin.com/docs-new/v2/rest/ua/place-order
 
 
 | Param | Type | Required | Description |
@@ -727,7 +727,7 @@ helper method for creating uta orders
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/place-order  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/place-order  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -965,7 +965,7 @@ cancels an open order
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/cancel-stop-order-by-clientoid
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-orderld
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-clientoid
-- https://www.kucoin.com/docs-new/rest/ua/cancel-order
+- https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
 
 
 | Param | Type | Required | Description |
@@ -1056,7 +1056,7 @@ helper method for cancelling uta orders
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: Response from the exchange
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/cancel-order  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1090,7 +1090,7 @@ cancel all open orders
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/batch-cancel-stop-orders
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-orders
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-stop-orders
-- https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+- https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
 
 
 | Param | Type | Required | Description |
@@ -1173,7 +1173,7 @@ helper method for cancelling all uta orders
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: Response from the exchange
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1206,8 +1206,8 @@ fetches a list of orders placed on the exchange
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-list
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
-- https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-- https://www.kucoin.com/docs-new/rest/ua/get-order-history
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
 
 
 | Param | Type | Required | Description |
@@ -1309,8 +1309,8 @@ helper method for fetching orders by status with uta endpoint
 
 **See**
 
-- https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-- https://www.kucoin.com/docs-new/rest/ua/get-order-history
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
 
 
 | Param | Type | Required | Description |
@@ -1348,7 +1348,7 @@ fetches information on multiple closed orders made by the user
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
-- https://www.kucoin.com/docs-new/rest/ua/get-order-history
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
 
 
 | Param | Type | Required | Description |
@@ -1388,7 +1388,7 @@ fetch all unfilled currently open orders
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
-- https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
 
 
 | Param | Type | Required | Description |
@@ -1433,7 +1433,7 @@ fetches information on an order made by the user
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-by-clientoid
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-by-orderld
 - https://www.kucoin.com/docs-new/rest/futures-trading/get-stop-order-by-clientoid
-- https://www.kucoin.com/docs-new/rest/ua/get-order-details
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
 
 
 | Param | Type | Required | Description |
@@ -1520,7 +1520,7 @@ fetch uta order
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>object</code> - An [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/get-order-details  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1550,7 +1550,7 @@ fetch all the trades made from a single order
 - https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
 - https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-trade-history
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-- https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
 
 
 | Param | Type | Required | Description |
@@ -1581,7 +1581,7 @@ fetch all trades made by the user
 
 - https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
 - https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-- https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
 
 
 | Param | Type | Required | Description |
@@ -1663,7 +1663,7 @@ fetch all trades made by the user
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>Array&lt;Trade&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=trade-structure)
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/get-trade-history  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1694,7 +1694,7 @@ get the list of most recent trades for a particular symbol
 **See**
 
 - https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-trade-history
-- https://www.kucoin.com/docs-new/rest/ua/get-trades
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-trades
 - https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-trade-history
 
 
@@ -1881,8 +1881,8 @@ query for balance and get the amount of funds available for trading or funds loc
 - https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-cross-margin
 - https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-isolated-margin
 - https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-futures
-- https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-- https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+- https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
 
 
 | Param | Type | Required | Description |
@@ -1930,8 +1930,8 @@ helper method for fetching balance with unified trading account (uta) endpoint
 
 **See**
 
-- https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-- https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+- https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
 
 
 | Param | Type | Required | Description |
@@ -1957,7 +1957,7 @@ transfer currency internally between wallets on the same account
 **See**
 
 - https://www.kucoin.com/docs-new/rest/account-info/transfer/flex-transfer?lang=en_US&
-- https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+- https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
 
 
 | Param | Type | Required | Description |
@@ -1983,7 +1983,7 @@ transfer currency internally between wallets on the same account with uta endpoi
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>object</code> - a [transfer structure](https://docs.ccxt.com/?id=transfer-structure)
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/flex-transfer  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2043,7 +2043,7 @@ fetch the history of changes, actions done by the user or operations that altere
 - https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-tradehf
 - https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-marginhf
 - https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-futures
-- https://www.kucoin.com/docs-new/rest/ua/get-account-ledger
+- https://www.kucoin.com/docs-new/v2/rest/ua/account-ledger
 
 
 | Param | Type | Required | Description |
@@ -2151,7 +2151,7 @@ fetch the rate of interest to borrow a currency for margin trading
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>object</code> - a [borrow rate structure](https://docs.ccxt.com/?id=borrow-rate-structure)
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/get-borrowing-rates-and-limits  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/get-borrowing-rates-and-limits  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2310,8 +2310,8 @@ set the level of leverage for a market
 
 - https://www.kucoin.com/docs-new/rest/margin-trading/debit/modify-leverage // margin
 - https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage // contract
-- https://www.kucoin.com/docs-new/rest/ua/modify-cross-margin-leverage-uta // margin uta
-- https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta // contract uta
+- https://www.kucoin.com/docs-new/v2/rest/ua/modify-cross-margin-leverage-uta // margin uta
+- https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta // contract uta
 
 
 | Param | Type | Required | Description |
@@ -2340,7 +2340,7 @@ set the level of leverage for a market
 **See**
 
 - https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage
-- https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta
+- https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta
 
 
 | Param | Type | Required | Description |
@@ -2366,7 +2366,7 @@ fetch the current funding rate interval
 
 **See**
 
-- https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
 - https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
 
 
@@ -2391,7 +2391,7 @@ fetch the current funding rate
 
 **See**
 
-- https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
 - https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
 
 
@@ -2441,7 +2441,7 @@ fetches historical funding rate prices
 **See**
 
 - https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-public-funding-history
-- https://www.kucoin.com/docs-new/rest/ua/get-history-funding-rate
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-history-funding-rate
 
 
 | Param | Type | Required | Description |
@@ -2494,7 +2494,7 @@ fetch data on an open position
 **See**
 
 - https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-details
-- https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
 
 
 | Param | Type | Required | Description |
@@ -2522,7 +2522,7 @@ fetch all open positions
 **See**
 
 - https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-list
-- https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
 
 
 | Param | Type | Required | Description |
@@ -2550,7 +2550,7 @@ fetches historical positions
 **See**
 
 - https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-positions-history
-- https://www.kucoin.com/docs-new/rest/ua/get-position-history-uta
+- https://www.kucoin.com/docs-new/v2/rest/ua/get-position-history-uta
 
 
 | Param | Type | Required | Description |
@@ -2580,7 +2580,7 @@ cancel multiple orders for contract markets
 **See**
 
 - https://www.kucoin.com/docs-new/3470241e0
-- https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-id
+- https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-id
 
 
 | Param | Type | Required | Description |
@@ -2788,7 +2788,7 @@ retrieve information on the maximum leverage, and maintenance margin for trades 
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>object</code> - a dictionary of [leverage tiers structures](https://docs.ccxt.com/?id=leverage-tiers-structure), indexed by market symbols
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/get-position-tiers  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/get-position-tiers  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2809,7 +2809,7 @@ Retrieves the open interest for a list of symbols
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>object</code> - an open interest structure[https://docs.ccxt.com/?id=open-interest-structure](https://docs.ccxt.com/?id=open-interest-structure)
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2830,7 +2830,7 @@ Retrieves the open interest history of a currency
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>object</code> - an array of [open interest structures](https://docs.ccxt.com/?id=open-interest-structure)
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2856,7 +2856,7 @@ returns true or false so the user can check if unified account is enabled
 **Kind**: instance method of [<code>kucoin</code>](#kucoin)  
 **Returns**: <code>boolean</code> - true if unified account is enabled, false otherwise
 
-**See**: https://www.kucoin.com/docs-new/rest/ua/get-account-mode  
+**See**: https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |

@@ -92,15 +92,43 @@ so build it without a token.
   rewrites to PostHog, so ad blockers that drop `*.posthog.com` still let them through.
   `src/proxy.ts` leaves that path out of locale routing.
 - **Automatic:** `$pageview` and `$pageleave` on every client-side navigation, autocapture
-  of clicks, and `$web_vitals`.
+  of clicks, `$web_vitals`, and `$exception` for unhandled browser errors (`capture_exceptions`,
+  plus `src/app/global-error.tsx` for errors the root error boundary catches).
+- **Server** (`src/lib/posthog-server.ts`, `posthog-node`, same token and switch): personless
+  events only (`$process_person_profile: false`, GeoIP off), never an IP, a question or an
+  answer.
+  - Error tracking: `onRequestError` in `src/instrumentation.ts` (Server Components, route
+    handlers, Server Actions; only the method and route path go with it), uncaught
+    exceptions and unhandled rejections, and failed health-monitor sweeps. Each goes with its
+    class and stack frames only: a `beforeSend` hook replaces the error message with the class
+    name, since a message can quote paths or upstream text.
+  - Logs: warn/error records in PostHog Logs with `service.name` `ccxt-docs` (native
+    `posthog-node` logs, no OpenTelemetry packages).
+  - LLM analytics: one `$ai_generation` per Ask-AI request (`src/app/api/chat/route.ts`):
+    model, provider, input/output tokens, latency, finish reason, steps, error class.
 - **Explicit events** (`src/lib/analytics.ts`, sent with `track()`):
 
 | Event | Properties | Where |
 | --- | --- | --- |
-| `docs_code_copied` | `surface` (`code_block`, `install`), `page` | copy buttons on code blocks and the homepage install commands |
+| `docs_code_copied` | `surface` (`code_block`, `install`), `item`, `section`, `page` | copy buttons on code blocks and the homepage install commands |
 | `docs_search` | `query_length`, `results`, `locale` (never the query) | search dialog, once typing settles |
 | `docs_language_changed` | `from`, `to` | language switcher |
-| `docs_cta_clicked` | `cta` (`get_started`, `read_manual`) | homepage buttons (`data-docs-cta`) |
+| `docs_cta_clicked` | `cta`, `item`, `section`, `page` | homepage buttons and links (`data-docs-cta`) |
+| `docs_tab_selected` | `tab`, `section`, `page` | homepage install tabs (language, assistant) |
 | `docs_outbound_clicked` | `destination` (`github`, `discord`, `telegram`), `page` | any link to those sites |
 | `docs_ai_opened` | `page` | Ask-AI button |
 | `docs_ai_question_sent` | `length`, `page` (never the question) | Ask-AI input |
+
+Homepage values. Every one is a fixed id from the page source (`data-docs-cta`, `data-docs-item`,
+`data-docs-section`, `data-docs-tab`), never text a visitor typed:
+
+| Section | Copies (`item`) | Tabs (`tab`) | Clicks (`cta`, with `item`) |
+| --- | --- | --- | --- |
+| hero | | | `get_started`, `read_manual` |
+| `install_skills` (AI agent one-liner) | `skills_script` | | `skills_view_script` |
+| `install_library` | `library_js`, `library_py`, `library_php`, `library_cs`, `library_go`, `library_java`, `library_rust` | `js`, `py`, `php`, `cs`, `go`, `java`, `rust` | |
+| `assistant_one_click` (Add to buttons above the tabs) | | | `oneclick_claude`, `oneclick_chatgpt`, `oneclick_grok`, `oneclick_hermes`, `oneclick_cursor`, `oneclick_vscode` |
+| `assistant` (CCXT in Claude and ChatGPT) | `claude_marketplace`, `claude_code_plugin`, `chatgpt_mcp_url`, `codex_marketplace`, `codex_plugin`, `other_mcp_url` | `claude`, `claude-code`, `chatgpt`, `codex`, `other` | `claude_add_connector`, `assistant_steps` (item: the tab), `assistant_local_setup` |
+| doc cards | | | `card` (item: `cardInstall`, `cardManual`, `cardMcp`, ...) |
+
+GitHub, Discord and Telegram links send `docs_outbound_clicked`.

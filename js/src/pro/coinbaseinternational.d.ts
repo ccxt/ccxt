@@ -1,5 +1,6 @@
 import coinbaseinternationalRest from '../coinbaseinternational.js';
-import { Ticker, Int, Str, Trade, OrderBook, Market, Dict, Strings, FundingRate, FundingRates, Tickers, OHLCV, Bool, Balances, Order, Position, OrderType, OrderSide, Num, type int } from '../base/types.js';
+import { Ticker, Int, Str, Trade, OrderBook, Market, Dict, Strings, FundingRate, FundingRates, Tickers, OHLCV, Bool, Balances, Order, Position, OrderType, OrderSide, Num, type int, Dictionary, List, NullableList } from '../base/types.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 import Client from '../base/ws/Client.js';
 export default class coinbaseinternational extends coinbaseinternationalRest {
     describe(): Dict;
@@ -20,7 +21,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the subscription result
      */
-    subscribe(channels: string[], messageHashes: string[], isPrivate?: boolean, params?: Dict): Promise<any>;
+    subscribe(channels: string[], messageHashes: string[], isPrivate?: boolean, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -74,7 +75,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<unknown>;
     handleMyTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -116,7 +117,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<unknown>;
     handleOrders(client: Client, message: Dict): void;
     /**
      * @method
@@ -144,7 +145,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchPositions(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchPositions(symbols?: Strings, params?: Dict): Promise<unknown>;
     handlePositions(client: Client, message: Dict): void;
     /**
      * @method
@@ -181,7 +182,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchFundingRate(symbol: string, params?: Dict): Promise<any>;
+    unWatchFundingRate(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#unWatchFundingRates
@@ -193,7 +194,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchFundingRates(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchFundingRates(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#watchTicker
@@ -218,7 +219,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#watchTickers
@@ -243,7 +244,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#watchMarkPrice
@@ -281,7 +282,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchMarkPrice(symbol: string, params?: Dict): Promise<any>;
+    unWatchMarkPrice(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#unWatchMarkPrices
@@ -293,7 +294,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchMarkPrices(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchMarkPrices(symbols?: Strings, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#watchBidsAsks
@@ -317,10 +318,10 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<any>;
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<unknown>;
     handleTicker(client: Client, message: Dict): void;
     handleBidAsk(client: Client, message: Dict): void;
-    parseWsBidAsk(ticker: any, market?: Market): Ticker;
+    parseWsBidAsk(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
      * @name coinbaseinternational#watchOHLCV
@@ -349,7 +350,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} a dictionary of OHLCV arrays indexed by symbol and timeframe
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
     /**
      * @method
      * @name coinbaseinternational#unWatchOHLCV
@@ -362,7 +363,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#unWatchOHLCVForSymbols
@@ -374,9 +375,9 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<any>;
+    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<unknown>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name coinbaseinternational#watchTrades
@@ -416,7 +417,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#unWatchTradesForSymbols
@@ -428,7 +429,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     handleTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -469,7 +470,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#unWatchOrderBookForSymbols
@@ -481,11 +482,11 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<any>;
+    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<unknown>;
     handleOrderBook(client: Client, message: Dict): void;
     resubscribeOrderBook(channel: string): Promise<void>;
-    handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any[]): void;
+    handleDelta(bookside: OrderBookSide, delta: NullableList): void;
+    handleDeltas(bookside: OrderBookSide, deltas: List[]): void;
     handleErrorMessage(client: Client, message: Dict): Bool;
     handleHeartbeat(client: Client, message: Dict): Promise<void>;
     handleMessage(client: Client, message: Dict): void;
@@ -501,7 +502,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the authentication response
      */
-    authenticate(params?: Dict): Promise<any>;
+    authenticate(params?: Dict): Promise<Dict>;
     /**
      * @ignore
      * @method
@@ -513,7 +514,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {boolean} [isPrivate] whether to authenticate before sending the request
      * @returns {object} the exchange response
      */
-    requestWs(method: string, params?: Dict, isPrivate?: boolean): Promise<any>;
+    requestWs(method: string, params?: Dict, isPrivate?: boolean): Promise<unknown>;
     /**
      * @method
      * @name coinbaseinternational#createOrderWs
@@ -668,7 +669,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    setHeartbeat(interval?: Int, params?: Dict): Promise<any>;
+    setHeartbeat(interval?: Int, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -680,7 +681,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    disableHeartbeat(params?: Dict): Promise<any>;
+    disableHeartbeat(params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -696,7 +697,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.scope] connection or account, default connection
      * @returns {object} the exchange response
      */
-    setCancelOnDisconnect(enabled: Bool, params?: Dict): Promise<any>;
+    setCancelOnDisconnect(enabled: Bool, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -709,7 +710,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.scope] connection or account, default connection
      * @returns {object} the exchange response
      */
-    getCancelOnDisconnect(params?: Dict): Promise<any>;
+    getCancelOnDisconnect(params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method
@@ -724,7 +725,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    unsubscribeAllWs(isPrivate?: boolean, params?: Dict): Promise<any>;
+    unsubscribeAllWs(isPrivate?: boolean, params?: Dict): Promise<unknown>;
     /**
      * @ignore
      * @method

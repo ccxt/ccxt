@@ -7,21 +7,21 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testIo()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleex" },
-            });
-            Int64 ms = exchange.milliseconds();
-            string fileName = (("ccxt-test-io-" + ((object)ms).ToString()) + ".ccxtfile");
-            // upper tmp dir
-            object tempDir = exchange.getTempDir();
-            Assert((tempDir != null) && !(tempDir is ""), "temp dir should not be empty");
-            string? filePath = (tempDir == null ? null : tempDir + fileName); // '../../../../../../../../../../../../tmp/' + fileName;
-            string fileContent = "hello world";
-            Assert(exchange.writeFile(filePath, fileContent), ("can not write file " + filePath));
-            Assert(exchange.existsFile(filePath), ("file does not exist: " + filePath));
-            string readContent = exchange.readFile(filePath);
-            Assert((readContent == fileContent), ((("file content mismatch. Expected: " + fileContent) + ", got: ") + (readContent)));
-        }
+    public void testIo()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleex",
+        });
+        long ms = exchange.milliseconds();
+        string fileName = (("ccxt-test-io-" + ms.ToString()) + ".ccxtfile");
+        // upper tmp dir
+        string tempDir = exchange.getTempDir();
+        Assert(((tempDir != null) && (tempDir != "")), "temp dir should not be empty");
+        string filePath = (tempDir + fileName);
+        string fileContent = "hello world";
+        Assert(exchange.writeFile(filePath, fileContent), ("can not write file " + filePath));
+        Assert(exchange.existsFile(filePath), ("file does not exist: " + filePath));
+        string readContent = exchange.readFile(filePath);
+        Assert((readContent == fileContent), ((("file content mismatch. Expected: " + fileContent) + ", got: ") + readContent));
+    }
 }

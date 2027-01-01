@@ -20,6 +20,10 @@
 * [fetchBalance](#fetchbalance)
 * [fetchPositions](#fetchpositions)
 * [fetchPosition](#fetchposition)
+* [redeemPosition](#redeemposition)
+* [redeemPositions](#redeempositions)
+* [deposit](#deposit)
+* [transfer](#transfer)
 * [fetchOpenOrders](#fetchopenorders)
 * [fetchOrder](#fetchorder)
 * [createOrder](#createorder)
@@ -378,6 +382,126 @@ fetches the open position for a single outcome token
 
 ```javascript
 polymarket.fetchPosition (outcome, params?)
+```
+
+
+<a name="redeemPosition" id="redeemposition"></a>
+
+### redeemPosition{docsify-ignore}
+claims a resolved position back to collateral (pUSD) through the gasless relayer
+
+**Kind**: instance method of [<code>polymarket</code>](#polymarket)  
+**Returns**: <code>object</code> - the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+
+**See**
+
+- https://docs.polymarket.com/trading/positions/manage
+- https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| outcome | <code>string</code> | No | the outcome token id (or an already-loaded unified outcome) of the resolved position |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.conditionId | <code>string</code> | No | the market condition id (bytes32 hex) to redeem directly, instead of looking the position up |
+| params.negRisk | <code>boolean</code> | No | whether params.conditionId is a negative-risk market, default false |
+| params.version | <code>string</code> | No | the protocol of params.conditionId, 'v1' (default) or 'v2' |
+| params.approve | <code>boolean</code> | No | also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false |
+| params.signatureType | <code>int</code> | No | 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType |
+| params.funder | <code>string</code> | No | the wallet that holds the positions; defaults to options.funder or walletAddress |
+
+
+```javascript
+polymarket.redeemPosition (outcome?, params?)
+```
+
+
+<a name="redeemPositions" id="redeempositions"></a>
+
+### redeemPositions{docsify-ignore}
+claims every resolved winning position of the wallet back to collateral (pUSD) in one gasless relayer transaction
+
+**Kind**: instance method of [<code>polymarket</code>](#polymarket)  
+**Returns**: <code>object</code> - the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+
+**See**
+
+- https://docs.polymarket.com/trading/positions/manage
+- https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+- https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| outcomes | <code>Array&lt;string&gt;</code> | No | outcome token ids (or already-loaded unified outcomes) to restrict the redemption to, default is every redeemable position |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.conditionIds | <code>Array&lt;string&gt;</code> | No | market condition ids (bytes32 hex) to redeem directly, instead of looking the positions up |
+| params.negRisk | <code>boolean</code> | No | whether params.conditionIds are negative-risk markets, default false |
+| params.version | <code>string</code> | No | the protocol of params.conditionIds, 'v1' (default) or 'v2' |
+| params.approve | <code>boolean</code> | No | also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false |
+| params.maxConditions | <code>int</code> | No | the most markets to redeem in this transaction, defaults to options.redeemBatchSize (20); skipped markets do not count towards it, and the markets not yet looked at are counted in the result's remaining |
+| params.signatureType | <code>int</code> | No | 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType |
+| params.funder | <code>string</code> | No | the wallet that holds the positions; defaults to options.funder or walletAddress |
+| params.metadata | <code>string</code> | No | a note stored with the relayer transaction |
+
+
+```javascript
+polymarket.redeemPositions (outcomes?, params?)
+```
+
+
+<a name="deposit" id="deposit"></a>
+
+### deposit{docsify-ignore}
+deposits collateral (pUSD) from the polymarket wallet into the perps account of the same key. this is an on-chain call of the perps deposit contract, signed by the privateKey and sent through the gasless relayer
+
+**Kind**: instance method of [<code>polymarket</code>](#polymarket)  
+**Returns**: <code>object</code> - a [transaction structure](https://docs.ccxt.com/#/?id=transaction-structure)
+
+**See**
+
+- https://docs.polymarket.com/perps/fund-your-account
+- https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| code | <code>string</code> | Yes | the collateral currency code, polymarket only moves pUSD |
+| amount | <code>float</code> | Yes | the amount to deposit |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.approve | <code>boolean</code> | No | also approve the deposit contract for exactly this amount of collateral in the same transaction, default false |
+| params.signatureType | <code>int</code> | No | 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType |
+| params.funder | <code>string</code> | No | the wallet that holds the collateral; defaults to options.funder or walletAddress |
+| params.metadata | <code>string</code> | No | a note stored with the relayer transaction |
+
+
+```javascript
+polymarket.deposit (code, amount, params?)
+```
+
+
+<a name="transfer" id="transfer"></a>
+
+### transfer{docsify-ignore}
+transfers collateral (pUSD) from the perps account of the privateKey to another perps account, the request is signed by the privateKey
+
+**Kind**: instance method of [<code>polymarket</code>](#polymarket)  
+**Returns**: <code>object</code> - a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
+
+**See**: https://docs.polymarket.com/perps/fund-your-account  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| code | <code>string</code> | Yes | the collateral currency code, polymarket only moves pUSD |
+| amount | <code>float</code> | Yes | the amount to transfer |
+| fromAccount | <code>string</code> | Yes | not used by polymarket.transfer, the collateral always leaves the perps account of the privateKey |
+| toAccount | <code>string</code> | Yes | the main address of the receiving perps account |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.label | <code>string</code> | No | a reconciliation label, up to 64 bytes |
+
+
+```javascript
+polymarket.transfer (code, amount, fromAccount, toAccount, params?)
 ```
 
 

@@ -1,0 +1,70 @@
+---
+title: "How to compare Bitcoin perpetual prices on Bybit and Hyperliquid after fees in Python"
+description: "Use CCXT fetch_order_book in Python on Bybit and Hyperliquid. Convert contract quantities into BTC and USDC proceeds into USDT."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, hyperliquid, arbitrage, derivatives]
+---
+
+Convert contract quantities into BTC and USDC proceeds into USDT. A positive result still excludes funding and the risk of a partial hedge.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Set `BTC`, `USDC_USDT`, `BUY_FEE` and `SELL_FEE` in the environment or keep the defaults shown in the code.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+bybit = ccxt.bybit({})
+hyperliquid = ccxt.hyperliquid({})
+qty = float(os.getenv("BTC", "0.01"))
+
+
+def quote(v, pair, fx):
+    book = v.fetch_order_book(pair)
+
+    def walk(side):
+        left = qty
+        cost = 0
+        for level in book[side]:
+            take = min(left, level[1] * (v.market(pair).get("contractSize") or 1))
+            cost += take * level[0]
+            left -= take
+            if left <= 0:
+                return cost * fx / qty
+        raise ValueError("Insufficient depth")
+
+    return walk("asks"), walk("bids")
+
+
+x = quote(bybit, "BTC/USDT:USDT", 1)
+y = quote(hyperliquid, "BTC/USDC:USDC", float(os.getenv("USDC_USDT", "1")))
+fee1 = float(os.getenv("BUY_FEE", "0.0005"))
+fee2 = float(os.getenv("SELL_FEE", "0.0005"))
+for buy, sell, src, dst in [(x, y, bybit, hyperliquid), (y, x, hyperliquid, bybit)]:
+    gap = sell[1] * (1 - fee2) - buy[0] * (1 + fee1)
+    print("ALERT" if gap > 0 else "No edge", src.id, dst.id, gap * qty)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Set `USDC_USDT` to the number of USDT per USDC. The default of 1 assumes parity. Use decimal fees such as `0.0005` for five basis points. A positive estimate assumes both books stay available at the observed sizes.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

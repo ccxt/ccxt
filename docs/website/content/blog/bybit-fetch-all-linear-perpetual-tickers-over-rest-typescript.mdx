@@ -1,0 +1,44 @@
+---
+title: "How to fetch all perpetual tickers from Bybit in TypeScript"
+description: "Use CCXT fetchTickers in TypeScript on Bybit. The linear category can include dated contracts."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, derivatives, rest-api]
+---
+
+The linear category can include dated contracts. Check the swap flag before reporting a perpetual price.
+
+In CCXT, `fetchTickers` returns a collection of tickers keyed by symbol.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.bybit({})
+const ticks = await e.fetchTickers(undefined, { category: 'linear' })
+for (const [pair, t] of Object.entries(ticks)) {
+  const m = e.market(pair)
+  if (m.linear && m.swap) console.log(pair, t.last)
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

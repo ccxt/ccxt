@@ -1,6 +1,7 @@
 import ndaxRest from '../ndax.js';
-import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, int } from '../base/types.js';
+import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class ndax extends ndaxRest {
     describe(): Dict;
     requestId(): int;
@@ -27,6 +28,7 @@ export default class ndax extends ndaxRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    lastUpdateByMarket(payload: List, marketIdIndex: int): Dict;
     handleTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -54,6 +56,7 @@ export default class ndax extends ndaxRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
+    handleBookDeltas(orderbook: WsOrderBook, payload: List[]): void;
     handleOrderBookSubscription(client: Client, message: Dict, subscription: Dict): void;
     handleSubscriptionStatus(client: Client, message: Dict): void;
     handleMessage(client: Client, message: Dict): void;

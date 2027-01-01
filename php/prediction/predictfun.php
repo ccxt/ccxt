@@ -7,21 +7,22 @@ namespace ccxt\prediction;
 
 use Exception; // a common import
 use ccxt\abstract\prediction\predictfun as Exchange;
-use ccxt\ExchangeError;
-use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
-use ccxt\BadRequest;
 use ccxt\BadSymbol;
+use ccxt\AuthenticationError;
 use ccxt\OrderNotFound;
+use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use ccxt\NotSupported;
 use ccxt\NetworkError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCacheByOutcomeById;
+use ccxt\pro\Client;
 
-use const ccxt\TRUNCATE;
 use const ccxt\DECIMAL_PLACES;
+use const ccxt\TRUNCATE;
 
 class predictfun extends Exchange {
     public function describe(): array {
@@ -48,7 +49,7 @@ class predictfun extends Exchange {
                 'createOrder' => true,
                 'createOrders' => false,
                 'fetchBalance' => false,
-                'fetchClosedOrders' => true, // only limit orders
+                'fetchClosedOrders' => true,
                 'fetchCurrencies' => false,
                 'fetchDeposits' => false,
                 'fetchEvent' => true,
@@ -58,7 +59,7 @@ class predictfun extends Exchange {
                 'fetchMyTrades' => true,
                 'fetchOHLCV' => false,
                 'fetchOpenInterest' => false,
-                'fetchOpenOrders' => true, // only limit orders
+                'fetchOpenOrders' => true,
                 'fetchOrder' => true,
                 'fetchOrderBook' => true,
                 'fetchOrders' => false,
@@ -72,7 +73,7 @@ class predictfun extends Exchange {
                 'fetchTrades' => true,
                 'fetchTradingFee' => false,
                 'fetchWithdrawals' => false,
-                'prediction' => true,         // Prediction market support
+                'prediction' => true,
                 'unWatchMyTrades' => true,
                 'unWatchOrderBook' => true,
                 'unWatchOrders' => true,
@@ -94,9 +95,7 @@ class predictfun extends Exchange {
                     'predictfun' => 'https://api-testnet.predict.fun',
                 ),
                 'www' => 'https://predict.fun',
-                'doc' => array(
-                    'https://docs.predict.fun',
-                ),
+                'doc' => array('https://docs.predict.fun'),
             ),
             // predict.fun gates every endpoint behind the api key - market data included - so there
             // is no public group to split off: a key-less GET /v1/categories, /v1/markets,
@@ -104,39 +103,97 @@ class predictfun extends Exchange {
             'api' => array(
                 'predictfun' => array(
                     'get' => array(
-                        'v1/auth/message' => array( 'cost' => 1 ),
-                        'v1/categories' => array( 'cost' => 1 ),
-                        'v1/categories/{slug}' => array( 'cost' => 1 ),
-                        'v1/tags' => array( 'cost' => 1 ),
-                        'v1/markets' => array( 'cost' => 1 ),
-                        'v1/markets/{id}' => array( 'cost' => 1 ),
-                        'v1/markets/{id}/stats' => array( 'cost' => 1 ),
-                        'v1/markets/{id}/last-sale' => array( 'cost' => 1 ),
-                        'v1/markets/{id}/orderbook' => array( 'cost' => 1 ),
-                        'v1/markets/{id}/timeseries' => array( 'cost' => 1 ),
-                        'v1/markets/{id}/timeseries/latest' => array( 'cost' => 1 ),
-                        'v1/orders/{hash}' => array( 'cost' => 1 ),
-                        'v1/orders' => array( 'cost' => 1 ),
-                        'v1/orders/matches' => array( 'cost' => 1 ),
-                        'v1/account' => array( 'cost' => 1 ),
-                        'v1/account/activity' => array( 'cost' => 1 ),
-                        'v1/positions' => array( 'cost' => 1 ),
-                        'v1/positions/{address}' => array( 'cost' => 1 ),
-                        'v1/search' => array( 'cost' => 1 ),
+                        'v1/auth/message' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/categories' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/categories/{slug}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/tags' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{id}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{id}/stats' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{id}/last-sale' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{id}/orderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{id}/timeseries' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/markets/{id}/timeseries/latest' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/orders/{hash}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/orders/matches' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/account' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/account/activity' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/positions' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/positions/{address}' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/search' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'v1/auth' => array( 'cost' => 1 ),
-                        'v1/orders/remove' => array( 'cost' => 1 ),
-                        'v1/orders' => array( 'cost' => 1 ),
+                        'v1/auth' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/orders/remove' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/orders' => array(
+                            'cost' => 1,
+                        ),
                         // the docs list this one as /orders/remove-by-hash, but that 404s - the
                         // live path carries the v1 prefix like every other endpoint
-                        'v1/orders/remove-by-hash' => array( 'cost' => 1 ),
-                        'v1/account/referral' => array( 'cost' => 1 ),
-                        'v1/oauth/finalize' => array( 'cost' => 1 ),
-                        'v1/oauth/orders' => array( 'cost' => 1 ),
-                        'v1/oauth/orders/create' => array( 'cost' => 1 ),
-                        'v1/oauth/orders/cancel' => array( 'cost' => 1 ),
-                        'v1/oauth/positions' => array( 'cost' => 1 ),
+                        'v1/orders/remove-by-hash' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/account/referral' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/oauth/finalize' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/oauth/orders' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/oauth/orders/create' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/oauth/orders/cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'v1/oauth/positions' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -154,7 +211,7 @@ class predictfun extends Exchange {
                     'tierBased' => false,
                     'percentage' => true,
                     'maker' => 0,
-                    'taker' => 0.02,  // default feeRateBps of 200 applied per order
+                    'taker' => 0.02,
                 ),
             ),
             // the venue answers { success: false, code, error, message } - 'error' is a stable
@@ -189,7 +246,7 @@ class predictfun extends Exchange {
             ),
             'options' => array(
                 'allowUnscopedFetchEvents' => true,
-                'maxFetchEventsResults' => 100,   // cap on events collected by an unscoped fetchEvents
+                'maxFetchEventsResults' => 100,
                 // the venue issues JWTs with a flat 24h lifetime (exp - iat = 86400 on every token
                 // it hands out), and documents none of it, so the window is configurable here
                 'tokenExpiresIn' => 86400000,
@@ -201,7 +258,7 @@ class predictfun extends Exchange {
                 // priceless market order throws until this is turned off - per call through params
                 // or on the instance. it warns by raising, the way every other warnOn option does
                 'warnOnMarketOrderWithoutPrice' => true,
-                'chainId' => 56,                  // BNB mainnet, swapped to 97 by setSandboxMode
+                'chainId' => 56,
                 // where approve () broadcasts, and the collateral it approves - both chain scoped
                 'rpcUrls' => array(
                     '56' => 'https://bsc-dataseed.bnbchain.org/',
@@ -211,8 +268,8 @@ class predictfun extends Exchange {
                     '56' => '0x55d398326f99059fF775485246999027B3197955',
                     '97' => '0xB32171ecD878607FFc4F8FC0bCcE6852BB3149E0',
                 ),
-                'defaultExpiration' => 3600,  // default expiration for limit orders is one hour
-                'marketOrderExpiration' => 300,   // market orders are only valid for five minutes
+                'defaultExpiration' => 3600,
+                'marketOrderExpiration' => 300,
                 // the order's EIP-712 verifying contract, picked by the market's negRisk and
                 // yield-bearing flags - taken from the sdk's Constants.ts
                 'exchanges' => array(
@@ -269,18 +326,18 @@ class predictfun extends Exchange {
 
     private function do_fetch_markets($params = array()) {
         /**
-         * Retrieves all outcome $markets from outcomeMeta.
-         * Each binary outcome becomes one CCXT prediction market with two outcomes => YES and NO.
+         * Retrieves all outcome markets from outcomeMeta.
+         * Each binary outcome becomes one CCXT prediction market with two outcomes: YES and NO.
          *
          * @see https://dev.predict.fun/get-categories-25326910e0
-         * @see https://dev.predict.fun/search-categories-and-$markets-27399810e0
+         * @see https://dev.predict.fun/search-categories-and-markets-27399810e0
          *
          * @param {array} [$params] extra parameters
-         * @param {string} [$params->query] a single search term — routes the call through the search endpoint and returns only the matching $markets
-         * @param {string[]} [$params->queries] multiple search terms (alternative to query), the results are merged and deduplicated
-         * @param {string[]} [$params->tags] predictfun tag ids
-         * @param {string} [$params->slug] direct lookup by event slug
-         * @param {int} [$params->limit] the maximum number of $events to collect $markets from
+         * @param {string} [$params.query] a single search term — routes the call through the search endpoint and returns only the matching markets
+         * @param {string[]} [$params.queries] multiple search terms (alternative to query), the results are merged and deduplicated
+         * @param {string[]} [$params.tags] predictfun tag ids
+         * @param {string} [$params.slug] direct lookup by event slug
+         * @param {int} [$params.limit] the maximum number of events to collect markets from
          * @return {Market[]} array of market structures
          */
         $events = Async\await($this->fetch_events($params));
@@ -304,12 +361,12 @@ class predictfun extends Exchange {
         /**
          * fetches a single prediction-market event (market topic)
          *
-         * @see https://dev.predict.fun/get-category-by-$slug-25326911e0
+         * @see https://dev.predict.fun/get-category-by-slug-25326911e0
          *
-         * @param {string} $id event $slug
+         * @param {string} $id event slug
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->slug] event $slug, overrides the $id argument when both are given
-         * @return {array} a [prediction event structure](https://docs.ccxt.com/#/?$id=prediction-event-structure)
+         * @param {string} [$params.slug] event slug, overrides the id argument when both are given
+         * @return {array} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
          */
         // the id argument is the event slug, per the base fetchEvent (id) contract - params.slug
         // overrides it so a caller can pass the slug the same way fetchEvents () takes it
@@ -317,7 +374,9 @@ class predictfun extends Exchange {
         if ($slug === null) {
             throw new ArgumentsRequired($this->id . ' fetchEvent() requires the "id" argument or the "slug" parameter');
         }
-        $events = Async\await($this->fetch_events($this->extend(array( 'slug' => $slug ), $params)));
+        $events = Async\await($this->fetch_events($this->extend(array(
+            'slug' => $slug,
+        ), $params)));
         return $this->safe_dict($events, 0);
     }
 
@@ -333,14 +392,14 @@ class predictfun extends Exchange {
          * @see https://dev.predict.fun/search-categories-and-markets-27399810e0
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->query] a single search term — routes the call through GET /v1/search instead of the categories listing
-         * @param {string[]} [$params->queries] multiple search terms (alternative to query), searched one by one and merged deduplicated by event $slug
-         * @param {string[]} [$params->tags] predictfun tag ids
-         * @param {string} [$params->slug] direct lookup by event $slug
-         * @param {int} [$params->limit] the maximum number of events to return, capped at 25 per search term when searching
-         * @param {string} [$params->sort] 'VOLUME_24H_DESC' | 'VOLUME_ALL_DESC' | 'PUBLISHED_AT_ASC' | 'PUBLISHED_AT_DESC'
-         * @param {string} [$params->status] 'OPEN' | 'RESOLVED'
-         * @param {string} [$params->marketVariant] predictfun enum value ('SPORTS_MATCH', 'CRYPTO_UP_DOWN' etc.)
+         * @param {string} [$params.query] a single search term — routes the call through GET /v1/search instead of the categories listing
+         * @param {string[]} [$params.queries] multiple search terms (alternative to query), searched one by one and merged deduplicated by event slug
+         * @param {string[]} [$params.tags] predictfun tag ids
+         * @param {string} [$params.slug] direct lookup by event slug
+         * @param {int} [$params.limit] the maximum number of events to return, capped at 25 per search term when searching
+         * @param {string} [$params.sort] 'VOLUME_24H_DESC' | 'VOLUME_ALL_DESC' | 'PUBLISHED_AT_ASC' | 'PUBLISHED_AT_DESC'
+         * @param {string} [$params.status] 'OPEN' | 'RESOLVED'
+         * @param {string} [$params.marketVariant] predictfun enum value ('SPORTS_MATCH', 'CRYPTO_UP_DOWN' etc.)
          * @return {array[]} a list of [prediction event structures](https://docs.ccxt.com/#/?id=prediction-event-structure)
          */
         $allowUnscopedFetchEvents = $this->safe_bool($this->options, 'allowUnscopedFetchEvents', false);
@@ -349,29 +408,42 @@ class predictfun extends Exchange {
         }
         $queries = $this->parse_search_queries($params);
         $queriesLength = count($queries);
-        $paramsValue = $this->omit($params, array( 'query', 'queries' ));
+        $paramsValue = $this->omit($params, array('query', 'queries'));
         // keys dropped before the client-side pass; the categories listing also drops its limit
-        $postOmitKeys = array( 'tags' );
+        $postOmitKeys = array('tags');
         $userLimit = $this->safe_integer($paramsValue, 'limit');
         $fetchCap = $this->safe_integer($this->options, 'maxFetchEventsResults', 100);
         if ($userLimit !== null) {
             $fetchCap = $userLimit;
         }
         $slug = $this->safe_string_2($paramsValue, 'slug', 'eventId');
-        $rest = $this->omit($paramsValue, array( 'status', 'limit', 'sort', 'eventId', 'slug', 'tags', 'marketVariant' ));
+        $rest = $this->omit($paramsValue, array(
+            'status',
+            'limit',
+            'sort',
+            'eventId',
+            'slug',
+            'tags',
+            'marketVariant',
+        ));
         if ($this->markets === null) {
             $this->markets = $this->create_safe_dictionary();
         }
         $rawTopics = array();
         if ($slug !== null) {
-            $response = Async\await($this->predictfunGetV1CategoriesSlug($this->extend(array( 'slug' => $slug ), $rest)));
+            $response = Async\await($this->predictfunGetV1CategoriesSlug($this->extend(array(
+                'slug' => $slug,
+            ), $rest)));
             $data = $this->safe_dict($response, 'data');
-            $rawTopics = array( $data );
+            $rawTopics[] = $data;
         } elseif ($queriesLength > 0) {
             // a query/queries scope is answered by the dedicated search endpoint — the categories
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
-            $rawTopics = Async\await($this->fetch_raw_topics_by_queries($queries, $paramsValue));
+            $matches = Async\await($this->fetch_raw_topics_by_queries($queries, $paramsValue));
+            for ($i = 0; $i < count($matches); $i++) {
+                $rawTopics[] = $matches[$i];
+            }
         } else {
             $request = array();
             $tags = $this->safe_list($paramsValue, 'tags', array());
@@ -385,7 +457,7 @@ class predictfun extends Exchange {
                 $request['tagIds'] = implode(',', $tagIds);
             }
             $postOmitKeys[] = 'limit';
-            $paramsCategories = $this->omit($paramsValue, array( 'limit', 'tags' ));
+            $paramsCategories = $this->omit($paramsValue, array('limit', 'tags'));
             $extendedRequest = $this->extend($request, $paramsCategories);
             $rawTopicsResponse = Async\await($this->predictfunGetV1Categories($extendedRequest));
             //
@@ -554,7 +626,7 @@ class predictfun extends Exchange {
             //     }
             //
             $data = $this->safe_list($rawTopicsResponse, 'data', array());
-            $rawTopics = $this->array_concat($rawTopics, $data);
+            $rawTopics = array_merge($rawTopics, $data);
             $topicsLength = count($rawTopics);
             while ($topicsLength < $fetchCap) {
                 $nextPageToken = $this->safe_string($rawTopicsResponse, 'cursor');
@@ -564,11 +636,11 @@ class predictfun extends Exchange {
                 $extendedRequest['after'] = $nextPageToken;
                 $rawTopicsResponse = Async\await($this->predictfunGetV1Categories($extendedRequest));
                 $data = $this->safe_list($rawTopicsResponse, 'data', array());
-                $rawTopics = $this->array_concat($rawTopics, $data);
+                $rawTopics = array_merge($rawTopics, $data);
                 $topicsLength = count($rawTopics);
             }
             if ($topicsLength > $fetchCap) {
-                $rawTopics = $this->array_slice($rawTopics, 0, $fetchCap);
+                $rawTopics = array_slice($rawTopics, 0, $fetchCap);
             }
         }
         $rawTopicsLength = count($rawTopics);
@@ -596,9 +668,13 @@ class predictfun extends Exchange {
         // pass speaks the unified vocabulary — translate so it doesn't discard every row it matched
         $rawStatus = $this->safe_string($paramsValue, 'status');
         if ($rawStatus === 'OPEN') {
-            $postParams = $this->extend($postParams, array( 'status' => 'active' ));
+            $postParams = $this->extend($postParams, array(
+                'status' => 'active',
+            ));
         } elseif ($rawStatus === 'RESOLVED') {
-            $postParams = $this->extend($postParams, array( 'status' => 'closed' ));
+            $postParams = $this->extend($postParams, array(
+                'status' => 'closed',
+            ));
         }
         return $this->apply_event_fetch_params($result, $postParams, $queries);
     }
@@ -610,14 +686,14 @@ class predictfun extends Exchange {
     private function do_fetch_raw_topics_by_queries(array $queries, $params = array()) {
         /**
          * @ignore
-         * searches $categories and $markets for every query term and returns the raw market topics, deduplicated by slug
+         * searches categories and markets for every query term and returns the raw market topics, deduplicated by slug
          *
-         * @see https://dev.predict.fun/search-$categories-and-$markets-27399810e0
+         * @see https://dev.predict.fun/search-categories-and-markets-27399810e0
          *
          * @param {string[]} $queries the search terms
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->status] anything other than 'active' asks the venue to include resolved rows
-         * @return {array[]} an array of raw market topics, each with a nested $markets list
+         * @param {string} [$params.status] anything other than 'active' asks the venue to include resolved rows
+         * @return {array[]} an array of raw market topics, each with a nested markets list
          */
         // always ask for the venue's maximum page size - this is the per-type page size of the
         // search endpoint (it caps at 25 and defaults to 10), not the caller's event limit, which
@@ -630,7 +706,18 @@ class predictfun extends Exchange {
             $includeResolved = 'true';
         }
         // marketVariant/tags/sort are categories-listing filters the search endpoint does not accept
-        $rest = $this->omit($params, array( 'query', 'queries', 'limit', 'sort', 'searchIn', 'status', 'eventId', 'slug', 'tags', 'marketVariant' ));
+        $rest = $this->omit($params, array(
+            'query',
+            'queries',
+            'limit',
+            'sort',
+            'searchIn',
+            'status',
+            'eventId',
+            'slug',
+            'tags',
+            'marketVariant',
+        ));
         $queriesLength = count($queries);
         $result = array();
         // the venue answers every term separately and the same category comes back for each term
@@ -725,7 +812,7 @@ class predictfun extends Exchange {
                         $bucket[] = $rawMarket;
                         $orphanMarkets[$marketSlug] = $bucket;
                     } else {
-                        $orphanMarkets[$marketSlug] = array( $rawMarket );
+                        $orphanMarkets[$marketSlug] = array($rawMarket);
                         $orphanSlugs[] = $marketSlug;
                     }
                 }
@@ -967,6 +1054,7 @@ class predictfun extends Exchange {
         if ($status !== null) {
             $resolved = ($status === 'RESOLVED') || ($status === 'SETTLED');
         }
+        $eventSlug = ($slug !== null) ? $this->shorten_slug($slug) : null;
         return array(
             // the venue addresses a category by its slug - GET /v1/categories/{slug} - and
             // fetchEvents () already reads params.eventId as one. publishing the numeric category
@@ -974,7 +1062,7 @@ class predictfun extends Exchange {
             // own id; the numeric id stays reachable under info
             'id' => $slug,
             'slug' => $slug,
-            'event' => ($slug !== null) ? $this->shorten_slug($slug) : null,
+            'event' => $eventSlug,
             'title' => $title,
             'description' => $this->safe_string($rawTopic, 'description'),
             'markets' => $marketsList,
@@ -994,9 +1082,9 @@ class predictfun extends Exchange {
     public function strip_price_formatting(string $text): string {
         /**
          * @ignore
-         * drops the formatting the venue puts in a price but not in its slug - the currency sign, and a comma that sits between two $digits
+         * drops the formatting the venue puts in a price but not in its slug - the currency sign, and a comma that sits between two digits
          * @param {string} [$text] the raw title or outcome label
-         * @return {string} the same $text with '$' removed and thousands separators closed up
+         * @return {string} the same text with '$' removed and thousands separators closed up
          */
         $digits = '0123456789';
         $chars = $this->string_to_chars_array($text);
@@ -1034,11 +1122,11 @@ class predictfun extends Exchange {
     public function title_for_market_symbol(?string $topicSlug, ?string $title, ?int $marketCount = null): string {
         /**
          * @ignore
-         * decides what of a market $title belongs in the unified symbol, given how many markets its topic holds
+         * decides what of a market title belongs in the unified symbol, given how many markets its topic holds
          * @param {string} [$topicSlug] the slug of the enclosing topic
-         * @param {string} [$title] the market $title
+         * @param {string} [$title] the market title
          * @param {int} [$marketCount] how many markets the topic carries
-         * @return {string} the $title to append, or the slug itself when the topic holds a single market
+         * @return {string} the title to append, or the slug itself when the topic holds a single market
          */
         // a topic holding one market needs nothing to tell its markets apart, and the title there
         // only restates the slug in another spelling - the venue writes the same window as
@@ -1054,7 +1142,7 @@ class predictfun extends Exchange {
         return $this->strip_price_formatting($title);
     }
 
-    public function parse_topic_market(array $rawMarket, array $rawTopic): array {
+    public function parse_topic_market(array $rawMarket, array $rawTopic): ?array {
         /**
          * @ignore
          * parses one nested market of a market topic into the unified market shape, building its outcome tokens
@@ -1173,7 +1261,7 @@ class predictfun extends Exchange {
         $decimalPrecision = $this->safe_string($rawMarket, 'decimalPrecision', '2');
         $pricePrecision = $this->parse_number($this->parse_precision($decimalPrecision));
         $precision = array(
-            'amount' => 0.01, // todo check
+            'amount' => 0.01,
             'price' => $pricePrecision,
         );
         $rawOutcomes = $this->safe_list($rawMarket, 'outcomes', array());
@@ -1208,7 +1296,7 @@ class predictfun extends Exchange {
                 'market' => $marketSymbol,
                 'event' => $eventHandle,
                 'label' => $label,
-                'price' => null, // todo check
+                'price' => null,
                 'active' => $active,
                 'winner' => $winner,
                 'settleFraction' => $settleFraction,
@@ -1256,16 +1344,28 @@ class predictfun extends Exchange {
             'strike' => null,
             'optionType' => null,
             'taker' => $feeRate,
-            'maker' => 0, // todo check
+            'maker' => 0,
             'percentage' => true,
             'tierBased' => false,
             'feeSide' => 'get',
             'precision' => $precision,
             'limits' => array(
-                'leverage' => array( 'min' => 1, 'max' => 1 ),
-                'amount' => array( 'min' => null, 'max' => null ),
-                'price' => array( 'min' => 0.01, 'max' => 0.99 ),
-                'cost' => array( 'min' => 1, 'max' => null ),  // MARKET quotes require amountIn of at least 1 USDT
+                'leverage' => array(
+                    'min' => 1,
+                    'max' => 1,
+                ),
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'price' => array(
+                    'min' => 0.01,
+                    'max' => 0.99,
+                ),
+                'cost' => array(
+                    'min' => 1,
+                    'max' => null,
+                ),
             ),
             'outcomes' => $outcomes,
             'info' => $rawMarket,
@@ -1279,11 +1379,11 @@ class predictfun extends Exchange {
 
     private function do_fetch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
-         * fetches the order book for a single prediction $outcome token
+         * fetches the order book for a single prediction outcome token
          *
          * @see https://dev.predict.fun/get-the-orderbook-for-a-market-25326908e0
          *
-         * @param {string} $outcome unified $outcome handle, or an $outcome token id
+         * @param {string} $outcome unified outcome handle, or an outcome token id
          * @param {int} [$limit] not used by predictfun fetchOrderBook
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a prediction [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
@@ -1332,14 +1432,14 @@ class predictfun extends Exchange {
                 $bidPrice = $this->safe_string($bid, 0);
                 $bidSize = $this->parse_number($this->safe_string($bid, 1));
                 $complementPrice = $this->parse_number(Precise::string_sub('1', $bidPrice));
-                $noAsks[] = array( $complementPrice, $bidSize );
+                $noAsks[] = array($complementPrice, $bidSize);
             }
             for ($i = 0; $i < count($asks); $i++) {
                 $ask = $this->safe_list($asks, $i);
                 $askPrice = $this->safe_string($ask, 0);
                 $askSize = $this->parse_number($this->safe_string($ask, 1));
                 $complementPrice = $this->parse_number(Precise::string_sub('1', $askPrice));
-                $noBids[] = array( $complementPrice, $askSize );
+                $noBids[] = array($complementPrice, $askSize);
             }
             $noOrderbook = array(
                 'bids' => $this->sort_by($noBids, 0, true),
@@ -1358,11 +1458,11 @@ class predictfun extends Exchange {
 
     private function do_fetch_ticker(string $outcome, $params = array()) {
         /**
-         * fetches the best bid and ask for a single prediction $outcome token
+         * fetches the best bid and ask for a single prediction outcome token
          *
          * @see https://dev.predict.fun/get-market-by-id-25552989e0
          *
-         * @param {string} $outcome unified $outcome handle, or an $outcome token id
+         * @param {string} $outcome unified outcome handle, or an outcome token id
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
@@ -1413,10 +1513,10 @@ class predictfun extends Exchange {
     public function parse_prediction_ticker(array $ticker, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw $market detail into a unified prediction $ticker for one of its outcomes
-         * @param {array} $ticker the raw $market object, with a nested outcomes list
-         * @param {array} [$market] the outcome the $ticker belongs to
-         * @return {array} a [prediction $ticker structure](https://docs.ccxt.com/#/?id=prediction-$ticker-structure)
+         * parses a raw market detail into a unified prediction ticker for one of its outcomes
+         * @param {array} $ticker the raw market object, with a nested outcomes list
+         * @param {array} [$market] the outcome the ticker belongs to
+         * @return {array} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
          */
         //
         //     {
@@ -1502,17 +1602,17 @@ class predictfun extends Exchange {
 
     private function do_fetch_my_trades(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches the settled matches the $wallet took part in, on either side of the book
+         * fetches the settled matches the wallet took part in, on either side of the book
          *
          * @see https://dev.predict.fun/get-order-match-events-25663812e0
          *
-         * @param {string} [$outcome] unified $outcome handle, restricts the call to that outcome's market
+         * @param {string} [$outcome] unified outcome handle, restricts the call to that outcome's market
          * @param {int} [$since] timestamp in ms of the earliest trade to return, applied client side
          * @param {int} [$limit] the maximum number of trades to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->after] cursor from a previous $response, the venue pages back from the most recent match
-         * @param {bool} [$params->isSignerMaker] true keeps only the matches the $wallet rested, false only the ones it took
-         * @param {string} [$params->signerAddress] read another wallet's matches instead of the configured one
+         * @param {string} [$params.after] cursor from a previous response, the venue pages back from the most recent match
+         * @param {bool} [$params.isSignerMaker] true keeps only the matches the wallet rested, false only the ones it took
+         * @param {string} [$params.signerAddress] read another wallet's matches instead of the configured one
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         $signerAddress = $this->safe_string($params, 'signerAddress', $this->walletAddress);
@@ -1550,7 +1650,9 @@ class predictfun extends Exchange {
                     'takerOrMaker' => 'taker',
                     'type' => 'market',
                 ));
-                $flattenTrades[] = $this->extend($entry, array( 'partyToParse' => $takerParty ));
+                $flattenTrades[] = $this->extend($entry, array(
+                    'partyToParse' => $takerParty,
+                ));
             }
             $makers = $this->safe_list($entry, 'makers', array());
             $makersLength = count($makers);
@@ -1563,7 +1665,9 @@ class predictfun extends Exchange {
                         'takerOrMaker' => 'maker',
                         'type' => 'limit',
                     ));
-                    $flattenTrades[] = $this->extend($entry, array( 'partyToParse' => $makerParty ));
+                    $flattenTrades[] = $this->extend($entry, array(
+                        'partyToParse' => $makerParty,
+                    ));
                 }
             }
         }
@@ -1576,16 +1680,16 @@ class predictfun extends Exchange {
 
     private function do_fetch_trades(string $outcome, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches the most recent settled matches for a single prediction $outcome token
+         * fetches the most recent settled matches for a single prediction outcome token
          *
          * @see https://dev.predict.fun/get-order-match-events-25663812e0
          *
-         * @param {string} $outcome unified $outcome handle, or an $outcome token id
+         * @param {string} $outcome unified outcome handle, or an outcome token id
          * @param {int} [$since] timestamp in ms of the earliest trade to return, applied client side
          * @param {int} [$limit] the maximum number of trades to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->after] cursor from a previous $response, the venue pages back from the most recent match
-         * @param {string} [$params->minValueUsdtWei] only return matches worth at least this many wei
+         * @param {string} [$params.after] cursor from a previous response, the venue pages back from the most recent match
+         * @param {string} [$params.minValueUsdtWei] only return matches worth at least this many wei
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         Async\await($this->load_outcome($outcome));
@@ -1653,7 +1757,9 @@ class predictfun extends Exchange {
                     'type' => 'market',
                 );
                 $partyToParse = $this->extend($partyToParse, $takerParty);
-                $flattenTrades[] = $this->extend($entry, array( 'partyToParse' => $partyToParse ));
+                $flattenTrades[] = $this->extend($entry, array(
+                    'partyToParse' => $partyToParse,
+                ));
             } else {
                 $makers = $this->safe_list($entry, 'makers', array());
                 $makersLength = count($makers);
@@ -1668,7 +1774,9 @@ class predictfun extends Exchange {
                     if ($makerIndexSet === $outcomeIndexSet) {
                         $partyToParse = $maker;
                         $partyToParse = $this->extend($partyToParse, $makerParty);
-                        $flattenTrades[] = $this->extend($entry, array( 'partyToParse' => $partyToParse ));
+                        $flattenTrades[] = $this->extend($entry, array(
+                            'partyToParse' => $partyToParse,
+                        ));
                     }
                 }
             }
@@ -1679,10 +1787,10 @@ class predictfun extends Exchange {
     public function parse_prediction_trade(array $trade, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw $order match event into a unified prediction $trade for one of the two outcomes
+         * parses a raw order match event into a unified prediction trade for one of the two outcomes
          * @param {array} $trade the raw match event
-         * @param {array} [$market] the outcome the $trade belongs to
-         * @return {array} a [prediction $trade structure](https://docs.ccxt.com/#/?id=prediction-$trade-structure)
+         * @param {array} [$market] the outcome the trade belongs to
+         * @return {array} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         $party = $this->safe_dict($trade, 'partyToParse', array());
         // fetchMyTrades spans several markets at once, so the row's identity comes from the party
@@ -1746,11 +1854,11 @@ class predictfun extends Exchange {
         ));
     }
 
-    public function set_sandbox_mode(bool $enable) {
+    public function set_sandbox_mode(bool $enable): void {
         /**
          * switches between BNB mainnet and the BNB testnet
          * @param {bool} $enable whether to use the testnet
-         * @return {null}
+         * @return {undefined}
          */
         // read before the flag is overwritten: only an actual switch touches the token, so calling
         // this twice with the same value is a no-op rather than a forced re-authentication
@@ -1782,25 +1890,25 @@ class predictfun extends Exchange {
     public function hash_message(string $message): string {
         /**
          * @ignore
-         * hashes a $message the way eth_personal_sign does, prefixing it before the keccak
-         * @param {string} $message the $message to hash
+         * hashes a message the way eth_personal_sign does, prefixing it before the keccak
+         * @param {string} $message the message to hash
          * @return {string} the 0x prefixed hash
          */
         $binaryMessage = $this->encode($message);
-        $binaryMessageLength = $this->binary_length($binaryMessage);
+        $binaryMessageLength = strlen($binaryMessage);
         $x19 = $this->base16_to_binary('19');
         $newline = $this->base16_to_binary('0a');
-        $prefix = $this->binary_concat($x19, $this->encode('Ethereum Signed Message:'), $newline, $this->encode($this->number_to_string($binaryMessageLength)));
-        return '0x' . $this->hash($this->binary_concat($prefix, $binaryMessage), 'keccak', 'hex');
+        $prefix = ($x19 . $this->encode('Ethereum Signed Message:') . $newline . $this->encode($this->number_to_string($binaryMessageLength)));
+        return '0x' . $this->hash(($prefix . $binaryMessage), 'keccak', 'hex');
     }
 
     public function sign_hash(string $hash, string $privateKey): string {
         /**
          * @ignore
-         * signs a 32 byte $hash with the wallet's private key
-         * @param {string} $hash the $hash to sign
+         * signs a 32 byte hash with the wallet's private key
+         * @param {string} $hash the hash to sign
          * @param {string} $privateKey the wallet private key
-         * @return {string} the 65 byte $signature, 0x prefixed
+         * @return {string} the 65 byte signature, 0x prefixed
          */
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
         // assign before padStart so the php str_pad regex matches, it only handles a bare identifier
@@ -1809,7 +1917,7 @@ class predictfun extends Exchange {
         $r = str_pad($rRaw, 64, '0', STR_PAD_LEFT);
         $s = str_pad($sRaw, 64, '0', STR_PAD_LEFT);
         // ecrecover wants v in {27,28} while the raw recovery id is {0,1}
-        $v = $this->int_to_base16($this->sum(27, $signature['v']));
+        $v = $this->int_to_base16(array_sum(array_filter(array(27, $signature['v']), 'is_numeric')));
         // assign before toLowerCase so the php regex matches, it only handles a bare identifier
         $signatureHex = '0x' . $r . $s . $v;
         return strtolower($signatureHex);
@@ -1822,10 +1930,10 @@ class predictfun extends Exchange {
     private function do_authenticate($params = array()) {
         /**
          * @ignore
-         * exchanges a wallet $signature for the JWT that authorises order actions, and caches it
+         * exchanges a wallet signature for the JWT that authorises order actions, and caches it
          *
-         * @see https://dev.predict.fun/get-auth-$message-25326899e0
-         * @see https://dev.predict.fun/get-jwt-with-valid-$signature-25326900e0
+         * @see https://dev.predict.fun/get-auth-message-25326899e0
+         * @see https://dev.predict.fun/get-jwt-with-valid-signature-25326900e0
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {string} the JWT
@@ -1869,18 +1977,18 @@ class predictfun extends Exchange {
         // measured from before the round trip, so the cached window closes a little early rather
         // than a little late
         $tokenExpiresIn = $this->safe_integer($this->options, 'tokenExpiresIn', 86400000);
-        $this->options['jwtTokenExpiresAt'] = $this->sum($now, $tokenExpiresIn);
+        $this->options['jwtTokenExpiresAt'] = ($now + $tokenExpiresIn);
         return $token;
     }
 
     public function sign_predictfun_order(array $order, bool $isNegRisk, bool $isYieldBearing): array {
         /**
          * @ignore
-         * signs a contract $order with the EIP-712 scheme of the exchange that settles it
-         * @param {array} $order the contract $order, as sent to the venue
+         * signs a contract order with the EIP-712 scheme of the exchange that settles it
+         * @param {array} $order the contract order, as sent to the venue
          * @param {bool} $isNegRisk whether the market settles through the negative risk exchange
          * @param {bool} $isYieldBearing whether the market settles through the yield bearing exchange
-         * @return {array} a dictionary with the $order $hash and the signature
+         * @return {array} a dictionary with the order hash and the signature
          */
         // chainIdValue, not chainId - the php regex transpiler rewrites the substring "chainId"
         // inside the domain literal to a local var, which would corrupt the domain type hash
@@ -1893,22 +2001,60 @@ class predictfun extends Exchange {
             'verifyingContract' => $verifyingContract,
         );
         $orderStruct = array(
-            array( 'name' => 'salt', 'type' => 'uint256' ),
-            array( 'name' => 'maker', 'type' => 'address' ),
-            array( 'name' => 'signer', 'type' => 'address' ),
-            array( 'name' => 'taker', 'type' => 'address' ),
-            array( 'name' => 'tokenId', 'type' => 'uint256' ),
-            array( 'name' => 'makerAmount', 'type' => 'uint256' ),
-            array( 'name' => 'takerAmount', 'type' => 'uint256' ),
-            array( 'name' => 'expiration', 'type' => 'uint256' ),
-            array( 'name' => 'nonce', 'type' => 'uint256' ),
-            array( 'name' => 'feeRateBps', 'type' => 'uint256' ),
-            array( 'name' => 'side', 'type' => 'uint8' ),
-            array( 'name' => 'signatureType', 'type' => 'uint8' ),
+            array(
+                'name' => 'salt',
+                'type' => 'uint256',
+            ),
+            array(
+                'name' => 'maker',
+                'type' => 'address',
+            ),
+            array(
+                'name' => 'signer',
+                'type' => 'address',
+            ),
+            array(
+                'name' => 'taker',
+                'type' => 'address',
+            ),
+            array(
+                'name' => 'tokenId',
+                'type' => 'uint256',
+            ),
+            array(
+                'name' => 'makerAmount',
+                'type' => 'uint256',
+            ),
+            array(
+                'name' => 'takerAmount',
+                'type' => 'uint256',
+            ),
+            array(
+                'name' => 'expiration',
+                'type' => 'uint256',
+            ),
+            array(
+                'name' => 'nonce',
+                'type' => 'uint256',
+            ),
+            array(
+                'name' => 'feeRateBps',
+                'type' => 'uint256',
+            ),
+            array(
+                'name' => 'side',
+                'type' => 'uint8',
+            ),
+            array(
+                'name' => 'signatureType',
+                'type' => 'uint8',
+            ),
         );
         // ethEncodeStructuredData returns the EIP-712 digest, which is both what gets signed and
         // the order hash the venue indexes the order by
-        $encoded = $this->eth_encode_structured_data($domain, array( 'Order' => $orderStruct ), $order);
+        $encoded = $this->eth_encode_structured_data($domain, array(
+            'Order' => $orderStruct,
+        ), $order);
         // ethEncodeStructuredData returns the 0x1901 || domainSeparator || structHash preimage,
         // the digest that gets signed - and that the venue indexes the order by - is its keccak
         $hash = '0x' . $this->hash($encoded, 'keccak', 'hex');
@@ -1924,27 +2070,27 @@ class predictfun extends Exchange {
 
     private function do_create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * creates a LIMIT or MARKET order on a single prediction $outcome token
+         * creates a LIMIT or MARKET order on a single prediction outcome token
          *
          * @see https://dev.predict.fun/create-an-order-32534694e0
          *
-         * @param {string} $outcome unified $outcome handle, or an $outcome token id
+         * @param {string} $outcome unified outcome handle, or an outcome token id
          * @param {string} $type 'limit' or 'market'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount the number of $outcome shares
-         * @param {float} [$price] the $price per share between 0 and 1, required for a limit order, and for a market order too unless $warnOnMarketOrderWithoutPrice is turned off
+         * @param {float} $amount the number of outcome shares
+         * @param {float} [$price] the price per share between 0 and 1, required for a limit order, and for a market order too unless warnOnMarketOrderWithoutPrice is turned off
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->expiration] unix timestamp in seconds the limit order expires at
-         * @param {bool} [$params->postOnly] reject the order if it would take liquidity
-         * @param {bool} [$params->isFillOrKill] fill the order completely or cancel it
-         * @param {string} [$params->slippageBps] slippage tolerance for a market order, in basis points
-         * @param {bool} [$params->warnOnMarketOrderWithoutPrice] set to false to sign a priceless market order at 0.99 to buy or 0.01 to sell, the worst $price it accepts
-         * @param {string} [$params->selfTradePrevention] 'CANCEL_MAKER' | 'CANCEL_TAKER' | 'CANCEL_BOTH'
-         * @param {string} [$params->salt] order $salt, pin it to retry an order idempotently
-         * @param {string} [$params->nonce] the maker's on chain $nonce, defaults to 0
-         * @param {string} [$params->feeRateBps] fee in basis points, read from the market when omitted
-         * @param {bool} [$params->isNegRisk] override the market's negative risk flag
-         * @param {bool} [$params->isYieldBearing] override the market's yield bearing flag
+         * @param {int} [$params.expiration] unix timestamp in seconds the limit order expires at
+         * @param {bool} [$params.postOnly] reject the order if it would take liquidity
+         * @param {bool} [$params.isFillOrKill] fill the order completely or cancel it
+         * @param {string} [$params.slippageBps] slippage tolerance for a market order, in basis points
+         * @param {bool} [$params.warnOnMarketOrderWithoutPrice] set to false to sign a priceless market order at 0.99 to buy or 0.01 to sell, the worst price it accepts
+         * @param {string} [$params.selfTradePrevention] 'CANCEL_MAKER' | 'CANCEL_TAKER' | 'CANCEL_BOTH'
+         * @param {string} [$params.salt] order salt, pin it to retry an order idempotently
+         * @param {string} [$params.nonce] the maker's on chain nonce, defaults to 0
+         * @param {string} [$params.feeRateBps] fee in basis points, read from the market when omitted
+         * @param {bool} [$params.isNegRisk] override the market's negative risk flag
+         * @param {bool} [$params.isYieldBearing] override the market's yield bearing flag
          * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         Async\await($this->authenticate());
@@ -2014,7 +2160,7 @@ class predictfun extends Exchange {
         $marketSymbol = $this->safe_string($outcomeObj, 'market');
         $marketObj = $this->safe_dict($this->markets, $marketSymbol, array());
         $marketRow = $this->safe_dict($marketObj, 'info', array());
-        $marketFeeRateBps = $this->safe_string($marketRow, 'feeRateBps', '200');  // should be at least 200
+        $marketFeeRateBps = $this->safe_string($marketRow, 'feeRateBps', '200'); // should be at least 200
         $feeRateBps = $this->safe_string($paramsWarnOnMarketOrderWithoutPrice, 'feeRateBps', $marketFeeRateBps);
         $marketIsNegRisk = $this->safe_bool($marketRow, 'isNegRisk', false);
         $isNegRisk = ($this->safe_bool($paramsWarnOnMarketOrderWithoutPrice, 'isNegRisk', $marketIsNegRisk) === true);
@@ -2028,12 +2174,13 @@ class predictfun extends Exchange {
                 $expirationDelta = $this->safe_integer($this->options, 'marketOrderExpiration', $defaultExpiration);
             }
             $now = $this->seconds();
-            $expiration = $this->sum($now, $expirationDelta);
+            $expiration = ($now + $expirationDelta);
         }
         $nonce = $this->incrementing_nonce();
         $salt = $this->safe_string($paramsWarnOnMarketOrderWithoutPrice, 'salt', $this->number_to_string($nonce));
         $taker = '0x0000000000000000000000000000000000000000';
         list($takerOption, $paramsTaker) = $this->handle_option_and_params($paramsWarnOnMarketOrderWithoutPrice, 'createOrder', 'taker', $taker);
+        $sideValue = $isBuy ? 0 : 1;
         $contractOrder = array(
             'salt' => $salt,
             'maker' => $this->walletAddress,
@@ -2045,8 +2192,8 @@ class predictfun extends Exchange {
             'expiration' => $expiration,
             'nonce' => $this->safe_string($paramsTaker, 'nonce', '0'),
             'feeRateBps' => $feeRateBps,
-            'side' => $isBuy ? 0 : 1,
-            'signatureType' => 0, // EOA
+            'side' => $sideValue,
+            'signatureType' => 0,
         );
         $signed = $this->sign_predictfun_order($contractOrder, $isNegRisk, $isYieldBearing);
         $orderPayload = $this->extend($contractOrder, array(
@@ -2074,7 +2221,20 @@ class predictfun extends Exchange {
         }
         // every param the method consumes itself has to come out, otherwise it survives into the
         // extend below and is posted as a top level key next to 'data'
-        $paramsOmitted = $this->omit($paramsPostOnly, array( 'isPostOnly', 'timeInForce', 'isFillOrKill', 'feeRateBps', 'isNegRisk', 'isYieldBearing', 'slippageBps', 'salt', 'nonce', 'expiration', 'selfTradePrevention', 'taker' ));
+        $paramsOmitted = $this->omit($paramsPostOnly, array(
+            'isPostOnly',
+            'timeInForce',
+            'isFillOrKill',
+            'feeRateBps',
+            'isNegRisk',
+            'isYieldBearing',
+            'slippageBps',
+            'salt',
+            'nonce',
+            'expiration',
+            'selfTradePrevention',
+            'taker',
+        ));
         // the JWT authorises the order, the api key only authorises the request
         $request = array(
             'data' => $data,
@@ -2129,17 +2289,17 @@ class predictfun extends Exchange {
          * fetches the outcome shares the wallet holds
          *
          * @see https://dev.predict.fun/get-positions-32675933e0
-         * @see https://dev.predict.fun/get-positions-by-$address-32675934e0
+         * @see https://dev.predict.fun/get-positions-by-address-32675934e0
          *
          * @param {string[]} [$outcomes] unified outcome handles to keep, all of them when omitted
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] read another wallet's positions, which needs no JWT
-         * @param {string} [$params->marketId] only positions on this market
-         * @param {bool} [$params->isResolved] only resolved, or only unresolved, positions
-         * @param {string} [$params->sort] 'AMOUNT_DESC' | 'EVENT_BLOCK_ASC' | 'EVENT_BLOCK_DESC' | 'SHARES_VALUE_DESC' | 'RETURN_DESC'
-         * @param {int} [$params->first] the maximum number of positions to return
-         * @param {string} [$params->after] cursor from a previous $response
-         * @return {array[]} a list of [$position structures](https://docs.ccxt.com/#/?id=$position-structure)
+         * @param {string} [$params.address] read another wallet's positions, which needs no JWT
+         * @param {string} [$params.marketId] only positions on this market
+         * @param {bool} [$params.isResolved] only resolved, or only unresolved, positions
+         * @param {string} [$params.sort] 'AMOUNT_DESC' | 'EVENT_BLOCK_ASC' | 'EVENT_BLOCK_DESC' | 'SHARES_VALUE_DESC' | 'RETURN_DESC'
+         * @param {int} [$params.first] the maximum number of positions to return
+         * @param {string} [$params.after] cursor from a previous response
+         * @return {array[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
          */
         $wantedOutcomes = array();
         if ($outcomes !== null) {
@@ -2147,20 +2307,7 @@ class predictfun extends Exchange {
             $wantedOutcomes = $this->to_array($outcomes);
         }
         $outcomesLength = count($wantedOutcomes);
-        $address = $this->safe_string($params, 'address');
-        $response = null;
-        if ($address !== null) {
-            // the by-address endpoint reads any wallet and is happy with just the api key
-            $request = array(
-                'address' => $address,
-            );
-            $rest = $this->omit($params, 'address');
-            $response = Async\await($this->predictfunGetV1PositionsAddress($this->extend($request, $rest)));
-        } else {
-            // the JWT is what names the wallet whose positions come back
-            Async\await($this->authenticate());
-            $response = Async\await($this->predictfunGetV1Positions($params));
-        }
+        $response = Async\await($this->request_positions($params));
         //
         //     {
         //         "cursor": "eyJtYXJrZXRJZCI6MjAzMjU3OCwib3V0Y29tZUlkIjo0MDAyOTQ3fQ==",
@@ -2185,11 +2332,10 @@ class predictfun extends Exchange {
         //         "success": true
         //     }
         //
-        $rows = $this->safe_list($response, 'data', array());
         if ($outcomesLength === 0) {
-            return $this->parse_prediction_positions($rows);
+            return $this->parse_prediction_positions($this->safe_list($response, 'data', array()));
         }
-        $parsed = $this->parse_prediction_positions($rows);
+        $parsed = $this->parse_prediction_positions($this->safe_list($response, 'data', array()));
         // the venue filters by marketId only, so a set of outcome handles is applied here
         $wanted = array();
         for ($i = 0; $i < $outcomesLength; $i++) {
@@ -2209,19 +2355,38 @@ class predictfun extends Exchange {
         return $result;
     }
 
+    public function request_positions(array $params): PromiseInterface {
+        return Async\async(self::do_request_positions(...))($params);
+    }
+
+    private function do_request_positions(array $params) {
+        $address = $this->safe_string($params, 'address');
+        if ($address !== null) {
+            // the by-address endpoint reads any wallet and is happy with just the api key
+            $request = array(
+                'address' => $address,
+            );
+            $rest = $this->omit($params, 'address');
+            return Async\await($this->predictfunGetV1PositionsAddress($this->extend($request, $rest)));
+        }
+        // the JWT is what names the wallet whose positions come back
+        Async\await($this->authenticate());
+        return Async\await($this->predictfunGetV1Positions($params));
+    }
+
     public function fetch_position(string $outcome, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_position(...))($outcome, $params);
     }
 
     private function do_fetch_position(string $outcome, $params = array()) {
         /**
-         * fetches the shares the wallet holds of a single $outcome
+         * fetches the shares the wallet holds of a single outcome
          *
-         * @see https://dev.predict.fun/get-$positions-32675933e0
+         * @see https://dev.predict.fun/get-positions-32675933e0
          *
-         * @param {string} $outcome unified $outcome handle, or an $outcome token id
+         * @param {string} $outcome unified outcome handle, or an outcome token id
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->address] read another wallet's position, which needs no JWT
+         * @param {string} [$params.address] read another wallet's position, which needs no JWT
          * @return {array} a [position structure](https://docs.ccxt.com/#/?id=position-structure)
          */
         Async\await($this->load_outcome($outcome));
@@ -2231,7 +2396,7 @@ class predictfun extends Exchange {
         $request = array(
             'marketId' => $this->safe_string($info, 'marketId'),
         );
-        $positions = Async\await($this->fetch_positions(array( $outcome ), $this->extend($request, $params)));
+        $positions = Async\await($this->fetch_positions(array($outcome), $this->extend($request, $params)));
         // holding none of an outcome is an ordinary read, so the empty slot is returned rather
         // than raised - the same shape polymarket and binance answer with
         return $this->safe_dict($positions, 0);
@@ -2240,10 +2405,10 @@ class predictfun extends Exchange {
     public function parse_prediction_position(array $position, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw $position row into the unified $position structure
-         * @param {array} $position the raw $position row
+         * parses a raw position row into the unified position structure
+         * @param {array} $position the raw position row
          * @param {array} [$market] not used by predictfun parsePredictionPosition
-         * @return {array} a [$position structure](https://docs.ccxt.com/#/?id=$position-structure)
+         * @return {array} a [position structure](https://docs.ccxt.com/#/?id=position-structure)
          */
         $rawOutcome = $this->safe_dict($position, 'outcome', array());
         $rawMarket = $this->safe_dict($position, 'market', array());
@@ -2293,7 +2458,7 @@ class predictfun extends Exchange {
             'datetime' => null,
             'contracts' => $this->parse_number($contracts),
             'contractSize' => 1,
-            'side' => 'long', // holding outcome shares is always a long, the short of an outcome is the other side
+            'side' => 'long',
             'notional' => $this->parse_number($notional),
             'unrealizedPnl' => $this->parse_number($unrealizedPnl),
             'realizedPnl' => $this->parse_number($realizedPnl),
@@ -2321,16 +2486,16 @@ class predictfun extends Exchange {
 
     private function do_cancel_order(string $id, ?string $outcome = null, $params = array()) {
         /**
-         * removes one of your own $orders from the $order book
+         * removes one of your own orders from the order book
          *
-         * @see https://dev.predict.fun/remove-$orders-by-hash-38139973e0
+         * @see https://dev.predict.fun/remove-orders-by-hash-38139973e0
          *
-         * @param {string} $id the $order hash, as returned by createOrder
-         * @param {string} [$outcome] unified $outcome handle the $order belongs to
+         * @param {string} $id the order hash, as returned by createOrder
+         * @param {string} [$outcome] unified outcome handle the order belongs to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an [$order structure](https://docs.ccxt.com/#/?$id=$order-structure)
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
-        $orders = Async\await($this->cancel_orders(array( $id ), $outcome, $params));
+        $orders = Async\await($this->cancel_orders(array($id), $outcome, $params));
         $order = $this->safe_dict($orders, 0);
         if ($order === null) {
             throw new OrderNotFound($this->id . ' cancelOrder() could not remove ' . $id);
@@ -2349,7 +2514,7 @@ class predictfun extends Exchange {
          * @see https://dev.predict.fun/remove-orders-by-hash-38139973e0
          *
          * @param {string[]} $ids the order hashes, as returned by createOrder
-         * @param {string} [$outcome] unified $outcome handle the orders belong to
+         * @param {string} [$outcome] unified outcome handle the orders belong to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
@@ -2394,13 +2559,18 @@ class predictfun extends Exchange {
         $rows = array();
         $removedLength = count($removed);
         for ($i = 0; $i < $removedLength; $i++) {
-            $rows[] = $this->extend($response, array( 'orderHash' => $removed[$i], 'status' => 'CANCELLED' ));
+            $rows[] = $this->extend($response, array(
+                'orderHash' => $removed[$i],
+                'status' => 'CANCELLED',
+            ));
         }
         $noopLength = count($noop);
         for ($i = 0; $i < $noopLength; $i++) {
             // accepted, but nothing was resting to pull: the order had already filled, expired,
             // was never booked, or had been removed before - so the status is left unknown
-            $rows[] = $this->extend($response, array( 'orderHash' => $noop[$i] ));
+            $rows[] = $this->extend($response, array(
+                'orderHash' => $noop[$i],
+            ));
         }
         return $this->parse_prediction_orders($rows, $outcomeObj);
     }
@@ -2416,9 +2586,9 @@ class predictfun extends Exchange {
          * @see https://dev.predict.fun/get-order-by-hash-25326901e0
          *
          * @param {string} $id the order hash
-         * @param {string} [$outcome] unified $outcome handle the order belongs to, resolved from the order when omitted
+         * @param {string} [$outcome] unified outcome handle the order belongs to, resolved from the order when omitted
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an [order structure](https://docs.ccxt.com/#/?$id=order-structure)
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         Async\await($this->authenticate());
         $outcomeObj = null;
@@ -2473,15 +2643,15 @@ class predictfun extends Exchange {
 
     private function do_fetch_open_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches your own orders that are still resting on the book (only $limit orders can be fetched)
+         * fetches your own orders that are still resting on the book (only limit orders can be fetched)
          *
          * @see https://dev.predict.fun/get-orders-25326902e0
          *
-         * @param {string} [$outcome] unified $outcome handle to filter by, all outcomes when omitted
+         * @param {string} [$outcome] unified outcome handle to filter by, all outcomes when omitted
          * @param {int} [$since] not used by predictfun fetchOpenOrders, the venue returns no order timestamps
          * @param {int} [$limit] the maximum number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->after] cursor from a previous response, the venue pages back from the newest order
+         * @param {string} [$params.after] cursor from a previous response, the venue pages back from the newest order
          * @return {array[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
         $request = array(
@@ -2496,15 +2666,15 @@ class predictfun extends Exchange {
 
     private function do_fetch_closed_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches your own orders that filled (only $limit orders can be fetched)
+         * fetches your own orders that filled (only limit orders can be fetched)
          *
          * @see https://dev.predict.fun/get-orders-25326902e0
          *
-         * @param {string} [$outcome] unified $outcome handle to filter by, all outcomes when omitted
+         * @param {string} [$outcome] unified outcome handle to filter by, all outcomes when omitted
          * @param {int} [$since] not used by predictfun fetchClosedOrders, the venue returns no order timestamps
          * @param {int} [$limit] the maximum number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->after] cursor from a previous response, the venue pages back from the newest order
+         * @param {string} [$params.after] cursor from a previous response, the venue pages back from the newest order
          * @return {array[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
         // the venue's status filter is an enum of OPEN and FILLED only - expired and cancelled
@@ -2526,12 +2696,12 @@ class predictfun extends Exchange {
          *
          * @see https://dev.predict.fun/get-orders-25326902e0
          *
-         * @param {string} [$outcome] unified $outcome handle to filter by, all outcomes when omitted
+         * @param {string} [$outcome] unified outcome handle to filter by, all outcomes when omitted
          * @param {int} [$since] not used by predictfun, the venue returns no order timestamps
          * @param {int} [$limit] the maximum number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->status] 'OPEN' | 'FILLED' | 'EXPIRED' | 'CANCELLED'
-         * @param {string} [$params->after] cursor from a previous $response, the venue pages back from the newest order
+         * @param {string} [$params.status] 'OPEN' | 'FILLED' | 'EXPIRED' | 'CANCELLED'
+         * @param {string} [$params.after] cursor from a previous response, the venue pages back from the newest order
          * @return {array[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
          */
         $outcomeObj = null;
@@ -2588,10 +2758,10 @@ class predictfun extends Exchange {
     public function parse_prediction_order(array $order, ?array $market = null): array {
         /**
          * @ignore
-         * parses a raw $order, as returned by the create and the fetch endpoints, into a unified $order
-         * @param {array} $order the raw $order, with the signed contract $order nested under 'order'
-         * @param {array} [$market] the outcome the $order belongs to, resolved from the token id when omitted
-         * @return {array} an [$order structure](https://docs.ccxt.com/#/?id=$order-structure)
+         * parses a raw order, as returned by the create and the fetch endpoints, into a unified order
+         * @param {array} $order the raw order, with the signed contract order nested under 'order'
+         * @param {array} [$market] the outcome the order belongs to, resolved from the token id when omitted
+         * @return {array} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
          */
         //
         // fetchOrder
@@ -2690,9 +2860,9 @@ class predictfun extends Exchange {
     public function parse_order_status(?string $status): ?string {
         /**
          * @ignore
-         * maps a venue order $status onto the unified vocabulary
-         * @param {string} [$status] the raw $status
-         * @return {string} the unified $status
+         * maps a venue order status onto the unified vocabulary
+         * @param {string} [$status] the raw status
+         * @return {string} the unified status
          */
         $statuses = array(
             'OPEN' => 'open',
@@ -2710,17 +2880,17 @@ class predictfun extends Exchange {
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         /**
          * @ignore
-         * maps the venue's $error slugs and messages onto the unified exceptions
-         * @param {int} $code the http status $code
+         * maps the venue's error slugs and messages onto the unified exceptions
+         * @param {int} $code the http status code
          * @param {string} $reason the http status text
-         * @param {string} $url the request $url
-         * @param {string} $method the http $method
-         * @param {array} $headers the $response $headers
-         * @param {string} $body the raw $response $body
-         * @param {array} $response the parsed $response
-         * @param {array} $requestHeaders the request $headers
-         * @param {array} $requestBody the request $body
-         * @return {null} nothing, it throws when the venue reported a failure
+         * @param {string} $url the request url
+         * @param {string} $method the http method
+         * @param {array} $headers the response headers
+         * @param {string} $body the raw response body
+         * @param {array} $response the parsed response
+         * @param {array} $requestHeaders the request headers
+         * @param {array} $requestBody the request body
+         * @return {undefined} nothing, it throws when the venue reported a failure
          */
         if ($response === null) {
             return null;
@@ -2762,7 +2932,7 @@ class predictfun extends Exchange {
          * @return {string} the contract address on the active chain
          */
         $chainIdValue = $this->safe_integer($this->options, 'chainId', 56);
-        $exchanges = $this->safe_dict($this->options, 'exchanges', array());
+        $exchanges = $this->options['exchanges'];
         $byChain = $this->safe_dict($exchanges, $this->number_to_string($chainIdValue), array());
         $identifier = 'CTF_EXCHANGE';
         if ($isNegRisk && $isYieldBearing) {
@@ -2784,7 +2954,7 @@ class predictfun extends Exchange {
          * @return {string} the contract address on the active chain
          */
         $chainIdValue = $this->safe_integer($this->options, 'chainId', 56);
-        $tokens = $this->safe_dict($this->options, 'conditionalTokens', array());
+        $tokens = $this->options['conditionalTokens'];
         $byChain = $this->safe_dict($tokens, $this->number_to_string($chainIdValue), array());
         $identifier = 'CONDITIONAL_TOKENS';
         if ($isNegRisk && $isYieldBearing) {
@@ -2805,7 +2975,7 @@ class predictfun extends Exchange {
          * @return {string} the contract address on the active chain
          */
         $chainIdValue = $this->safe_integer($this->options, 'chainId', 56);
-        $adapters = $this->safe_dict($this->options, 'adapters', array());
+        $adapters = $this->options['adapters'];
         $byChain = $this->safe_dict($adapters, $this->number_to_string($chainIdValue), array());
         $identifier = 'NEG_RISK_ADAPTER';
         if ($isYieldBearing) {
@@ -2818,7 +2988,7 @@ class predictfun extends Exchange {
         /**
          * @ignore
          * builds and signs an EIP-1559 transaction, returning the raw signed hex
-         * @param {array} $tx the transaction $fields
+         * @param {array} $tx the transaction fields
          * @param {string} $privateKey the wallet private key
          * @return {string} the signed raw transaction
          */
@@ -2840,7 +3010,11 @@ class predictfun extends Exchange {
         $rHex = $this->pad_hex_to_even($this->safe_string($signature, 'r', ''));
         $sHex = $this->pad_hex_to_even($this->safe_string($signature, 's', ''));
         $yParity = $this->safe_integer($signature, 'v');
-        $signedFields = $this->array_concat($fields, array( $this->rlp_encode_bytes($this->int_to_rlp_hex($yParity)), $this->rlp_encode_bytes($rHex), $this->rlp_encode_bytes($sHex) ));
+        $signedFields = array_merge($fields, array(
+            $this->rlp_encode_bytes($this->int_to_rlp_hex($yParity)),
+            $this->rlp_encode_bytes($rHex),
+            $this->rlp_encode_bytes($sHex),
+        ));
         return '0x02' . $this->rlp_encode_list($signedFields);
     }
 
@@ -2850,21 +3024,21 @@ class predictfun extends Exchange {
 
     private function do_approve(?string $outcome = null, $params = array()) {
         /**
-         * grants the on-chain approvals a wallet needs before it can trade. The buy $side is the USDT allowance the exchange spends, without which every order is refused with create_order_insufficient_collateral_allowance; the sell $side is the ERC-1155 approval over the $outcome shares themselves. WITHOUT $params->amount THE BUY SIDE GRANTS AN UNLIMITED (max uint256) ALLOWANCE, pass $params->amount to bound it. sends real transactions signed with the privateKey and waits for each $receipt, so the wallet needs BNB for gas
+         * grants the on-chain approvals a wallet needs before it can trade. The buy side is the USDT allowance the exchange spends, without which every order is refused with create_order_insufficient_collateral_allowance; the sell side is the ERC-1155 approval over the outcome shares themselves. WITHOUT params.amount THE BUY SIDE GRANTS AN UNLIMITED (max uint256) ALLOWANCE, pass params.amount to bound it. sends real transactions signed with the privateKey and waits for each receipt, so the wallet needs BNB for gas
          *
          * @see https://dev.predict.fun/how-to-create-or-cancel-orders-679306m0
          *
-         * @param {string} [$outcome] unified $outcome handle, used to pick the contracts its market settles through
+         * @param {string} [$outcome] unified outcome handle, used to pick the contracts its market settles through
          * @param {array} [$params] extra parameters
-         * @param {string} [$params->side] 'buy' for the collateral allowance (the default), 'sell' for the $outcome share approval
-         * @param {string} [$params->spender] approve this contract instead of resolving it from the $outcome
-         * @param {string} [$params->token] the contract to grant on, defaults to USDT when buying and to the market's conditional tokens when selling
-         * @param {float} [$params->amount] the allowance in USDT, unlimited when omitted, buy $side only
-         * @param {bool} [$params->approved] pass false to revoke instead of grant, sell $side only
-         * @param {string} [$params->owner] the $token holder, defaults to walletAddress or the address of the privateKey
-         * @param {string} [$params->rpcUrl] the rpc to broadcast through, defaults to the public endpoint for the chain
-         * @param {string} [$params->gasLimit] gas limit as hex, defaults to 0x186a0
-         * @return {array} the transaction $receipt when buying, and the list of $receipts when selling - a neg risk market needs two
+         * @param {string} [$params.side] 'buy' for the collateral allowance (the default), 'sell' for the outcome share approval
+         * @param {string} [$params.spender] approve this contract instead of resolving it from the outcome
+         * @param {string} [$params.token] the contract to grant on, defaults to USDT when buying and to the market's conditional tokens when selling
+         * @param {float} [$params.amount] the allowance in USDT, unlimited when omitted, buy side only
+         * @param {bool} [$params.approved] pass false to revoke instead of grant, sell side only
+         * @param {string} [$params.owner] the token holder, defaults to walletAddress or the address of the privateKey
+         * @param {string} [$params.rpcUrl] the rpc to broadcast through, defaults to the public endpoint for the chain
+         * @param {string} [$params.gasLimit] gas limit as hex, defaults to 0x186a0
+         * @return {array} the transaction receipt when buying, and the list of receipts when selling - a neg risk market needs two
          */
         if ($this->privateKey === null) {
             throw new ArgumentsRequired($this->id . ' approve() requires a privateKey to sign the on-chain transaction');
@@ -2872,7 +3046,7 @@ class predictfun extends Exchange {
         $side = $this->safe_string_lower($params, 'side', 'buy');
         $chainId = $this->safe_integer($this->options, 'chainId', 56);
         $chainKey = $this->number_to_string($chainId);
-        $rpcUrls = $this->safe_dict($this->options, 'rpcUrls', array());
+        $rpcUrls = $this->options['rpcUrls'];
         $rpcUrl = $this->safe_string($params, 'rpcUrl', $this->safe_string($rpcUrls, $chainKey));
         $owner = $this->safe_string($params, 'owner', $this->walletAddress);
         if ($owner === null) {
@@ -2933,7 +3107,7 @@ class predictfun extends Exchange {
             }
             return $receipts;
         }
-        $collaterals = $this->safe_dict($this->options, 'collateral', array());
+        $collaterals = $this->options['collateral'];
         $token = $this->safe_string($params, 'token', $this->safe_string($collaterals, $chainKey));
         $spender = $this->safe_string($params, 'spender');
         if ($spender === null) {
@@ -2967,11 +3141,11 @@ class predictfun extends Exchange {
 
     private function do_watch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
-         * subscribes to the live order book of an $outcome and returns it as it updates
+         * subscribes to the live order book of an outcome and returns it as it updates
          *
          * @see https://dev.predict.fun/subscription-topics-1915507m0
          *
-         * @param {string} $outcome unified $outcome handle
+         * @param {string} $outcome unified outcome handle
          * @param {int} [$limit] the maximum number of price levels to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
@@ -2983,7 +3157,7 @@ class predictfun extends Exchange {
         if ($marketId === null) {
             throw new ArgumentsRequired($this->id . ' watchOrderBook() could not resolve the market id of ' . $outcome);
         }
-        $outcomeHandle = $this->safe_outcome_symbol(null, $outcomeObj);
+        $outcomeHandle = $this->safe_string($outcomeObj, 'outcome', '');
         // the venue publishes one book per market, quoted on the yes side, and the no side is its
         // complement - so a single subscription serves both outcomes and each waits on its own hash
         $topic = 'predictOrderbook/' . $marketId;
@@ -2992,7 +3166,7 @@ class predictfun extends Exchange {
         $request = array(
             'method' => 'subscribe',
             'requestId' => $requestId,
-            'params' => array( $topic ), // one topic per request, the venue reads only the first entry
+            'params' => array($topic),
         );
         // the subscription travels as a dict rather than the default boolean: a reply carries only
         // the request id, so every registered subscription is indexed on it - and indexBy cannot
@@ -3015,11 +3189,11 @@ class predictfun extends Exchange {
 
     private function do_un_watch_order_book(string $outcome, $params = array()) {
         /**
-         * stops watching the order book of an $outcome-> the venue publishes one book per market and both of its $outcomes read it, so the sibling $outcome is released with it
+         * stops watching the order book of an outcome. the venue publishes one book per market and both of its outcomes read it, so the sibling outcome is released with it
          *
          * @see https://dev.predict.fun/subscription-topics-1915507m0
          *
-         * @param {string} $outcome unified $outcome $handle
+         * @param {string} $outcome unified outcome handle
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} the venue's acknowledgement
          */
@@ -3048,7 +3222,7 @@ class predictfun extends Exchange {
         $request = array(
             'method' => 'unsubscribe',
             'requestId' => $requestId,
-            'params' => array( $topic ), // one topic per request, the venue reads only the first entry
+            'params' => array($topic),
         );
         // the acknowledgement carries the request id and nothing else - no topic - so the id is
         // what ties the reply back to this subscription, which travels with it as the last argument
@@ -3061,7 +3235,7 @@ class predictfun extends Exchange {
             'messageHashes' => $messageHashes,
             'subscribeHash' => $topic,
         );
-        $outcomeHandle = $this->safe_outcome_symbol(null, $outcomeObj);
+        $outcomeHandle = $this->safe_string($outcomeObj, 'outcome', '');
         $messageHash = 'unsubscribe::orderbook::' . $outcomeHandle;
         $url = $this->socket_url();
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash, $subscription));
@@ -3070,9 +3244,9 @@ class predictfun extends Exchange {
     public function order_book_message_hashes(?string $marketId): array {
         /**
          * @ignore
-         * the $hashes every waiter on a market's book is parked on, one per outcome
+         * the hashes every waiter on a market's book is parked on, one per outcome
          * @param {string} [$marketId] the venue market id
-         * @return {string[]} the message $hashes
+         * @return {string[]} the message hashes
          */
         $outcomes = $this->outcomes_by_market_id($marketId);
         $outcomesLength = count($outcomes);
@@ -3086,13 +3260,13 @@ class predictfun extends Exchange {
         return $hashes;
     }
 
-    public function handle_subscription_error(Client $client, array $message, array $subscription) {
+    public function handle_subscription_error(Client $client, array $message, array $subscription): void {
         /**
          * @ignore
          * releases the one request the venue turned down and leaves the rest of the connection alone
-         * @param {Client} $client the websocket $client
+         * @param {Client} $client the websocket client
          * @param {array} $message the raw rejection
-         * @param {array} $subscription the $subscription that request registered, empty when it cannot be attributed
+         * @param {array} $subscription the subscription that request registered, empty when it cannot be attributed
          */
         $rawError = $this->safe_dict($message, 'error', array());
         $error = new ExchangeError($this->id . ' subscribe request rejected ' . $this->json($rawError));
@@ -3124,14 +3298,14 @@ class predictfun extends Exchange {
         }
     }
 
-    public function handle_un_subscription(Client $client, array $subscription) {
+    public function handle_un_subscription(Client $client, array $subscription): void {
         /**
          * @ignore
          * tears down what an acknowledged unsubscribe leaves behind
-         * @param {Client} $client the websocket $client
-         * @param {array} $subscription the $subscription the acknowledged request id belongs to
+         * @param {Client} $client the websocket client
+         * @param {array} $subscription the subscription the acknowledged request id belongs to
          */
-        $messageHashes = $this->safe_string_list($subscription, array( 'messageHashes' ));
+        $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
         $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
         // one wallet hash stands for a family: 'orders' is what an unnarrowed caller waits on and
         // 'orders::<outcome>' what a narrowed one waits on, so the base matches it as a prefix and
@@ -3174,13 +3348,13 @@ class predictfun extends Exchange {
 
     private function do_watch_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * watches the wallet's own $orders as the venue accepts, fills, expires or cancels them
+         * watches the wallet's own orders as the venue accepts, fills, expires or cancels them
          *
          * @see https://dev.predict.fun/subscription-topics-1915507m0
          *
-         * @param {string} [$outcome] unified $outcome handle to narrow the stream to
+         * @param {string} [$outcome] unified outcome handle to narrow the stream to
          * @param {int} [$since] timestamp in ms of the earliest order to return
-         * @param {int} [$limit] the maximum number of $orders to return
+         * @param {int} [$limit] the maximum number of orders to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
@@ -3219,9 +3393,9 @@ class predictfun extends Exchange {
          *
          * @see https://dev.predict.fun/subscription-topics-1915507m0
          *
-         * @param {string} [$outcome] unified $outcome handle to narrow the stream to
+         * @param {string} [$outcome] unified outcome handle to narrow the stream to
          * @param {int} [$since] timestamp in ms of the earliest trade to return
-         * @param {int} [$limit] the maximum number of $trades to return
+         * @param {int} [$limit] the maximum number of trades to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
@@ -3288,7 +3462,7 @@ class predictfun extends Exchange {
     private function do_wallet_events_topic() {
         /**
          * @ignore
-         * the wallet topic, which carries the $this->jwtinside the topic string itself
+         * the wallet topic, which carries the jwt inside the topic string itself
          * @return {string} the topic to subscribe to
          */
         // authenticate () serves the cached token until it expires, so subscribe and unsubscribe
@@ -3311,7 +3485,7 @@ class predictfun extends Exchange {
     private function do_watch_wallet_events(string $messageHash, $params = array()) {
         /**
          * @ignore
-         * subscribes to the wallet $topic and waits on the hash the caller's method reads
+         * subscribes to the wallet topic and waits on the hash the caller's method reads
          * @param {string} $messageHash the hash the caller waits on
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} whatever the channel resolves with
@@ -3321,7 +3495,7 @@ class predictfun extends Exchange {
         $request = array(
             'method' => 'subscribe',
             'requestId' => $requestId,
-            'params' => array( $topic ), // one topic per request, the venue reads only the first entry
+            'params' => array($topic),
         );
         $url = $this->socket_url();
         $client = $this->client($url);
@@ -3339,17 +3513,17 @@ class predictfun extends Exchange {
     public function wallet_event_message_hashes(Client $client, ?string $messageHash = null): array {
         /**
          * @ignore
-         * the $hashes every waiter on the wallet topic is parked on, the narrowed ones included
-         * @param {Client} $client the websocket $client
+         * the hashes every waiter on the wallet topic is parked on, the narrowed ones included
+         * @param {Client} $client the websocket client
          * @param {string} [$messageHash] the hash this call is about to park on, not registered yet
-         * @return {string[]} the message $hashes
+         * @return {string[]} the message hashes
          */
         // handleSubscriptionError rejects exactly this list, so a hash missing from it belongs to a
         // caller the venue's refusal never reaches - watchOrders (outcome) would sit forever on a
         // topic that was turned down. the unnarrowed pair is always listed, the narrowed ones are
         // whatever is already live on this connection plus the hash watch () is about to register
-        $hashes = array( 'orders', 'myTrades' );
-        $futures = is_array($client->futures) ? array_keys($client->futures) : array();
+        $hashes = array('orders', 'myTrades');
+        $futures = $this->find_message_hashes($client, '');
         $futuresLength = count($futures);
         for ($i = 0; $i < $futuresLength; $i++) {
             $future = $futures[$i];
@@ -3357,7 +3531,7 @@ class predictfun extends Exchange {
                 $hashes[] = $future;
             }
         }
-        if (($messageHash !== null) && !$this->in_array($messageHash, $hashes)) {
+        if (($messageHash !== null) && !in_array($messageHash, $hashes, true)) {
             $hashes[] = $messageHash;
         }
         return $hashes;
@@ -3370,7 +3544,7 @@ class predictfun extends Exchange {
     private function do_un_watch_wallet_events(string $channel, $params = array()) {
         /**
          * @ignore
-         * drops the wallet $topic, releasing both the order and the fill stream
+         * drops the wallet topic, releasing both the order and the fill stream
          * @param {string} $channel 'orders' or 'myTrades'
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {any} the venue's acknowledgement
@@ -3380,15 +3554,15 @@ class predictfun extends Exchange {
         $request = array(
             'method' => 'unsubscribe',
             'requestId' => $requestId,
-            'params' => array( $topic ), // one topic per request, the venue reads only the first entry
+            'params' => array($topic),
         );
         $subscription = array(
             'unsubscribe' => true,
             'id' => $this->number_to_string($requestId),
             'topic' => 'walletEvents',
             'symbols' => array(),
-            'subMessageHashes' => array( 'orders', 'myTrades' ),
-            'messageHashes' => array( 'unsubscribe::orders', 'unsubscribe::myTrades' ),
+            'subMessageHashes' => array('orders', 'myTrades'),
+            'messageHashes' => array('unsubscribe::orders', 'unsubscribe::myTrades'),
             'subscribeHash' => 'walletEvents',
         );
         $messageHash = 'unsubscribe::' . $channel;
@@ -3421,17 +3595,17 @@ class predictfun extends Exchange {
         /**
          * @ignore
          * a monotonic id the venue echoes back so a subscription reply can be matched to its request
-         * @return {int} the $next request id
+         * @return {int} the next request id
          */
         $this->lock_id();
         $previous = $this->safe_integer($this->options, 'requestId', 0);
-        $next = $this->sum($previous, 1);
+        $next = ($previous + 1);
         $this->options['requestId'] = $next;
         $this->unlock_id();
         return $next;
     }
 
-    public function outcome_for_token(?string $tokenId, ?array $market = null): mixed {
+    public function outcome_for_token(?string $tokenId, ?array $market = null): ?array {
         /**
          * @ignore
          * resolves the outcome a row belongs to from its own token id, taking the caller's outcome only when it names that same token
@@ -3453,7 +3627,7 @@ class predictfun extends Exchange {
     public function outcomes_by_market_id(?string $marketId): array {
         /**
          * @ignore
-         * the $cached outcomes that belong to one venue market id
+         * the cached outcomes that belong to one venue market id
          * @param {string} [$marketId] the venue market id
          * @return {array[]} the outcome objects
          */
@@ -3462,7 +3636,7 @@ class predictfun extends Exchange {
             return $result;
         }
         $cached = $this->outcomes;
-        $handles = is_array($cached) ? array_keys($cached) : array();
+        $handles = (is_array($cached) ? array_keys($cached) : array());
         $handlesLength = count($handles);
         for ($i = 0; $i < $handlesLength; $i++) {
             $outcomeObj = $cached[$handles[$i]];
@@ -3474,12 +3648,12 @@ class predictfun extends Exchange {
         return $result;
     }
 
-    public function handle_order_book(Client $client, array $message) {
+    public function handle_order_book(Client $client, array $message): void {
         /**
          * @ignore
-         * turns a book $message into the two complementary outcome books of its market
-         * @param {Client} $client the websocket $client
-         * @param {array} $message the raw $message
+         * turns a book message into the two complementary outcome books of its market
+         * @param {Client} $client the websocket client
+         * @param {array} $message the raw message
          */
         //
         //     {
@@ -3531,17 +3705,17 @@ class predictfun extends Exchange {
             $bid = $this->safe_list($rawBids, $i);
             $bidPrice = $this->safe_string($bid, 0);
             $bidSize = $this->parse_number($this->safe_string($bid, 1));
-            $yesBids[] = array( $this->parse_number($bidPrice), $bidSize );
+            $yesBids[] = array($this->parse_number($bidPrice), $bidSize);
             // a bid for yes at p is an offer of no at 1 - p
-            $noAsks[] = array( $this->parse_number(Precise::string_sub('1', $bidPrice)), $bidSize );
+            $noAsks[] = array($this->parse_number(Precise::string_sub('1', $bidPrice)), $bidSize);
         }
         $asksLength = count($rawAsks);
         for ($i = 0; $i < $asksLength; $i++) {
             $ask = $this->safe_list($rawAsks, $i);
             $askPrice = $this->safe_string($ask, 0);
             $askSize = $this->parse_number($this->safe_string($ask, 1));
-            $yesAsks[] = array( $this->parse_number($askPrice), $askSize );
-            $noBids[] = array( $this->parse_number(Precise::string_sub('1', $askPrice)), $askSize );
+            $yesAsks[] = array($this->parse_number($askPrice), $askSize);
+            $noBids[] = array($this->parse_number(Precise::string_sub('1', $askPrice)), $askSize);
         }
         $outcomes = $this->outcomes_by_market_id($marketId);
         $outcomesLength = count($outcomes);
@@ -3551,10 +3725,12 @@ class predictfun extends Exchange {
             $isYesOutcome = $this->safe_integer($outcomeInfo, 'indexSet') === 1;
             $outcomeHandle = $this->safe_string($outcomeObj, 'outcome');
             if ($outcomeHandle !== null) {
-                if (!(is_array($this->orderbooks) && array_key_exists($outcomeHandle ?? '', $this->orderbooks))) {
-                    $this->orderbooks[$outcomeHandle] = $this->order_book(array());
+                $orderbooks = $this->orderbooks;
+                if (!(is_array($orderbooks) && array_key_exists($outcomeHandle ?? '', $orderbooks))) {
+                    $orderbooks[$outcomeHandle] = $this->order_book(array());
+                    $this->orderbooks = $orderbooks;
                 }
-                $orderbook = $this->orderbooks[$outcomeHandle];
+                $orderbook = $orderbooks[$outcomeHandle];
                 $bids = $yesBids;
                 $asks = $yesAsks;
                 if (!$isYesOutcome) {
@@ -3576,12 +3752,12 @@ class predictfun extends Exchange {
         }
     }
 
-    public function handle_wallet_event(Client $client, array $message) {
+    public function handle_wallet_event(Client $client, array $message): void {
         /**
          * @ignore
-         * turns one wallet event into the $order it describes, and into a trade when it settled
-         * @param {Client} $client the websocket $client
-         * @param {array} $message the raw $message
+         * turns one wallet event into the order it describes, and into a trade when it settled
+         * @param {Client} $client the websocket client
+         * @param {array} $message the raw message
          */
         //
         //     {
@@ -3635,12 +3811,12 @@ class predictfun extends Exchange {
         }
     }
 
-    public function handle_wallet_event_order(Client $client, array $order) {
+    public function handle_wallet_event_order(Client $client, array $order): void {
         /**
          * @ignore
-         * stores the $order a wallet event describes and wakes whoever waits on it
-         * @param {Client} $client the websocket $client
-         * @param {array} $order the parsed $order
+         * stores the order a wallet event describes and wakes whoever waits on it
+         * @param {Client} $client the websocket client
+         * @param {array} $order the parsed order
          */
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
@@ -3655,13 +3831,13 @@ class predictfun extends Exchange {
         }
     }
 
-    public function handle_wallet_event_trade(Client $client, array $event, array $order) {
+    public function handle_wallet_event_trade(Client $client, array $event, array $order): void {
         /**
          * @ignore
-         * stores the settled fill a wallet $event carries and wakes whoever waits on it
-         * @param {Client} $client the websocket $client
-         * @param {array} $event the raw $event
-         * @param {array} $order the $order the same $event was parsed into
+         * stores the settled fill a wallet event carries and wakes whoever waits on it
+         * @param {Client} $client the websocket client
+         * @param {array} $event the raw event
+         * @param {array} $order the order the same event was parsed into
          */
         $trade = $this->parse_wallet_event_trade($event, $order);
         if ($this->myTrades === null) {
@@ -3681,7 +3857,7 @@ class predictfun extends Exchange {
         /**
          * @ignore
          * resolves the cached outcome a wallet event refers to, by market and outcome index
-         * @param {array} $details the event's $details block
+         * @param {array} $details the event's details block
          * @return {array} the outcome object, or a stub when the market is not cached
          */
         $marketId = $this->safe_string($details, 'marketId');
@@ -3724,8 +3900,8 @@ class predictfun extends Exchange {
     public function parse_wallet_event_order(array $event): array {
         /**
          * @ignore
-         * parses a wallet $event into the unified order it describes
-         * @param {array} $event the raw $event
+         * parses a wallet event into the unified order it describes
+         * @param {array} $event the raw event
          * @return {array} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         //
@@ -3829,9 +4005,9 @@ class predictfun extends Exchange {
     public function parse_wallet_event_trade(array $event, array $order): array {
         /**
          * @ignore
-         * parses the settled $fill a wallet $event carries
-         * @param {array} $event the raw $event
-         * @param {array} $order the $order the same $event was parsed into
+         * parses the settled fill a wallet event carries
+         * @param {array} $event the raw event
+         * @param {array} $order the order the same event was parsed into
          * @return {array} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         $fill = $this->safe_dict($event, 'fill', array());
@@ -3880,19 +4056,19 @@ class predictfun extends Exchange {
         ));
     }
 
-    public function handle_heartbeat(Client $client, array $message) {
+    public function handle_heartbeat(Client $client, array $message): void {
         /**
          * @ignore
          * echoes the probe timestamp back, which is what keeps the connection open
-         * @param {Client} $client the websocket $client
-         * @param {array} $message the raw $message
+         * @param {Client} $client the websocket client
+         * @param {array} $message the raw message
          */
         // client.send () is a coroutine in the python port, so firing it from this synchronous
         // handler would drop it unsent and the venue would close the socket on its next probe
         $this->spawn(array($this, 'pong'), $client, $message);
     }
 
-    public function pong(Client $client, array $message) {
+    public function pong(Client $client, array $message): PromiseInterface {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
@@ -3900,7 +4076,7 @@ class predictfun extends Exchange {
         /**
          * @ignore
          * echoes the probe timestamp back, which is what keeps the connection open
-         * @param {Client} $client the websocket $client
+         * @param {Client} $client the websocket client
          * @param {array} $message the raw probe
          */
         // the server probes every fifteen seconds and drops the connection on the next probe unless
@@ -3917,12 +4093,12 @@ class predictfun extends Exchange {
         }
     }
 
-    public function handle_message(Client $client, array $message) {
+    public function handle_message(Client $client, array $message): void {
         /**
          * @ignore
-         * routes a socket $message to the handler of its $topic
-         * @param {Client} $client the websocket $client
-         * @param {array} $message the raw $message
+         * routes a socket message to the handler of its topic
+         * @param {Client} $client the websocket client
+         * @param {array} $message the raw message
          */
         $messageType = $this->safe_string($message, 'type');
         if ($messageType === 'R') {
@@ -3965,15 +4141,15 @@ class predictfun extends Exchange {
         return $this->milliseconds();
     }
 
-    public function sign(string $path, array $api = array('predictfun'), string $method = 'GET', $params = array()) {
+    public function sign(string $path, array $api = array('predictfun'), string $method = 'GET', $params = array()): array {
         /**
          * @ignore
          * builds the request URL and attaches the API key header required by every endpoint
-         * @param {string} $path the endpoint $path
+         * @param {string} $path the endpoint path
          * @param {string[]} [$api] the API group and access level
-         * @param {string} [$method] HTTP $method
+         * @param {string} [$method] HTTP method
          * @param {array} [$params] request parameters
-         * @return {array} a dictionary with $url, $method, body and headers
+         * @return {array} a dictionary with url, method, body and headers
          */
         // the venue authenticates every endpoint, so the key is required up front rather than
         // per access level - a key-less request is answered with a 401 by the API gateway.
@@ -4024,7 +4200,7 @@ class predictfun extends Exchange {
         $jwtToken = $this->safe_string($this->options, 'jwtToken');
         // unlike the API key, the JWT IS required on the testnet - wallet endpoints there answer
         // 401 without it, so it is attached on both hosts
-        if (($jwtToken !== null) && $this->in_array($path, $walletPaths)) {
+        if (($jwtToken !== null) && in_array($path, $walletPaths, true)) {
             $authHeaders['Authorization'] = 'Bearer ' . $jwtToken;
         }
         $bodyValue = null;
@@ -4036,6 +4212,11 @@ class predictfun extends Exchange {
             $bodyValue = $this->json($params);
         }
         $headersExtended = $this->extend(array(), $authHeaders);
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyValue, 'headers' => $headersExtended );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $bodyValue,
+            'headers' => $headersExtended,
+        );
     }
 }

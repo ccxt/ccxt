@@ -6,10 +6,8 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestPosition(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, symbol any, now any) {
-	// a prediction position is a simple outcome-share holding keyed by an outcome handle (not a
-	// `symbol`), with no opened-at timestamp and none of the derivatives semantics — skip the
-	// leverage / margin / mark-price / liquidation / pnl fields that don't apply
-	if *exchange.SafeBool(exchange.GetHas(), "prediction", false) {
+	flag1 := exchange.SafeBool(exchange.GetHas(), "prediction", false)
+	if flag1 != nil && *flag1 {
 		skippedProperties = exchange.Extend(map[string]any{
 			"symbol":                      true,
 			"timestamp":                   true,
@@ -30,7 +28,7 @@ func TestPosition(exchange ccxt.ICoreExchange, skippedProperties map[string]any,
 			"percentage":                  true,
 		}, skippedProperties)
 	}
-	var format map[string]any = map[string]any{
+	format := map[string]any{
 		"info":                        map[string]any{},
 		"symbol":                      "XYZ/USDT",
 		"timestamp":                   1504224000000,
@@ -54,7 +52,7 @@ func TestPosition(exchange ccxt.ICoreExchange, skippedProperties map[string]any,
 		"side":                        "long",
 		"percentage":                  exchange.ParseNumber("1.234"),
 	}
-	var emptyotAllowedFor []any = []any{"positionMargin", "liquidationPrice", "initialMargin", "initialMarginPercentage", "maintenanceMargin", "maintenanceMarginPercentage", "marginRatio"}
+	emptyotAllowedFor := []string{"positionMargin", "liquidationPrice", "initialMargin", "initialMarginPercentage", "maintenanceMargin", "maintenanceMarginPercentage", "marginRatio"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyotAllowedFor, false)
 	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, now, "timestamp", true)
 	AssertSymbol(exchange, skippedProperties, method, entry, "symbol", symbol, true)
@@ -74,88 +72,95 @@ func TestPosition(exchange ccxt.ICoreExchange, skippedProperties map[string]any,
 	AssertGreater(exchange, skippedProperties, method, entry, "liquidationPrice", "0", true)
 	AssertGreater(exchange, skippedProperties, method, entry, "markPrice", "0", true)
 	AssertGreater(exchange, skippedProperties, method, entry, "collateral", "0", true)
-	// AssertGreaterOrEqual (exchange, skippedProperties, method, entry, 'percentage', '0'); // percentage might be < 0
-	var marginMode *string = exchange.SafeString(entry, "marginMode")
-	if marginMode != nil && *marginMode == "isolated" {
-		var logText string = LogTemplate(exchange, method, entry)
-		var side *string = exchange.SafeString(entry, "side")
-		var entryPriceString *string = exchange.SafeString(entry, "entryPrice")
-		var liquidationPriceString *string = exchange.SafeString(entry, "liquidationPrice")
-		var contractsString *string = exchange.SafeString(entry, "contracts")
-		var contractSizeString *string = exchange.SafeString(entry, "contractSize")
-		var maintenanceMarginString *string = exchange.SafeString(entry, "maintenanceMargin")
-		var collateralString *string = exchange.SafeString(entry, "collateral")
-		var initialMarginString *string = exchange.SafeString(entry, "initialMargin")
-		var unrealizedPnlString *string = exchange.SafeString(entry, "unrealizedPnl")
+	marginMode := exchange.SafeString(entry, "marginMode")
+	if (marginMode != nil) && (*marginMode == "isolated") {
+		logText := LogTemplate(exchange, method, entry)
+		side := exchange.SafeString(entry, "side")
+		entryPriceString := exchange.SafeString(entry, "entryPrice")
+		liquidationPriceString := exchange.SafeString(entry, "liquidationPrice")
+		contractsString := exchange.SafeString(entry, "contracts")
+		contractSizeString := exchange.SafeString(entry, "contractSize")
+		maintenanceMarginString := exchange.SafeString(entry, "maintenanceMargin")
+		collateralString := exchange.SafeString(entry, "collateral")
+		initialMarginString := exchange.SafeString(entry, "initialMargin")
+		unrealizedPnlString := exchange.SafeString(entry, "unrealizedPnl")
 		if (entryPriceString != nil) && (liquidationPriceString != nil) && ccxt.Precise.StringGt(entryPriceString, "0") && ccxt.Precise.StringGt(liquidationPriceString, "0") {
-			if side != nil && *side == "long" {
+			if (side != nil) && (*side == "long") {
 				AssertLess(exchange, skippedProperties, method, entry, "liquidationPrice", entryPriceString, true)
-			} else if side != nil && *side == "short" {
-				AssertGreater(exchange, skippedProperties, method, entry, "liquidationPrice", entryPriceString, true)
+			} else {
+				if (side != nil) && (*side == "short") {
+					AssertGreater(exchange, skippedProperties, method, entry, "liquidationPrice", entryPriceString, true)
+				}
 			}
 		}
-		var marginString *string = exchange.SafeString(entry, "positionMargin")
+		marginString := exchange.SafeString(entry, "positionMargin")
 		if (marginString != nil) && (collateralString != nil) && (unrealizedPnlString != nil) {
-			// collateral is margin + unrealizedPnl
-			var expectedCollateral *string = ccxt.Precise.StringAdd(marginString, unrealizedPnlString)
-			var collateralDiff *string = ccxt.Precise.StringAbs(ccxt.Precise.StringSub(collateralString, expectedCollateral))
-			var collateralTolerance *string = ccxt.Precise.StringMul(ccxt.Precise.StringAbs(marginString), "0.05")
+			expectedCollateral := ccxt.Precise.StringAdd(marginString, unrealizedPnlString)
+			collateralDiff := ccxt.Precise.StringAbs(ccxt.Precise.StringSub(collateralString, expectedCollateral))
+			collateralTolerance := ccxt.Precise.StringMul(ccxt.Precise.StringAbs(marginString), "0.05")
 			Assert(ccxt.Precise.StringLe(collateralDiff, collateralTolerance), "collateral should equal margin + unrealizedPnl"+logText)
 		}
-		var entryMarginString *string = marginString
+		entryMarginString := marginString
 		if (entryMarginString == nil) && (collateralString != nil) {
 			if (unrealizedPnlString != nil) && !ccxt.Precise.StringEq(collateralString, initialMarginString) {
 				entryMarginString = ccxt.Precise.StringSub(collateralString, unrealizedPnlString)
 			} else {
 				entryMarginString = collateralString
 			}
-		} else if (entryMarginString == nil) && (initialMarginString != nil) {
-			entryMarginString = initialMarginString
+		} else {
+			if (entryMarginString == nil) && (initialMarginString != nil) {
+				entryMarginString = initialMarginString
+			}
 		}
-		var hasEntryMargin bool = (entryMarginString != nil) && ccxt.Precise.StringGt(entryMarginString, "0")
-		var hasEntryPrice bool = (entryPriceString != nil) && ccxt.Precise.StringGt(entryPriceString, "0")
-		var hasLiqPrice bool = (liquidationPriceString != nil) && ccxt.Precise.StringGt(liquidationPriceString, "0")
-		var hasContracts bool = (contractsString != nil) && ccxt.Precise.StringGt(contractsString, "0")
-		var hasContractSize bool = (contractSizeString != nil) && ccxt.Precise.StringGt(contractSizeString, "0")
-		var hasMm bool = (maintenanceMarginString != nil) && ccxt.Precise.StringGt(maintenanceMarginString, "0")
+		hasEntryMargin := (entryMarginString != nil) && ccxt.Precise.StringGt(entryMarginString, "0")
+		hasEntryPrice := (entryPriceString != nil) && ccxt.Precise.StringGt(entryPriceString, "0")
+		hasLiqPrice := (liquidationPriceString != nil) && ccxt.Precise.StringGt(liquidationPriceString, "0")
+		hasContracts := (contractsString != nil) && ccxt.Precise.StringGt(contractsString, "0")
+		hasContractSize := (contractSizeString != nil) && ccxt.Precise.StringGt(contractSizeString, "0")
+		hasMm := (maintenanceMarginString != nil) && ccxt.Precise.StringGt(maintenanceMarginString, "0")
 		if hasEntryMargin && hasEntryPrice && hasLiqPrice && hasContracts && hasContractSize && hasMm {
-			var symbolForMarket *string
-			if symStr, ok := symbol.(string); ok {
-				symbolForMarket = &symStr
-			} else if symPtr, ok := symbol.(*string); ok && symPtr != nil {
-				symbolForMarket = symPtr
-			} else {
-				symbolForMarket = exchange.SafeString(entry, "symbol")
-			}
-			var market map[string]any = nil
-			if (symbolForMarket != nil) && (!IsEqual(exchange.GetMarkets(), nil)) {
-				if _, hasIn := exchange.GetMarkets()[*symbolForMarket]; hasIn {
-					market = exchange.Market(symbolForMarket)
+			var choice2 *string
+			if !IsEqual(symbol, nil) {
+				raw3 := DerefScalar(symbol)
+				var arg4 *string
+				if raw3 != nil {
+					var val5 string = StringValue(raw3)
+					arg4 = &val5
 				}
+				choice2 = arg4
+			} else {
+				choice2 = exchange.SafeString(entry, "symbol")
 			}
-			var isInverse bool = (market != nil) && *exchange.SafeBool(market, "inverse", false)
-			var priceDiff *string = nil
+			symbolForMarket := choice2
+			var market map[string]any
+			condition7 := (symbolForMarket != nil) && (exchange.GetMarkets() != nil)
+			if condition7 {
+				_, found6 := exchange.GetMarkets()[*symbolForMarket]
+				condition7 = found6
+			}
+			if condition7 {
+				market = exchange.Market(symbolForMarket)
+			}
+			condition9 := market != nil
+			if condition9 {
+				flag8 := exchange.SafeBool(market, "inverse", false)
+				condition9 = flag8 != nil && *flag8
+			}
+			isInverse := condition9
+			var priceDiff *string
 			if isInverse {
-				var invEntry *string = ccxt.Precise.StringDiv("1", entryPriceString)
-				var invLiq *string = ccxt.Precise.StringDiv("1", liquidationPriceString)
+				invEntry := ccxt.Precise.StringDiv("1", entryPriceString)
+				invLiq := ccxt.Precise.StringDiv("1", liquidationPriceString)
 				priceDiff = ccxt.Precise.StringAbs(ccxt.Precise.StringSub(invEntry, invLiq))
 			} else {
 				priceDiff = ccxt.Precise.StringAbs(ccxt.Precise.StringSub(entryPriceString, liquidationPriceString))
 			}
-			var lossFromEntry *string = ccxt.Precise.StringMul(priceDiff, ccxt.Precise.StringMul(contractsString, contractSizeString))
-			var calculatedMm *string = ccxt.Precise.StringSub(entryMarginString, lossFromEntry)
-			var calculatedMmStr1 string
-			if calculatedMm != nil {
-				calculatedMmStr1 = *calculatedMm
-			}
-			Assert(ccxt.Precise.StringGt(calculatedMm, "0"), "isolated position remaining collateral at liquidationPrice ("+calculatedMmStr1+") should be greater than 0"+logText)
-			var mmDiff *string = ccxt.Precise.StringAbs(ccxt.Precise.StringSub(calculatedMm, maintenanceMarginString))
-			var maxTolerance *string = ccxt.Precise.StringMul(entryMarginString, "0.05")
-			var calculatedMmStr2 string
-			if calculatedMm != nil {
-				calculatedMmStr2 = *calculatedMm
-			}
-			Assert(ccxt.Precise.StringLe(mmDiff, maxTolerance), "isolated position maintenanceMargin ("+*maintenanceMarginString+") does not match remaining collateral at liquidationPrice ("+calculatedMmStr2+")"+logText)
+			lossFromEntry := ccxt.Precise.StringMul(priceDiff, ccxt.Precise.StringMul(contractsString, contractSizeString))
+			calculatedMm := ccxt.Precise.StringSub(entryMarginString, lossFromEntry)
+			Assert(ccxt.Precise.StringGt(calculatedMm, "0"), "isolated position remaining collateral at liquidationPrice ("+StringValue(calculatedMm)+") should be greater than 0"+logText)
+			mmDiff := ccxt.Precise.StringAbs(ccxt.Precise.StringSub(calculatedMm, maintenanceMarginString))
+			maxTolerance := ccxt.Precise.StringMul(entryMarginString, "0.05")
+			Assert(ccxt.Precise.StringLe(mmDiff, maxTolerance), "isolated position maintenanceMargin ("+StringValue(maintenanceMarginString)+") does not match remaining collateral at liquidationPrice ("+StringValue(calculatedMm)+")"+logText)
 		}
 	}
 }

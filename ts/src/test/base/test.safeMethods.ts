@@ -486,6 +486,48 @@ function testSafeBool () {
     assert (exchange.safeBoolN (inputList, [ 3, 2, 1 ]) === undefined);
 }
 
+function testNormalizationShortcuts () {
+    const exchange = new ccxt.Exchange ({ 'id': 'sampleexchange' });
+    const tradeInput = { 'price': '2.5', 'amount': '4.1' };
+    const trade: Dict = exchange.safeTrade (tradeInput);
+    assert (exchange.safeNumber (trade, 'cost') === 10.25);
+    const fee = exchange.safeDict (trade, 'fee');
+    // Typed wrappers may represent an empty fee as null.
+    assert (exchange.safeNumber (fee, 'cost') === undefined);
+    assert (exchange.safeString (fee, 'currency') === undefined);
+    const tradeFees = exchange.safeList (trade, 'fees');
+    assert (tradeFees !== undefined);
+    assert (exchange.isEmpty (tradeFees));
+    const withFeeInput = { 'cost': '7.5', 'fee': { 'cost': '0.5', 'currency': 'USD' } };
+    const withFee: Dict = exchange.safeTrade (withFeeInput);
+    assert (exchange.safeNumber (withFee, 'cost') === 7.5);
+    const fees = exchange.safeList (withFee, 'fees');
+    const singleFee = exchange.safeDict (fees, 0);
+    assert (exchange.safeNumber (singleFee, 'cost') === 0.5);
+    const orderInput = { 'type': 'market', 'filled': '2', 'average': '3.25', 'trades': [] };
+    const order: Dict = exchange.safeOrder (orderInput);
+    assert (exchange.safeNumber (order, 'cost') === 6.5);
+    assert (exchange.safeString (order, 'timeInForce') === 'IOC');
+    const orderTrades = exchange.safeList (order, 'trades');
+    const orderFees = exchange.safeList (order, 'fees');
+    assert (orderTrades !== undefined);
+    assert (orderFees !== undefined);
+    assert (exchange.isEmpty (orderTrades));
+    assert (exchange.isEmpty (orderFees));
+    const triggeredInput = { 'type': 'market', 'triggerPrice': '25.5', 'fee': { 'cost': '1.5' } };
+    const triggered: Dict = exchange.safeOrder (triggeredInput);
+    assert (exchange.safeString (triggered, 'timeInForce') === undefined);
+    assert (exchange.safeNumber (triggered, 'triggerPrice') === 25.5);
+    const triggeredFees = exchange.safeList (triggered, 'fees');
+    const triggeredFee = exchange.safeDict (triggeredFees, 0);
+    assert (exchange.safeNumber (triggeredFee, 'cost') === 1.5);
+    const tickerInput = { 'last': '12.5', 'baseVolume': '10', 'symbol': 'BTC/USD' };
+    const ticker: Dict = exchange.safeTicker (tickerInput);
+    assert (exchange.safeNumber (ticker, 'vwap') === undefined);
+    assert (exchange.safeNumber (ticker, 'last') === 12.5);
+    assert (exchange.safeString (ticker, 'symbol') === 'BTC/USD');
+}
+
 function testCacheSafeCalls () {
 
     const exchange = new ccxt.Exchange ({
@@ -584,6 +626,7 @@ function testSafeMethods () {
     testSafeNumber ();
     testSafeBool ();
     testCacheSafeCalls ();
+    testNormalizationShortcuts ();
 }
 
 export default testSafeMethods;

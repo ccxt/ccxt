@@ -10,6 +10,7 @@
 * [fetchCurrencies](#fetchcurrencies)
 * [fetchTradingFee](#fetchtradingfee)
 * [fetchOrderBook](#fetchorderbook)
+* [fetchL3OrderBook](#fetchl3orderbook)
 * [fetchTickers](#fetchtickers)
 * [fetchTicker](#fetchticker)
 * [fetchOHLCV](#fetchohlcv)
@@ -153,6 +154,28 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 ```javascript
 kraken.fetchOrderBook (symbol, limit?, params?)
+```
+
+
+<a name="fetchL3OrderBook" id="fetchl3orderbook"></a>
+
+### fetchL3OrderBook{docsify-ignore}
+fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+
+**Kind**: instance method of [<code>kraken</code>](#kraken)  
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/#/?id=order-book-structure)
+
+**See**: https://docs.kraken.com/api-reference/market-data/query-l3-order-book  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| limit | <code>int</code> | No | max number of price levels to return per side, kraken accepts 0 (the full book), 10, 25, 100, 250 or 1000 |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+kraken.fetchL3OrderBook (symbol, limit?, params?)
 ```
 
 

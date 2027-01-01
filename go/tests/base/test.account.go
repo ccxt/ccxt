@@ -6,14 +6,14 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestAccount(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any) {
-	entryMap, _ := entry.(map[string]any)
-	var format map[string]any = map[string]any{
+	format := map[string]any{
 		"info": map[string]any{},
 		"code": "BTC",
 		"type": "spot",
 		"id":   "12345",
 	}
-	var emptyAllowedFor []any = []any{"code", "id"}
+	emptyAllowedFor := []string{"code", "id"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
-	AssertCurrencyCode(exchange, skippedProperties, method, entry, entryMap["code"], nil, true)
+	typed1, _ := entry.(map[string]any)
+	AssertCurrencyCode(exchange, skippedProperties, method, entry, typed1["code"], nil, true)
 }

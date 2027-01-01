@@ -15,20 +15,24 @@ function test_deep_extend() {
     ));
     $obj1 = array(
         'a' => 1,
-        'b' => [1, 2, 3],
-        'c' => [array(
-    'test1' => 1,
-    'test2' => 1,
-)],
+        'b' => array(1, 2, 3),
+        'c' => array(
+            array(
+                'test1' => 1,
+                'test2' => 1,
+            ),
+        ),
         'd' => null,
         'e' => 'not_undefined',
         'sub' => array(
             'a' => 1,
-            'b' => [1, 2],
-            'c' => [array(
-    'test1' => 1,
-    'test2' => 2,
-)],
+            'b' => array(1, 2),
+            'c' => array(
+                array(
+                    'test1' => 1,
+                    'test2' => 2,
+                ),
+            ),
             'd' => null,
             'e' => 'not_undefined',
             'other1' => 'x',
@@ -37,20 +41,24 @@ function test_deep_extend() {
     );
     $obj2 = array(
         'a' => 2,
-        'b' => [3, 4],
-        'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+        'b' => array(3, 4),
+        'c' => array(
+            array(
+                'test1' => 2,
+                'test3' => 3,
+            ),
+        ),
         'd' => 'not_undefined',
         'e' => null,
         'sub' => array(
             'a' => 2,
-            'b' => [3, 4],
-            'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+            'b' => array(3, 4),
+            'c' => array(
+                array(
+                    'test1' => 2,
+                    'test3' => 3,
+                ),
+            ),
             'd' => 'not_undefined',
             'e' => null,
             'other2' => 'y',
@@ -61,20 +69,24 @@ function test_deep_extend() {
     $deep_extended = $exchange->deep_extend($obj1, $obj2);
     $compare_to = array(
         'a' => 2,
-        'b' => [3, 4],
-        'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+        'b' => array(3, 4),
+        'c' => array(
+            array(
+                'test1' => 2,
+                'test3' => 3,
+            ),
+        ),
         'd' => 'not_undefined',
         'e' => null,
         'sub' => array(
             'a' => 2,
-            'b' => [3, 4],
-            'c' => [array(
-    'test1' => 2,
-    'test3' => 3,
-)],
+            'b' => array(3, 4),
+            'c' => array(
+                array(
+                    'test1' => 2,
+                    'test3' => 3,
+                ),
+            ),
             'd' => 'not_undefined',
             'e' => null,
             'other1' => 'x',

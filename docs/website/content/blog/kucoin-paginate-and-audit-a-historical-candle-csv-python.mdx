@@ -1,0 +1,60 @@
+---
+title: "How to download and validate historical candles from KuCoin in Python"
+description: "Use CCXT fetch_ohlcv in Python on KuCoin. An exchange can return fewer rows than requested."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, ohlcv]
+---
+
+An exchange can return fewer rows than requested. End at a fixed UTC boundary so retries target the same complete hours.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt pandas
+```
+
+```python
+import ccxt
+import pandas as pd
+
+exchange = ccxt.kucoin({})
+symbol = "BTC/USDT"
+step = 3600000
+end = exchange.milliseconds() // step * step
+cursor = end - 720 * step
+rows = []
+while cursor < end:
+    page = exchange.fetch_ohlcv(symbol, "1h", cursor, 100)
+    fresh = [bar for bar in page if cursor <= bar[0] < end]
+    if not fresh:
+        break
+    rows.extend(fresh)
+    cursor = fresh[-1][0] + step
+df = (
+    pd.DataFrame(rows, columns=["ms", "open", "high", "low", "close", "volume"])
+    .drop_duplicates("ms")
+    .sort_values("ms")
+)
+df["utc"] = pd.to_datetime(df.ms, unit="ms", utc=True)
+print("Missing intervals", 720 - len(df))
+df.to_csv("history.csv", index=False)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

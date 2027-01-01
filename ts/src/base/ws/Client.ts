@@ -10,6 +10,7 @@ import {
 } from '../../base/functions.js';
 import { utf8 } from '@scure/base';
 import { Dictionary, Str, Int, Dict } from '../types.js';
+import { dynamicImport } from '../functions/dynamicImport.js';
 
 // websocket decompression backends are resolved once at startup so the message
 // hot path stays branch-free: node:zlib under Node, the fflate npm package elsewhere.
@@ -17,7 +18,7 @@ import { Dictionary, Str, Int, Dict } from '../types.js';
 let gunzipSync: any = undefined;
 let inflateRawSync: any = undefined;
 if (isNode) {
-    import (/* webpackIgnore: true */ 'node:zlib').then ((mod) => { gunzipSync = mod.gunzipSync; inflateRawSync = mod.inflateRawSync; }).catch (() => {});
+    dynamicImport ('node:zlib').then ((mod) => { gunzipSync = mod.gunzipSync; inflateRawSync = mod.inflateRawSync; }).catch (() => {});
 } else {
     import (/* webpackMode: "eager" */ 'fflate').then ((mod) => { gunzipSync = mod.gunzipSync; inflateRawSync = mod.inflateSync; }).catch (() => {});
 }

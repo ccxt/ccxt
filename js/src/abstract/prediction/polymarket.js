@@ -376,8 +376,29 @@ class Exchange extends _Exchange {
     dataPublicGetV1PositionsCombos(params = {}) {
         return this.request('v1/positions/combos', ['data', 'public'], 'GET', params, { 'cost': 1 });
     }
+    dataPublicGetV2Positions(params = {}) {
+        return this.request('v2/positions', ['data', 'public'], 'GET', params, { 'cost': 1 });
+    }
     dataPublicGetValue(params = {}) {
         return this.request('value', ['data', 'public'], 'GET', params, { 'cost': 1 });
+    }
+    perpsPublicPostAccountInternalTransfer(params = {}) {
+        return this.request('account/internal-transfer', ['perps', 'public'], 'POST', params, { 'cost': 1 });
+    }
+    rpcPublicPostCall(params = {}) {
+        return this.request('call', ['rpc', 'public'], 'POST', params, { 'cost': 1 });
+    }
+    relayerPublicGetDeployed(params = {}) {
+        return this.request('deployed', ['relayer', 'public'], 'GET', params, { 'cost': 1 });
+    }
+    relayerPublicGetV1AccountTransactionsParams(params = {}) {
+        return this.request('v1/account/transactions/params', ['relayer', 'public'], 'GET', params, { 'cost': 1 });
+    }
+    relayerPrivateGetV1AccountTransactionsId(params = {}) {
+        return this.request('v1/account/transactions/{id}', ['relayer', 'private'], 'GET', params, { 'cost': 1 });
+    }
+    relayerPrivatePostSubmit(params = {}) {
+        return this.request('submit', ['relayer', 'private'], 'POST', params, { 'cost': 1 });
     }
     combosPublicGetV1RfqComboMarkets(params = {}) {
         return this.request('v1/rfq/combo-markets', ['combos', 'public'], 'GET', params, { 'cost': 1 });

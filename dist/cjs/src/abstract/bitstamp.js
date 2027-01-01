@@ -51,6 +51,9 @@ class Exchange extends Exchange$1["default"] {
     publicGetDerivativesMarketHoursMarketSymbol(params = {}) {
         return this.request('derivatives/market_hours/{market_symbol}/', ['public'], 'GET', params, { 'cost': 1 });
     }
+    publicGetMarginTiers(params = {}) {
+        return this.request('margin_tiers/', ['public'], 'GET', params, { 'cost': 1 });
+    }
     privateGetTravelRuleContacts(params = {}) {
         return this.request('travel_rule/contacts/', ['private'], 'GET', params, { 'cost': 1 });
     }
@@ -66,6 +69,15 @@ class Exchange extends Exchange$1["default"] {
     privateGetTravelRuleAddressVerification(params = {}) {
         return this.request('travel_rule/address_verification/', ['private'], 'GET', params, { 'cost': 1 });
     }
+    privateGetTravelRuleContactsContactUuid(params = {}) {
+        return this.request('travel_rule/contacts/{contact_uuid}/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetTravelRuleSatoshiTest(params = {}) {
+        return this.request('travel_rule/satoshi_test/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetTravelRuleSatoshiTestSatoshiTestUid(params = {}) {
+        return this.request('travel_rule/satoshi_test/{satoshi_test_uid}/', ['private'], 'GET', params, { 'cost': 1 });
+    }
     privateGetCryptoTransactionsDeposits(params = {}) {
         return this.request('crypto-transactions/deposits/', ['private'], 'GET', params, { 'cost': 1 });
     }
@@ -79,7 +91,40 @@ class Exchange extends Exchange$1["default"] {
         return this.request('trade_history/', ['private'], 'GET', params, { 'cost': 1 });
     }
     privateGetTradeHistoryPair(params = {}) {
-        return this.request('trade_history/{pair}', ['private'], 'GET', params, { 'cost': 1 });
+        return this.request('trade_history/{pair}/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetMyMarkets(params = {}) {
+        return this.request('my_markets/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetOpenPositions(params = {}) {
+        return this.request('open_positions/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetOpenPositionsMarketSymbol(params = {}) {
+        return this.request('open_positions/{market_symbol}/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetPositionStatusPositionId(params = {}) {
+        return this.request('position_status/{position_id}/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetPositionHistory(params = {}) {
+        return this.request('position_history/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetPositionHistoryMarketSymbol(params = {}) {
+        return this.request('position_history/{market_symbol}/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetPositionSettlementTransactions(params = {}) {
+        return this.request('position_settlement_transactions/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetPositionSettlementTransactionsTransactionId(params = {}) {
+        return this.request('position_settlement_transactions/{transaction_id}/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetMarginInfo(params = {}) {
+        return this.request('margin_info/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetLeverageSettings(params = {}) {
+        return this.request('leverage_settings/', ['private'], 'GET', params, { 'cost': 1 });
+    }
+    privateGetCollateralCurrencies(params = {}) {
+        return this.request('collateral_currencies/', ['private'], 'GET', params, { 'cost': 1 });
     }
     privatePostAccountBalances(params = {}) {
         return this.request('account_balances/', ['private'], 'POST', params, { 'cost': 1 });
@@ -108,11 +153,17 @@ class Exchange extends Exchange$1["default"] {
     privatePostCryptoTransactions(params = {}) {
         return this.request('crypto-transactions/', ['private'], 'POST', params, { 'cost': 1 });
     }
+    privatePostCryptoTransactionsDepositsDepositId(params = {}) {
+        return this.request('crypto-transactions/deposits/{deposit_id}/', ['private'], 'POST', params, { 'cost': 1 });
+    }
     privatePostCryptoTransactionsDepositsDepositIdReject(params = {}) {
         return this.request('crypto-transactions/deposits/{deposit_id}/reject/', ['private'], 'POST', params, { 'cost': 1 });
     }
     privatePostOpenOrder(params = {}) {
         return this.request('open_order', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostOpenOrders(params = {}) {
+        return this.request('open_orders/', ['private'], 'POST', params, { 'cost': 1 });
     }
     privatePostOpenOrdersAll(params = {}) {
         return this.request('open_orders/all/', ['private'], 'POST', params, { 'cost': 1 });
@@ -166,7 +217,7 @@ class Exchange extends Exchange$1["default"] {
         return this.request('fees/trading/', ['private'], 'POST', params, { 'cost': 1 });
     }
     privatePostFeesTradingMarketSymbol(params = {}) {
-        return this.request('fees/trading/{market_symbol}', ['private'], 'POST', params, { 'cost': 1 });
+        return this.request('fees/trading/{market_symbol}/', ['private'], 'POST', params, { 'cost': 1 });
     }
     privatePostFeesWithdrawal(params = {}) {
         return this.request('fees/withdrawal/', ['private'], 'POST', params, { 'cost': 1 });
@@ -192,6 +243,30 @@ class Exchange extends Exchange$1["default"] {
     privatePostLiquidationAddressInfo(params = {}) {
         return this.request('liquidation_address/info/', ['private'], 'POST', params, { 'cost': 1 });
     }
+    privatePostInstantConvertAddressNew(params = {}) {
+        return this.request('instant_convert_address/new/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostInstantConvertAddressInfo(params = {}) {
+        return this.request('instant_convert_address/info/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostClosePosition(params = {}) {
+        return this.request('close_position/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostClosePositions(params = {}) {
+        return this.request('close_positions/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostAdjustPositionCollateral(params = {}) {
+        return this.request('adjust_position_collateral/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostCollateralChangeImpact(params = {}) {
+        return this.request('collateral_change_impact/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostEstimatedOrderImpact(params = {}) {
+        return this.request('estimated_order_impact/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostLeverageSettings(params = {}) {
+        return this.request('leverage_settings/', ['private'], 'POST', params, { 'cost': 1 });
+    }
     privatePostBtcUnconfirmed(params = {}) {
         return this.request('btc_unconfirmed/', ['private'], 'POST', params, { 'cost': 1 });
     }
@@ -209,6 +284,12 @@ class Exchange extends Exchange$1["default"] {
     }
     privatePostAccountOrderData(params = {}) {
         return this.request('account_order_data/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostCurrencyWithdrawal(params = {}) {
+        return this.request('{currency}_withdrawal/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostCurrencyAddress(params = {}) {
+        return this.request('{currency}_address/', ['private'], 'POST', params, { 'cost': 1 });
     }
     privatePostBtcWithdrawal(params = {}) {
         return this.request('btc_withdrawal/', ['private'], 'POST', params, { 'cost': 1 });
@@ -699,6 +780,12 @@ class Exchange extends Exchange$1["default"] {
     privatePostTravelRuleContacts(params = {}) {
         return this.request('travel_rule/contacts/', ['private'], 'POST', params, { 'cost': 1 });
     }
+    privatePostTravelRuleAddresses(params = {}) {
+        return this.request('travel_rule/addresses/', ['private'], 'POST', params, { 'cost': 1 });
+    }
+    privatePostTravelRuleSatoshiTest(params = {}) {
+        return this.request('travel_rule/satoshi_test/', ['private'], 'POST', params, { 'cost': 1 });
+    }
     privatePostTravelRuleUtxoXpubRegistrations(params = {}) {
         return this.request('travel_rule/utxo/xpub_registrations/', ['private'], 'POST', params, { 'cost': 1 });
     }
@@ -712,7 +799,7 @@ class Exchange extends Exchange$1["default"] {
         return this.request('earn/subscriptions/setting/', ['private'], 'POST', params, { 'cost': 1 });
     }
     privatePostEarnUnsubscribe(params = {}) {
-        return this.request('earn/unsubscribe', ['private'], 'POST', params, { 'cost': 1 });
+        return this.request('earn/unsubscribe/', ['private'], 'POST', params, { 'cost': 1 });
     }
     privatePostWecanWithdrawal(params = {}) {
         return this.request('wecan_withdrawal/', ['private'], 'POST', params, { 'cost': 1 });

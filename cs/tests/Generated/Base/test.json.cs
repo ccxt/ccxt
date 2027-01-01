@@ -7,20 +7,20 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testJson()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "regirock" },
-            });
-            // Test: object
-            Dictionary<string, object> obj = new Dictionary<string, object>() {
-                { "k", "v" },
-            };
-            string objJson = exchange.json(obj);
-            Assert(objJson == "{\"k\":\"v\"}");
-            // Test: list
-            List<object> list = new List<object>() {1, 2};
-            string listJson = exchange.json(list);
-            Assert(listJson == "[1,2]");
-        }
+    public void testJson()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "regirock",
+        });
+        // Test: object
+        Dictionary<string, object> obj = new Dictionary<string, object> {
+            ["k"] = "v",
+        };
+        string objJson = exchange.json(obj);
+        Assert((objJson == "{\"k\":\"v\"}"));
+        // Test: list
+        List<object> list = new List<object> {1, 2};
+        string listJson = exchange.json(list);
+        Assert((listJson == "[1,2]"));
+    }
 }

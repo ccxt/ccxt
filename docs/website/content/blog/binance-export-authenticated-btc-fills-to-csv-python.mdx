@@ -1,0 +1,50 @@
+---
+title: "How to export your Binance trade history to CSV in Python"
+description: "Use CCXT fetch_my_trades in Python on Binance. Each execution has its own trade ID."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, orders, rest-api]
+---
+
+Each execution has its own trade ID. Preserve the order ID as a separate column so partial fills can be grouped later.
+
+In CCXT, `fetch_my_trades` returns individual fills associated with your account.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import csv
+import os
+
+import ccxt
+
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+symbol = "BTC/USDT"
+fields = ["datetime", "id", "order", "side", "price", "amount", "cost"]
+with open("fills.csv", "w", newline="") as out:
+    w = csv.DictWriter(out, fields, extrasaction="ignore")
+    w.writeheader()
+    w.writerows(exchange.fetch_my_trades(symbol, limit=500))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

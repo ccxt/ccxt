@@ -3,24 +3,7 @@
 Object.defineProperty(exports, '__esModule', { value: true });
 
 var platform = require('./platform.js');
-
-function _interopNamespace(e) {
-    if (e && e.__esModule) return e;
-    var n = Object.create(null);
-    if (e) {
-        Object.keys(e).forEach(function (k) {
-            if (k !== 'default') {
-                var d = Object.getOwnPropertyDescriptor(e, k);
-                Object.defineProperty(n, k, d.get ? d : {
-                    enumerable: true,
-                    get: function () { return e[k]; }
-                });
-            }
-        });
-    }
-    n["default"] = e;
-    return Object.freeze(n);
-}
+var dynamicImport = require('./dynamicImport.js');
 
 // ----------------------------------------------------------------------------
 /*  ------------------------------------------------------------------------ */
@@ -37,26 +20,25 @@ async function initFileSystem() {
     if (platform.isNode) {
         if (fsSyncModule === null) {
             try {
-                // Dynamic import with rspackIgnore to prevent bundling
-                fsSyncModule = await Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require(/* webpackIgnore: true */ 'node:fs')); });
+                fsSyncModule = await dynamicImport.dynamicImport('node:fs');
             }
             catch (e) { } // Silent fail in browser or if fs is unavailable
         }
         if (osSyncModule === null) {
             try {
-                osSyncModule = await Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require(/* webpackIgnore: true */ 'node:os')); });
+                osSyncModule = await dynamicImport.dynamicImport('node:os');
             }
             catch (e) { } // Silent fail in browser or if os is unavailable
         }
         if (pathSyncModule === null) {
             try {
-                pathSyncModule = await Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require(/* webpackIgnore: true */ 'node:path')); });
+                pathSyncModule = await dynamicImport.dynamicImport('node:path');
             }
             catch (e) { } // Silent fail in browser or if path is unavailable
         }
         if (urlSyncModule === null) {
             try {
-                urlSyncModule = await Promise.resolve().then(function () { return /*#__PURE__*/_interopNamespace(require(/* webpackIgnore: true */ 'node:url')); });
+                urlSyncModule = await dynamicImport.dynamicImport('node:url');
             }
             catch (e) { } // Silent fail in browser or if url is unavailable
         }

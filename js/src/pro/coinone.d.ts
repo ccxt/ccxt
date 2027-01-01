@@ -1,6 +1,7 @@
 import coinoneRest from '../coinone.js';
 import type { Dict, Int, Market, OrderBook, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class coinone extends coinoneRest {
     describe(): Dict;
     /**
@@ -15,7 +16,7 @@ export default class coinone extends coinoneRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
+    handleDelta(bookside: OrderBookSide, delta: Dict): void;
     /**
      * @method
      * @name coinone#watchTicker

@@ -260,6 +260,82 @@ abstract class Exchange extends _Exchange {
     privatePostEarnAllocations (params = {}): Promise<Dict> {
         return this.request ('Earn/Allocations', [ 'private' ], 'POST', params, { 'cost': 3 });
     }
+
+    privatePostGetClosedStrategies (params = {}): Promise<Dict> {
+        return this.request ('GetClosedStrategies', [ 'private' ], 'POST', params, { 'cost': 3 });
+    }
+
+    privatePostGetOpenStrategies (params = {}): Promise<Dict> {
+        return this.request ('GetOpenStrategies', [ 'private' ], 'POST', params, { 'cost': 3 });
+    }
+
+    privatePostListAccountTransfers (params = {}): Promise<Dict> {
+        return this.request ('ListAccountTransfers', [ 'private' ], 'POST', params, { 'cost': 3 });
+    }
+
+    privatePostQueryStrategies (params = {}): Promise<Dict> {
+        return this.request ('QueryStrategies', [ 'private' ], 'POST', params, { 'cost': 3 });
+    }
+
+    fundingGetV1FeesMethodId (params = {}): Promise<Dict> {
+        return this.request ('v1/fees/{method_id}', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingGetV1Addresses (params = {}): Promise<Dict> {
+        return this.request ('v1/addresses', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingGetV1AssetsDirection (params = {}): Promise<Dict> {
+        return this.request ('v1/assets/{direction}', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingGetV2DepositAddresses (params = {}): Promise<Dict> {
+        return this.request ('v2/deposit/addresses', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingGetV1LimitsDepositAssetClassAsset (params = {}): Promise<Dict> {
+        return this.request ('v1/limits/deposit/{asset_class}/{asset}', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingGetV1Deposits (params = {}): Promise<Dict> {
+        return this.request ('v1/deposits', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingGetV1MethodsDirection (params = {}): Promise<Dict> {
+        return this.request ('v1/methods/{direction}', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingGetV1Networks (params = {}): Promise<Dict> {
+        return this.request ('v1/networks', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingGetV1LimitsWithdrawalAssetClassAsset (params = {}): Promise<Dict> {
+        return this.request ('v1/limits/withdrawal/{asset_class}/{asset}', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingGetV1Withdrawals (params = {}): Promise<Dict> {
+        return this.request ('v1/withdrawals', [ 'funding' ], 'GET', params, { 'cost': 3 });
+    }
+
+    fundingPostV1Addresses (params = {}): Promise<Dict> {
+        return this.request ('v1/addresses', [ 'funding' ], 'POST', params, { 'cost': 3 });
+    }
+
+    fundingPostV1Withdrawals (params = {}): Promise<Dict> {
+        return this.request ('v1/withdrawals', [ 'funding' ], 'POST', params, { 'cost': 3 });
+    }
+
+    fundingPutV1DepositAddress (params = {}): Promise<Dict> {
+        return this.request ('v1/deposit/address', [ 'funding' ], 'PUT', params, { 'cost': 3 });
+    }
+
+    fundingPutV1AddressesId (params = {}): Promise<Dict> {
+        return this.request ('v1/addresses/{id}', [ 'funding' ], 'PUT', params, { 'cost': 3 });
+    }
+
+    fundingDeleteV1AddressesId (params = {}): Promise<Dict> {
+        return this.request ('v1/addresses/{id}', [ 'funding' ], 'DELETE', params, { 'cost': 3 });
+    }
 }
 
 export default Exchange;

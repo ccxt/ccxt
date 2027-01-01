@@ -1,5 +1,5 @@
 import Exchange from './abstract/coincheck.js';
-import type { Balances, Currency, Dict, Int, Market, NullableDict, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction, int, Status, Bool } from './base/types.js';
+import type { Balances, Currency, Dict, Int, List, Market, NullableDict, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction, int, Status, Bool } from './base/types.js';
 /**
  * @class coincheck
  * @augments Exchange
@@ -7,6 +7,16 @@ import type { Balances, Currency, Dict, Int, Market, NullableDict, Num, Order, O
 export default class coincheck extends Exchange {
     describe(): Dict;
     parseBalance(response: Dict): Balances;
+    /**
+     * @method
+     * @name coincheck#fetchMarkets
+     * @description retrieves data on all markets for coincheck
+     * @see https://coincheck.com/documents/exchange/api#status-retrieval
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} an array of objects representing market data
+     */
+    fetchMarkets(params?: Dict): Promise<Market[]>;
+    parseMarket(market: Dict): Market;
     /**
      * @method
      * @name coincheck#fetchStatus
@@ -147,5 +157,5 @@ export default class coincheck extends Exchange {
     parseTransaction(transaction: Dict, currency?: Currency): Transaction;
     nonce(): int;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

@@ -1,0 +1,64 @@
+---
+title: "How to buy when the price hits a target on KuCoin in Python"
+description: "Use CCXT create_limit_buy_order in Python on KuCoin. Reserve the result file before submitting."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, orders]
+---
+
+Reserve the result file before submitting. If the request times out, reconcile it with order history before deleting the reservation. KuCoin’s create response carries only the order ID, so the script reads the order back before saving status and filled size.
+
+In CCXT, `create_limit_buy_order` submits a buy with an explicit price ceiling.
+
+## Run the example
+
+Save the code as `example.py`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. `TRIGGER` is required and has no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import json
+import os
+import time
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.kucoin(
+    {
+        "apiKey": os.environ["KUCOIN_API_KEY"],
+        "secret": os.environ["KUCOIN_SECRET"],
+        "password": os.environ["KUCOIN_PASSPHRASE"],
+    }
+)
+pair = "SOL/USDT"
+level = float(os.environ["TRIGGER"])
+with open("sol-order.json", "x") as f:
+    while exchange.fetch_order_book(pair)["asks"][0][0] > level:
+        time.sleep(15)
+    o = exchange.create_limit_buy_order(pair, 1, level)
+    receipt = {"id": o["id"]}
+    try:
+        seen = exchange.fetch_order(o["id"], pair)
+        receipt.update(status=seen["status"], filled=seen["filled"])
+    except ccxt.BaseError as err:
+        receipt["lookup_error"] = type(err).__name__
+    json.dump(receipt, f)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

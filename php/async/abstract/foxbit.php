@@ -10,313 +10,313 @@ abstract class foxbit extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_public_get_currencies($params = array()) {
+    public function v3_public_get_currencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currencies', array('v3', 'public'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_public_get_markets($params = array()) {
+    public function v3_public_get_markets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets', array('v3', 'public'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_public_get_markets_ticker_24hr($params = array()) {
+    public function v3_public_get_markets_ticker_24hr($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/ticker/24hr', array('v3', 'public'), 'GET', $params, array("cost" => 60));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_public_get_markets_market_orderbook($params = array()) {
+    public function v3_public_get_markets_market_orderbook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/{market}/orderbook', array('v3', 'public'), 'GET', $params, array("cost" => 6));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function v3_public_get_markets_market_candlesticks($params = array()) {
+    public function v3_public_get_markets_market_candlesticks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/{market}/candlesticks', array('v3', 'public'), 'GET', $params, array("cost" => 12));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_public_get_markets_market_trades_history($params = array()) {
+    public function v3_public_get_markets_market_trades_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/{market}/trades/history', array('v3', 'public'), 'GET', $params, array("cost" => 12));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_public_get_markets_market_ticker_24hr($params = array()) {
+    public function v3_public_get_markets_market_ticker_24hr($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/{market}/ticker/24hr', array('v3', 'public'), 'GET', $params, array("cost" => 15));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_public_get_markets_sparkline_window($params = array()) {
+    public function v3_public_get_markets_sparkline_window($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/sparkline/{window}', array('v3', 'public'), 'GET', $params, array("cost" => 20));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_public_get_travel_rule_operation_reasons($params = array()) {
+    public function v3_public_get_travel_rule_operation_reasons($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/operation_reasons', array('v3', 'public'), 'GET', $params, array("cost" => 30));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_accounts($params = array()) {
+    public function v3_private_get_accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts', array('v3', 'private'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_accounts_symbol_transactions($params = array()) {
+    public function v3_private_get_accounts_symbol_transactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{symbol}/transactions', array('v3', 'private'), 'GET', $params, array("cost" => 60));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_orders($params = array()) {
+    public function v3_private_get_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('v3', 'private'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_orders_by_order_id_id($params = array()) {
+    public function v3_private_get_orders_by_order_id_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/by-order-id/{id}', array('v3', 'private'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_trades($params = array()) {
+    public function v3_private_get_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades', array('v3', 'private'), 'GET', $params, array("cost" => 6));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_deposits_address($params = array()) {
+    public function v3_private_get_deposits_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits/address', array('v3', 'private'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_deposits($params = array()) {
+    public function v3_private_get_deposits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits', array('v3', 'private'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_withdrawals($params = array()) {
+    public function v3_private_get_withdrawals($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals', array('v3', 'private'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_me_fees_trading($params = array()) {
+    public function v3_private_get_me_fees_trading($params = array()): \React\Promise\PromiseInterface {
         return $this->request('me/fees/trading', array('v3', 'private'), 'GET', $params, array("cost" => 60));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_get_prime_desk_executions_quote_id($params = array()) {
+    public function v3_private_get_prime_desk_executions_quote_id($params = array()): \React\Promise\PromiseInterface {
         return $this->request('prime_desk/executions/{quote_id}', array('v3', 'private'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_post_orders($params = array()) {
+    public function v3_private_post_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('v3', 'private'), 'POST', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_post_orders_batch($params = array()) {
+    public function v3_private_post_orders_batch($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/batch', array('v3', 'private'), 'POST', $params, array("cost" => 7.5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_post_orders_cancel_replace($params = array()) {
+    public function v3_private_post_orders_cancel_replace($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/cancel-replace', array('v3', 'private'), 'POST', $params, array("cost" => 3));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_post_withdrawals($params = array()) {
+    public function v3_private_post_withdrawals($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals', array('v3', 'private'), 'POST', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_post_deposits_deposit_sn_travel_rule($params = array()) {
+    public function v3_private_post_deposits_deposit_sn_travel_rule($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits/{deposit_sn}/travel_rule', array('v3', 'private'), 'POST', $params, array("cost" => 30));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3_private_put_orders_cancel($params = array()) {
+    public function v3_private_put_orders_cancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/cancel', array('v3', 'private'), 'PUT', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function status_public_get_status($params = array()) {
+    public function status_public_get_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('status', array('status', 'public'), 'GET', $params, array("cost" => 30));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PublicGetCurrencies($params = array()) {
+    public function v3PublicGetCurrencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currencies', array('v3', 'public'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PublicGetMarkets($params = array()) {
+    public function v3PublicGetMarkets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets', array('v3', 'public'), 'GET', $params, array("cost" => 5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PublicGetMarketsTicker24hr($params = array()) {
+    public function v3PublicGetMarketsTicker24hr($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/ticker/24hr', array('v3', 'public'), 'GET', $params, array("cost" => 60));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PublicGetMarketsMarketOrderbook($params = array()) {
+    public function v3PublicGetMarketsMarketOrderbook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/{market}/orderbook', array('v3', 'public'), 'GET', $params, array("cost" => 6));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function v3PublicGetMarketsMarketCandlesticks($params = array()) {
+    public function v3PublicGetMarketsMarketCandlesticks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/{market}/candlesticks', array('v3', 'public'), 'GET', $params, array("cost" => 12));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PublicGetMarketsMarketTradesHistory($params = array()) {
+    public function v3PublicGetMarketsMarketTradesHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/{market}/trades/history', array('v3', 'public'), 'GET', $params, array("cost" => 12));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PublicGetMarketsMarketTicker24hr($params = array()) {
+    public function v3PublicGetMarketsMarketTicker24hr($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/{market}/ticker/24hr', array('v3', 'public'), 'GET', $params, array("cost" => 15));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PublicGetMarketsSparklineWindow($params = array()) {
+    public function v3PublicGetMarketsSparklineWindow($params = array()): \React\Promise\PromiseInterface {
         return $this->request('markets/sparkline/{window}', array('v3', 'public'), 'GET', $params, array("cost" => 20));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PublicGetTravelRuleOperationReasons($params = array()) {
+    public function v3PublicGetTravelRuleOperationReasons($params = array()): \React\Promise\PromiseInterface {
         return $this->request('travel_rule/operation_reasons', array('v3', 'public'), 'GET', $params, array("cost" => 30));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetAccounts($params = array()) {
+    public function v3PrivateGetAccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts', array('v3', 'private'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetAccountsSymbolTransactions($params = array()) {
+    public function v3PrivateGetAccountsSymbolTransactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('accounts/{symbol}/transactions', array('v3', 'private'), 'GET', $params, array("cost" => 60));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetOrders($params = array()) {
+    public function v3PrivateGetOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('v3', 'private'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetOrdersByOrderIdId($params = array()) {
+    public function v3PrivateGetOrdersByOrderIdId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/by-order-id/{id}', array('v3', 'private'), 'GET', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetTrades($params = array()) {
+    public function v3PrivateGetTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades', array('v3', 'private'), 'GET', $params, array("cost" => 6));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetDepositsAddress($params = array()) {
+    public function v3PrivateGetDepositsAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits/address', array('v3', 'private'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetDeposits($params = array()) {
+    public function v3PrivateGetDeposits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits', array('v3', 'private'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetWithdrawals($params = array()) {
+    public function v3PrivateGetWithdrawals($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals', array('v3', 'private'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetMeFeesTrading($params = array()) {
+    public function v3PrivateGetMeFeesTrading($params = array()): \React\Promise\PromiseInterface {
         return $this->request('me/fees/trading', array('v3', 'private'), 'GET', $params, array("cost" => 60));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivateGetPrimeDeskExecutionsQuoteId($params = array()) {
+    public function v3PrivateGetPrimeDeskExecutionsQuoteId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('prime_desk/executions/{quote_id}', array('v3', 'private'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivatePostOrders($params = array()) {
+    public function v3PrivatePostOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('v3', 'private'), 'POST', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivatePostOrdersBatch($params = array()) {
+    public function v3PrivatePostOrdersBatch($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/batch', array('v3', 'private'), 'POST', $params, array("cost" => 7.5));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivatePostOrdersCancelReplace($params = array()) {
+    public function v3PrivatePostOrdersCancelReplace($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/cancel-replace', array('v3', 'private'), 'POST', $params, array("cost" => 3));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivatePostWithdrawals($params = array()) {
+    public function v3PrivatePostWithdrawals($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawals', array('v3', 'private'), 'POST', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivatePostDepositsDepositSnTravelRule($params = array()) {
+    public function v3PrivatePostDepositsDepositSnTravelRule($params = array()): \React\Promise\PromiseInterface {
         return $this->request('deposits/{deposit_sn}/travel_rule', array('v3', 'private'), 'POST', $params, array("cost" => 30));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v3PrivatePutOrdersCancel($params = array()) {
+    public function v3PrivatePutOrdersCancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders/cancel', array('v3', 'private'), 'PUT', $params, array("cost" => 2));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function statusPublicGetStatus($params = array()) {
+    public function statusPublicGetStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('status', array('status', 'public'), 'GET', $params, array("cost" => 30));
     }
 }

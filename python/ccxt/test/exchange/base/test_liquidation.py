@@ -28,7 +28,16 @@ def test_liquidation(exchange, skipped_properties, method, entry, symbol):
         'datetime': '2017-09-01T00:00:00',
     }
     # todo: atm, many exchanges fail, so temporarily decrease stict mode
-    empty_allowed_for = ['timestamp', 'datetime', 'quoteValue', 'baseValue', 'previousClose', 'price', 'contractSize', 'contracts']
+    empty_allowed_for = [
+        'timestamp',
+        'datetime',
+        'quoteValue',
+        'baseValue',
+        'previousClose',
+        'price',
+        'contractSize',
+        'contracts',
+    ]
     test_shared_methods.assert_structure(exchange, skipped_properties, method, entry, format, empty_allowed_for)
     test_shared_methods.assert_timestamp_and_datetime(exchange, skipped_properties, method, entry)
     log_text = test_shared_methods.log_template(exchange, method, entry)

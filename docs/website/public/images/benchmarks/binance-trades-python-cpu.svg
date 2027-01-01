@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="184" viewBox="0 0 720 184" role="img" aria-labelledby="title desc">
+  <title id="title">CPU time per call</title>
+  <desc id="desc">Rust 5.57 ms, async Python (json) 12.56 ms.</desc>
+  <rect width="720" height="184" rx="14" fill="#101b2c"/>
+  <g font-family="system-ui, sans-serif" fill="#f3f7fc">
+    <text x="24" y="37" font-size="21" font-weight="650">CPU time per call</text>
+    <text x="696" y="36" text-anchor="end" font-size="15" fill="#b5c5da">BTC/USDT · 1,000 trades</text>
+    <path d="M24 55H696" stroke="#304058"/>
+    <g transform="translate(0 0)">
+
+      <g transform="translate(0 93)">
+        <text x="24" y="6" font-size="18">Rust</text>
+        <rect x="174" y="-10" width="400" height="20" rx="4" fill="#24344a"/>
+        <rect x="174" y="-10" width="166.67" height="20" rx="4" fill="#51debd"/>
+        <text x="696" y="6" font-size="18" font-weight="600" text-anchor="end">5.57 ms</text>
+      </g>
+      <g transform="translate(0 139)">
+        <text x="24" y="6" font-size="18">Async Python</text>
+        <rect x="174" y="-10" width="400" height="20" rx="4" fill="#24344a"/>
+        <rect x="174" y="-10" width="376.00" height="20" rx="4" fill="#8bb7ff"/>
+        <text x="696" y="6" font-size="18" font-weight="600" text-anchor="end">12.56 ms</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -766,13 +766,8 @@ export default class luno extends Exchange {
         const request = {
             'pair': market['id'],
         };
-        let response = undefined;
-        if (limit !== undefined && limit <= 100) {
-            response = await this.publicGetOrderbookTop(this.extend(request, params));
-        }
-        else {
-            response = await this.publicGetOrderbook(this.extend(request, params));
-        }
+        const query = this.extend(request, params);
+        const response = (limit !== undefined && limit <= 100) ? await this.publicGetOrderbookTop(query) : await this.publicGetOrderbook(query);
         const timestamp = this.safeInteger(response, 'timestamp');
         return this.parseOrderBook(response, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume');
     }
@@ -1181,9 +1176,12 @@ export default class luno extends Exchange {
         }
         const market = this.market(symbol);
         const request = {
-            'duration': this.safeValue(this.timeframes, timeframe, timeframe),
+            'duration': timeframe,
             'pair': market['id'],
         };
+        if (this.safeString(this.timeframes, timeframe) !== undefined) {
+            request['duration'] = this.timeframes[timeframe];
+        }
         if (since !== undefined) {
             request['since'] = this.parseToInt(since);
         }
@@ -1335,11 +1333,10 @@ export default class luno extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const precisionSymbol = this.safeString(market, 'symbol', '');
+        const precisionSymbol = market['symbol'];
         const request = {
             'pair': market['id'],
         };
-        let response = undefined;
         this.checkRequiredArgument('createOrder', side, 'side');
         if (type === 'market') {
             request['type'] = side.toUpperCase();
@@ -1350,14 +1347,14 @@ export default class luno extends Exchange {
             else {
                 request['base_volume'] = this.amountToPrecision(precisionSymbol, amount);
             }
-            response = await this.privatePostMarketorder(this.extend(request, params));
         }
         else {
             request['volume'] = this.amountToPrecision(precisionSymbol, amount);
             request['price'] = this.priceToPrecision(precisionSymbol, price);
             request['type'] = (side === 'buy') ? 'BID' : 'ASK';
-            response = await this.privatePostPostorder(this.extend(request, params));
         }
+        const query = this.extend(request, params);
+        const response = (type === 'market') ? await this.privatePostMarketorder(query) : await this.privatePostPostorder(query);
         if (response === undefined) {
             throw new NullResponse(this.id + ' createOrder() returned empty response');
         }

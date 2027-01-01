@@ -7,10 +7,10 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import ExchangeError
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import ExchangeError
 
 
 class toobit(ccxt.async_support.toobit):
@@ -31,6 +31,14 @@ class toobit(ccxt.async_support.toobit):
                 'watchTickers': True,
                 'watchTrades': True,
                 'watchTradesForSymbols': True,
+                'unWatchOHLCV': True,
+                'unWatchOHLCVForSymbols': True,
+                'unWatchOrderBook': True,
+                'unWatchOrderBookForSymbols': True,
+                'unWatchTicker': True,
+                'unWatchTickers': True,
+                'unWatchTrades': True,
+                'unWatchTradesForSymbols': True,
             },
             'urls': {
                 'api': {
@@ -58,24 +66,23 @@ class toobit(ccxt.async_support.toobit):
                         '1M': '1M',
                     },
                     'watchOrderBookForSymbols': {
-                        'channel': 'depth',  # depth, diffDepth
+                        'channel': 'depth',
                     },
-                    'listenKeyRefreshRate': 1200000,  # 20 mins
+                    'listenKeyRefreshRate': 1200000,
                 },
             },
             'streaming': {
-                'keepAlive': (60 - 1) * 5 * 1000,  # every 5 minutes
+                'keepAlive': (60 - 1) * 5 * 1000,
                 'ping': self.ping,
             },
             'exceptions': {
                 'ws': {
-                    'exact': {
-                    },
+                    'exact': {},
                 },
             },
         })
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> dict:
         return {
             'ping': self.milliseconds(),
         }
@@ -85,25 +92,11 @@ class toobit(ccxt.async_support.toobit):
             # a non-object element reads as {}, which carries no event name and is ignored
             self.handle_list_item(client, self.safe_dict(message, i, {}))
 
-    def handle_list_item(self, client: Client, item: dict) -> None:
+    def handle_list_item(self, client: Client, item: dict):
         # private streams
-        methods = {
-            'trade': self.handle_trades,
-            'kline': self.handle_ohlcv,
-            'realtimes': self.handle_tickers,
-            'depth': self.handle_order_book_partial_snapshot,
-            'diffDepth': self.handle_order_book,
-            'outboundAccountInfo': self.handle_balance,
-            'outboundContractAccountInfo': self.handle_balance,
-            'executionReport': self.handle_order,
-            'contractExecutionReport': self.handle_order,
-            'ticketInfo': self.handle_my_trade,
-            'outboundContractPositionInfo': self.handle_positions,
-        }
         event = self.safe_string(item, 'e')
-        method = self.safe_value(methods, event)
-        if method is not None:
-            method(client, item)
+        if event is not None:
+            self.handle_stream_message(client, item, event)
 
     def handle_message(self, client: Client, message: dict):
         #
@@ -154,22 +147,28 @@ class toobit(ccxt.async_support.toobit):
         if pongTimestamp is not None:
             self.handle_incoming_pong(client, pongTimestamp)
             return
-        methods = {
-            'trade': self.handle_trades,
-            'kline': self.handle_ohlcv,
-            'realtimes': self.handle_tickers,
-            'depth': self.handle_order_book_partial_snapshot,
-            'diffDepth': self.handle_order_book,
-            'outboundAccountInfo': self.handle_balance,
-            'outboundContractAccountInfo': self.handle_balance,
-            'executionReport': self.handle_order,
-            'contractExecutionReport': self.handle_order,
-            'ticketInfo': self.handle_my_trade,
-            'outboundContractPositionInfo': self.handle_positions,
-        }
-        method = self.safe_value(methods, topic)
-        if method is not None:
-            method(client, message)
+        if topic is not None:
+            self.handle_stream_message(client, message, topic)
+
+    def handle_stream_message(self, client: Client, message: dict, topic: str):
+        if topic == 'trade':
+            self.handle_trades(client, message)
+        elif topic == 'kline':
+            self.handle_ohlcv(client, message)
+        elif topic == 'realtimes':
+            self.handle_tickers(client, message)
+        elif topic == 'depth':
+            self.handle_order_book_partial_snapshot(client, message)
+        elif topic == 'diffDepth':
+            self.handle_order_book(client, message)
+        elif (topic == 'outboundAccountInfo') or (topic == 'outboundContractAccountInfo'):
+            self.handle_balance(client, message)
+        elif (topic == 'executionReport') or (topic == 'contractExecutionReport'):
+            self.handle_order(client, message)
+        elif topic == 'ticketInfo':
+            self.handle_my_trade(client, message)
+        elif topic == 'outboundContractPositionInfo':
+            self.handle_positions(client, message)
 
     def handle_incoming_pong(self, client: Client, pongTimestamp: Int):
         client.lastPong = pongTimestamp
@@ -214,13 +213,105 @@ class toobit(ccxt.async_support.toobit):
             'topic': 'trade',
             'event': 'sub',
         }
-        trades = await self.watch_multiple(self.safe_string(self.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, self.extend(request, params), messageHashes)
+        trades = await self.watch_multiple((self.urls['api']['ws']['common']) + '/quote/ws/v1', messageHashes, self.extend(request, params), messageHashes)
         first = self.safe_dict(trades, 0)
         tradeSymbol = self.safe_string(first, 'symbol')
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(tradeSymbol, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unsubscribes from the trades channel
+
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True after sending the cancel request or if there is no connection and nothing to cancel
+        """
+        return await self.un_watch_trades_for_symbols([symbol], params)
+
+    async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> bool:
+        """
+        unsubscribes from the trades channel for a list of symbols
+
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+
+        :param str[] symbols: unified symbols of the markets to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True after sending the cancel request or if there is no connection and nothing to cancel
+        """
+        if self.markets is None:
+            await self.load_markets()
+        if symbols is None:
+            raise ArgumentsRequired(self.id + ' unWatchTradesForSymbols() requires a symbols argument')
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        subHashes = []
+        for i in range(0, len(symbolsNormalized)):
+            subHashes.append('trade::' + symbolsNormalized[i])
+        marketIds = self.market_ids(symbolsNormalized)
+        subscription = {
+            'topic': 'trades',
+            'symbols': symbolsNormalized,
+            'subHashes': subHashes,
+        }
+        return await self.un_subscribe_public('trade', ','.join(marketIds), subscription, params)
+
+    async def un_subscribe_public(self, rawTopic: str, symbolValue: str, subscription: dict, params: dict = {}) -> bool:
+        """
+        @ignore
+        sends a single cancel request for the symbols of a public topic and drops the subscriptions and their cache
+        :param str rawTopic: exchange topic name: trade, kline_1m, realtimes, depth or diffDepth
+        :param str symbolValue: comma-separated market ids
+        :param dict subscription: watch hashes and cache keys to clean after sending
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True
+        """
+        url = (self.urls['api']['ws']['common']) + '/quote/ws/v1'
+        client = self.client(url)
+        subHashes = self.safe_list(subscription, 'subHashes', [])
+        subscribed = False
+        for i in range(0, len(subHashes)):
+            subHash = self.safe_string(subHashes, i, '')
+            if subHash in client.subscriptions:
+                subscribed = True
+                break
+        request = {
+            'symbol': symbolValue,
+            'topic': rawTopic,
+            'event': 'cancel',
+        }
+        message = self.extend(request, params)
+        if subscribed:
+            # Queue behind the subscribe. Toobit sends no acknowledgement, so wait for the write.
+            await self.send_ws_message(url, message)
+        else:
+            # A repeated cancel is harmless on an open socket. Do not connect just to cancel.
+            try:
+                await client.send(message)
+            except Exception as e:
+                return True
+        for i in range(0, len(subHashes)):
+            subHash = self.safe_string(subHashes, i, '')
+            unsubHash = 'unsubscribe::' + subHash
+            self.clean_unsubscription(client, subHash, unsubHash)
+        if (rawTopic == 'depth') or (rawTopic == 'diffDepth'):
+            # Both book channels share the cache for a symbol.
+            otherChannel = 'diffDepth' if (rawTopic == 'depth') else 'depth'
+            symbols = self.safe_list(subscription, 'symbols', [])
+            for i in range(0, len(symbols)):
+                symbol = self.safe_string(symbols, i, '')
+                otherHash = 'orderBook::' + symbol + '::' + otherChannel
+                if not (otherHash in client.subscriptions):
+                    self.clean_cache({
+                        'topic': 'orderbook',
+                        'symbols': [symbol],
+                    })
+        else:
+            self.clean_cache(subscription)
+        return True
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -249,15 +340,18 @@ class toobit(ccxt.async_support.toobit):
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
+        messageHash = 'trade::' + symbol
+        if not (messageHash in client.subscriptions):
+            # a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.trades[symbol] = ArrayCache(limit)
         stored = self.trades[symbol]
         data = self.safe_list(message, 'data', [])
-        parsedTrades = self.array_concat(self.parse_ws_trades(data, market), [])
+        parsedTrades = (self.parse_ws_trades(data, market) + [])
         for i in range(0, len(parsedTrades)):
             stored.append(parsedTrades[i])
-        messageHash = 'trade::' + symbol
         client.resolve(stored, messageHash)
 
     def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -278,11 +372,13 @@ class toobit(ccxt.async_support.toobit):
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         params['callerMethodName'] = 'watchOHLCV'
-        result = await self.watch_ohlcv_for_symbols([[symbol, timeframe]], since, limit, params)
+        result = await self.watch_ohlcv_for_symbols([
+            [symbol, timeframe],
+        ], since, limit, params)
         bySymbol = result[symbol]
         return bySymbol[timeframe]
 
-    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
+    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}) -> dict:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -297,7 +393,7 @@ class toobit(ccxt.async_support.toobit):
         """
         if self.markets is None:
             await self.load_markets()
-        url = self.safe_string(self.urls['api']['ws'], 'common', '') + '/quote/ws/v1'
+        url = (self.urls['api']['ws']['common']) + '/quote/ws/v1'
         messageHashes = []
         timeframes = self.safe_dict(self.options['ws'], 'timeframes', {})
         marketIds = []
@@ -327,6 +423,64 @@ class toobit(ccxt.async_support.toobit):
         filtered = self.filter_by_since_limit(stored, since, limitResolved, 0, True)
         return self.create_ohlcv_object(symbol, timeframe, filtered)
 
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> bool:
+        """
+        unsubscribes from the candlestick channel
+
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+        https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param str timeframe: the length of time each candle represents
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True after sending the cancel request or if there is no connection and nothing to cancel
+        """
+        return await self.un_watch_ohlcv_for_symbols([
+            [symbol, timeframe],
+        ], params)
+
+    async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], params: dict = {}) -> bool:
+        """
+        unsubscribes from the candlestick channel for a list of symbols
+
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+        https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+
+        :param str[][] symbolsAndTimeframes: array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True after sending the cancel request or if there is no connection and nothing to cancel
+        """
+        if self.markets is None:
+            await self.load_markets()
+        timeframes = self.safe_dict(self.options['ws'], 'timeframes', {})
+        symbols = []
+        subHashes = []
+        cleanedPairs = []
+        selectedTimeframe = None
+        for i in range(0, len(symbolsAndTimeframes)):
+            data = self.safe_list(symbolsAndTimeframes, i)
+            symbolStr = self.safe_string(data, 0, '')
+            market = self.market(symbolStr)
+            symbol = market['symbol']
+            unifiedTimeframe = self.safe_string(data, 1, '1m')
+            rawTimeframe = self.safe_string(timeframes, unifiedTimeframe, unifiedTimeframe)
+            if selectedTimeframe is not None and selectedTimeframe != rawTimeframe:
+                raise NotSupported(self.id + ' unWatchOHLCVForSymbols() only supports a single timeframe for all symbols')
+            else:
+                selectedTimeframe = rawTimeframe
+            symbols.append(symbol)
+            subHashes.append('ohlcv::' + symbolStr + '::' + unifiedTimeframe)
+            cleanedPairs.append([symbol, unifiedTimeframe])
+        if selectedTimeframe is None:
+            raise ArgumentsRequired(self.id + ' unWatchOHLCVForSymbols() requires at least one symbol and timeframe')
+        marketIds = self.market_ids(symbols)
+        subscription = {
+            'topic': 'ohlcv',
+            'symbolsAndTimeframes': cleanedPairs,
+            'subHashes': subHashes,
+        }
+        return await self.un_subscribe_public('kline_' + selectedTimeframe, ','.join(marketIds), subscription, params)
+
     def handle_ohlcv(self, client: Client, message: dict):
         #
         #     {
@@ -355,27 +509,30 @@ class toobit(ccxt.async_support.toobit):
         #
         marketId = self.safe_string(message, 'symbol')
         market = self.market(marketId)
-        symbol = self.safe_string(market, 'symbol', '')
+        symbol = market['symbol']
         params = self.safe_dict(message, 'params', {})
         timeframeId = self.safe_string(params, 'klineType')
         timeframe = self.find_timeframe(timeframeId)
-        if not (symbol in self.ohlcvs):
-            self.ohlcvs[symbol] = {}
-        stored = self.safe_value(self.ohlcvs[symbol], timeframe)
-        if stored is None:
+        if timeframe is None:
+            return
+        messageHash = 'ohlcv::' + symbol + '::' + timeframe
+        if not (messageHash in client.subscriptions):
+            # a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (timeframe in symbolOhlcvs):
             limit = self.safe_integer(self.options['ws'], 'OHLCVLimit', 1000)
-            stored = ArrayCacheByTimestamp(limit)
-            if timeframe is not None:
-                self.ohlcvs[symbol][timeframe] = stored
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+            self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
+        stored = self.ohlcvs[symbol][timeframe]
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
             parsed = self.parse_ws_ohlcv(data[i], market)
             stored.append(parsed)
-        messageHash = 'ohlcv::' + symbol + '::' + timeframe
         resolveData = [symbol, timeframe, stored]
         client.resolve(resolveData, messageHash)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #             {
         #                 t: 1757251200000,
@@ -394,7 +551,6 @@ class toobit(ccxt.async_support.toobit):
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
-
         https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
         https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
 
@@ -411,7 +567,6 @@ class toobit(ccxt.async_support.toobit):
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-
         https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
         https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
 
@@ -433,7 +588,7 @@ class toobit(ccxt.async_support.toobit):
             'topic': 'realtimes',
             'event': 'sub',
         }
-        ticker = await self.watch_multiple(self.safe_string(self.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, self.extend(request, params), messageHashes)
+        ticker = await self.watch_multiple((self.urls['api']['ws']['common']) + '/quote/ws/v1', messageHashes, self.extend(request, params), messageHashes)
         if self.newUpdates:
             result = {}
             tickerSymbol = self.safe_string(ticker, 'symbol')
@@ -441,6 +596,46 @@ class toobit(ccxt.async_support.toobit):
                 result[tickerSymbol] = ticker
             return result
         return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
+
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unsubscribes from the ticker channel
+
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+        https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True after sending the cancel request or if there is no connection and nothing to cancel
+        """
+        return await self.un_watch_tickers([symbol], params)
+
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> bool:
+        """
+        unsubscribes from the ticker channel for a list of symbols
+
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+        https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+
+        :param str[] symbols: unified symbols of the markets to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True after sending the cancel request or if there is no connection and nothing to cancel
+        """
+        if self.markets is None:
+            await self.load_markets()
+        if symbols is None:
+            raise ArgumentsRequired(self.id + ' unWatchTickers() requires a symbols argument')
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        subHashes = []
+        for i in range(0, len(symbolsNormalized)):
+            subHashes.append('ticker::' + symbolsNormalized[i])
+        marketIds = self.market_ids(symbolsNormalized)
+        subscription = {
+            'topic': 'ticker',
+            'symbols': symbolsNormalized,
+            'subHashes': subHashes,
+        }
+        return await self.un_subscribe_public('realtimes', ','.join(marketIds), subscription, params)
 
     def handle_tickers(self, client: Client, message: dict):
         #
@@ -486,11 +681,15 @@ class toobit(ccxt.async_support.toobit):
             ticker = self.safe_dict(data, i, {})
             parsed = self.parse_ws_ticker(ticker)
             symbol = parsed['symbol']
+            messageHash = 'ticker::' + self.safe_string(parsed, 'symbol', '')
+            if not (messageHash in client.subscriptions):
+                # a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue
             if symbol is not None:
                 self.tickers[symbol] = parsed
             if symbol is not None:
                 newTickers[symbol] = parsed
-            client.resolve(parsed, 'ticker::' + self.safe_string(parsed, 'symbol', ''))
+            client.resolve(parsed, messageHash)
         client.resolve(newTickers, 'tickers')
 
     def parse_ws_ticker(self, ticker: dict, market: Market = None) -> Ticker:
@@ -498,7 +697,7 @@ class toobit(ccxt.async_support.toobit):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
         https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
@@ -514,7 +713,7 @@ class toobit(ccxt.async_support.toobit):
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
         https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
@@ -535,7 +734,7 @@ class toobit(ccxt.async_support.toobit):
             symbol = symbolsNormalized[i]
             messageHashes.append('orderBook::' + symbol + '::' + channel)
         marketIds = self.market_ids(symbolsNormalized)
-        url = self.safe_string(self.urls['api']['ws'], 'common', '') + '/quote/ws/v1'
+        url = (self.urls['api']['ws']['common']) + '/quote/ws/v1'
         request = {
             'symbol': ','.join(marketIds),
             'topic': channel,
@@ -543,6 +742,53 @@ class toobit(ccxt.async_support.toobit):
         }
         orderbook = await self.watch_multiple(url, messageHashes, self.extend(request, paramsChannel), messageHashes)
         return orderbook.limit()
+
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unsubscribes from the order book channel
+
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+        https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+        https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.channel]: the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+        :returns boolean: True after sending the cancel request or if there is no connection and nothing to cancel
+        """
+        return await self.un_watch_order_book_for_symbols([symbol], params)
+
+    async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> bool:
+        """
+        unsubscribes from the order book channel for a list of symbols
+
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+        https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+        https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+        https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+
+        :param str[] symbols: unified symbols of the markets to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.channel]: the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+        :returns boolean: True after sending the cancel request or if there is no connection and nothing to cancel
+        """
+        if self.markets is None:
+            await self.load_markets()
+        if symbols is None:
+            raise ArgumentsRequired(self.id + ' unWatchOrderBookForSymbols() requires a symbols argument')
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        channel, paramsChannel = self.handle_option_string_and_params(params, 'watchOrderBookForSymbols', 'channel', 'depth')
+        subHashes = []
+        for i in range(0, len(symbolsNormalized)):
+            subHashes.append('orderBook::' + symbolsNormalized[i] + '::' + channel)
+        marketIds = self.market_ids(symbolsNormalized)
+        subscription = {
+            'topic': 'orderbook',
+            'symbols': symbolsNormalized,
+            'subHashes': subHashes,
+        }
+        return await self.un_subscribe_public(channel, ','.join(marketIds), subscription, paramsChannel)
 
     def handle_order_book(self, client: Client, message: dict):
         #
@@ -573,10 +819,13 @@ class toobit(ccxt.async_support.toobit):
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
         symbol = market['symbol']
+        messageHash = 'orderBook::' + symbol + '::' + 'diffDepth'
+        if not (messageHash in client.subscriptions):
+            # a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
             entry = self.safe_dict(data, i)
-            messageHash = 'orderBook::' + symbol + '::' + 'diffDepth'
             if not (symbol in self.orderbooks):
                 limit = self.safe_integer(self.options['ws'], 'orderBookLimit', 1000)
                 self.orderbooks[symbol] = self.order_book({}, limit)
@@ -590,7 +839,7 @@ class toobit(ccxt.async_support.toobit):
             self.orderbooks[symbol] = orderBook
             client.resolve(orderBook, messageHash)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list):
         bidAsk = self.parse_order_book_bid_ask(delta)
         bookside.storeArray(bidAsk)
 
@@ -629,6 +878,9 @@ class toobit(ccxt.async_support.toobit):
             marketId = self.safe_string(entry, 's')
             symbol = self.safe_symbol(marketId)
             messageHash = 'orderBook::' + symbol + '::' + channel
+            if not (messageHash in client.subscriptions):
+                # a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue
             if not (symbol in self.orderbooks):
                 limit = self.safe_integer(self.options['ws'], 'orderBookLimit', 1000)
                 self.orderbooks[symbol] = self.order_book({}, limit)
@@ -743,7 +995,9 @@ class toobit(ccxt.async_support.toobit):
         client.resolve(self.balance[type], type + ':balance')
 
     async def load_balance_snapshot(self, client: Client, messageHash: str, marketType: Str):
-        response = await self.fetch_balance({'type': marketType})
+        response = await self.fetch_balance({
+            'type': marketType,
+        })
         type = 'contract'
         if marketType == 'spot':
             type = 'spot'
@@ -951,7 +1205,6 @@ class toobit(ccxt.async_support.toobit):
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
-
         https://api-docs.toobit.com/api/usdt-m-websocket-account.html#event-position-update
 
         watch all open positions
@@ -977,10 +1230,10 @@ class toobit(ccxt.async_support.toobit):
         url = self.get_user_stream_url()
         client = self.client(url)
         self.set_positions_cache(client, type, symbolsNormalized)
-        cache = self.safe_value(self.positionsByType, type)
-        if cache is None:
+        if not (type in self.positionsByType):
             snapshot = await client.future(type + ':fetchPositionsSnapshot')
             return self.filter_by_symbols_since_limit(snapshot, symbolsNormalized, since, limit, True)
+        cache = self.positionsByType[type]
         newPositions = await self.watch(url, messageHash, None, messageHash)
         if self.newUpdates:
             return newPositions
@@ -1122,7 +1375,10 @@ class toobit(ccxt.async_support.toobit):
                     # reject instead of caching an empty credential, so waiters
                     # retry rather than dial .../ws/undefined for 20 minutes
                     raise AuthenticationError(self.id + ' authenticate() received an empty listenKey')
-                self.set_ws_options({'listenKey': listenKey, 'lastAuthenticatedTime': time})
+                self.set_ws_options({
+                    'listenKey': listenKey,
+                    'lastAuthenticatedTime': time,
+                })
                 self.delay(listenKeyRefreshRate, self.keep_alive_listen_key, params)
                 # settle the flight: client.resolve () removes the future from
                 # client.futures and wakes every waiter
@@ -1146,22 +1402,28 @@ class toobit(ccxt.async_support.toobit):
             return
         try:
             response = await self.privatePostApiV1UserDataStream(params)
-            self.set_ws_options({'listenKey': self.safe_string(response, 'listenKey'), 'lastAuthenticatedTime': self.milliseconds()})
+            self.set_ws_options({
+                'listenKey': self.safe_string(response, 'listenKey'),
+                'lastAuthenticatedTime': self.milliseconds(),
+            })
         except Exception as error:
             url = self.get_user_stream_url()
             client = self.client(url)
-            messageHashes = list(client.futures.keys())
+            messageHashes = self.find_message_hashes(client, '')
             for i in range(0, len(messageHashes)):
                 messageHash = messageHashes[i]
                 client.reject(error, messageHash)
-            self.set_ws_options({'listenKey': None, 'lastAuthenticatedTime': 0})
+            self.set_ws_options({
+                'listenKey': None,
+                'lastAuthenticatedTime': 0,
+            })
             return
         # whether or not to schedule another listenKey keepAlive request
         listenKeyRefreshRate = self.safe_integer(self.options['ws'], 'listenKeyRefreshRate', 1200000)
         self.delay(listenKeyRefreshRate, self.keep_alive_listen_key, params)
 
     def get_user_stream_url(self) -> str:
-        wsBaseUrl = self.safe_string(self.urls['api']['ws'], 'common', '')
+        wsBaseUrl = self.urls['api']['ws']['common']
         listenKey = self.safe_string(self.options['ws'], 'listenKey', '')
         return wsBaseUrl + '/api/v1/ws/' + listenKey
 

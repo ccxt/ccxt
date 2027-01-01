@@ -1,0 +1,58 @@
+---
+title: "How to cancel selected orders by ID on KuCoin in Python"
+description: "Use CCXT cancel_order in Python on KuCoin. Intersect the requested IDs with the current open set."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, orders, rest-api]
+---
+
+Intersect the requested IDs with the current open set. Read back the status because a fill can race the cancellation.
+
+In CCXT, `cancel_order` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `example.py`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. `ORDER_IDS` is required: a comma-separated list of order IDs, with no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.kucoin(
+    {
+        "apiKey": os.environ["KUCOIN_API_KEY"],
+        "secret": os.environ["KUCOIN_SECRET"],
+        "password": os.environ["KUCOIN_PASSPHRASE"],
+    }
+)
+symbol = "BTC/USDT"
+ids = set(os.environ["ORDER_IDS"].split(","))
+for o in exchange.fetch_open_orders(symbol):
+    if o["id"] in ids:
+        try:
+            exchange.cancel_order(o["id"], symbol)
+        except ccxt.OrderNotFound:
+            pass
+        print(o["id"], exchange.fetch_order(o["id"], symbol)["status"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

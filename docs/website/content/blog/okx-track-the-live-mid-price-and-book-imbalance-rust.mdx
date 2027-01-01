@@ -1,0 +1,76 @@
+---
+title: "How to track the live mid price and order book imbalance on OKX in Rust"
+description: "Maintain a live BTC/USDT order book on OKX with watch_order_book from the ccxt-pro crate in Rust and sample the mid price and the 10-level imbalance."
+author: CCXT Team
+date: 2026-11-10T14:30:00Z
+tags: [tutorials, rust, okx, websockets, order-books]
+---
+
+This program follows the BTC/USDT order book on OKX live and prints two numbers derived from it: the mid price and the imbalance between the top 10 bid and ask levels.
+
+The book changes many times a second, so the program prints one reading for every 20 updates.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add ccxt-pro --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::Params;
+use ccxt_pro::{ExchangeRuntime, Okx};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let levels = 10;
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    let mut printed = 0;
+    let mut updates = 0;
+    while printed < 10 {
+        let book = exchange.watch_order_book(symbol, None, Params::none()).await?;
+        updates += 1;
+        if updates % 20 != 0 {
+            continue; // the book changes many times a second: sample it
+        }
+        let (Some(bid), Some(ask)) = (book.bids.first(), book.asks.first()) else { continue };
+        let bids: f64 = book.bids.iter().take(levels).map(|l| l[1]).sum();
+        let asks: f64 = book.asks.iter().take(levels).map(|l| l[1]).sum();
+        let mid = (bid[0] + ask[0]) / 2.0;
+        println!("mid {mid:.2} imbalance {:+.3} over {levels} levels", (bids - asks) / (bids + asks));
+        printed += 1;
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+mid 50821.45 imbalance -0.053 over 10 levels
+mid 50818.05 imbalance -0.626 over 10 levels
+mid 50820.35 imbalance -0.022 over 10 levels
+mid 50817.15 imbalance -0.268 over 10 levels
+```
+
+Imbalance is `(bids - asks) / (bids + asks)`: negative means more size is offered than bid near the top of the book.
+
+The readings swing widely from one sample to the next, as above. That is normal for a ten-level imbalance and is the reason to average it over time before drawing any conclusion. Sampling by update count is simple, but the interval in time varies with market activity; sample on a timer if you need evenly spaced readings.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

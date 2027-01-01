@@ -2,25 +2,33 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchFundingRateHistory(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: Value = Value::Str("fetchFundingRateHistory".into());
-    let fundingRatesHistory: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_funding_rate_history", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), fundingRatesHistory.clone(), symbol.clone()]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_0: bool = true;
-        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (fundingRatesHistory.len() as i64) } {
-        testFundingRateHistory(exchange.clone(), skippedProperties.clone(), method.clone(), fundingRatesHistory.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone());
+pub async fn testFetchFundingRateHistory(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchFundingRateHistory";
+    let fundingRatesHistory = live_dispatch::dispatch(&mut exchange, "fetch_funding_rate_history", vec![Value::from(symbol)]).await;
+    shared::assert_non_emtpy_array(&exchange, &[Value::from(skippedProperties), Value::from(method), fundingRatesHistory.clone(), Value::from(symbol)]);
+    for i in 0i64..(fundingRatesHistory.len() as i64) {
+        { let __v0 = fundingRatesHistory.read(&Value::Int(i)); testFundingRateHistory(&exchange, skippedProperties, method, match &__v0 { Value::Dict(d) => Some(d), _ => None }, symbol) };
     }
-    }
-    crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol, fundingRatesHistory]);
+    shared::assert_timestamp_order(&exchange, &[Value::from(method), Value::from(symbol), fundingRatesHistory]);
     return Value::Bool(true);
-
-    Value::Null
 }

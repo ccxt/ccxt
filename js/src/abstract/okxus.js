@@ -892,6 +892,9 @@ class okx extends _okx {
     privateGetAffiliateInviteeList(params = {}) {
         return this.request('affiliate/invitee/list', ['private'], 'GET', params, { 'cost': 3.3333333333333335 });
     }
+    privateGetAffiliateInviteeRelation(params = {}) {
+        return this.request('affiliate/invitee/relation', ['private'], 'GET', params, { 'cost': 3.3333333333333335 });
+    }
     privateGetAffiliateLinkList(params = {}) {
         return this.request('affiliate/link/list', ['private'], 'GET', params, { 'cost': 3.3333333333333335 });
     }

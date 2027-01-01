@@ -23,8 +23,8 @@ use React\Promise;
 // Top-tier exchanges also support fetching smaller timeframes (eg. 1 minute) even several years back, so for those exchanges you can also use `useMinuteTimeframe = true` argument to get the timestamp rounded to the earliest minute bar (instead of daily bar timestamp).
 // See usage in the end of this file
 function fetch_first_bar_timestamp($exchange, $symbol, $use_minute_timeframe = false) {
-    // set some constants
     return Async\async(function () use ($exchange, $symbol, $use_minute_timeframe) {
+        // set some constants
         $milliseconds_per_day = 86400000;
         $minutes_per_day = 1440;
         $minimum_timestamp = 1230768000000; // 2009-01-01 (bitcoin created year)
@@ -49,7 +49,7 @@ function fetch_first_bar_timestamp($exchange, $symbol, $use_minute_timeframe = f
         // eslint-disable-next-line
         while (true) {
             $current_since = max($current_since, $minimum_timestamp);
-            $daily_bars = \React\Async\await($exchange->fetch_ohlcv($symbol, '1d', $current_since, $limit, $fetch_params));
+            $daily_bars = Async\await($exchange->fetch_ohlcv($symbol, '1d', $current_since, $limit, $fetch_params));
             if (count($daily_bars) <= 0) {
                 break; // if no days returned, then probably start date was passed
             }
@@ -68,12 +68,12 @@ function fetch_first_bar_timestamp($exchange, $symbol, $use_minute_timeframe = f
         // if minute resolution needed
         if ($use_minute_timeframe) {
             $max_iteration = ((int) ceil($minutes_per_day / $limit)) * 2;
-            $all_promises = [];
+            $all_promises = array();
             for ($i = 0; $i < $max_iteration; $i++) {
                 $current_since = $found_start_time - $milliseconds_per_day + $i * $limit * 60 * 1000; // shift one-duration back for more accuracy for different kind of exchanges, like OKX, where first daily bar is offset by one day, but minute bars present
                 $all_promises[] = $exchange->fetch_ohlcv($symbol, '1m', $current_since, $limit, $fetch_params);
             }
-            $all_responses = \React\Async\await(\React\Promise\all($all_promises));
+            $all_responses = Async\await(Promise\all($all_promises));
             // find earliest bar
             for ($i = 0; $i < count($all_responses); $i++) {
                 $response = $all_responses[$i];
@@ -87,16 +87,14 @@ function fetch_first_bar_timestamp($exchange, $symbol, $use_minute_timeframe = f
     }) ();
 }
 
-
 // ###### Usage ######
 $run_example = false; // set to true to run example
 
-
 if ($run_example) {
     $my_ex = new \ccxt\async\binance();
-    \React\Async\await($my_ex->load_markets());
+    Async\await($my_ex->load_markets());
     $symbol = 'TRUMP/USDT';
-    $earliest_timestamp = \React\Async\await(fetch_first_bar_timestamp($my_ex, $symbol, true));
+    $earliest_timestamp = Async\await(fetch_first_bar_timestamp($my_ex, $symbol, true));
     var_dump('- Earliest bar timestamp:', $earliest_timestamp, ', readable: ', $my_ex->iso8601($earliest_timestamp));
     var_dump('- market.created value:', $my_ex->market($symbol)['created']);
 }

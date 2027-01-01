@@ -3,9 +3,10 @@
 import toobitRest from '../toobit.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, List, Market, Strings, Tickers, Balances, Position, Fee } from '../base/types.js';
+import type { Int, Str, Bool, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Dictionary, List, Market, Strings, Tickers, BalanceAccount, Balances, Position, Fee } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -26,6 +27,14 @@ export default class toobit extends toobitRest {
                 'watchTickers': true,
                 'watchTrades': true,
                 'watchTradesForSymbols': true,
+                'unWatchOHLCV': true,
+                'unWatchOHLCVForSymbols': true,
+                'unWatchOrderBook': true,
+                'unWatchOrderBookForSymbols': true,
+                'unWatchTicker': true,
+                'unWatchTickers': true,
+                'unWatchTrades': true,
+                'unWatchTradesForSymbols': true,
             },
             'urls': {
                 'api': {
@@ -71,13 +80,13 @@ export default class toobit extends toobitRest {
         });
     }
 
-    override ping (client: Client) {
+    override ping (client: Client): Dict {
         return {
             'ping': this.milliseconds (),
         };
     }
 
-    override handleListMessage (client: Client, message: List) {
+    override handleListMessage (client: Client, message: List): void {
         for (let i = 0; i < message.length; i++) {
             // a non-object element reads as {}, which carries no event name and is ignored
             this.handleListItem (client, this.safeDict (message, i, {}));
@@ -86,27 +95,13 @@ export default class toobit extends toobitRest {
 
     handleListItem (client: Client, item: Dict): void {
         // private streams
-        const methods: Dict = {
-            'trade': this.handleTrades,
-            'kline': this.handleOHLCV,
-            'realtimes': this.handleTickers,
-            'depth': this.handleOrderBookPartialSnapshot,
-            'diffDepth': this.handleOrderBook,
-            'outboundAccountInfo': this.handleBalance,
-            'outboundContractAccountInfo': this.handleBalance,
-            'executionReport': this.handleOrder,
-            'contractExecutionReport': this.handleOrder,
-            'ticketInfo': this.handleMyTrade,
-            'outboundContractPositionInfo': this.handlePositions,
-        };
         const event = this.safeString (item, 'e');
-        const method = this.safeValue (methods, event);
-        if (method !== undefined) {
-            method.call (this, client, item);
+        if (event !== undefined) {
+            this.handleStreamMessage (client, item, event);
         }
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         // public
         //
@@ -157,26 +152,34 @@ export default class toobit extends toobitRest {
             this.handleIncomingPong (client, pongTimestamp);
             return;
         }
-        const methods: Dict = {
-            'trade': this.handleTrades,
-            'kline': this.handleOHLCV,
-            'realtimes': this.handleTickers,
-            'depth': this.handleOrderBookPartialSnapshot,
-            'diffDepth': this.handleOrderBook,
-            'outboundAccountInfo': this.handleBalance,
-            'outboundContractAccountInfo': this.handleBalance,
-            'executionReport': this.handleOrder,
-            'contractExecutionReport': this.handleOrder,
-            'ticketInfo': this.handleMyTrade,
-            'outboundContractPositionInfo': this.handlePositions,
-        };
-        const method = this.safeValue (methods, topic);
-        if (method !== undefined) {
-            method.call (this, client, message);
+        if (topic !== undefined) {
+            this.handleStreamMessage (client, message, topic);
         }
     }
 
-    handleIncomingPong (client: Client, pongTimestamp: Int) {
+    handleStreamMessage (client: Client, message: Dict, topic: string): void {
+        if (topic === 'trade') {
+            this.handleTrades (client, message);
+        } else if (topic === 'kline') {
+            this.handleOHLCV (client, message);
+        } else if (topic === 'realtimes') {
+            this.handleTickers (client, message);
+        } else if (topic === 'depth') {
+            this.handleOrderBookPartialSnapshot (client, message);
+        } else if (topic === 'diffDepth') {
+            this.handleOrderBook (client, message);
+        } else if ((topic === 'outboundAccountInfo') || (topic === 'outboundContractAccountInfo')) {
+            this.handleBalance (client, message);
+        } else if ((topic === 'executionReport') || (topic === 'contractExecutionReport')) {
+            this.handleOrder (client, message);
+        } else if (topic === 'ticketInfo') {
+            this.handleMyTrade (client, message);
+        } else if (topic === 'outboundContractPositionInfo') {
+            this.handlePositions (client, message);
+        }
+    }
+
+    handleIncomingPong (client: Client, pongTimestamp: Int): void {
         client.lastPong = pongTimestamp;
     }
 
@@ -223,7 +226,7 @@ export default class toobit extends toobitRest {
             'topic': 'trade',
             'event': 'sub',
         };
-        const trades: ArrayCache = await this.watchMultiple (this.safeString (this.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, this.extend (request, params), messageHashes);
+        const trades: ArrayCache = await this.watchMultiple ((this.urls['api']['ws']['common'] as string) + '/quote/ws/v1', messageHashes, this.extend (request, params), messageHashes);
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved = limit;
@@ -233,7 +236,112 @@ export default class toobit extends toobitRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    /**
+     * @method
+     * @name toobit#unWatchTrades
+     * @description unsubscribes from the trades channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<boolean> {
+        return await this.unWatchTradesForSymbols ([ symbol ], params);
+    }
+
+    /**
+     * @method
+     * @name toobit#unWatchTradesForSymbols
+     * @description unsubscribes from the trades channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<boolean> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        if (symbols === undefined) {
+            throw new ArgumentsRequired (this.id + ' unWatchTradesForSymbols() requires a symbols argument');
+        }
+        const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false);
+        const subHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            subHashes.push ('trade::' + symbolsNormalized[i]);
+        }
+        const marketIds = this.marketIds (symbolsNormalized);
+        const subscription: Dict = {
+            'topic': 'trades',
+            'symbols': symbolsNormalized,
+            'subHashes': subHashes,
+        };
+        return await this.unSubscribePublic ('trade', marketIds.join (','), subscription, params);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name toobit#unSubscribePublic
+     * @description sends a single cancel request for the symbols of a public topic and drops the subscriptions and their cache
+     * @param {string} rawTopic exchange topic name: trade, kline_1m, realtimes, depth or diffDepth
+     * @param {string} symbolValue comma-separated market ids
+     * @param {object} subscription watch hashes and cache keys to clean after sending
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */
+    async unSubscribePublic (rawTopic: string, symbolValue: string, subscription: Dict, params: Dict = {}): Promise<boolean> {
+        const url = (this.urls['api']['ws']['common'] as string) + '/quote/ws/v1';
+        const client = this.client (url);
+        const subHashes: string[] = this.safeList (subscription, 'subHashes', []);
+        let subscribed = false;
+        for (let i = 0; i < subHashes.length; i++) {
+            const subHash = this.safeString (subHashes, i, '');
+            if (subHash in client.subscriptions) {
+                subscribed = true;
+                break;
+            }
+        }
+        const request: Dict = {
+            'symbol': symbolValue,
+            'topic': rawTopic,
+            'event': 'cancel',
+        };
+        const message = this.extend (request, params);
+        if (subscribed) {
+            // Queue behind the subscribe. Toobit sends no acknowledgement, so wait for the write.
+            await this.sendWsMessage (url, message);
+        } else {
+            // A repeated cancel is harmless on an open socket. Do not connect just to cancel.
+            try {
+                await client.send (message);
+            } catch (e) {
+                return true;
+            }
+        }
+        for (let i = 0; i < subHashes.length; i++) {
+            const subHash = this.safeString (subHashes, i, '');
+            const unsubHash = 'unsubscribe::' + subHash;
+            this.cleanUnsubscription (client, subHash, unsubHash);
+        }
+        if ((rawTopic === 'depth') || (rawTopic === 'diffDepth')) {
+            // Both book channels share the cache for a symbol.
+            const otherChannel = (rawTopic === 'depth') ? 'diffDepth' : 'depth';
+            const symbols: string[] = this.safeList (subscription, 'symbols', []);
+            for (let i = 0; i < symbols.length; i++) {
+                const symbol = this.safeString (symbols, i, '');
+                const otherHash = 'orderBook::' + symbol + '::' + otherChannel;
+                if (!(otherHash in client.subscriptions)) {
+                    this.cleanCache ({ 'topic': 'orderbook', 'symbols': [ symbol ] });
+                }
+            }
+        } else {
+            this.cleanCache (subscription);
+        }
+        return true;
+    }
+
+    handleTrades (client: Client, message: Dict): void {
         //
         //     {
         //         symbol: "DOGEUSDT",
@@ -260,6 +368,11 @@ export default class toobit extends toobitRest {
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
+        const messageHash = 'trade::' + symbol;
+        if (!(messageHash in client.subscriptions)) {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache (limit);
@@ -270,7 +383,6 @@ export default class toobit extends toobitRest {
         for (let i = 0; i < parsedTrades.length; i++) {
             stored.append (parsedTrades[i]);
         }
-        const messageHash = 'trade::' + symbol;
         client.resolve (stored, messageHash);
     }
 
@@ -310,11 +422,11 @@ export default class toobit extends toobitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.safeString (this.urls['api']['ws'], 'common', '') + '/quote/ws/v1';
+        const url = (this.urls['api']['ws']['common'] as string) + '/quote/ws/v1';
         const messageHashes: List = [];
         const timeframes = this.safeDict (this.options['ws'], 'timeframes', {});
         const marketIds: string[] = [];
@@ -348,7 +460,69 @@ export default class toobit extends toobitRest {
         return this.createOHLCVObject (symbol, timeframe, filtered);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    /**
+     * @method
+     * @name toobit#unWatchOHLCV
+     * @description unsubscribes from the candlestick channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {string} timeframe the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<boolean> {
+        return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], params);
+    }
+
+    /**
+     * @method
+     * @name toobit#unWatchOHLCVForSymbols
+     * @description unsubscribes from the candlestick channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+     * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<boolean> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const timeframes = this.safeDict (this.options['ws'], 'timeframes', {});
+        const symbols: string[] = [];
+        const subHashes: string[] = [];
+        const cleanedPairs: string[][] = [];
+        let selectedTimeframe: Str = undefined;
+        for (let i = 0; i < symbolsAndTimeframes.length; i++) {
+            const data = this.safeList (symbolsAndTimeframes, i);
+            const symbolStr = this.safeString (data, 0, '');
+            const market = this.market (symbolStr);
+            const symbol = market['symbol'];
+            const unifiedTimeframe = this.safeString (data, 1, '1m');
+            const rawTimeframe = this.safeString (timeframes, unifiedTimeframe, unifiedTimeframe);
+            if (selectedTimeframe !== undefined && selectedTimeframe !== rawTimeframe) {
+                throw new NotSupported (this.id + ' unWatchOHLCVForSymbols() only supports a single timeframe for all symbols');
+            } else {
+                selectedTimeframe = rawTimeframe;
+            }
+            symbols.push (symbol);
+            subHashes.push ('ohlcv::' + symbolStr + '::' + unifiedTimeframe);
+            cleanedPairs.push ([ symbol, unifiedTimeframe ]);
+        }
+        if (selectedTimeframe === undefined) {
+            throw new ArgumentsRequired (this.id + ' unWatchOHLCVForSymbols() requires at least one symbol and timeframe');
+        }
+        const marketIds = this.marketIds (symbols);
+        const subscription: Dict = {
+            'topic': 'ohlcv',
+            'symbolsAndTimeframes': cleanedPairs,
+            'subHashes': subHashes,
+        };
+        return await this.unSubscribePublic ('kline_' + selectedTimeframe, marketIds.join (','), subscription, params);
+    }
+
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //     {
         //         symbol: 'DOGEUSDT',
@@ -376,32 +550,35 @@ export default class toobit extends toobitRest {
         //
         const marketId = this.safeString (message, 'symbol');
         const market = this.market (marketId);
-        const symbol = this.safeString (market, 'symbol', '');
+        const symbol = market['symbol'];
         const params = this.safeDict (message, 'params', {});
         const timeframeId = this.safeString (params, 'klineType');
         const timeframe = this.findTimeframe (timeframeId);
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
+        if (timeframe === undefined) {
+            return;
         }
-        let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
-        if (stored === undefined) {
+        const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
+        if (!(messageHash in client.subscriptions)) {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
+        const symbolOhlcvs: Dict = this.safeDict (this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
             const limit = this.safeInteger (this.options['ws'], 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp (limit);
-            if (timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
+        const stored = this.ohlcvs[symbol][timeframe];
         const data = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const parsed = this.parseWsOHLCV (data[i], market);
             stored.append (parsed);
         }
-        const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
         const resolveData = [ symbol, timeframe, stored ];
         client.resolve (resolveData, messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //             {
         //                 t: 1757251200000,
@@ -464,7 +641,7 @@ export default class toobit extends toobitRest {
             'topic': 'realtimes',
             'event': 'sub',
         };
-        const ticker = await this.watchMultiple (this.safeString (this.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, this.extend (request, params), messageHashes);
+        const ticker = await this.watchMultiple ((this.urls['api']['ws']['common'] as string) + '/quote/ws/v1', messageHashes, this.extend (request, params), messageHashes);
         if (this.newUpdates) {
             const result: Dict = {};
             const tickerSymbol = this.safeString (ticker, 'symbol');
@@ -476,7 +653,52 @@ export default class toobit extends toobitRest {
         return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTickers (client: Client, message: Dict) {
+    /**
+     * @method
+     * @name toobit#unWatchTicker
+     * @description unsubscribes from the ticker channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<boolean> {
+        return await this.unWatchTickers ([ symbol ], params);
+    }
+
+    /**
+     * @method
+     * @name toobit#unWatchTickers
+     * @description unsubscribes from the ticker channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<boolean> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        if (symbols === undefined) {
+            throw new ArgumentsRequired (this.id + ' unWatchTickers() requires a symbols argument');
+        }
+        const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false);
+        const subHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            subHashes.push ('ticker::' + symbolsNormalized[i]);
+        }
+        const marketIds = this.marketIds (symbolsNormalized);
+        const subscription: Dict = {
+            'topic': 'ticker',
+            'symbols': symbolsNormalized,
+            'subHashes': subHashes,
+        };
+        return await this.unSubscribePublic ('realtimes', marketIds.join (','), subscription, params);
+    }
+
+    handleTickers (client: Client, message: Dict): void {
         //
         //    {
         //        "symbol": "DOGEUSDT",
@@ -521,13 +743,18 @@ export default class toobit extends toobitRest {
             const ticker = this.safeDict (data, i, {});
             const parsed = this.parseWsTicker (ticker);
             const symbol = parsed['symbol'];
+            const messageHash = 'ticker::' + this.safeString (parsed, 'symbol', '');
+            if (!(messageHash in client.subscriptions)) {
+                // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue;
+            }
             if (symbol !== undefined) {
                 this.tickers[symbol] = parsed;
             }
             if (symbol !== undefined) {
                 newTickers[symbol] = parsed;
             }
-            client.resolve (parsed, 'ticker::' + this.safeString (parsed, 'symbol', ''));
+            client.resolve (parsed, messageHash);
         }
         client.resolve (newTickers, 'tickers');
     }
@@ -578,7 +805,7 @@ export default class toobit extends toobitRest {
             messageHashes.push ('orderBook::' + symbol + '::' + channel);
         }
         const marketIds = this.marketIds (symbolsNormalized);
-        const url = this.safeString (this.urls['api']['ws'], 'common', '') + '/quote/ws/v1';
+        const url = (this.urls['api']['ws']['common'] as string) + '/quote/ws/v1';
         const request: Dict = {
             'symbol': marketIds.join (','),
             'topic': channel,
@@ -588,7 +815,59 @@ export default class toobit extends toobitRest {
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    /**
+     * @method
+     * @name toobit#unWatchOrderBook
+     * @description unsubscribes from the order book channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<boolean> {
+        return await this.unWatchOrderBookForSymbols ([ symbol ], params);
+    }
+
+    /**
+     * @method
+     * @name toobit#unWatchOrderBookForSymbols
+     * @description unsubscribes from the order book channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<boolean> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        if (symbols === undefined) {
+            throw new ArgumentsRequired (this.id + ' unWatchOrderBookForSymbols() requires a symbols argument');
+        }
+        const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false);
+        const [ channel, paramsChannel ] = this.handleOptionStringAndParams (params, 'watchOrderBookForSymbols', 'channel', 'depth');
+        const subHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            subHashes.push ('orderBook::' + symbolsNormalized[i] + '::' + channel);
+        }
+        const marketIds = this.marketIds (symbolsNormalized);
+        const subscription: Dict = {
+            'topic': 'orderbook',
+            'symbols': symbolsNormalized,
+            'subHashes': subHashes,
+        };
+        return await this.unSubscribePublic (channel, marketIds.join (','), subscription, paramsChannel);
+    }
+
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //     {
         //         symbol: 'DOGEUSDT',
@@ -618,10 +897,14 @@ export default class toobit extends toobitRest {
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
         const symbol = market['symbol'];
+        const messageHash = 'orderBook::' + symbol + '::' + 'diffDepth';
+        if (!(messageHash in client.subscriptions)) {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         const data: Dict[] = this.safeList (message, 'data', []);
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeDict (data, i);
-            const messageHash = 'orderBook::' + symbol + '::' + 'diffDepth';
             if (!(symbol in this.orderbooks)) {
                 const limit = this.safeInteger (this.options['ws'], 'orderBookLimit', 1000);
                 this.orderbooks[symbol] = this.orderBook ({}, limit);
@@ -638,12 +921,12 @@ export default class toobit extends toobitRest {
         }
     }
 
-    override handleDelta (bookside: any, delta: any) {
+    override handleDelta (bookside: OrderBookSide, delta: List): void {
         const bidAsk = this.parseOrderBookBidAsk (delta);
         bookside.storeArray (bidAsk);
     }
 
-    handleOrderBookPartialSnapshot (client: Client, message: Dict) {
+    handleOrderBookPartialSnapshot (client: Client, message: Dict): void {
         //
         //     {
         //         symbol: 'DOGEUSDT',
@@ -669,7 +952,7 @@ export default class toobit extends toobitRest {
         this.setOrderBookSnapshot (client, message, 'depth');
     }
 
-    setOrderBookSnapshot (client: Client, message: Dict, channel: string) {
+    setOrderBookSnapshot (client: Client, message: Dict, channel: string): void {
         const data: Dict[] = this.safeList (message, 'data', []);
         const length = data.length;
         if (length === 0) {
@@ -680,6 +963,10 @@ export default class toobit extends toobitRest {
             const marketId = this.safeString (entry, 's');
             const symbol = this.safeSymbol (marketId);
             const messageHash = 'orderBook::' + symbol + '::' + channel;
+            if (!(messageHash in client.subscriptions)) {
+                // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue;
+            }
             if (!(symbol in this.orderbooks)) {
                 const limit = this.safeInteger (this.options['ws'], 'orderBookLimit', 1000);
                 this.orderbooks[symbol] = this.orderBook ({}, limit);
@@ -731,7 +1018,7 @@ export default class toobit extends toobitRest {
         return await this.watch (url, messageHash, paramsMarketType, subscriptionHash);
     }
 
-    setBalanceCache (client: Client, marketType: Str, subscriptionHash: Str = undefined, params: Dict = {}) {
+    setBalanceCache (client: Client, marketType: Str, subscriptionHash: Str = undefined, params: Dict = {}): void {
         if ((subscriptionHash === undefined) || (subscriptionHash in client.subscriptions)) {
             return;
         }
@@ -746,7 +1033,7 @@ export default class toobit extends toobitRest {
         }
     }
 
-    handleBalance (client: Client, message: Dict) {
+    handleBalance (client: Client, message: Dict): void {
         //
         // spot
         //
@@ -798,7 +1085,7 @@ export default class toobit extends toobitRest {
             const balance = data[i];
             const currencyId = this.safeString (balance, 'a');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['info'] = balance;
             account['used'] = this.safeString (balance, 'l');
             account['free'] = this.safeString (balance, 'f');
@@ -810,7 +1097,7 @@ export default class toobit extends toobitRest {
         client.resolve (this.balance[type], type + ':balance');
     }
 
-    async loadBalanceSnapshot (client: Client, messageHash: string, marketType: Str) {
+    async loadBalanceSnapshot (client: Client, messageHash: string, marketType: Str): Promise<void> {
         const response = await this.fetchBalance ({ 'type': marketType });
         let type: Str = 'contract';
         if (marketType === 'spot') {
@@ -858,7 +1145,7 @@ export default class toobit extends toobitRest {
         return this.filterBySymbolSinceLimit (orders, symbolValue, since, limitResolved, true);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //    {
         //        "e": "executionReport",
@@ -982,7 +1269,7 @@ export default class toobit extends toobitRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         //    {
         //        "e": "ticketInfo",
@@ -1068,11 +1355,11 @@ export default class toobit extends toobitRest {
         const url = this.getUserStreamUrl ();
         const client = this.client (url);
         this.setPositionsCache (client, type, symbolsNormalized);
-        const cache = this.safeValue (this.positionsByType, type);
-        if (cache === undefined) {
+        if (!(type in this.positionsByType)) {
             const snapshot = await client.future (type + ':fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
+        const cache = this.positionsByType[type];
         const newPositions = await this.watch (url, messageHash, undefined, messageHash);
         if (this.newUpdates) {
             return newPositions;
@@ -1080,11 +1367,11 @@ export default class toobit extends toobitRest {
         return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
     }
 
-    setPositionsCache (client: Client, type: string, symbols: Strings = undefined) {
+    setPositionsCache (client: Client, type: string, symbols: Strings = undefined): void {
         if (type in this.positionsByType) {
             return;
         }
-        const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
+        const fetchPositionsSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', false);
         if (fetchPositionsSnapshot === true) {
             const messageHash = type + ':fetchPositionsSnapshot';
             if (!(messageHash in client.futures)) {
@@ -1096,11 +1383,11 @@ export default class toobit extends toobitRest {
         }
     }
 
-    async loadPositionsSnapshot (client: Client, messageHash: string, type: string) {
+    async loadPositionsSnapshot (client: Client, messageHash: string, type: string): Promise<void> {
         const params: Dict = {
             'type': type,
         };
-        const positions = await this.fetchPositions (undefined, params);
+        const positions: Position[] = await this.fetchPositions (undefined, params);
         this.positionsByType[type] = new ArrayCacheBySymbolBySide ();
         const cache = this.positionsByType[type];
         for (let i = 0; i < positions.length; i++) {
@@ -1115,7 +1402,7 @@ export default class toobit extends toobitRest {
         }
     }
 
-    handlePositions (client: Client, message: Dict) {
+    handlePositions (client: Client, message: Dict): void {
         //
         // [
         //     {
@@ -1153,7 +1440,7 @@ export default class toobit extends toobitRest {
         // appends `$` to every local name wherever it appears, string literals
         // included, so a local `positions` rewrites the hash prefix below to
         // ':$positions::' and find_message_hashes () matches nothing in PHP
-        const messageHashes = this.findMessageHashes (client, accountType + ':positions::');
+        const messageHashes: string[] = this.findMessageHashes (client, accountType + ':positions::');
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
             const parts = messageHash.split ('::');
@@ -1198,7 +1485,7 @@ export default class toobit extends toobitRest {
         });
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<void> {
         const time = this.milliseconds ();
         const lastAuthenticatedTime = this.safeInteger (this.options['ws'], 'lastAuthenticatedTime', 0);
         const listenKeyRefreshRate = this.safeInteger (this.options['ws'], 'listenKeyRefreshRate', 1200000);
@@ -1246,11 +1533,11 @@ export default class toobit extends toobitRest {
         }
     }
 
-    setWsOptions (entry: Dict) {
+    setWsOptions (entry: Dict): void {
         this.options['ws'] = this.extend (this.safeDict (this.options, 'ws', {}), entry);
     }
 
-    async keepAliveListenKey (params: Dict = {}) {
+    async keepAliveListenKey (params: Dict = {}): Promise<void> {
         const options = this.safeDict (this.options, 'ws', {});
         const listenKey = this.safeString (options, 'listenKey');
         if (listenKey === undefined) {
@@ -1263,7 +1550,7 @@ export default class toobit extends toobitRest {
         } catch (error) {
             const url = this.getUserStreamUrl ();
             const client = this.client (url);
-            const messageHashes = Object.keys (client.futures);
+            const messageHashes: string[] = this.findMessageHashes (client, '');
             for (let i = 0; i < messageHashes.length; i++) {
                 const messageHash = messageHashes[i];
                 client.reject (error, messageHash);
@@ -1277,7 +1564,7 @@ export default class toobit extends toobitRest {
     }
 
     getUserStreamUrl (): string {
-        const wsBaseUrl = this.safeString (this.urls['api']['ws'], 'common', '');
+        const wsBaseUrl: string = this.urls['api']['ws']['common'];
         const listenKey = this.safeString (this.options['ws'], 'listenKey', '');
         return wsBaseUrl + '/api/v1/ws/' + listenKey;
     }

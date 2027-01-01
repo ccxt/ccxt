@@ -8,7 +8,7 @@ import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 
 ;
-import type { Balances, Currencies, Currency, CurrencyInterface, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, int, Bool, NullableDict, FeeString, DepositWithdrawFees, Endpoint } from './base/types.js';
+import type { Balances, Currencies, Currency, CurrencyInterface, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, int, Bool, NullableDict, FeeString, DepositWithdrawFees, DepositWithdrawFee, Endpoint, List } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -379,11 +379,12 @@ export default class bitopro extends Exchange {
         const deposit = this.safeBool (rawCurrency, 'deposit');
         const withdraw = this.safeBool (rawCurrency, 'withdraw');
         const isFiat = this.inArray (code, fiatCurrencies);
+        const currencyType = isFiat ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'id': currencyId,
             'code': code,
             'info': rawCurrency,
-            'type': isFiat ? 'fiat' : 'crypto',
+            'type': currencyType,
             'name': undefined,
             'active': ((deposit === true) && (withdraw === true)),
             'deposit': deposit,
@@ -875,7 +876,7 @@ export default class bitopro extends Exchange {
         return result;
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         return [
             this.safeInteger (ohlcv, 'timestamp'),
             this.safeNumber (ohlcv, 'open'),
@@ -947,16 +948,16 @@ export default class bitopro extends Exchange {
         return this.insertMissingCandles (sparse, timeframeInMilliseconds, alignedSince, limitResolved) as OHLCV[];
     }
 
-    insertMissingCandles (candles: any[], distanceInMs: number, since: Int, limit: number): any[] {
+    insertMissingCandles (candles: List[], distanceInMs: int, since: Int, limit: int): List[] {
         // the exchange doesn't send zero volume candles so we emulate them instead
         // otherwise sending a limit arg leads to unexpected results
         const length = candles.length;
         if (length === 0) {
             return candles;
         }
-        const result: any[] = [];
+        const result: List[] = [];
         const firstCandle = this.safeList (candles, 0, []);
-        let copyFrom: any = firstCandle;
+        let copyFrom: List = firstCandle;
         let timestamp: number = 0;
         if (since === undefined) {
             const firstTimestamp = this.safeInteger (firstCandle, 0);
@@ -971,18 +972,19 @@ export default class bitopro extends Exchange {
         const candleLength = candles.length;
         let resultLength: Int = 0;
         while ((resultLength < limit) && (i < candleLength)) {
-            const candleTimestamp = this.safeInteger (this.safeList (candles, i, []), 0);
+            const candle = this.safeList (candles, i, []);
+            const candleTimestamp = this.safeInteger (candle, 0);
             if (candleTimestamp === timestamp) {
-                result.push (this.safeList (candles, i, []));
+                result.push (candle);
                 i = i + 1;
             } else {
                 // set open, high, low to close
-                const closeValue = this.safeValue (copyFrom, 4);
+                const closeValue = this.safeNumber (copyFrom, 4);
                 result.push ([ timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber ('0') ]);
             }
             timestamp = this.parseToInt (this.sum (timestamp, distanceInMs));
             resultLength = result.length;
-            copyFrom = this.safeList (result, resultLength - 1);
+            copyFrom = this.safeList (result, resultLength - 1, []);
         }
         return result;
     }
@@ -1326,14 +1328,14 @@ export default class bitopro extends Exchange {
         const request: Dict = {
             // 'pair': market['id'], // optional
         };
-        let response: NullableDict = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
             request['pair'] = market['id'];
-            response = await this.privateDeleteOrdersPair (this.extend (request, params));
-        } else {
-            response = await this.privateDeleteOrdersAll (this.extend (request, params));
+            const pairResponse: Dict = await this.privateDeleteOrdersPair (this.extend (request, params));
+            const pairOrders = this.safeDict (pairResponse, 'data', {});
+            return this.parseCancelOrders (pairOrders);
         }
+        const response: Dict = await this.privateDeleteOrdersAll (this.extend (request, params));
         const data = this.safeDict (response, 'data', {});
         //
         //     {
@@ -1833,11 +1835,12 @@ export default class bitopro extends Exchange {
             paramsOmitted = this.omit (paramsWithdrawTag, [ 'network' ]);
         }
         if (hasNetwork) {
-            const networks = this.safeDict (this.options, 'networks', {});
+            const networks: Dict = this.options['networks'];
             const requestedNetwork = this.safeStringUpper (paramsWithdrawTag, 'network');
             const networkId = (requestedNetwork === undefined) ? undefined : this.safeString (networks, this.safeString (this.networkAliases, requestedNetwork, requestedNetwork));
             if (networkId === undefined) {
-                throw new ExchangeError (this.id + ' invalid network ' + requestedNetwork);
+                const networkText = (requestedNetwork !== undefined) ? requestedNetwork : '';
+                throw new ExchangeError (this.id + ' invalid network ' + networkText);
             }
             request['protocol'] = networkId;
         }
@@ -1862,7 +1865,7 @@ export default class bitopro extends Exchange {
         return this.parseTransaction (result, currency);
     }
 
-    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): DepositWithdrawFee {
         //    {
         //        "currency":"eth",
         //        "withdrawFee":"0.007",
@@ -1964,7 +1967,7 @@ export default class bitopro extends Exchange {
                 url += '?' + this.urlencode (query);
             }
         }
-        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        const apiUrl: Str = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
@@ -1972,7 +1975,7 @@ export default class bitopro extends Exchange {
         return { 'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to the default error handler
         }

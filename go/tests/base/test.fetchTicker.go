@@ -7,24 +7,18 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchTickerAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchTickerBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchTicker"
+		outcome1 := <-exchange.(ccxt.IFetchTicker).FetchTickerAsync(symbol)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		ticker := ccxt.StructResultMap(outcome1.Value, ccxt.TickerToMap)
+		TestTicker(exchange, skippedProperties, method, ticker, symbol)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchTickerBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchTicker"
-
-	r := <-exchange.(ccxt.IFetchTicker).FetchTickerAsync(symbol)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var ticker any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		ticker = ccxt.StructBox(r.Value, ccxt.TickerToMap)
-	}
-	TestTicker(exchange, skippedProperties, method, ticker, symbol)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

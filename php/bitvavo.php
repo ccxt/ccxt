@@ -13,8 +13,8 @@ class bitvavo extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitvavo',
             'name' => 'Bitvavo',
-            'countries' => array( 'NL' ), // Netherlands
-            'rateLimit' => 60, // 1000 requests per minute
+            'countries' => array('NL'),
+            'rateLimit' => 60,
             'version' => 'v2',
             'certified' => false,
             'pro' => true,
@@ -160,57 +160,144 @@ class bitvavo extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        '{market}/book' => array( 'cost' => 1 ),
-                        'report/{market}/book' => array( 'cost' => 1 ),
-                        '{market}/trades' => array( 'cost' => 5 ),
-                        'report/{market}/trades' => array( 'cost' => 5 ),
-                        'ticker/price' => array( 'cost' => 1 ),
-                        'ticker/book' => array( 'cost' => 1 ),
-                        '{market}/candles' => array( 'cost' => 1 ),
-                        'ticker/24h' => array( 'cost' => 1, 'noMarket' => 25 ),
-                        'time' => array( 'cost' => 1 ),
-                        'markets' => array( 'cost' => 1 ),
-                        'assets' => array( 'cost' => 1 ),
+                        '{market}/book' => array(
+                            'cost' => 1,
+                        ),
+                        'report/{market}/book' => array(
+                            'cost' => 1,
+                        ),
+                        '{market}/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'report/{market}/trades' => array(
+                            'cost' => 5,
+                        ),
+                        'ticker/price' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/book' => array(
+                            'cost' => 1,
+                        ),
+                        '{market}/candles' => array(
+                            'cost' => 1,
+                        ),
+                        'ticker/24h' => array(
+                            'cost' => 1,
+                            'noMarket' => 25,
+                        ),
+                        'time' => array(
+                            'cost' => 1,
+                        ),
+                        'markets' => array(
+                            'cost' => 1,
+                        ),
+                        'assets' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'order' => array( 'cost' => 1 ),
-                        'ordersOpen' => array( 'cost' => 5, 'noMarket' => 100 ),
-                        'trades' => array( 'cost' => 5 ),
-                        'orders' => array( 'cost' => 5 ),
-                        'deposit' => array( 'cost' => 1 ),
-                        'depositHistory' => array( 'cost' => 5 ),
-                        'withdrawalHistory' => array( 'cost' => 5 ),
-                        'account' => array( 'cost' => 1 ),
-                        'balance' => array( 'cost' => 5 ),
-                        'stakingBalance' => array( 'cost' => 1 ),
-                        'account/fees' => array( 'cost' => 1 ),
-                        'account/history' => array( 'cost' => 1 ),
-                        'subaccounts' => array( 'cost' => 5 ),
-                        'subaccounts/transfers' => array( 'cost' => 5 ),
-                        'subaccounts/transfers/{transferId}' => array( 'cost' => 5 ),
-                        'institutional/subaccounts/balance' => array( 'cost' => 5 ),
-                        'institutional/subaccounts/history' => array( 'cost' => 5 ),
-                        'institutional/subaccounts/orders/open' => array( 'cost' => 5, 'noMarket' => 100 ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
+                        'ordersOpen' => array(
+                            'cost' => 5,
+                            'noMarket' => 100,
+                        ),
+                        'trades' => array(
+                            'cost' => 5,
+                        ),
+                        'orders' => array(
+                            'cost' => 5,
+                        ),
+                        'deposit' => array(
+                            'cost' => 1,
+                        ),
+                        'depositHistory' => array(
+                            'cost' => 5,
+                        ),
+                        'withdrawalHistory' => array(
+                            'cost' => 5,
+                        ),
+                        'account' => array(
+                            'cost' => 1,
+                        ),
+                        'balance' => array(
+                            'cost' => 5,
+                        ),
+                        'stakingBalance' => array(
+                            'cost' => 1,
+                        ),
+                        'account/fees' => array(
+                            'cost' => 1,
+                        ),
+                        'account/history' => array(
+                            'cost' => 1,
+                        ),
+                        'subaccounts' => array(
+                            'cost' => 5,
+                        ),
+                        'subaccounts/transfers' => array(
+                            'cost' => 5,
+                        ),
+                        'subaccounts/transfers/{transferId}' => array(
+                            'cost' => 5,
+                        ),
+                        'institutional/subaccounts/balance' => array(
+                            'cost' => 5,
+                        ),
+                        'institutional/subaccounts/history' => array(
+                            'cost' => 5,
+                        ),
+                        'institutional/subaccounts/orders/open' => array(
+                            'cost' => 5,
+                            'noMarket' => 100,
+                        ),
                     ),
                     'post' => array(
-                        'order' => array( 'cost' => 1 ),
-                        'cancelOrdersAfter' => array( 'cost' => 5 ),
-                        'withdrawal' => array( 'cost' => 1 ),
-                        'crypto/withdrawal' => array( 'cost' => 25 ),
-                        'subaccounts' => array( 'cost' => 5 ),
-                        'subaccounts/transfers' => array( 'cost' => 5 ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelOrdersAfter' => array(
+                            'cost' => 5,
+                        ),
+                        'withdrawal' => array(
+                            'cost' => 1,
+                        ),
+                        'crypto/withdrawal' => array(
+                            'cost' => 25,
+                        ),
+                        'subaccounts' => array(
+                            'cost' => 5,
+                        ),
+                        'subaccounts/transfers' => array(
+                            'cost' => 5,
+                        ),
                     ),
                     'put' => array(
-                        'order' => array( 'cost' => 1 ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'delete' => array(
-                        'order' => array( 'cost' => 1 ),
-                        'orders' => array( 'cost' => 25, 'noMarket' => 100 ),
-                        'atomic/orders' => array( 'cost' => 100 ),
-                        'institutional/subaccounts/order' => array( 'cost' => 1 ),
-                        'institutional/subaccounts/orders' => array( 'cost' => 25, 'noMarket' => 100 ),
+                        'order' => array(
+                            'cost' => 1,
+                        ),
+                        'orders' => array(
+                            'cost' => 25,
+                            'noMarket' => 100,
+                        ),
+                        'atomic/orders' => array(
+                            'cost' => 100,
+                        ),
+                        'institutional/subaccounts/order' => array(
+                            'cost' => 1,
+                        ),
+                        'institutional/subaccounts/orders' => array(
+                            'cost' => 25,
+                            'noMarket' => 100,
+                        ),
                     ),
                 ),
             ),
@@ -223,35 +310,44 @@ class bitvavo extends Exchange {
                     'maker' => $this->parse_number('0.0015'),
                     'tiers' => array(
                         'taker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.0025') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.0020') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.0018') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0016') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0014') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.0012') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0010') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('25000000'), $this->parse_number('0.0004') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0.0002') ),
+                            array($this->parse_number('0'), $this->parse_number('0.0025')),
+                            array($this->parse_number('100000'), $this->parse_number('0.0020')),
+                            array($this->parse_number('250000'), $this->parse_number('0.0018')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0016')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0014')),
+                            array($this->parse_number('2500000'), $this->parse_number('0.0012')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0010')),
+                            array($this->parse_number('10000000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('25000000'), $this->parse_number('0.0004')),
+                            array($this->parse_number('100000000'), $this->parse_number('0.0002')),
                         ),
                         'maker' => array(
-                            array( $this->parse_number('0'), $this->parse_number('0.0015') ),
-                            array( $this->parse_number('100000'), $this->parse_number('0.0010') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.0009') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.0003') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0001') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('25000000'), $this->parse_number('0') ),
-                            array( $this->parse_number('100000000'), $this->parse_number('0') ),
+                            array($this->parse_number('0'), $this->parse_number('0.0015')),
+                            array($this->parse_number('100000'), $this->parse_number('0.0010')),
+                            array($this->parse_number('250000'), $this->parse_number('0.0009')),
+                            array($this->parse_number('500000'), $this->parse_number('0.0008')),
+                            array($this->parse_number('1000000'), $this->parse_number('0.0005')),
+                            array($this->parse_number('2500000'), $this->parse_number('0.0003')),
+                            array($this->parse_number('5000000'), $this->parse_number('0.0001')),
+                            array($this->parse_number('10000000'), $this->parse_number('0')),
+                            array($this->parse_number('25000000'), $this->parse_number('0')),
+                            array($this->parse_number('100000000'), $this->parse_number('0')),
                         ),
                     ),
                 ),
                 'byCategory' => array(
-                    'B' => array( 'maker' => $this->parse_number('0.0005'), 'taker' => $this->parse_number('0.0005') ),
-                    'C' => array( 'maker' => $this->parse_number('0.001'), 'taker' => $this->parse_number('0.001') ),
-                    'D' => array( 'maker' => $this->parse_number('0'), 'taker' => $this->parse_number('0.0001') ),
+                    'B' => array(
+                        'maker' => $this->parse_number('0.0005'),
+                        'taker' => $this->parse_number('0.0005'),
+                    ),
+                    'C' => array(
+                        'maker' => $this->parse_number('0.001'),
+                        'taker' => $this->parse_number('0.001'),
+                    ),
+                    'D' => array(
+                        'maker' => $this->parse_number('0'),
+                        'taker' => $this->parse_number('0.0001'),
+                    ),
                 ),
             ),
             'requiredCredentials' => array(
@@ -334,102 +430,101 @@ class bitvavo extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    '101' => '\\ccxt\\ExchangeError', // Unknown error. Operation may or may not have succeeded.
-                    '102' => '\\ccxt\\BadRequest', // Invalid JSON.
-                    '103' => '\\ccxt\\RateLimitExceeded', // You have been rate limited. Please observe the Bitvavo-Ratelimit-AllowAt header to see when you can send requests again. Failure to respect this limit will result in an IP ban. The default value is 1000 weighted requests per minute. Please contact support if you wish to increase this limit.
-                    '104' => '\\ccxt\\RateLimitExceeded', // You have been rate limited by the number of new orders. The default value is 100 new orders per second or 100.000 new orders per day. Please update existing orders instead of cancelling and creating orders. Please contact support if you wish to increase this limit.
-                    '105' => '\\ccxt\\RateLimitExceeded', // Your IP or API key has been banned for not respecting the rate limit. The ban expires at ${expiryInMs}.
-                    '107' => '\\ccxt\\ExchangeNotAvailable', // The matching engine is overloaded. Please wait 500ms and resubmit your order.
-                    '108' => '\\ccxt\\ExchangeNotAvailable', // The matching engine could not process your order in time. Please consider increasing the access window or resubmit your order.
-                    '109' => '\\ccxt\\ExchangeNotAvailable', // The matching engine did not respond in time. Operation may or may not have succeeded.
-                    '110' => '\\ccxt\\BadRequest', // Invalid endpoint. Please check url and HTTP method.
-                    '200' => '\\ccxt\\BadRequest', // ${param} url parameter is not supported. Please note that parameters are case-sensitive and use body parameters for PUT and POST requests.
-                    '201' => '\\ccxt\\BadRequest', // ${param} body parameter is not supported. Please note that parameters are case-sensitive and use url parameters for GET and DELETE requests.
-                    '202' => '\\ccxt\\BadRequest', // ${param} order parameter is not supported. Please note that certain parameters are only allowed for market or limit orders.
-                    '203' => '\\ccxt\\BadSymbol', // {"errorCode":203,"error":"symbol parameter is required."}
-                    '204' => '\\ccxt\\BadRequest', // ${param} parameter is not supported.
-                    '205' => '\\ccxt\\BadRequest', // ${param} parameter is invalid.
-                    '206' => '\\ccxt\\BadRequest', // Use either ${paramA} or ${paramB}. The usage of both parameters at the same time is not supported.
-                    '210' => '\\ccxt\\InvalidOrder', // Amount exceeds the maximum allowed amount (1000000000).
-                    '211' => '\\ccxt\\InvalidOrder', // Price exceeds the maximum allowed amount (100000000000).
-                    '212' => '\\ccxt\\InvalidOrder', // Amount is below the minimum allowed amount for this asset.
-                    '213' => '\\ccxt\\InvalidOrder', // Price is below the minimum allowed amount (0.000000000000001).
-                    '214' => '\\ccxt\\InvalidOrder', // Price is too detailed
-                    '215' => '\\ccxt\\InvalidOrder', // Price is too detailed. A maximum of 15 digits behind the decimal point are allowed.
-                    '216' => '\\ccxt\\InsufficientFunds', // {"errorCode":216,"error":"You do not have sufficient balance to complete this operation."}
-                    '217' => '\\ccxt\\InvalidOrder', // {"errorCode":217,"error":"Minimum order size in quote currency is 5 EUR or 0.001 BTC."}
-                    '230' => '\\ccxt\\ExchangeError', // The order is rejected by the matching engine.
-                    '231' => '\\ccxt\\ExchangeError', // The order is rejected by the matching engine. TimeInForce must be GTC when markets are paused.
-                    '232' => '\\ccxt\\BadRequest', // You must change at least one of amount, amountRemaining, price, timeInForce, selfTradePrevention or postOnly.
-                    '233' => '\\ccxt\\OrderNotFound', // {"errorCode":233,"error":"Order must be active (status new or partiallyFilled) to allow updating/cancelling."}, canceling an already filled or canceled order, see https://github.com/ccxt/ccxt/issues/24154
-                    '234' => '\\ccxt\\InvalidOrder', // Market orders cannot be updated.
-                    '235' => '\\ccxt\\ExchangeError', // You can only have 100 open orders on each book.
-                    '236' => '\\ccxt\\BadRequest', // You can only update amount or amountRemaining, not both.
-                    '240' => '\\ccxt\\OrderNotFound', // {"errorCode":240,"error":"No order found. Please be aware that simultaneously updating the same order may return this error."}
-                    '300' => '\\ccxt\\AuthenticationError', // Authentication is required for this endpoint.
-                    '301' => '\\ccxt\\AuthenticationError', // {"errorCode":301,"error":"API Key must be of length 64."}
-                    '302' => '\\ccxt\\AuthenticationError', // Timestamp is invalid. This must be a timestamp in ms. See Bitvavo-Access-Timestamp header or timestamp parameter for websocket.
-                    '303' => '\\ccxt\\AuthenticationError', // Window must be between 100 and 60000 ms.
-                    '304' => '\\ccxt\\AuthenticationError', // Request was not received within acceptable window (default 30s, or custom with Bitvavo-Access-Window header) of Bitvavo-Access-Timestamp header (or timestamp parameter for websocket).
+                    '101' => '\\ccxt\\ExchangeError',
+                    '102' => '\\ccxt\\BadRequest',
+                    '103' => '\\ccxt\\RateLimitExceeded',
+                    '104' => '\\ccxt\\RateLimitExceeded',
+                    '105' => '\\ccxt\\RateLimitExceeded',
+                    '107' => '\\ccxt\\ExchangeNotAvailable',
+                    '108' => '\\ccxt\\ExchangeNotAvailable',
+                    '109' => '\\ccxt\\ExchangeNotAvailable',
+                    '110' => '\\ccxt\\BadRequest',
+                    '200' => '\\ccxt\\BadRequest',
+                    '201' => '\\ccxt\\BadRequest',
+                    '202' => '\\ccxt\\BadRequest',
+                    '203' => '\\ccxt\\BadSymbol',
+                    '204' => '\\ccxt\\BadRequest',
+                    '205' => '\\ccxt\\BadRequest',
+                    '206' => '\\ccxt\\BadRequest',
+                    '210' => '\\ccxt\\InvalidOrder',
+                    '211' => '\\ccxt\\InvalidOrder',
+                    '212' => '\\ccxt\\InvalidOrder',
+                    '213' => '\\ccxt\\InvalidOrder',
+                    '214' => '\\ccxt\\InvalidOrder',
+                    '215' => '\\ccxt\\InvalidOrder',
+                    '216' => '\\ccxt\\InsufficientFunds',
+                    '217' => '\\ccxt\\InvalidOrder',
+                    '230' => '\\ccxt\\ExchangeError',
+                    '231' => '\\ccxt\\ExchangeError',
+                    '232' => '\\ccxt\\BadRequest',
+                    '233' => '\\ccxt\\OrderNotFound',
+                    '234' => '\\ccxt\\InvalidOrder',
+                    '235' => '\\ccxt\\ExchangeError',
+                    '236' => '\\ccxt\\BadRequest',
+                    '240' => '\\ccxt\\OrderNotFound',
+                    '300' => '\\ccxt\\AuthenticationError',
+                    '301' => '\\ccxt\\AuthenticationError',
+                    '302' => '\\ccxt\\AuthenticationError',
+                    '303' => '\\ccxt\\AuthenticationError',
+                    '304' => '\\ccxt\\AuthenticationError',
                     // "304": AuthenticationError, // Authentication is required for this endpoint.
-                    '305' => '\\ccxt\\AuthenticationError', // {"errorCode":305,"error":"No active API key found."}
-                    '306' => '\\ccxt\\AuthenticationError', // No active API key found. Please ensure that you have confirmed the API key by e-mail.
-                    '307' => '\\ccxt\\PermissionDenied', // This key does not allow access from this IP.
-                    '308' => '\\ccxt\\AuthenticationError', // {"errorCode":308,"error":"The signature length is invalid (HMAC-SHA256 should return a 64 length hexadecimal string)."}
-                    '309' => '\\ccxt\\AuthenticationError', // {"errorCode":309,"error":"The signature is invalid."}
-                    '310' => '\\ccxt\\PermissionDenied', // This key does not allow trading actions.
-                    '311' => '\\ccxt\\PermissionDenied', // This key does not allow showing account information.
-                    '312' => '\\ccxt\\PermissionDenied', // This key does not allow withdrawal of funds.
-                    '315' => '\\ccxt\\BadRequest', // Websocket connections may not be used in a browser. Please use REST requests for this.
-                    '317' => '\\ccxt\\AccountSuspended', // This account is locked. Please contact support.
-                    '400' => '\\ccxt\\ExchangeError', // Unknown error. Please contact support with a copy of your request.
-                    '401' => '\\ccxt\\ExchangeError', // Deposits for this asset are not available at this time.
-                    '402' => '\\ccxt\\PermissionDenied', // You need to verify your identitiy before you can deposit and withdraw digital assets.
-                    '403' => '\\ccxt\\PermissionDenied', // You need to verify your phone number before you can deposit and withdraw digital assets.
-                    '404' => '\\ccxt\\OnMaintenance', // Could not complete this operation, because our node cannot be reached. Possibly under maintenance.
-                    '405' => '\\ccxt\\ExchangeError', // You cannot withdraw digital assets during a cooldown period. This is the result of newly added bank accounts.
-                    '406' => '\\ccxt\\BadRequest', // {"errorCode":406,"error":"Your withdrawal is too small."}
-                    '407' => '\\ccxt\\ExchangeError', // Internal transfer is not possible.
-                    '408' => '\\ccxt\\InsufficientFunds', // {"errorCode":408,"error":"You do not have sufficient balance to complete this operation."}
-                    '409' => '\\ccxt\\InvalidAddress', // {"errorCode":409,"error":"This is not a verified bank account."}
-                    '410' => '\\ccxt\\ExchangeError', // Withdrawals for this asset are not available at this time.
-                    '411' => '\\ccxt\\BadRequest', // You can not transfer assets to yourself.
-                    '412' => '\\ccxt\\InvalidAddress', // {"errorCode":412,"error":"eth_address_invalid."}
-                    '413' => '\\ccxt\\InvalidAddress', // This address violates the whitelist.
-                    '414' => '\\ccxt\\ExchangeError', // You cannot withdraw assets within 2 minutes of logging in.
-                    '431' => '\\ccxt\\MarketClosed', // {"errorCode":431,"error":"getBook is not available for ACE-EUR in state HALTED"}
+                    '305' => '\\ccxt\\AuthenticationError',
+                    '306' => '\\ccxt\\AuthenticationError',
+                    '307' => '\\ccxt\\PermissionDenied',
+                    '308' => '\\ccxt\\AuthenticationError',
+                    '309' => '\\ccxt\\AuthenticationError',
+                    '310' => '\\ccxt\\PermissionDenied',
+                    '311' => '\\ccxt\\PermissionDenied',
+                    '312' => '\\ccxt\\PermissionDenied',
+                    '315' => '\\ccxt\\BadRequest',
+                    '317' => '\\ccxt\\AccountSuspended',
+                    '400' => '\\ccxt\\ExchangeError',
+                    '401' => '\\ccxt\\ExchangeError',
+                    '402' => '\\ccxt\\PermissionDenied',
+                    '403' => '\\ccxt\\PermissionDenied',
+                    '404' => '\\ccxt\\OnMaintenance',
+                    '405' => '\\ccxt\\ExchangeError',
+                    '406' => '\\ccxt\\BadRequest',
+                    '407' => '\\ccxt\\ExchangeError',
+                    '408' => '\\ccxt\\InsufficientFunds',
+                    '409' => '\\ccxt\\InvalidAddress',
+                    '410' => '\\ccxt\\ExchangeError',
+                    '411' => '\\ccxt\\BadRequest',
+                    '412' => '\\ccxt\\InvalidAddress',
+                    '413' => '\\ccxt\\InvalidAddress',
+                    '414' => '\\ccxt\\ExchangeError',
+                    '431' => '\\ccxt\\MarketClosed',
                 ),
                 'broad' => array(
-                    'start parameter is invalid' => '\\ccxt\\BadRequest', // {"errorCode":205,"error":"start parameter is invalid."}
-                    'symbol parameter is invalid' => '\\ccxt\\BadSymbol', // {"errorCode":205,"error":"symbol parameter is invalid."}
-                    'amount parameter is invalid' => '\\ccxt\\InvalidOrder', // {"errorCode":205,"error":"amount parameter is invalid."}
-                    'orderId parameter is invalid' => '\\ccxt\\InvalidOrder', // {"errorCode":205,"error":"orderId parameter is invalid."}
+                    'start parameter is invalid' => '\\ccxt\\BadRequest',
+                    'symbol parameter is invalid' => '\\ccxt\\BadSymbol',
+                    'amount parameter is invalid' => '\\ccxt\\InvalidOrder',
+                    'orderId parameter is invalid' => '\\ccxt\\InvalidOrder',
                 ),
             ),
             'options' => array(
                 'mica' => true,
                 'currencyToPrecisionRoundingMode' => TRUNCATE,
-                'recvWindow' => 10000, // default 10 sec
+                'recvWindow' => 10000,
                 'networks' => array(
                     'ERC20' => 'ETH',
                     'TRC20' => 'TRX',
                 ),
-                'operatorId' => null, // this will be required soon for order-related endpoints
+                'operatorId' => null,
                 'fetchCurrencies' => array(
-                    'fiatCurrencies' => array( 'EUR' ), // only fiat atm
+                    'fiatCurrencies' => array('EUR'),
                 ),
             ),
             'precisionMode' => TICK_SIZE,
             'commonCurrencies' => array(
-                'MIOTA' => 'IOTA', // https://github.com/ccxt/ccxt/issues/7487
+                'MIOTA' => 'IOTA',
             ),
-            'rollingWindowSize' => 60000.0,
+            'rollingWindowSize' => 60000,
         ));
     }
 
     public function fetch_time($params = array()): ?int {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-server-time/
          *
          * fetches the current integer timestamp in milliseconds from the exchange server
@@ -445,7 +540,6 @@ class bitvavo extends Exchange {
 
     public function fetch_markets($params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-markets/
          *
          * retrieves data on all markets for bitvavo
@@ -475,10 +569,10 @@ class bitvavo extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_markets(array $markets) {
+    public function parse_markets(array $markets): array {
         $result = array();
-        $defaultFees = $this->safe_dict($this->fees, 'trading', array());
-        $feesByCategory = $this->safe_dict($this->fees, 'byCategory', array());
+        $defaultFees = $this->fees['trading'];
+        $feesByCategory = $this->fees['byCategory'];
         for ($i = 0; $i < count($markets); $i++) {
             $market = $this->safe_dict($markets, $i);
             $id = $this->safe_string($market, 'market');
@@ -550,7 +644,6 @@ class bitvavo extends Exchange {
 
     public function fetch_currencies($params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-asset-data/
          *
          * fetches all available currencies on an exchange
@@ -631,7 +724,7 @@ class bitvavo extends Exchange {
         $fiatCurrencies = $this->handle_option('fetchCurrencies', 'fiatCurrencies', array());
         $id = $this->safe_string($rawCurrency, 'symbol');
         $code = $this->safe_currency_code($id);
-        $isFiat = $this->in_array($code, $fiatCurrencies);
+        $isFiat = in_array($code, $fiatCurrencies, true);
         $networks = array();
         $networksArray = $this->safe_list($rawCurrency, 'networks', array());
         $deposit = $this->safe_string($rawCurrency, 'depositStatus') === 'OK';
@@ -663,6 +756,7 @@ class bitvavo extends Exchange {
                 );
             }
         }
+        $currencyType = $isFiat ? 'fiat' : 'crypto';
         return $this->safe_currency_structure(array(
             'info' => $rawCurrency,
             'id' => $id,
@@ -674,7 +768,7 @@ class bitvavo extends Exchange {
             'networks' => $networks,
             'fee' => $withdrawFee,
             'precision' => null,
-            'type' => $isFiat ? 'fiat' : 'crypto',
+            'type' => $currencyType,
             'limits' => array(
                 'amount' => array(
                     'min' => null,
@@ -694,13 +788,12 @@ class bitvavo extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-candlestick-data-24-h/
          *
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -769,7 +862,7 @@ class bitvavo extends Exchange {
             'open' => $open,
             'close' => $last,
             'last' => $last,
-            'previousClose' => null, // previous day close
+            'previousClose' => null,
             'change' => null,
             'percentage' => null,
             'average' => null,
@@ -781,13 +874,12 @@ class bitvavo extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-candlestick-data-24-h/
          *
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -816,17 +908,16 @@ class bitvavo extends Exchange {
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-trades/
          *
-         * get the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -838,11 +929,6 @@ class bitvavo extends Exchange {
         }
         $request = array(
             'market' => $market['id'],
-            // "limit": 500, // default 500, max 1000
-            // "start": since,
-            // "end": this.milliseconds (),
-            // "tradeIdFrom": "57b1159b-6bf5-4cde-9e2c-6bd6a5678baf",
-            // "tradeIdTo": "57b1159b-6bf5-4cde-9e2c-6bd6a5678baf",
         );
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
@@ -965,12 +1051,11 @@ class bitvavo extends Exchange {
 
     public function fetch_trading_fees($params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-account-fees/
          *
          * fetch the trading fees for multiple markets
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~ indexed by market symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=fee-structure fee structures} indexed by market symbols
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1018,13 +1103,12 @@ class bitvavo extends Exchange {
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
         /**
+         * @see https://docs.bitvavo.com/docs/rest-api/get-market-fees/
          *
-         * @see https://docs.bitvavo.com/docs/rest-api/get-$market-fees/
-         *
-         * fetch the trading fees for a $market
-         * @param {string} $symbol unified $market $symbol
+         * fetch the trading fees for a market
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1058,14 +1142,13 @@ class bitvavo extends Exchange {
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-order-book/
          *
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1125,16 +1208,13 @@ class bitvavo extends Exchange {
         $request = array(
             'market' => $market['id'],
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
-            // "limit": 1440, // default 1440, max 1440
-            // "start": since,
-            // "end": this.milliseconds (),
         );
         if ($since !== null) {
             // https://github.com/ccxt/ccxt/issues/9227
             $duration = $this->parse_timeframe($timeframe);
             $request['start'] = $since;
             $sinceLimit = ($limit === null) ? 1440 : min($limit, 1440);
-            $request['end'] = $this->sum($since, $sinceLimit * $duration * 1000);
+            $request['end'] = ($since + ($sinceLimit * $duration * 1000));
         }
         if ($limit !== null) {
             $request['limit'] = min($limit, 1440); // default 1440, max 1440
@@ -1147,17 +1227,16 @@ class bitvavo extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-candlestick-data/
          *
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1202,12 +1281,11 @@ class bitvavo extends Exchange {
 
     public function fetch_balance($params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-account-balance/
          *
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1227,12 +1305,11 @@ class bitvavo extends Exchange {
 
     public function fetch_accounts($params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/institutional-api/get-subaccounts/
          *
-         * fetch all the $accounts associated with a profile
+         * fetch all the accounts associated with a profile
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=account-structure account structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=account-structure account structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1268,18 +1345,17 @@ class bitvavo extends Exchange {
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/institutional-api/create-transfer/
          *
-         * transfer $currency internally between the master account and a subaccount
-         * @param {string} $code unified $currency $code
+         * transfer currency internally between the master account and a subaccount
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount account to transfer from, either 'master' or the subaccount id
          * @param {string} $toAccount account to transfer to, either 'master' or the subaccount id
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccountId] the unique identifier for the subaccount
-         * @param {string} [$params->clientRequestId] client defined unique id
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @param {string} [$params.subaccountId] the unique identifier for the subaccount
+         * @param {string} [$params.clientRequestId] client defined unique id
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1325,17 +1401,16 @@ class bitvavo extends Exchange {
 
     public function fetch_transfers(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/institutional-api/get-transfers/
          *
          * fetch a history of internal transfers made on an account
-         * @param {string} [$code] unified $currency $code of the $currency transferred
+         * @param {string} [$code] unified currency code of the currency transferred
          * @param {int} [$since] the earliest time in ms to fetch transfers for
          * @param {int} [$limit] the maximum number of transfers structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->subaccountId] the unique identifier for the subaccount
-         * @param {int} [$params->until] the latest time in ms to fetch transfers for
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @param {string} [$params.subaccountId] the unique identifier for the subaccount
+         * @param {int} [$params.until] the latest time in ms to fetch transfers for
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1383,14 +1458,13 @@ class bitvavo extends Exchange {
 
     public function fetch_transfer(string $id, ?string $code = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/institutional-api/get-transfer/
          *
          * fetches a transfer
-         * @param {string} $id transfer $id
-         * @param {string} [$code] unified $currency $code of the $currency transferred
+         * @param {string} $id transfer id
+         * @param {string} [$code] unified currency code of the currency transferred
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?$id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1424,7 +1498,7 @@ class bitvavo extends Exchange {
             'pending' => 'pending',
             'failed' => 'failed',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_transfer(array $transfer, ?array $currency = null): array {
@@ -1460,13 +1534,12 @@ class bitvavo extends Exchange {
 
     public function fetch_deposit_address(string $code, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-deposit-data/
          *
-         * fetch the deposit $address for a $currency associated with this account
-         * @param {string} $code unified $currency $code
+         * fetch the deposit address for a currency associated with this account
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1510,14 +1583,14 @@ class bitvavo extends Exchange {
         $isMarketOrder = ($type === 'market') || ($type === 'stopLoss') || ($type === 'takeProfit');
         $isLimitOrder = ($type === 'limit') || ($type === 'stopLossLimit') || ($type === 'takeProfitLimit');
         $timeInForce = $this->safe_string($params, 'timeInForce');
-        $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 'triggerAmount' ));
+        $triggerPrice = $this->safe_string_n($params, array('triggerPrice', 'stopPrice', 'triggerAmount'));
         $postOnly = $this->is_post_only($isMarketOrder, false, $params);
         $stopLossPrice = $this->safe_string($params, 'stopLossPrice'); // trigger when price crosses from above to below this value
         $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice'); // trigger when price crosses from below to above this value
-        $paramsOmitted = $this->omit($params, array( 'timeInForce', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $paramsOmitted = $this->omit($params, array('timeInForce', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice'));
         $paramsCost = $paramsOmitted;
         if ($isMarketOrder) {
-            $paramsCost = $this->omit($paramsOmitted, array( 'cost' ));
+            $paramsCost = $this->omit($paramsOmitted, array('cost'));
         }
         if ($isMarketOrder) {
             $cost = null;
@@ -1530,7 +1603,7 @@ class bitvavo extends Exchange {
                 $cost = $this->safe_number($paramsOmitted, 'cost');
             }
             if ($cost !== null) {
-                $precision = $this->safe_number($this->currency($this->safe_string($market, 'quote')), 'precision');
+                $precision = $this->safe_number($this->currency($market['quote']), 'precision');
                 $request['amountQuote'] = $this->decimal_to_precision($cost, TRUNCATE, $precision, $this->precisionMode);
             } else {
                 $request['amount'] = $this->amount_to_precision($symbol, $amount);
@@ -1567,7 +1640,7 @@ class bitvavo extends Exchange {
         if ($operatorId !== null) {
             $request['operatorId'] = $this->parse_to_int($operatorId);
         } else {
-            throw new ArgumentsRequired($this->id . ' createOrder() requires an operatorId in params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
+            throw new ArgumentsRequired($this->id . ' createOrder() requires an operatorId in params or options, eg: exchange.options[\'operatorId\'] = 1234567890');
         }
         list($selfTradePrevention, $paramsSelfTradePrevention) = $this->handle_option_string_and_params($paramsOperatorId, 'createOrder', 'selfTradePrevention');
         if ($selfTradePrevention !== null) {
@@ -1586,24 +1659,24 @@ class bitvavo extends Exchange {
          *
          * @see https://docs.bitvavo.com/docs/rest-api/create-order/
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} $price the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} $price the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] "GTC", "IOC", or "PO"
-         * @param {float} [$params->stopPrice] Alias for triggerPrice
-         * @param {float} [$params->triggerPrice] The $price at which a trigger order is triggered at
-         * @param {bool} [$params->postOnly] If true, the order will only be posted to the order book and not executed immediately
-         * @param {float} [$params->stopLossPrice] The $price at which a stop loss order is triggered at
-         * @param {float} [$params->takeProfitPrice] The $price at which a take profit order is triggered at
-         * @param {string} [$params->triggerType] "price"
-         * @param {string} [$params->triggerReference] "lastTrade", "bestBid", "bestAsk", "midPrice" Only for stop orders => Use this to determine which parameter will trigger the order
-         * @param {string} [$params->selfTradePrevention] one of EXPIRE_BOTH, cancelOldest, cancelNewest or decrementAndCancel
-         * @param {bool} [$params->disableMarketProtection] don't cancel if the next fill $price is 10% worse than the best fill $price
-         * @param {bool} [$params->responseRequired] Set this to 'false' when only an acknowledgement of success or failure is required, this is faster.
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {string} [$params.timeInForce] "GTC", "IOC", or "PO"
+         * @param {float} [$params.stopPrice] Alias for triggerPrice
+         * @param {float} [$params.triggerPrice] The price at which a trigger order is triggered at
+         * @param {bool} [$params.postOnly] If true, the order will only be posted to the order book and not executed immediately
+         * @param {float} [$params.stopLossPrice] The price at which a stop loss order is triggered at
+         * @param {float} [$params.takeProfitPrice] The price at which a take profit order is triggered at
+         * @param {string} [$params.triggerType] "price"
+         * @param {string} [$params.triggerReference] "lastTrade", "bestBid", "bestAsk", "midPrice" Only for stop orders: Use this to determine which parameter will trigger the order
+         * @param {string} [$params.selfTradePrevention] one of EXPIRE_BOTH, cancelOldest, cancelNewest or decrementAndCancel
+         * @param {bool} [$params.disableMarketProtection] don't cancel if the next fill price is 10% worse than the best fill price
+         * @param {bool} [$params.responseRequired] Set this to 'false' when only an acknowledgement of success or failure is required, this is faster.
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1658,8 +1731,8 @@ class bitvavo extends Exchange {
         $request = array();
         $market = $this->market($symbol);
         $amountRemaining = $this->safe_number($params, 'amountRemaining');
-        $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 'triggerAmount' ));
-        $paramsOmitted = $this->omit($params, array( 'amountRemaining', 'triggerPrice', 'stopPrice', 'triggerAmount' ));
+        $triggerPrice = $this->safe_string_n($params, array('triggerPrice', 'stopPrice', 'triggerAmount'));
+        $paramsOmitted = $this->omit($params, array('amountRemaining', 'triggerPrice', 'stopPrice', 'triggerAmount'));
         if ($price !== null) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
@@ -1684,7 +1757,7 @@ class bitvavo extends Exchange {
         if ($operatorId !== null) {
             $request['operatorId'] = $this->parse_to_int($operatorId);
         } else {
-            throw new ArgumentsRequired($this->id . ' editOrder() requires an operatorId in params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
+            throw new ArgumentsRequired($this->id . ' editOrder() requires an operatorId in params or options, eg: exchange.options[\'operatorId\'] = 1234567890');
         }
         $request['market'] = $market['id'];
         return $request;
@@ -1696,14 +1769,14 @@ class bitvavo extends Exchange {
          *
          * @see https://docs.bitvavo.com/docs/rest-api/update-order/
          *
-         * @param {string} $id cancel order $id
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $id cancel order id
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} [$amount] how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1730,7 +1803,7 @@ class bitvavo extends Exchange {
         if ($operatorId !== null) {
             $request['operatorId'] = $this->parse_to_int($operatorId);
         } else {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires an operatorId in params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires an operatorId in params or options, eg: exchange.options[\'operatorId\'] = 1234567890');
         }
         return $this->extend($request, $paramsOperatorId);
     }
@@ -1741,10 +1814,10 @@ class bitvavo extends Exchange {
          *
          * @see https://docs.bitvavo.com/docs/rest-api/cancel-order/
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1762,13 +1835,12 @@ class bitvavo extends Exchange {
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/cancel-orders/
          *
          * cancel all open orders
-         * @param {string} [$symbol] unified $market $symbol, only orders in the $market of this $symbol are cancelled when $symbol is not null
+         * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1783,7 +1855,7 @@ class bitvavo extends Exchange {
         if ($operatorId !== null) {
             $request['operatorId'] = $this->parse_to_int($operatorId);
         } else {
-            throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires an operatorId in params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
+            throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires an operatorId in params or options, eg: exchange.options[\'operatorId\'] = 1234567890');
         }
         $response = $this->privateDeleteOrders($this->extend($request, $paramsOperatorId));
         //
@@ -1796,30 +1868,31 @@ class bitvavo extends Exchange {
         return $this->parse_orders($response, $market);
     }
 
-    public function cancel_all_orders_after(?int $timeout, $params = array()) {
+    public function cancel_all_orders_after(?int $timeout, $params = array()): array {
         /**
-         * dead man's switch, cancel all orders after the given $timeout
+         * dead man's switch, cancel all orders after the given timeout
          *
          * @see https://docs.bitvavo.com/docs/rest-api/cancel-orders-after/
          *
          * @param {number} $timeout time in milliseconds, 0 represents cancel the timer
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->codGroupId] your identifier for a group of orders, default is 1
+         * @param {int} [$params.codGroupId] your identifier for a group of orders, default is 1
          * @return {array} the api result
          */
-        if ($timeout > 300000) {
+        if (($timeout) > 300000) {
             throw new BadRequest($this->id . ' cancelAllOrdersAfter() timeout should be less than or equal to 300000 milliseconds');
         }
-        if (($timeout > 0) && ($timeout < 10000)) {
+        if ((($timeout) > 0) && (($timeout) < 10000)) {
             throw new BadRequest($this->id . ' cancelAllOrdersAfter() timeout should be 0 or greater than or equal to 10000 milliseconds');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
         list($codGroupId, $paramsCodGroupId) = $this->handle_option_integer_and_params($params, 'cancelAllOrdersAfter', 'codGroupId', 1);
+        $expiryAfterSeconds = (($timeout) > 0) ? $this->parse_to_int(($timeout) / 1000) : 0;
         $request = array(
             'codGroupId' => $codGroupId,
-            'expiryAfterSeconds' => ($timeout > 0) ? $this->parse_to_int($timeout / 1000) : 0,
+            'expiryAfterSeconds' => $expiryAfterSeconds,
         );
         $response = $this->privatePostCancelOrdersAfter($this->extend($request, $paramsCodGroupId));
         //
@@ -1837,10 +1910,10 @@ class bitvavo extends Exchange {
          *
          * @see https://docs.bitvavo.com/docs/rest-api/get-order/
          *
-         * @param {string} $id the order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id the order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -1898,11 +1971,6 @@ class bitvavo extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'market' => $market['id'],
-            // "limit": 500,
-            // "start": since,
-            // "end": this.milliseconds (),
-            // "orderIdFrom": "af76d6ce-9f7c-4006-b715-bb5d430652d0",
-            // "orderIdTo": "af76d6ce-9f7c-4006-b715-bb5d430652d0",
         );
         if ($since !== null) {
             $request['start'] = $since;
@@ -1916,17 +1984,16 @@ class bitvavo extends Exchange {
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-orders/
          *
          * fetches information on multiple orders made by the user
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
@@ -1982,22 +2049,19 @@ class bitvavo extends Exchange {
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-open-orders/
          *
          * fetch all unfilled currently open orders
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $request = array(
-            // "market": market["id"], // rate limit 25 without a market, 1 with market specified
-        );
+        $request = array();
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -2057,9 +2121,9 @@ class bitvavo extends Exchange {
             'partiallyFilled' => 'open',
             'expired' => 'canceled',
             'rejected' => 'canceled',
-            'awaitingTrigger' => 'open', // https://github.com/ccxt/ccxt/issues/8489
+            'awaitingTrigger' => 'open',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -2169,11 +2233,6 @@ class bitvavo extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'market' => $market['id'],
-            // "limit": 500,
-            // "start": since,
-            // "end": this.milliseconds (),
-            // "tradeIdFrom": "af76d6ce-9f7c-4006-b715-bb5d430652d0",
-            // "tradeIdTo": "af76d6ce-9f7c-4006-b715-bb5d430652d0",
         );
         if ($since !== null) {
             $request['start'] = $since;
@@ -2187,17 +2246,16 @@ class bitvavo extends Exchange {
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-trade-history/
          *
          * fetch all trades made by the user
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] the latest time in ms to fetch entries for
-         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -2234,17 +2292,16 @@ class bitvavo extends Exchange {
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-transaction-history/
          *
          * fetch the history of changes, actions done by the user or operations that altered the balance of the user
-         * @param {string} [$code] unified $currency $code
+         * @param {string} [$code] unified currency code
          * @param {int} [$since] timestamp in ms of the earliest ledger entry
          * @param {int} [$limit] max number of ledger entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest ledger entry
-         * @param {int} [$params->page] the page number for the transaction history
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=ledger ledger structures~
+         * @param {int} [$params.until] timestamp in ms of the latest ledger entry
+         * @param {int} [$params.page] the page number for the transaction history
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=ledger ledger structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2299,7 +2356,7 @@ class bitvavo extends Exchange {
             'internal_transfer' => 'transaction',
             'external_transferred_funds' => 'transaction',
         );
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -2350,9 +2407,7 @@ class bitvavo extends Exchange {
         $request = array(
             'symbol' => $currency['id'],
             'amount' => $this->currency_to_precision($code, $amount),
-            'address' => $address, // address or IBAN
-            // 'internal': false, // transfer to another Bitvavo user address, no fees
-            // 'addWithdrawalFee': false, // true = add the fee on top, otherwise the fee is subtracted from the amount
+            'address' => $address,
         );
         if ($tag !== null) {
             $request['paymentId'] = $tag;
@@ -2362,16 +2417,15 @@ class bitvavo extends Exchange {
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/withdraw-assets/
          *
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -2392,12 +2446,7 @@ class bitvavo extends Exchange {
     }
 
     public function fetch_withdrawals_request(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
-        $request = array(
-            // 'symbol': currency['id'],
-            // 'limit': 500, // default 500, max 1000
-            // 'start': since,
-            // 'end': this.milliseconds (),
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2414,15 +2463,14 @@ class bitvavo extends Exchange {
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-withdrawal-history/
          *
          * fetch all withdrawals made from an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2447,16 +2495,13 @@ class bitvavo extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_transactions($response, $currency, $since, $limit, array( 'type' => 'withdrawal' ));
+        return $this->parse_transactions($response, $currency, $since, $limit, array(
+            'type' => 'withdrawal',
+        ));
     }
 
     public function fetch_deposits_request(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
-        $request = array(
-            // 'symbol': currency['id'],
-            // 'limit': 500, // default 500, max 1000
-            // 'start': since,
-            // 'end': this.milliseconds (),
-        );
+        $request = array();
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2473,15 +2518,14 @@ class bitvavo extends Exchange {
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         *
          * @see https://docs.bitvavo.com/docs/rest-api/get-deposit-history/
          *
          * fetch all deposits made to an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2504,7 +2548,9 @@ class bitvavo extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_transactions($response, $currency, $since, $limit, array( 'type' => 'deposit' ));
+        return $this->parse_transactions($response, $currency, $since, $limit, array(
+            'type' => 'deposit',
+        ));
     }
 
     public function parse_transaction_status(?string $status): ?string {
@@ -2519,7 +2565,7 @@ class bitvavo extends Exchange {
             'completed' => 'ok',
             'canceled' => 'canceled',
         );
-        return $this->safe_string($statuses, $status, $status);
+        return $this->safe_string($statuses, ($status), $status);
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -2602,7 +2648,7 @@ class bitvavo extends Exchange {
         );
     }
 
-    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): array {
         //
         //   {
         //       "symbol": "1INCH",
@@ -2656,9 +2702,9 @@ class bitvavo extends Exchange {
          *
          * @see https://docs.bitvavo.com/docs/rest-api/get-asset-data/
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|undefined} $codes list of unified currency codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2707,7 +2753,7 @@ class bitvavo extends Exchange {
                     $requestBody = $payload;
                 }
             }
-            $timestamp = (string) $this->milliseconds();
+            $timestamp = ((string) $this->milliseconds());
             $auth = $timestamp . $method . $url . $payload;
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
             $accessWindow = $this->safe_string_2($this->options, 'recvWindow', 'BITVAVO-ACCESS-WINDOW', '10000');
@@ -2726,7 +2772,12 @@ class bitvavo extends Exchange {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $fullUrl = $apiUrl . $url;
-        return array( 'url' => $fullUrl, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $fullUrl,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
@@ -2749,9 +2800,9 @@ class bitvavo extends Exchange {
         return null;
     }
 
-    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()): int {
         $marketId = $this->safe_string($params, 'market');
-        if ((is_array($config) && array_key_exists('noMarket' ?? '', $config)) && ($marketId === null)) {
+        if ((is_array($config) && array_key_exists('noMarket', $config)) && ($marketId === null)) {
             return $config['noMarket'];
         }
         return $this->safe_integer($config, 'cost', 1);

@@ -53,7 +53,7 @@ class myokx extends okx {
             'options' => array(
                 'mica' => true,
                 'fetchMarkets' => array(
-                    'types' => array( 'spot', 'swap' ),
+                    'types' => array('spot', 'swap'),
                 ),
             ),
         ));

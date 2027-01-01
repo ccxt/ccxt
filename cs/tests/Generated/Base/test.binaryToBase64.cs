@@ -7,49 +7,50 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public object helperStrToBinary(Exchange exchange, object str)
-        {
-            return exchange.base64ToBinary(exchange.stringToBase64(str));
-        }
-        public void testBinaryToBase64()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            // In JavaScript, we use Uint8Array or Buffer for binary data
-            // The encode() method converts string to bytes
-            // @SKIP_START_GO
-            // Test 1: Simple binary from string
-            object binary1 = helperStrToBinary(exchange, "hello");
-            Assert((exchange.binaryToBase64(binary1) == "aGVsbG8="));
-            // Test 2: Binary with space in original
-            object binary2 = helperStrToBinary(exchange, "hello world");
-            Assert((exchange.binaryToBase64(binary2) == "aGVsbG8gd29ybGQ="));
-            // Test 3: Short binary
-            object binary3 = helperStrToBinary(exchange, "test");
-            Assert((exchange.binaryToBase64(binary3) == "dGVzdA=="));
-            // Test 4: Empty binary
-            object binary4 = helperStrToBinary(exchange, "");
-            Assert((exchange.binaryToBase64(binary4) == ""));
-            // Test 5: Single byte
-            object binary5 = helperStrToBinary(exchange, "a");
-            Assert((exchange.binaryToBase64(binary5) == "YQ=="));
-            // Test 6: Two bytes
-            object binary6 = helperStrToBinary(exchange, "ab");
-            Assert((exchange.binaryToBase64(binary6) == "YWI="));
-            // Test 7: Three bytes (no padding)
-            object binary7 = helperStrToBinary(exchange, "abc");
-            Assert((exchange.binaryToBase64(binary7) == "YWJj"));
-            // Test 8: JSON-like binary
-            object binary8 = helperStrToBinary(exchange, "{\"key\":\"value\"}");
-            Assert((exchange.binaryToBase64(binary8) == "eyJrZXkiOiJ2YWx1ZSJ9"));
-            // Test 9: Numbers as binary
-            object binary9 = helperStrToBinary(exchange, "123456");
-            Assert((exchange.binaryToBase64(binary9) == "MTIzNDU2"));
-            // Test 10: Special characters
-            object binary10 = helperStrToBinary(exchange, "hello+world/test");
-            Assert((exchange.binaryToBase64(binary10) == "aGVsbG8rd29ybGQvdGVzdA=="));
-            // @SKIP_END_GO
-            Assert((exchange.safeString(null, "key") == null), "GO_WORKAROUND");
-        }
+    public byte[] helperStrToBinary(Exchange exchange, object str)
+    {
+        return exchange.base64ToBinary(exchange.stringToBase64(str));
+    }
+
+    public void testBinaryToBase64()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        // In JavaScript, we use Uint8Array or Buffer for binary data
+        // The encode() method converts string to bytes
+        // @SKIP_START_GO
+        // Test 1: Simple binary from string
+        byte[] binary1 = helperStrToBinary(((Exchange)exchange), "hello");
+        Assert((exchange.binaryToBase64(binary1) == "aGVsbG8="));
+        // Test 2: Binary with space in original
+        byte[] binary2 = helperStrToBinary(((Exchange)exchange), "hello world");
+        Assert((exchange.binaryToBase64(binary2) == "aGVsbG8gd29ybGQ="));
+        // Test 3: Short binary
+        byte[] binary3 = helperStrToBinary(((Exchange)exchange), "test");
+        Assert((exchange.binaryToBase64(binary3) == "dGVzdA=="));
+        // Test 4: Empty binary
+        byte[] binary4 = helperStrToBinary(((Exchange)exchange), "");
+        Assert((exchange.binaryToBase64(binary4) == ""));
+        // Test 5: Single byte
+        byte[] binary5 = helperStrToBinary(((Exchange)exchange), "a");
+        Assert((exchange.binaryToBase64(binary5) == "YQ=="));
+        // Test 6: Two bytes
+        byte[] binary6 = helperStrToBinary(((Exchange)exchange), "ab");
+        Assert((exchange.binaryToBase64(binary6) == "YWI="));
+        // Test 7: Three bytes (no padding)
+        byte[] binary7 = helperStrToBinary(((Exchange)exchange), "abc");
+        Assert((exchange.binaryToBase64(binary7) == "YWJj"));
+        // Test 8: JSON-like binary
+        byte[] binary8 = helperStrToBinary(((Exchange)exchange), "{\"key\":\"value\"}");
+        Assert((exchange.binaryToBase64(binary8) == "eyJrZXkiOiJ2YWx1ZSJ9"));
+        // Test 9: Numbers as binary
+        byte[] binary9 = helperStrToBinary(((Exchange)exchange), "123456");
+        Assert((exchange.binaryToBase64(binary9) == "MTIzNDU2"));
+        // Test 10: Special characters
+        byte[] binary10 = helperStrToBinary(((Exchange)exchange), "hello+world/test");
+        Assert((exchange.binaryToBase64(binary10) == "aGVsbG8rd29ybGQvdGVzdA=="));
+        // @SKIP_END_GO
+        Assert((exchange.safeString(null, "key") == null), "GO_WORKAROUND");
+    }
 }

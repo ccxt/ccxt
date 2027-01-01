@@ -566,7 +566,7 @@ class gemini extends gemini$1["default"] {
     async fetchMarketsFromWeb(params = {}) {
         const data = await this.fetchWebEndpoint('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>');
         const error = this.id + ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
-        if (typeof data !== 'string') {
+        if (data === undefined) {
             throw new errors.NotSupported(error);
         }
         const tables = data.split('tbody>');
@@ -716,7 +716,7 @@ class gemini extends gemini$1["default"] {
         //     ]
         //
         const result = [];
-        const options = this.safeDict(this.options, 'fetchMarketsFromAPI', {});
+        const options = this.options['fetchMarketsFromAPI'];
         const brokenPairs = this.safeList(this.options, 'brokenPairs', []);
         const marketIds = [];
         let allMarketIds = [];
@@ -860,7 +860,7 @@ class gemini extends gemini$1["default"] {
             const marketIdUpper = marketId.toUpperCase();
             const isPerp = (marketIdUpper.indexOf('PERP') >= 0);
             const marketIdWithoutPerp = marketIdUpper.replace('PERP', '');
-            const conflictingMarkets = this.safeDict(this.options, 'conflictingMarkets', {});
+            const conflictingMarkets = this.options['conflictingMarkets'];
             const lowerCaseId = marketIdWithoutPerp.toLowerCase();
             if (lowerCaseId in conflictingMarkets) {
                 const conflictingMarket = conflictingMarkets[lowerCaseId];
@@ -901,7 +901,7 @@ class gemini extends gemini$1["default"] {
         if (settle !== undefined) {
             symbol = base + '/' + quote + ':' + settle;
             swap = true;
-            contractSize = tickSize; // always same
+            contractSize = this.parseNumber('1'); // sizes are in the base currency
             linear = true; // always linear
             inverse = false;
         }
@@ -2027,12 +2027,12 @@ class gemini extends gemini$1["default"] {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        const codeValue = this.safeString(currency, 'code', '');
+        const codeValue = currency['code'];
         const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(params);
         if (networkCode === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' fetchDepositAddresses() requires a network parameter');
         }
-        const networkId = this.networkCodeToId(networkCode, this.safeString(currency, 'code'));
+        const networkId = this.networkCodeToId(networkCode, currency['code']);
         const request = {
             'network': networkId,
         };
@@ -2104,7 +2104,7 @@ class gemini extends gemini$1["default"] {
         const result = this.safeString(response, 'result');
         if (result === 'error') {
             const reasonInner = this.safeString(response, 'reason');
-            const message = this.safeString(response, 'message');
+            const message = this.safeString(response, 'message', '');
             const feedback = this.id + ' ' + message;
             this.throwExactlyMatchedException(this.exceptions['exact'], reasonInner, feedback);
             this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);
@@ -2144,12 +2144,12 @@ class gemini extends gemini$1["default"] {
     /**
      * @method
      * @name gemini#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.gemini.com/rest-api/#candles
+     * @description fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
+     * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {int} [since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+     * @param {int} [limit] maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */

@@ -1,0 +1,48 @@
+---
+title: "How to export Bitcoin candles from Binance to CSV in PHP"
+description: "Use CCXT fetch_ohlcv in PHP on Binance. Keep the opening timestamp in milliseconds."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, binance, ohlcv]
+---
+
+Keep the opening timestamp in milliseconds. Skip the unfinished hour to make repeated exports comparable.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\binance([]);
+$s = 'BTC/USDT';
+$out = fopen('btc.csv', 'w');
+fputcsv($out, ['ms', 'open', 'high', 'low', 'close', 'volume']);
+foreach ($e->fetch_ohlcv($s, '1h', null, 100) as $row) {
+    if ($row[0] + 3600000 <= time() * 1000) {
+        fputcsv($out, $row);
+    }
+}
+fclose($out);
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

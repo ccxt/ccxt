@@ -3,11 +3,11 @@
 import { keccak_256 as keccak } from '@noble/hashes/sha3.js';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import Exchange from './abstract/hyperliquid.js';
-import { ExchangeError, ArgumentsRequired, NotSupported, InvalidOrder, OrderNotFound, BadRequest, BadSymbol, InsufficientFunds, RateLimitExceeded, InvalidProxySettings } from './base/errors.js';
+import { ExchangeError, ArgumentsRequired, NotSupported, InvalidOrder, OrderNotFound, BadRequest, BadSymbol, AuthenticationError, InsufficientFunds, RateLimitExceeded, InvalidProxySettings } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { ROUND, SIGNIFICANT_DIGITS, DECIMAL_PLACES, TICK_SIZE } from './base/functions/number.js';
 import { ecdsa } from './base/functions/crypto.js';
-import type { Account, BorrowInterest, CrossBorrowRate, CrossBorrowRates, Leverage, LeverageTier, LeverageTiers, Market, TransferEntry, Balances, Int, OrderBook, OHLCV, Str, Fee, FundingRateHistory, Order, OrderType, OrderSide, Trade, Strings, Position, OrderRequest, Dict, NullableDict, List, Num, Bool, MarginModification, Currencies, CancellationRequest, int, Transaction, Currency, CurrencyInterface, TradingFeeInterface, Ticker, Tickers, LedgerEntry, Liquidation, FundingRates, FundingRate, OpenInterests, OpenInterest, MarketInterface, Status, Endpoint, FundingHistory } from './base/types.js';
+import type { Account, BalanceAccount, BorrowInterest, CrossBorrowRate, CrossBorrowRates, Leverage, LeverageTier, LeverageTiers, Market, TransferEntry, Balances, Int, OrderBook, OHLCV, Str, Fee, FundingRateHistory, Order, OrderType, OrderSide, Trade, Strings, Position, OrderRequest, Dict, NullableDict, List, Num, Bool, MarginModification, Currencies, CancellationRequest, int, Transaction, Currency, CurrencyInterface, TradingFeeInterface, Ticker, Tickers, LedgerEntry, Liquidation, FundingRates, FundingRate, OpenInterests, OpenInterest, MarketInterface, Status, Endpoint, FundingHistory } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -229,6 +229,7 @@ export default class hyperliquid extends Exchange {
                 'defaultSlippage': 0.05,
                 'marketHelperProps': [ 'hip3TokensByName', 'cachedCurrenciesById' ],
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
+                'signatureChainId': 421614, // a browser wallet only signs when this equals the chain it is connected to
                 // below will be filled automatically
                 'spotCurrencyMapping': {
                     'UDZ': '2Z',
@@ -282,7 +283,7 @@ export default class hyperliquid extends Exchange {
                         'trailing': false,
                         'leverage': false,
                         'marketBuyByCost': false,
-                        'marketBuyRequiresPrice': false,
+                        'marketBuyRequiresPrice': true,
                         'selfTradePrevention': false,
                         'iceberg': false,
                     },
@@ -365,7 +366,7 @@ export default class hyperliquid extends Exchange {
         });
     }
 
-    override setSandboxMode (enabled: boolean) {
+    override setSandboxMode (enabled: boolean): void {
         super.setSandboxMode (enabled);
         this.options['sandboxMode'] = enabled;
     }
@@ -393,8 +394,9 @@ export default class hyperliquid extends Exchange {
                 const unifiedBase = this.safeCurrencyCode (unifiedBaseName);
                 if ((unifiedBase !== undefined) && (quote !== undefined)) {
                     const newSymbol = unifiedBase + '/' + quote;
-                    if (newSymbol in this.markets) {
-                        return this.markets[newSymbol];
+                    const markets: Dict = this.markets;
+                    if (newSymbol in markets) {
+                        return markets[newSymbol];
                     }
                 }
             }
@@ -420,8 +422,9 @@ export default class hyperliquid extends Exchange {
         //     }
         //
         const status = this.safeString (response, 'specialStatuses');
+        const statusValue = (status === undefined) ? 'ok' : 'maintenance';
         return {
-            'status': (status === undefined) ? 'ok' : 'maintenance',
+            'status': statusValue,
             'updated': this.safeInteger (response, 'time'),
             'eta': undefined,
             'url': undefined,
@@ -549,7 +552,7 @@ export default class hyperliquid extends Exchange {
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const options = this.safeDict (this.options, 'fetchMarkets', {});
         const types: string[] = this.safeList (options, 'types', []);
-        const rawPromises: Promise<any>[] = [];
+        const rawPromises: Promise<Market[]>[] = [];
         for (let i = 0; i < types.length; i++) {
             const marketType = this.safeString (types, i);
             if (marketType === 'swap') {
@@ -560,7 +563,7 @@ export default class hyperliquid extends Exchange {
                 rawPromises.push (this.fetchHip3Markets (params));
             }
         }
-        const promises = await Promise.all (rawPromises);
+        const promises: List = await Promise.all (rawPromises);
         let result: List = [];
         for (let i = 0; i < promises.length; i++) {
             result = this.arrayConcat (result, this.safeList (promises, i, []));
@@ -612,7 +615,7 @@ export default class hyperliquid extends Exchange {
         const fetchDexesList: List = [];
         const options = this.safeDict (this.options, 'fetchMarkets', {});
         const hip3 = this.safeDict (options, 'hip3', {});
-        const dexesProvided = this.safeStringList (hip3, [ 'dexes' ]); // let users provide their own list of dexes to load
+        const dexesProvided: Strings = this.safeStringList (hip3, [ 'dexes' ]); // let users provide their own list of dexes to load
         const maxLimit = this.safeInteger (hip3, 'limit', 10);
         let userProvidedDexesLength = 0;
         if (dexesProvided !== undefined) {
@@ -628,7 +631,7 @@ export default class hyperliquid extends Exchange {
             // python transpiler collapses every for-loop bound to an exclusive
             // range(), so `<=` silently emits range(1, maxLimit) and loads one dex
             // too few (build/transpile.ts treats <, <=, > and >= identically)
-            const maxIteration = this.sum (maxLimit, 1);
+            const maxIteration = maxLimit + 1;
             for (let i = 1; i < maxIteration; i++) {
                 if (i >= fetchDexesLength) {
                     break;
@@ -637,7 +640,7 @@ export default class hyperliquid extends Exchange {
                 fetchDexesList.push (dexName);
             }
         }
-        const rawPromises: Promise<any>[] = [];
+        const rawPromises: Promise<Dict | List | string>[] = [];
         for (let i = 0; i < fetchDexesList.length; i++) {
             const request: Dict = {
                 'type': 'metaAndAssetCtxs',
@@ -645,7 +648,7 @@ export default class hyperliquid extends Exchange {
             };
             rawPromises.push (this.publicPostInfo (this.extend (request, params)));
         }
-        const promises = await Promise.all (rawPromises);
+        const promises: List = await Promise.all (rawPromises);
         this.options['hip3TokensByName'] = {};
         let markets: List = [];
         for (let i = 0; i < promises.length; i++) {
@@ -810,10 +813,11 @@ export default class hyperliquid extends Exchange {
             // Get the part after the decimal separator
             const decimalPart = this.safeString (priceSplitted, 1, '');
             // Count the number of leading zeros in the decimal part
-            let leadingZeros = 0;
-            while ((leadingZeros <= decimalPart.length) && (decimalPart[leadingZeros] === '0')) {
-                leadingZeros = leadingZeros + 1;
+            let remaining: string = decimalPart;
+            while (remaining.startsWith ('0')) {
+                remaining = remaining.slice (1);
             }
+            const leadingZeros = decimalPart.length - remaining.length;
             // Calculate price precision based on leading zeros and significant digits
             pricePrecision = leadingZeros + significantDigits;
         } else {
@@ -914,7 +918,7 @@ export default class hyperliquid extends Exchange {
             // const marketParts = marketName.split ('/');
             // const baseName = this.safeString (marketParts, 0);
             // const quoteId = this.safeString (marketParts, 1);
-            const fees = this.safeDict (this.fees, 'spot', {});
+            const fees: Dict = this.fees['spot'];
             const taker = this.safeNumber (fees, 'taker');
             const maker = this.safeNumber (fees, 'maker');
             const tokensPos = this.safeList (market, 'tokens', []);
@@ -934,6 +938,9 @@ export default class hyperliquid extends Exchange {
             const mappedQuoteId = this.safeString (spotCurrencyMapping, quoteId, quoteId);
             const mappedBase = this.safeCurrencyCode (mappedBaseName);
             const mappedQuote = this.safeCurrencyCode (mappedQuoteId);
+            if ((mappedBase === undefined) || (mappedQuote === undefined)) {
+                continue;
+            }
             const mappedSymbol: string = mappedBase + '/' + mappedQuote;
             const innerBaseTokenInfo = this.safeDict (baseTokenInfo, 'spec', baseTokenInfo);
             // const innerQuoteTokenInfo = this.safeDict (quoteTokenInfo, 'spec', quoteTokenInfo);
@@ -1066,11 +1073,11 @@ export default class hyperliquid extends Exchange {
         const contract = true;
         const swap = true;
         if (contract) {
-            if (swap) {
+            if (swap && (settle !== undefined)) {
                 symbol = symbolBase + ':' + settle;
             }
         }
-        const fees = this.safeDict (this.fees, 'swap', {});
+        const fees: Dict = this.fees['swap'];
         const taker = this.safeNumber (fees, 'taker');
         const maker = this.safeNumber (fees, 'maker');
         const amountPrecisionStr = this.safeString (market, 'szDecimals');
@@ -1172,8 +1179,9 @@ export default class hyperliquid extends Exchange {
         const [ isUnifiedEnabled, paramsValue ] = await this.isUnifiedEnabled ('fetchBalance', userAddress, shouldRefresh, paramsMarginMode);
         const dex = this.safeString (paramsValue, 'dex');
         const isSpot = ((type === 'spot') || (isUnifiedEnabled === true)) && (dex === undefined);
+        const requestType = (isSpot) ? 'spotClearinghouseState' : 'clearinghouseState';
         const request: Dict = {
-            'type': (isSpot) ? 'spotClearinghouseState' : 'clearinghouseState',
+            'type': requestType,
             'user': userAddress,
         };
         const response = await this.publicPostInfo (this.extend (request, paramsValue));
@@ -1219,7 +1227,7 @@ export default class hyperliquid extends Exchange {
                 const balance = this.safeDict (balances, i);
                 const unifiedCode = this.safeCurrencyCode (this.safeString (balance, 'coin'));
                 const code = (isSpot) ? this.updateSpotCurrencyCode (unifiedCode) : unifiedCode;
-                const account = this.account ();
+                const account: BalanceAccount = this.account ();
                 const total = this.safeString (balance, 'total');
                 const used = this.safeString (balance, 'hold');
                 account['total'] = total;
@@ -1264,9 +1272,10 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const coin = (market['swap']) ? this.safeString (market, 'baseName') : market['id'];
         const request: Dict = {
             'type': 'l2Book',
-            'coin': (this.safeBool (market, 'swap', false)) ? this.safeString (market, 'baseName') : market['id'],
+            'coin': coin,
         };
         const response = await this.publicPostInfo (this.extend (request, params));
         //
@@ -1318,39 +1327,50 @@ export default class hyperliquid extends Exchange {
         }
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         // at this stage, to get tickers data, we use fetchMarkets endpoints
-        let response: List = [];
         const type = this.safeString (params, 'type');
         const paramsOmitted: Dict = this.omit (params, 'type');
         const [ hip3Option, paramsHip3 ] = this.handleOptionBoolAndParams (paramsOmitted, 'fetchTickers', 'hip3', false);
         let hip3 = hip3Option;
         if (symbolsNormalized !== undefined) {
-            // infer from first symbol
-            const firstSymbol = this.safeString (symbolsNormalized, 0);
-            if (firstSymbol !== undefined) {
-                const market = this.market (firstSymbol);
-                if (this.safeBool (this.safeDict (market, 'info'), 'hip3', false)) {
-                    hip3 = true;
+            // the hip3 endpoint only returns hip3 markets, so use it only when every symbol is hip3
+            // otherwise a mixed list would silently lose its non-hip3 symbols
+            const symbolsLength = symbolsNormalized.length;
+            let allHip3 = symbolsLength > 0;
+            for (let i = 0; i < symbolsLength; i++) {
+                const market = this.market (symbolsNormalized[i]);
+                if (!this.safeBool (this.safeDict (market, 'info'), 'hip3', false)) {
+                    allHip3 = false;
+                    break;
                 }
             }
+            if (allHip3) {
+                hip3 = true;
+            }
         }
-        if (hip3) {
-            response = await this.fetchHip3Markets (this.omit (paramsHip3, 'hip3'));
-        } else if (type === 'spot') {
-            response = await this.fetchSpotMarkets (paramsHip3);
-        } else if (type === 'swap') {
-            response = await this.fetchSwapMarkets (paramsHip3);
-        } else {
-            response = await this.fetchMarkets (paramsHip3);
-        }
+        const response: List = this.toArray (await this.requestTickerMarkets (hip3, type, paramsHip3));
         // same response as under "fetchMarkets"
         const result: Dict = {};
         for (let i = 0; i < response.length; i++) {
-            const info = this.safeDict (response[i], 'info', {});
-            const ticker = this.parseTicker (info, this.extend ({}, response[i]));
-            const symbol = this.safeString (ticker, 'symbol');
+            const tickerMarket = this.safeDict (response, i, {});
+            const info = this.safeDict (tickerMarket, 'info', {});
+            const ticker = this.parseTicker (info, tickerMarket as Market);
+            const symbol = ticker['symbol'];
             result[(symbol as string)] = ticker;
         }
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
+    }
+
+    async requestTickerMarkets (hip3: boolean, type: Str, params: Dict = {}): Promise<Market[]> {
+        if (hip3 === true) {
+            return await this.fetchHip3Markets (this.omit (params, 'hip3'));
+        }
+        if (type === 'spot') {
+            return await this.fetchSpotMarkets (params);
+        }
+        if (type === 'swap') {
+            return await this.fetchSwapMarkets (params);
+        }
+        return await this.fetchMarkets (params);
     }
 
     /**
@@ -1365,7 +1385,7 @@ export default class hyperliquid extends Exchange {
     override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marketSymbol: string = market['symbol'];
         const rates = await this.fetchFundingRates ([ marketSymbol ], params);
         const rate = this.safeDict (rates, market['symbol']);
         if (rate === undefined) {
@@ -1567,6 +1587,7 @@ export default class hyperliquid extends Exchange {
         //     {
         //         "prevDayPx": "3400.5",
         //         "dayNtlVlm": "511297257.47936022",
+        //         "dayBaseVlm": "147553.4718",
         //         "markPx": "3464.7",
         //         "midPx": "3465.05",
         //         "oraclePx": "3460.1", // only in swap
@@ -1591,7 +1612,10 @@ export default class hyperliquid extends Exchange {
             'last': this.safeNumber (ticker, 'price'),
             'bid': this.safeNumber (bidAsk, 0),
             'ask': this.safeNumber (bidAsk, 1),
+            'baseVolume': this.safeNumber (ticker, 'dayBaseVlm'),
             'quoteVolume': this.safeNumber (ticker, 'dayNtlVlm'),
+            'markPrice': this.safeNumber (ticker, 'markPx'),
+            'indexPrice': this.safeNumber (ticker, 'oraclePx'),
             'info': ticker,
         }, marketResolved);
     }
@@ -1636,7 +1660,7 @@ export default class hyperliquid extends Exchange {
             'startTime': startTime,
             'endTime': until,
         };
-        if (this.safeBool (market, 'swap', false)) {
+        if (market['swap']) {
             req['coin'] = this.safeString (market, 'baseName');
         }
         const request: Dict = {
@@ -1664,7 +1688,7 @@ export default class hyperliquid extends Exchange {
         return this.parseOHLCVs (candles, market, timeframe, originalSince, limit, useTail);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "T": 1704287699999,
@@ -1692,27 +1716,69 @@ export default class hyperliquid extends Exchange {
     /**
      * @method
      * @name hyperliquid#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
+     * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trades structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest trade
+     * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
      * @param {string} [params.address] wallet address that made trades
      * @param {string} [params.user] wallet address that made trades
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        const [ userAddress, paramsPublicAddress ] = this.handlePublicAddress ('fetchTrades', params);
+        const [ userAddress, paramsPublicAddress ] = this.handleOptionalPublicAddress ('fetchTrades', params);
+        const defaultMethod = (userAddress === undefined) ? 'recentTrades' : 'userFills';
+        const method = this.safeString (this.handleOptionAndParams (paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 0);
+        const paramsMethod: Dict = this.safeDict (this.handleOptionAndParams (paramsPublicAddress, 'fetchTrades', 'method', defaultMethod), 1, {});
+        if ((method !== 'recentTrades') && (userAddress === undefined)) {
+            throw new ArgumentsRequired (this.id + ' fetchTrades() requires a user parameter inside \'params\' or the wallet address set');
+        }
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
+        }
+        if (method === 'recentTrades') {
+            if (market === undefined) {
+                throw new ArgumentsRequired (this.id + ' fetchTrades() requires a symbol argument for the market\'s public trades');
+            }
+            const coin = (market['swap']) ? this.safeString (market, 'baseName') : market['id'];
+            const recentRequest: Dict = {
+                'type': 'recentTrades',
+                'coin': coin,
+            };
+            const recentResponse = await this.publicPostInfo (this.extend (recentRequest, paramsMethod));
+            const recentTrades: Dict[] = this.infoList (recentResponse);
+            //
+            //     [
+            //         {
+            //             "coin": "ETH",
+            //             "side": "B",
+            //             "px": "1589.3",
+            //             "sz": "0.0157",
+            //             "time": 1798358636076,
+            //             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+            //             "tid": 14781995055106,
+            //             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+            //         }
+            //     ]
+            //
+            // newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+            // so the order is kept by parsing in reverse instead of sorting by timestamp and id
+            const recentLength = recentTrades.length;
+            const result: Trade[] = [];
+            for (let i = 0; i < recentLength; i++) {
+                const recentTrade: Dict = this.safeDict (recentTrades, recentLength - 1 - i, {});
+                result.push (this.parseTrade (recentTrade, market));
+            }
+            return this.filterBySymbolSinceLimit (result, market['symbol'], since, limit) as Trade[];
         }
         const request: Dict = {
             'user': userAddress,
@@ -1723,8 +1789,8 @@ export default class hyperliquid extends Exchange {
         } else {
             request['type'] = 'userFills';
         }
-        const until = this.safeInteger (paramsPublicAddress, 'until');
-        const paramsOmitted: Dict = this.omit (paramsPublicAddress, 'until');
+        const until = this.safeInteger (paramsMethod, 'until');
+        const paramsOmitted: Dict = this.omit (paramsMethod, 'until');
         if (until !== undefined) {
             request['endTime'] = until;
         }
@@ -1753,7 +1819,7 @@ export default class hyperliquid extends Exchange {
         return this.parseTrades (fills, market, since, limit);
     }
 
-    override amountToPrecision (symbol: Str, amount: any): string {
+    override amountToPrecision (symbol: Str, amount: Str | Num): string {
         const market = this.market (symbol);
         const result = this.decimalToPrecision (amount, ROUND, this.safeNumber (market['precision'], 'amount'), this.precisionMode, this.paddingMode);
         // a size of zero is meaningful to hyperliquid, a whole position tp/sl order is sent
@@ -1766,27 +1832,27 @@ export default class hyperliquid extends Exchange {
         return result;
     }
 
-    override priceToPrecision (symbol: Str, price: any): Str {
+    override priceToPrecision (symbol: Str, price: Str | Num): Str {
         const market = this.market (symbol);
         const priceStr = this.numberToString (price);
         const priceStrParts = (priceStr as string).split ('.');
-        const integerPart = priceStrParts[0];
+        const integerPart: string = priceStrParts[0];
         const significantDigits = Math.max (5, integerPart.length);
         const result = this.decimalToPrecision (price, ROUND, significantDigits, SIGNIFICANT_DIGITS, this.paddingMode);
         let maxDecimals: int = 6;
-        if (this.safeBool (market, 'spot', false)) {
+        if (market['spot']) {
             maxDecimals = 8;
         }
         const subtractedValue = maxDecimals - this.precisionFromString (this.safeString (market['precision'], 'amount'));
         return this.decimalToPrecision (result, ROUND, subtractedValue, DECIMAL_PLACES, this.paddingMode);
     }
 
-    hashMessage (message: any): string {
+    hashMessage (message: string | Uint8Array): string {
         return '0x' + this.hash (message, keccak, 'hex');
     }
 
     signHash (hash: string, privateKey: string): Dict {
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         return {
             'r': '0x' + this.safeString (signature, 'r', ''),
             's': '0x' + this.safeString (signature, 's', ''),
@@ -1794,11 +1860,11 @@ export default class hyperliquid extends Exchange {
         };
     }
 
-    signMessage (message: any, privateKey: string): Dict {
+    signMessage (message: string | Uint8Array, privateKey: string): Dict {
         return this.signHash (this.hashMessage (message), privateKey.slice (-64));
     }
 
-    constructPhantomAgent (hash: any, isTestnet: boolean = true): Dict {
+    constructPhantomAgent (hash: Uint8Array, isTestnet: boolean = true): Dict {
         const source = (isTestnet) ? 'b' : 'a';
         return {
             'source': source,
@@ -1806,7 +1872,7 @@ export default class hyperliquid extends Exchange {
         };
     }
 
-    actionHash (action: any, vaultAddress: Str, nonce: any, expiresAfter: Int = undefined) {
+    actionHash (action: Dict, vaultAddress: Str, nonce: int, expiresAfter: Int = undefined): Uint8Array {
         const dataBinary = this.packb (action);
         const dataHex = this.binaryToBase16 (dataBinary);
         let data: string = dataHex + '00000' + this.intToBase16 (nonce);
@@ -1822,66 +1888,215 @@ export default class hyperliquid extends Exchange {
         return this.hash (this.base16ToBinary (data), keccak, 'binary');
     }
 
-    signL1Action (action: any, nonce: any, vaultAdress: Str = undefined, expiresAfter: Int = undefined): Dict {
-        const hash = this.actionHash (action, vaultAdress, nonce, expiresAfter);
+    eip712DomainType (): List {
+        return [
+            { 'name': 'name', 'type': 'string' },
+            { 'name': 'version', 'type': 'string' },
+            { 'name': 'chainId', 'type': 'uint256' },
+            { 'name': 'verifyingContract', 'type': 'address' },
+        ];
+    }
+
+    signatureChainIdHex (): string {
+        const chainIdOption = this.safeInteger (this.options, 'signatureChainId', 421614);
+        const chainId = this.parseToInt (chainIdOption);
+        const chainIdHex = this.intToBase16 (chainId);
+        const chainIdHexLower = chainIdHex.toLowerCase ();
+        return '0x' + chainIdHexLower;
+    }
+
+    /**
+     * @method
+     * @name hyperliquid#l1ActionTypedData
+     * @description builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for an L1 action
+     * @param {object} action the action to sign
+     * @param {int} nonce the nonce of the request
+     * @param {string} [vaultAddress] the vault or subaccount address, without the 0x prefix
+     * @param {int} [expiresAfter] the expiration timestamp of the action
+     * @returns {object} a JSON-serialisable dictionary with domain, types, primaryType and message
+     */
+    l1ActionTypedData (action: Dict, nonce: int, vaultAddress: Str = undefined, expiresAfter: Int = undefined): Dict {
+        const hash = this.actionHash (action, vaultAddress, nonce, expiresAfter);
         const isTestnet = this.safeBool (this.options, 'sandboxMode', false);
         const phantomAgent = this.constructPhantomAgent (hash, isTestnet);
-        // const data: Dict = {
-        //     'domain': {
-        //         'chainId': 1337,
-        //         'name': 'Exchange',
-        //         'verifyingContract': '0x0000000000000000000000000000000000000000',
-        //         'version': '1',
-        //     },
-        //     'types': {
-        //         'Agent': [
-        //             { 'name': 'source', 'type': 'string' },
-        //             { 'name': 'connectionId', 'type': 'bytes32' },
-        //         ],
-        //         'EIP712Domain': [
-        //             { 'name': 'name', 'type': 'string' },
-        //             { 'name': 'version', 'type': 'string' },
-        //             { 'name': 'chainId', 'type': 'uint256' },
-        //             { 'name': 'verifyingContract', 'type': 'address' },
-        //         ],
-        //     },
-        //     'primaryType': 'Agent',
-        //     'message': phantomAgent,
-        // };
+        phantomAgent['connectionId'] = '0x' + this.binaryToBase16 (hash);
         const zeroAddress = this.safeString (this.options, 'zeroAddress');
-        const chainId = 1337; // check this out
-        const domain: Dict = {
-            'chainId': chainId,
-            'name': 'Exchange',
-            'verifyingContract': zeroAddress,
-            'version': '1',
+        return {
+            'domain': {
+                'chainId': 1337,
+                'name': 'Exchange',
+                'verifyingContract': zeroAddress,
+                'version': '1',
+            },
+            'types': {
+                'Agent': [
+                    { 'name': 'source', 'type': 'string' },
+                    { 'name': 'connectionId', 'type': 'bytes32' },
+                ],
+                'EIP712Domain': this.eip712DomainType (),
+            },
+            'primaryType': 'Agent',
+            'message': phantomAgent,
         };
-        const messageTypes: Dict = {
-            'Agent': [
-                { 'name': 'source', 'type': 'string' },
-                { 'name': 'connectionId', 'type': 'bytes32' },
-            ],
+    }
+
+    /**
+     * @method
+     * @name hyperliquid#userSignedActionTypedData
+     * @description builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for a user-signed action
+     * @param {object} messageTypes a dictionary with the single primary type and its fields
+     * @param {object} message the action fields to sign
+     * @returns {object} a JSON-serialisable dictionary with domain, types, primaryType and message
+     */
+    userSignedActionTypedData (messageTypes: Dict, message: Dict): Dict {
+        const zeroAddress = this.safeString (this.options, 'zeroAddress');
+        const chainId = this.safeInteger (this.options, 'signatureChainId', 421614);
+        const typeNames = Object.keys (messageTypes);
+        const primaryType = typeNames[0];
+        return {
+            'domain': {
+                'chainId': chainId,
+                'name': 'HyperliquidSignTransaction',
+                'verifyingContract': zeroAddress,
+                'version': '1',
+            },
+            'types': this.extend (messageTypes, { 'EIP712Domain': this.eip712DomainType () }),
+            'primaryType': primaryType,
+            'message': message,
         };
-        const msg = this.ethEncodeStructuredData (domain, messageTypes, phantomAgent);
-        const signature = this.signMessage (msg, this.privateKey);
+    }
+
+    /**
+     * @method
+     * @name hyperliquid#signTypedDataWithPrivateKey
+     * @description signs EIP-712 typed data locally with the privateKey credential
+     * @param {object} typedData the typed data as returned by l1ActionTypedData or userSignedActionTypedData
+     * @returns {object} the signature as { r, s, v }
+     */
+    signTypedDataWithPrivateKey (typedData: Dict): Dict {
+        if ((this.privateKey === undefined) || (this.privateKey === '')) {
+            throw new AuthenticationError (this.id + ' signing requires the "privateKey" credential, or override signTypedData() to sign externally');
+        }
+        const domain = this.safeDict (typedData, 'domain');
+        const allTypes = this.safeDict (typedData, 'types');
+        const primaryType = this.safeString (typedData, 'primaryType');
+        const originalMessage = this.safeDict (typedData, 'message');
+        if ((domain === undefined) || (allTypes === undefined) || (primaryType === undefined) || (originalMessage === undefined)) {
+            throw new BadRequest (this.id + ' signTypedDataWithPrivateKey() requires domain, types, primaryType and message');
+        }
+        const messageTypes = this.omit (allTypes, 'EIP712Domain');
+        const message = this.extend ({}, originalMessage);
+        const fields = this.safeList (messageTypes, primaryType, []);
+        const fieldsLength = fields.length;
+        for (let i = 0; i < fieldsLength; i++) {
+            const field: Dict = fields[i];
+            if (this.safeString (field, 'type') === 'bytes32') {
+                const fieldName = this.safeString (field, 'name', '');
+                const fieldValue = this.safeString (message, fieldName);
+                message[fieldName] = this.base16ToBinary (this.remove0xPrefix (fieldValue));
+            }
+        }
+        const msg = this.ethEncodeStructuredData (domain, messageTypes, message);
+        return this.signMessage (msg, this.privateKey);
+    }
+
+    /**
+     * @method
+     * @name hyperliquid#signTypedData
+     * @description produces every signature ccxt sends to hyperliquid; override this method to sign outside of ccxt (browser wallet, hardware wallet, remote signer)
+     * @param {object} typedData { domain, types, primaryType, message } as accepted by eth_signTypedData_v4
+     * @returns {object} the signature as { 'r': '0x..', 's': '0x..', 'v': 27|28 }, see parseEthSignature for wallet hex output; without a local key set exchange.requiredCredentials['privateKey'] = false
+     */
+    async signTypedData (typedData: Dict): Promise<Dict> {
+        await this.sleep (0); // keeps the default an awaitable coroutine in every port
+        const signature = this.signTypedDataWithPrivateKey (typedData);
         return signature;
+    }
+
+    /**
+     * @method
+     * @name hyperliquid#parseEthSignature
+     * @description converts a 65-byte hex signature returned by eth_signTypedData_v4 into { r, s, v }
+     * @param {string} signature 0x-prefixed hex string of r (32 bytes), s (32 bytes) and v (1 byte)
+     * @returns {object} the signature as { r, s, v } with v normalised to 27 or 28
+     */
+    parseEthSignature (signature: string): Dict {
+        const sigHex: string = this.remove0xPrefix (signature);
+        if (sigHex.length !== 130) {
+            throw new BadRequest (this.id + ' parseEthSignature() expects a 65-byte hex signature');
+        }
+        const rHex = sigHex.slice (0, 64);
+        const sHex = sigHex.slice (64, 128);
+        const vHex = sigHex.slice (128, 130);
+        const vLower = vHex.toLowerCase ();
+        const vValues: Dict = {
+            '00': 27,
+            '01': 28,
+            '1b': 27,
+            '1c': 28,
+        };
+        const v = this.safeInteger (vValues, vLower);
+        if (v === undefined) {
+            throw new BadRequest (this.id + ' parseEthSignature() got an invalid recovery id ' + vHex);
+        }
+        return {
+            'r': '0x' + rHex,
+            's': '0x' + sHex,
+            'v': v,
+        };
+    }
+
+    async l1ActionSignature (action: Dict, nonce: int, vaultAddress: Str = undefined, expiresAfter: Int = undefined): Promise<Dict> {
+        const typedData = this.l1ActionTypedData (action, nonce, vaultAddress, expiresAfter);
+        const signature = await this.signTypedData (typedData);
+        return signature;
+    }
+
+    async userSignedActionSignature (messageTypes: Dict, message: Dict): Promise<Dict> {
+        const typedData = this.userSignedActionTypedData (messageTypes, message);
+        const signature = await this.signTypedData (typedData);
+        return signature;
+    }
+
+    async signL1Request (request: Dict): Promise<Dict> {
+        const vaultAddress = this.safeString (request, 'vaultAddress');
+        const expiresAfter = this.safeInteger (request, 'expiresAfter');
+        const signature = await this.l1ActionSignature (request['action'], request['nonce'], vaultAddress, expiresAfter);
+        const signedRequest = this.attachL1Signature (request, signature);
+        return signedRequest;
+    }
+
+    signL1RequestWithPrivateKey (request: Dict): Dict {
+        const vaultAddress = this.safeString (request, 'vaultAddress');
+        const expiresAfter = this.safeInteger (request, 'expiresAfter');
+        const signature = this.signL1Action (request['action'], request['nonce'], vaultAddress, expiresAfter);
+        return this.attachL1Signature (request, signature);
+    }
+
+    attachL1Signature (request: Dict, signature: Dict): Dict {
+        const vaultAddress = this.safeString (request, 'vaultAddress');
+        const expiresAfter = this.safeInteger (request, 'expiresAfter');
+        const signedRequest = this.extend (this.omit (request, [ 'expiresAfter', 'vaultAddress' ]), { 'signature': signature });
+        if (expiresAfter !== undefined) {
+            signedRequest['expiresAfter'] = expiresAfter;
+        }
+        if (vaultAddress !== undefined) {
+            signedRequest['vaultAddress'] = vaultAddress;
+        }
+        return signedRequest;
+    }
+
+    signL1Action (action: Dict, nonce: int, vaultAdress: Str = undefined, expiresAfter: Int = undefined): Dict {
+        const typedData = this.l1ActionTypedData (action, nonce, vaultAdress, expiresAfter);
+        return this.signTypedDataWithPrivateKey (typedData);
     }
 
     signUserSignedAction (messageTypes: Dict, message: Dict): Dict {
-        const zeroAddress = this.safeString (this.options, 'zeroAddress');
-        const chainId = 421614; // check this out
-        const domain: Dict = {
-            'chainId': chainId,
-            'name': 'HyperliquidSignTransaction',
-            'verifyingContract': zeroAddress,
-            'version': '1',
-        };
-        const msg = this.ethEncodeStructuredData (domain, messageTypes, message);
-        const signature = this.signMessage (msg, this.privateKey);
-        return signature;
+        const typedData = this.userSignedActionTypedData (messageTypes, message);
+        return this.signTypedDataWithPrivateKey (typedData);
     }
 
-    buildUsdSendSig (message: Dict): Dict {
+    async buildUsdSendSig (message: Dict): Promise<Dict> {
         const messageTypes: Dict = {
             'HyperliquidTransaction:UsdSend': [
                 { 'name': 'hyperliquidChain', 'type': 'string' },
@@ -1890,10 +2105,11 @@ export default class hyperliquid extends Exchange {
                 { 'name': 'time', 'type': 'uint64' },
             ],
         };
-        return this.signUserSignedAction (messageTypes, message);
+        const signature = await this.userSignedActionSignature (messageTypes, message);
+        return signature;
     }
 
-    buildUsdClassSendSig (message: Dict): Dict {
+    async buildUsdClassSendSig (message: Dict): Promise<Dict> {
         const messageTypes: Dict = {
             'HyperliquidTransaction:UsdClassTransfer': [
                 { 'name': 'hyperliquidChain', 'type': 'string' },
@@ -1902,10 +2118,11 @@ export default class hyperliquid extends Exchange {
                 { 'name': 'nonce', 'type': 'uint64' },
             ],
         };
-        return this.signUserSignedAction (messageTypes, message);
+        const signature = await this.userSignedActionSignature (messageTypes, message);
+        return signature;
     }
 
-    buildSendAssetSig (message: Dict): Dict {
+    async buildSendAssetSig (message: Dict): Promise<Dict> {
         const messageTypes: Dict = {
             'HyperliquidTransaction:SendAsset': [
                 { 'name': 'hyperliquidChain', 'type': 'string' },
@@ -1918,10 +2135,11 @@ export default class hyperliquid extends Exchange {
                 { 'name': 'nonce', 'type': 'uint64' },
             ],
         };
-        return this.signUserSignedAction (messageTypes, message);
+        const signature = await this.userSignedActionSignature (messageTypes, message);
+        return signature;
     }
 
-    buildWithdrawSig (message: Dict): Dict {
+    async buildWithdrawSig (message: Dict): Promise<Dict> {
         const messageTypes: Dict = {
             'HyperliquidTransaction:Withdraw': [
                 { 'name': 'hyperliquidChain', 'type': 'string' },
@@ -1930,10 +2148,11 @@ export default class hyperliquid extends Exchange {
                 { 'name': 'time', 'type': 'uint64' },
             ],
         };
-        return this.signUserSignedAction (messageTypes, message);
+        const signature = await this.userSignedActionSignature (messageTypes, message);
+        return signature;
     }
 
-    buildUserDexAbstractionSig (message: Dict): Dict {
+    async buildUserDexAbstractionSig (message: Dict): Promise<Dict> {
         const messageTypes: Dict = {
             'HyperliquidTransaction:UserDexAbstraction': [
                 { 'name': 'hyperliquidChain', 'type': 'string' },
@@ -1942,10 +2161,11 @@ export default class hyperliquid extends Exchange {
                 { 'name': 'nonce', 'type': 'uint64' },
             ],
         };
-        return this.signUserSignedAction (messageTypes, message);
+        const signature = await this.userSignedActionSignature (messageTypes, message);
+        return signature;
     }
 
-    buildUserAbstractionSig (message: Dict): Dict {
+    async buildUserAbstractionSig (message: Dict): Promise<Dict> {
         const messageTypes: Dict = {
             'HyperliquidTransaction:UserSetAbstraction': [
                 { 'name': 'hyperliquidChain', 'type': 'string' },
@@ -1954,10 +2174,11 @@ export default class hyperliquid extends Exchange {
                 { 'name': 'nonce', 'type': 'uint64' },
             ],
         };
-        return this.signUserSignedAction (messageTypes, message);
+        const signature = await this.userSignedActionSignature (messageTypes, message);
+        return signature;
     }
 
-    buildApproveBuilderFeeSig (message: Dict): Dict {
+    async buildApproveBuilderFeeSig (message: Dict): Promise<Dict> {
         const messageTypes: Dict = {
             'HyperliquidTransaction:ApproveBuilderFee': [
                 { 'name': 'hyperliquidChain', 'type': 'string' },
@@ -1966,10 +2187,11 @@ export default class hyperliquid extends Exchange {
                 { 'name': 'nonce', 'type': 'uint64' },
             ],
         };
-        return this.signUserSignedAction (messageTypes, message);
+        const signature = await this.userSignedActionSignature (messageTypes, message);
+        return signature;
     }
 
-    async setRef (alreadySet: boolean = false) {
+    async setRef (alreadySet: boolean = false): Promise<boolean> {
         if (alreadySet) {
             return true;
         }
@@ -1978,7 +2200,7 @@ export default class hyperliquid extends Exchange {
             'code': this.safeString (this.options, 'ref', 'CCXT1'),
         };
         const nonce = this.incrementingNonce ();
-        const signature = this.signL1Action (action, nonce);
+        const signature = await this.l1ActionSignature (action, nonce);
         const request: Dict = {
             'action': action,
             'nonce': nonce,
@@ -1994,19 +2216,20 @@ export default class hyperliquid extends Exchange {
         return success;
     }
 
-    async approveBuilderFee (builder: string, maxFeeRate: string) {
+    async approveBuilderFee (builder: string, maxFeeRate: string): Promise<Dict> {
         const nonce = this.incrementingNonce ();
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload: Dict = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'maxFeeRate': maxFeeRate,
             'builder': builder,
             'nonce': nonce,
         };
-        const sig = this.buildApproveBuilderFeeSig (payload);
+        const sig = await this.buildApproveBuilderFeeSig (payload);
         const action = {
             'hyperliquidChain': payload['hyperliquidChain'],
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex (),
             'maxFeeRate': payload['maxFeeRate'],
             'builder': payload['builder'],
             'nonce': nonce,
@@ -2090,35 +2313,31 @@ export default class hyperliquid extends Exchange {
         const paramsAddress: Dict = (address !== undefined) ? params : paramsPublicAddress;
         const [ enableUnifiedMarginOption, paramsEnableUnifiedMargin ] = this.handleOptionBoolAndParams (paramsAddress, method, 'enableUnifiedMargin');
         let enableUnifiedMargin: Bool = enableUnifiedMarginOption;
-        if (enableUnifiedMargin === undefined || shouldRefresh) {
+        if (enableUnifiedMarginOption === undefined || shouldRefresh) {
             const request: Dict = {
                 'type': 'userAbstraction',
                 'user': userAddress,
             };
-            let response: Str = undefined;
             try {
                 // the request keys win: a caller's own 'type' or 'user' params (e.g. transfer's
                 // type 'swap') must not overwrite the info query, which would silently fail here
-                const rawResponse = await this.publicPostInfo (this.extend (paramsEnableUnifiedMargin, request));
-                if (typeof rawResponse === 'string') {
-                    response = rawResponse;
-                }
+                enableUnifiedMargin = this.parseUserAbstraction (await this.publicPostInfo (this.extend (paramsEnableUnifiedMargin, request)), enableUnifiedMarginOption);
             } catch (e) {
                 if (e instanceof InvalidProxySettings) {
                     throw e; // rethrow this error since it means the user has a problem with their proxy settings that needs to be fixed
                 }
-                response = undefined; // ignore this error and assume unified margin is not enabled
-            }
-            //
-            // "unifiedAccount" | "portfolioMargin" | "disabled" | "default" | "dexAbstraction"
-            //
-            if (response !== undefined) {
-                enableUnifiedMargin = (response.replaceAll ('"', '') === 'unifiedAccount');
             }
             // don't cache this result if this is a different addresss
             this.options['enableUnifiedMargin'] = enableUnifiedMargin; // cache this for future calls
         }
         return [ enableUnifiedMargin, paramsEnableUnifiedMargin ];
+    }
+
+    parseUserAbstraction (response: Dict | List | Str, fallback: Bool): Bool {
+        if (typeof response === 'string') {
+            return response.replaceAll ('"', '') === 'unifiedAccount';
+        }
+        return fallback;
     }
 
     /**
@@ -2131,21 +2350,22 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.type] 'userSetAbstraction' or 'agentSetAbstraction' default is 'userSetAbstraction'
      * @returns dictionary response from the exchange
      */
-    async setUserAbstraction (abstraction: string, params: Dict = {}) {
+    async setUserAbstraction (abstraction: string, params: Dict = {}): Promise<Dict> {
         const [ userAddress, paramsPublicAddress ] = this.handlePublicAddress ('setUserAbstraction', params);
         const nonce = this.incrementingNonce ();
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         const type = this.safeString (paramsPublicAddress, 'type', 'userSetAbstraction');
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload: Dict = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'user': userAddress,
             'abstraction': abstraction,
             'nonce': nonce,
         };
-        const sig = this.buildUserAbstractionSig (payload);
+        const sig = await this.buildUserAbstractionSig (payload);
         const action = {
             'hyperliquidChain': payload['hyperliquidChain'],
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex (),
             'abstraction': payload['abstraction'],
             'user': payload['user'],
             'nonce': nonce,
@@ -2177,21 +2397,22 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.type] 'userDexAbstraction' or 'agentEnableDexAbstraction' default is 'userDexAbstraction'
      * @returns dictionary response from the exchange
      */
-    async enableUserDexAbstraction (enabled: boolean, params: Dict = {}) {
+    async enableUserDexAbstraction (enabled: boolean, params: Dict = {}): Promise<Dict> {
         const [ userAddress, paramsPublicAddress ] = this.handlePublicAddress ('enableUserDexAbstraction', params);
         const nonce = this.incrementingNonce ();
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         const type = this.safeString (paramsPublicAddress, 'type', 'userDexAbstraction');
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload: Dict = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'user': userAddress,
             'enabled': enabled,
             'nonce': nonce,
         };
-        const sig = this.buildUserDexAbstractionSig (payload);
+        const sig = await this.buildUserDexAbstractionSig (payload);
         const action = {
             'hyperliquidChain': payload['hyperliquidChain'],
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex (),
             'enabled': payload['enabled'],
             'user': payload['user'],
             'nonce': nonce,
@@ -2222,7 +2443,7 @@ export default class hyperliquid extends Exchange {
      * @param {object} [params]
      * @returns dictionary response from the exchange
      */
-    async setAgentAbstraction (abstraction: string, params: Dict = {}) {
+    async setAgentAbstraction (abstraction: string, params: Dict = {}): Promise<Dict> {
         const nonce = this.incrementingNonce ();
         const request: Dict = {
             'nonce': nonce,
@@ -2231,7 +2452,7 @@ export default class hyperliquid extends Exchange {
             'type': 'agentSetAbstraction',
             'abstraction': abstraction,
         };
-        const signature = this.signL1Action (action, nonce);
+        const signature = await this.l1ActionSignature (action, nonce);
         request['action'] = action;
         request['signature'] = signature;
         const response = await this.privatePostExchange (this.extend (request, params));
@@ -2248,7 +2469,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, also required for market orders, which are sent with a limit price derived from it
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.timeInForce] 'Gtc', 'Ioc', 'Alo'
      * @param {bool} [params.postOnly] true or false whether the order is post-only
@@ -2273,7 +2494,8 @@ export default class hyperliquid extends Exchange {
         if (isTrailing) {
             await this.initializeClient ();
             const trailingMarket = this.market (symbol);
-            const trailingRequest = this.createTrailingStopRequest (symbol, side, amount, params);
+            const unsignedRequest = this.trailingStopActionRequest (symbol, side, amount, params);
+            const trailingRequest = await this.signL1Request (unsignedRequest);
             const trailingResponse = await this.privatePostExchange (trailingRequest);
             //
             //     {
@@ -2314,6 +2536,11 @@ export default class hyperliquid extends Exchange {
      * @returns {object} the request to be sent to the exchange endpoint
      */
     createTrailingStopRequest (symbol: string, side: OrderSide, amount: number, params: Dict = {}): Dict {
+        const request = this.trailingStopActionRequest (symbol, side, amount, params);
+        return this.signL1RequestWithPrivateKey (request);
+    }
+
+    trailingStopActionRequest (symbol: string, side: OrderSide, amount: number, params: Dict = {}): Dict {
         const market = this.market (symbol);
         if (!market['swap']) {
             throw new NotSupported (this.id + ' createOrder() supports trailing orders for swap markets only');
@@ -2344,11 +2571,9 @@ export default class hyperliquid extends Exchange {
             action['activationPx'] = this.priceToPrecision (symbol, trailingTriggerPrice);
         }
         const expiresAfter = this.safeInteger (paramsVault, 'expiresAfter');
-        const signature = this.signL1Action (action, nonce, vaultAddress, expiresAfter);
         const request: Dict = {
             'action': action,
             'nonce': nonce,
-            'signature': signature,
         };
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
@@ -2400,7 +2625,7 @@ export default class hyperliquid extends Exchange {
             'twap': orderObj,
         };
         const expiresAfter = this.safeInteger (paramsVault, 'expiresAfter');
-        const signature = this.signL1Action (orderAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature (orderAction, nonce, vaultAddress, expiresAfter);
         const request: Dict = {
             'action': orderAction,
             'nonce': nonce,
@@ -2452,7 +2677,8 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets ();
         }
         await this.initializeClient ();
-        const request = this.createOrdersRequest (orders, params);
+        const unsignedRequest = this.ordersActionRequest (orders, params);
+        const request = await this.signL1Request (unsignedRequest);
         const response = await this.privatePostExchange (request);
         //
         //     {
@@ -2567,11 +2793,11 @@ export default class hyperliquid extends Exchange {
         return orderObj;
     }
 
-    createOrdersRequest (orders: List, params: Dict = {}): Dict {
+    ordersActionRequest (orders: List, params: Dict = {}): Dict {
         /**
          * @method
-         * @name hyperliquid#createOrdersRequest
-         * @description create a list of trade orders
+         * @name hyperliquid#ordersActionRequest
+         * @description build the unsigned request payload for creating a list of trade orders
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
          * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
@@ -2608,7 +2834,7 @@ export default class hyperliquid extends Exchange {
             const rawOrder = this.safeDict (orders, i);
             const marketId = this.safeString (rawOrder, 'symbol');
             const market = this.market (marketId);
-            const symbol: string = this.safeString (market, 'symbol', '');
+            const symbol: string = market['symbol'];
             const type = this.safeStringUpper (rawOrder, 'type');
             const side = this.safeStringUpper (rawOrder, 'side');
             let amount = this.safeString (rawOrder, 'amount');
@@ -2674,7 +2900,10 @@ export default class hyperliquid extends Exchange {
         }
         const [ vaultAddressOption ] = this.handleOptionStringAndParams (params2, 'createOrder', 'vaultAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
-        let groupingValue: any = grouping;
+        const orderAction: Dict = {
+            'type': 'order',
+            'orders': orderReq,
+        };
         if (priorityFee !== undefined) {
             // the priority fee replaces the grouping, so it can't be combined with attached stopLoss/takeProfit orders
             if (grouping !== 'na') {
@@ -2697,13 +2926,10 @@ export default class hyperliquid extends Exchange {
             if (!allIoc && !allPostOnly) {
                 throw new InvalidOrder (this.id + ' createOrders() priorityFee requires every order to be IOC (market orders included) or every order to be post-only and not reduce-only');
             }
-            groupingValue = { 'p': priorityFee };
+            orderAction['grouping'] = { 'p': priorityFee };
+        } else {
+            orderAction['grouping'] = grouping;
         }
-        const orderAction: Dict = {
-            'type': 'order',
-            'orders': orderReq,
-            'grouping': groupingValue,
-        };
         if (this.safeBool (this.options, 'approvedBuilderFee', false)) {
             const builder = '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6';
             const wallet = this.safeStringLower (this.options, 'builder', builder.toLowerCase ());
@@ -2715,11 +2941,9 @@ export default class hyperliquid extends Exchange {
             orderAction['builder'] = { 'b': wallet, 'f': feeInt };
         }
         const expiresAfter = this.safeInteger (params2, 'expiresAfter');
-        const signature = this.signL1Action (orderAction, nonce, vaultAddress, expiresAfter);
         const request: Dict = {
             'action': orderAction,
             'nonce': nonce,
-            'signature': signature,
             // 'vaultAddress': vaultAddress,
         };
         if (expiresAfter !== undefined) {
@@ -2730,6 +2954,17 @@ export default class hyperliquid extends Exchange {
             request['vaultAddress'] = vaultAddress;
         }
         return request;
+    }
+
+    createOrdersRequest (orders: List, params: Dict = {}): Dict {
+        /**
+         * @method
+         * @name hyperliquid#createOrdersRequest
+         * @description build the request payload signed locally with the privateKey, see ordersActionRequest for the unsigned payload
+         * @returns {object} the raw request object to be sent to the exchange
+         */
+        const request = this.ordersActionRequest (orders, params);
+        return this.signL1RequestWithPrivateKey (request);
     }
 
     /**
@@ -2783,7 +3018,8 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets ();
         }
         await this.initializeClient ();
-        const request = this.cancelOrdersRequest (ids, symbol, params);
+        const unsignedRequest = this.cancelOrdersRequest (ids, symbol, params, false);
+        const request = await this.signL1Request (unsignedRequest);
         const response = await this.privatePostExchange (request);
         //
         //     {
@@ -2842,7 +3078,7 @@ export default class hyperliquid extends Exchange {
         };
         const nonce = this.incrementingNonce ();
         const expiresAfter = this.safeInteger (params2, 'expiresAfter');
-        const signature = this.signL1Action (action, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature (action, nonce, vaultAddress, expiresAfter);
         const request: Dict = {
             'action': action,
             'nonce': nonce,
@@ -2874,7 +3110,7 @@ export default class hyperliquid extends Exchange {
         return this.parseOrder ({ 'status': status, 'oid': id }, market);
     }
 
-    cancelOrdersRequest (ids: string[], symbol: Str = undefined, params: Dict = {}): Dict {
+    cancelOrdersRequest (ids: string[], symbol: Str = undefined, params: Dict = {}, signLocally: boolean = true): Dict {
         /**
          * @method
          * @name hyperliquid#cancelOrdersRequest
@@ -2885,12 +3121,13 @@ export default class hyperliquid extends Exchange {
          * @param {string} symbol unified market symbol
          * @param {object} [params]
          * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, (default is false)
+         * @param {boolean} [signLocally] set to false for an unsigned request
          * @returns {object} the raw request object to be sent to the exchange
          */
         const market = this.market (symbol);
-        const clientOrderIds = this.safeStringList (params, [ 'clientOrderId', 'client_id' ]);
+        const clientOrderIds: Strings = this.safeStringList (params, [ 'clientOrderId', 'client_id' ]);
         const fast = this.safeBool (params, 'fast', false);
-        let params2: Dict = this.omit (params, [ 'clientOrderId', 'client_id', 'fast' ]);
+        const params2: Dict = this.omit (params, [ 'clientOrderId', 'client_id', 'fast' ]);
         const nonce = this.incrementingNonce ();
         const request: Dict = {
             'nonce': nonce,
@@ -2928,14 +3165,14 @@ export default class hyperliquid extends Exchange {
         const [ vaultAddressOption ] = this.handleOptionStringAndParams2 (params2, 'cancelOrders', 'vaultAddress', 'subAccountAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         const expiresAfter = this.safeInteger (params2, 'expiresAfter');
-        const signature = this.signL1Action (cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
-        request['signature'] = signature;
+        if (signLocally) {
+            request['signature'] = this.signL1Action (cancelAction, nonce, vaultAddress, expiresAfter);
+        }
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
         }
         if (vaultAddress !== undefined) {
-            params2 = this.omit (params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
         }
         return request;
@@ -3004,7 +3241,7 @@ export default class hyperliquid extends Exchange {
         const vaultAddressOption = this.handleOptionStringAndParams2 (params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')[0];
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         const expiresAfter = this.safeInteger (params, 'expiresAfter');
-        const signature = this.signL1Action (cancelAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature (cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
         if (expiresAfter !== undefined) {
@@ -3041,7 +3278,7 @@ export default class hyperliquid extends Exchange {
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} the api result
      */
-    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}) {
+    override async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<Dict> {
         this.checkRequiredCredentials ();
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -3060,7 +3297,7 @@ export default class hyperliquid extends Exchange {
         const [ vaultAddressOption ] = this.handleOptionStringAndParams2 (params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         const expiresAfter = this.safeInteger (params2, 'expiresAfter');
-        const signature = this.signL1Action (cancelAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature (cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
         if (expiresAfter !== undefined) {
@@ -3080,7 +3317,7 @@ export default class hyperliquid extends Exchange {
         return response;
     }
 
-    editOrdersRequest (orders: List, params: Dict = {}): Dict {
+    modifyActionRequest (orders: List, params: Dict = {}): Dict {
         this.checkRequiredCredentials ();
         let hasClientOrderId = false;
         const ordersLength = orders.length;
@@ -3109,7 +3346,7 @@ export default class hyperliquid extends Exchange {
             const id = this.safeString (rawOrder, 'id');
             const marketId = this.safeString (rawOrder, 'symbol');
             const market = this.market (marketId);
-            const symbol: string = this.safeString (market, 'symbol', '');
+            const symbol: string = market['symbol'];
             const type = this.safeStringUpper (rawOrder, 'type');
             const isMarket = (type === 'MARKET');
             const side = this.safeStringUpper (rawOrder, 'side');
@@ -3199,11 +3436,9 @@ export default class hyperliquid extends Exchange {
         const [ vaultAddressOption ] = this.handleOptionStringAndParams (params2, 'editOrder', 'vaultAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         const expiresAfter = this.safeInteger (params2, 'expiresAfter');
-        const signature = this.signL1Action (modifyAction, nonce, vaultAddress, expiresAfter);
         const request: Dict = {
             'action': modifyAction,
             'nonce': nonce,
-            'signature': signature,
             // 'vaultAddress': vaultAddress,
         };
         if (expiresAfter !== undefined) {
@@ -3213,6 +3448,17 @@ export default class hyperliquid extends Exchange {
             request['vaultAddress'] = vaultAddress;
         }
         return request;
+    }
+
+    editOrdersRequest (orders: List, params: Dict = {}): Dict {
+        /**
+         * @method
+         * @name hyperliquid#editOrdersRequest
+         * @description build the request payload signed locally with the privateKey, see modifyActionRequest for the unsigned payload
+         * @returns {object} the raw request object to be sent to the exchange
+         */
+        const request = this.modifyActionRequest (orders, params);
+        return this.signL1RequestWithPrivateKey (request);
     }
 
     /**
@@ -3265,7 +3511,8 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets ();
         }
         await this.initializeClient ();
-        const request = this.editOrdersRequest (orders, params);
+        const unsignedRequest = this.modifyActionRequest (orders, params);
+        const request = await this.signL1Request (unsignedRequest);
         const response = await this.privatePostExchange (request);
         //
         //     {
@@ -3318,7 +3565,7 @@ export default class hyperliquid extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api result
      */
-    async createVault (name: string, description: string, initialUsd: int, params: Dict = {}) {
+    async createVault (name: string, description: string, initialUsd: int, params: Dict = {}): Promise<Dict> {
         this.checkRequiredCredentials ();
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -3335,7 +3582,7 @@ export default class hyperliquid extends Exchange {
             'initialUsd': usd,
             'nonce': nonce,
         };
-        const signature = this.signL1Action (action, nonce);
+        const signature = await this.l1ActionSignature (action, nonce);
         request['action'] = action;
         request['signature'] = signature;
         const response = await this.privatePostExchange (this.extend (request, params));
@@ -3634,7 +3881,7 @@ export default class hyperliquid extends Exchange {
      */
     override async fetchOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         let userAddress: Str = undefined;
-        let params2 = undefined;
+        let params2: NullableDict = undefined;
         [ userAddress, params2 ] = this.handlePublicAddress ('fetchOrder', params);
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -3896,6 +4143,8 @@ export default class hyperliquid extends Exchange {
         const statuses: Dict = {
             'stop limit': 'limit',
             'stop market': 'market',
+            'take profit limit': 'limit',
+            'take profit market': 'market',
             'trailing stop market': 'market',
         };
         return this.safeString (statuses, status, status);
@@ -4141,7 +4390,7 @@ export default class hyperliquid extends Exchange {
         return this.parseLiquidations (fills, market, since, limit);
     }
 
-    override parseLiquidation (liquidation: any, market: Market = undefined): Liquidation {
+    override parseLiquidation (liquidation: Dict | List, market: Market = undefined): Liquidation {
         //
         // see fetchMyLiquidations
         //
@@ -4333,7 +4582,6 @@ export default class hyperliquid extends Exchange {
             size = Precise.stringAbs (size);
         }
         const rawUnrealizedPnl = this.safeString (entry, 'unrealizedPnl');
-        const absRawUnrealizedPnl = Precise.stringAbs (rawUnrealizedPnl);
         const marginUsed = this.safeString (entry, 'marginUsed');
         let initialMargin: Str = undefined;
         if (isIsolated) {
@@ -4341,7 +4589,7 @@ export default class hyperliquid extends Exchange {
         } else {
             initialMargin = marginUsed;
         }
-        const percentage = Precise.stringMul (Precise.stringDiv (absRawUnrealizedPnl, marginUsed), '100');
+        const percentage = Precise.stringMul (Precise.stringDiv (rawUnrealizedPnl, marginUsed), '100');
         const positionValueString = this.safeString (entry, 'positionValue');
         const markPriceString = Precise.stringDiv (positionValueString, size);
         let marginString: Str = undefined;
@@ -4390,7 +4638,7 @@ export default class hyperliquid extends Exchange {
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} response from the exchange
      */
-    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
         }
@@ -4415,7 +4663,7 @@ export default class hyperliquid extends Exchange {
         const [ vaultAddressOption ] = this.handleOptionStringAndParams2 (params2, 'setMarginMode', 'vaultAddress', 'subAccountAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         const expiresAfter = this.safeInteger (params2, 'expiresAfter');
-        const signature = this.signL1Action (updateAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature (updateAction, nonce, vaultAddress, expiresAfter);
         const request: Dict = {
             'action': updateAction,
             'nonce': nonce,
@@ -4521,7 +4769,7 @@ export default class hyperliquid extends Exchange {
         return tiers as LeverageTiers;
     }
 
-    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+    override parseMarketLeverageTiers (info: Dict, market: Market = undefined): LeverageTier[] {
         //
         //     {
         //         "szDecimals": 2,
@@ -4625,7 +4873,7 @@ export default class hyperliquid extends Exchange {
      * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} response from the exchange
      */
-    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
         }
@@ -4647,7 +4895,7 @@ export default class hyperliquid extends Exchange {
         const [ vaultAddressOption ] = this.handleOptionStringAndParams2 (params2, 'setLeverage', 'vaultAddress', 'subAccountAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         const expiresAfter = this.safeInteger (params2, 'expiresAfter');
-        const signature = this.signL1Action (updateAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature (updateAction, nonce, vaultAddress, expiresAfter);
         const request: Dict = {
             'action': updateAction,
             'nonce': nonce,
@@ -4713,7 +4961,8 @@ export default class hyperliquid extends Exchange {
         }
         const market = this.market (symbol);
         const asset = this.parseToInt (market['baseId']);
-        const szAbs: int = this.parseToInt (Precise.stringMul (this.amountToPrecision (symbol, amount), '1000000'));
+        // amount is USDC margin (6 decimals), not a position size, so the market's size precision does not apply
+        const szAbs: int = this.parseToInt (Precise.stringMul (this.numberToString (amount), '1000000'));
         const sz: int = (type === 'reduce') ? -szAbs : szAbs;
         const nonce = this.incrementingNonce ();
         const updateAction: Dict = {
@@ -4725,7 +4974,7 @@ export default class hyperliquid extends Exchange {
         const vaultAddressOption = this.handleOptionStringAndParams2 (params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')[0];
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         const expiresAfter = this.safeInteger (params, 'expiresAfter');
-        const signature = this.signL1Action (updateAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature (updateAction, nonce, vaultAddress, expiresAfter);
         const request: Dict = {
             'action': updateAction,
             'nonce': nonce,
@@ -4813,17 +5062,18 @@ export default class hyperliquid extends Exchange {
             }
             const strAmountFinal = strAmount; // java req
             const toPerp = (toAccount === 'perp') || (toAccount === 'swap');
+            const hyperliquidChain = isSandboxMode ? 'Testnet' : 'Mainnet';
             const transferPayload: Dict = {
-                'hyperliquidChain': isSandboxMode ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain': hyperliquidChain,
                 'amount': strAmountFinal,
                 'toPerp': toPerp,
                 'nonce': nonce,
             };
-            const transferSig = this.buildUsdClassSendSig (transferPayload);
+            const transferSig = await this.buildUsdClassSendSig (transferPayload);
             const transferRequest: Dict = {
                 'action': {
                     'hyperliquidChain': transferPayload['hyperliquidChain'],
-                    'signatureChainId': '0x66eee',
+                    'signatureChainId': this.signatureChainIdHex (),
                     'type': 'usdClassTransfer',
                     'amount': strAmountFinal,
                     'toPerp': toPerp,
@@ -4875,8 +5125,9 @@ export default class hyperliquid extends Exchange {
             const defaultDex = ((transferType === 'swap') || (transferType === 'perp')) ? '' : 'spot';
             const sourceDex = this.safeString (paramsSendAsset, 'sourceDex', defaultDex);
             const destinationDex = this.safeString (paramsSendAsset, 'destinationDex', defaultDex);
+            const hyperliquidChainValue = isSandboxMode ? 'Testnet' : 'Mainnet';
             const sendAssetPayload: Dict = {
-                'hyperliquidChain': isSandboxMode ? 'Testnet' : 'Mainnet',
+                'hyperliquidChain': hyperliquidChainValue,
                 'destination': masterAddress,
                 'sourceDex': sourceDex,
                 'destinationDex': destinationDex,
@@ -4889,11 +5140,11 @@ export default class hyperliquid extends Exchange {
                 sendAssetPayload['destination'] = subAccountAddress;
                 sendAssetPayload['fromSubAccount'] = '';
             }
-            const sendAssetSig = this.buildSendAssetSig (sendAssetPayload);
+            const sendAssetSig = await this.buildSendAssetSig (sendAssetPayload);
             const sendAssetRequest: Dict = {
                 'action': {
                     'hyperliquidChain': sendAssetPayload['hyperliquidChain'],
-                    'signatureChainId': '0x66eee',
+                    'signatureChainId': this.signatureChainIdHex (),
                     'type': 'sendAsset',
                     'destination': sendAssetPayload['destination'],
                     'sourceDex': sourceDex,
@@ -4925,7 +5176,7 @@ export default class hyperliquid extends Exchange {
                 'isDeposit': isDeposit,
                 'usd': usd,
             };
-            const sig = this.signL1Action (action, nonce);
+            const sig = await this.l1ActionSignature (action, nonce);
             const request: Dict = {
                 'action': action,
                 'nonce': nonce,
@@ -4951,7 +5202,7 @@ export default class hyperliquid extends Exchange {
                 'token': this.safeString (currencyInfo, 'name', '') + ':' + this.safeString (currencyInfo, 'tokenId', ''),
                 'amount': this.numberToString (amount),
             };
-            const sig = this.signL1Action (action, nonce);
+            const sig = await this.l1ActionSignature (action, nonce);
             const request: Dict = {
                 'action': action,
                 'nonce': nonce,
@@ -5005,35 +5256,38 @@ export default class hyperliquid extends Exchange {
         const vaultAddressOption = this.handleOptionStringAndParams (params, 'withdraw', 'vaultAddress')[0];
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         const nonce = this.incrementingNonce ();
-        let action: Dict = {};
-        let sig: Dict;
         if (vaultAddress !== undefined) {
-            action = {
+            const vaultAction: Dict = {
                 'type': 'vaultTransfer',
                 'vaultAddress': '0x' + vaultAddress,
                 'isDeposit': false,
                 // like subAccountTransfer, vaultTransfer takes an integer amount of micro-USD (usd * 1e6)
                 'usd': this.parseToInt (Precise.stringMul (this.numberToString (amount), '1000000')),
             };
-            sig = this.signL1Action (action, nonce);
-        } else {
-            const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
-            const payload: Dict = {
-                'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
-                'destination': address,
-                'amount': this.numberToString (amount),
-                'time': nonce,
+            const vaultSignature = await this.l1ActionSignature (vaultAction, nonce);
+            const vaultRequest: Dict = {
+                'action': vaultAction,
+                'nonce': nonce,
+                'signature': vaultSignature,
             };
-            sig = this.buildWithdrawSig (payload);
-            action = {
-                'hyperliquidChain': payload['hyperliquidChain'],
-                'signatureChainId': '0x66eee', // check this out
-                'destination': address,
-                'amount': this.numberToString (amount),
-                'time': nonce,
-                'type': 'withdraw3',
-            };
+            const vaultResponse = await this.privatePostExchange (vaultRequest);
+            return this.parseTransaction (vaultResponse);
         }
+        const payload: Dict = {
+            'hyperliquidChain': this.hyperliquidChainName (),
+            'destination': address,
+            'amount': this.numberToString (amount),
+            'time': nonce,
+        };
+        const sig = await this.buildWithdrawSig (payload);
+        const action: Dict = {
+            'hyperliquidChain': payload['hyperliquidChain'],
+            'signatureChainId': this.signatureChainIdHex (),
+            'destination': address,
+            'amount': this.numberToString (amount),
+            'time': nonce,
+            'type': 'withdraw3',
+        };
         const request: Dict = {
             'action': action,
             'nonce': nonce,
@@ -5224,7 +5478,7 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets ();
         }
         let userAddress: Str = undefined;
-        let params2 = undefined;
+        let params2: NullableDict = undefined;
         [ userAddress, params2 ] = this.handlePublicAddress ('fetchLedger', params);
         const request: Dict = {
             'type': 'userNonFundingLedgerUpdates',
@@ -5325,7 +5579,7 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets ();
         }
         let userAddress: Str = undefined;
-        let params2 = undefined;
+        let params2: NullableDict = undefined;
         [ userAddress, params2 ] = this.handlePublicAddress ('fetchDepositsWithdrawals', params);
         const request: Dict = {
             'type': 'userNonFundingLedgerUpdates',
@@ -5357,7 +5611,7 @@ export default class hyperliquid extends Exchange {
         //     }
         // ]
         //
-        const records = this.extractTypeFromDelta (depositLedger);
+        const records: Dict[] = this.extractTypeFromDelta (depositLedger);
         const [ vaultAddressOption ] = this.handleOptionStringAndParams (params2, 'fetchDepositsWithdrawals', 'vaultAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         if (vaultAddress === undefined) {
@@ -5368,8 +5622,7 @@ export default class hyperliquid extends Exchange {
         for (let i = 0; i < records.length; i++) {
             const record = records[i];
             if (this.safeString (record, 'type') === 'vaultDeposit') {
-                const delta = this.safeDict (record, 'delta', {});
-                const deltaVault: string = this.safeString (delta, 'vault', '');
+                const deltaVault: string = this.safeString (this.safeDict (record, 'delta', {}), 'vault', '');
                 if (deltaVault === '0x' + vaultAddress) {
                     deposits.push (record);
                 }
@@ -5396,7 +5649,7 @@ export default class hyperliquid extends Exchange {
             await this.loadMarkets ();
         }
         let userAddress: Str = undefined;
-        let params2 = undefined;
+        let params2: NullableDict = undefined;
         [ userAddress, params2 ] = this.handlePublicAddress ('fetchDepositsWithdrawals', params);
         const request: Dict = {
             'type': 'userNonFundingLedgerUpdates',
@@ -5425,7 +5678,7 @@ export default class hyperliquid extends Exchange {
         //     }
         // ]
         //
-        const records = this.extractTypeFromDelta (withdrawalLedger);
+        const records: Dict[] = this.extractTypeFromDelta (withdrawalLedger);
         const [ vaultAddressOption ] = this.handleOptionStringAndParams (params2, 'fetchDepositsWithdrawals', 'vaultAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
         if (vaultAddress === undefined) {
@@ -5436,8 +5689,7 @@ export default class hyperliquid extends Exchange {
         for (let i = 0; i < records.length; i++) {
             const record = records[i];
             if (this.safeString (record, 'type') === 'vaultWithdraw') {
-                const delta = this.safeDict (record, 'delta', {});
-                const deltaVault: string = this.safeString (delta, 'vault', '');
+                const deltaVault: string = this.safeString (this.safeDict (record, 'delta', {}), 'vault', '');
                 if (deltaVault === '0x' + vaultAddress) {
                     withdrawals.push (record);
                 }
@@ -5512,10 +5764,12 @@ export default class hyperliquid extends Exchange {
         if (coin !== undefined) {
             marketId = this.coinToMarketId (coin);
         }
+        const openInterestAmount = this.safeString (interestValue, 'openInterest');
+        const markPrice = this.safeString (interestValue, 'markPx');
         return this.safeOpenInterest ({
             'symbol': this.safeSymbol (marketId),
-            'openInterestAmount': this.safeNumber (interestValue, 'openInterest'),
-            'openInterestValue': undefined,
+            'openInterestAmount': this.parseNumber (openInterestAmount),
+            'openInterestValue': this.parseNumber (Precise.stringMul (openInterestAmount, markPrice)),
             'timestamp': undefined,
             'datetime': undefined,
             'info': interestValue,
@@ -5598,7 +5852,12 @@ export default class hyperliquid extends Exchange {
         if (coin !== undefined) {
             marketId = this.coinToMarketId (coin);
         }
-        const marketResolved: Market = this.safeMarket (marketId, market);
+        let marketResolved = this.safeMarket (marketId);
+        if (marketId === undefined) {
+            marketResolved = this.safeMarket (undefined, market);
+        } else if ((this.markets !== undefined) && (marketId in this.markets)) {
+            marketResolved = this.market (marketId);
+        }
         const amount = this.safeString (delta, 'usdc');
         const code = this.safeString (marketResolved, 'settle', 'USDC');
         const rate = this.safeNumber (delta, 'fundingRate');
@@ -5631,14 +5890,78 @@ export default class hyperliquid extends Exchange {
             'type': 'reserveRequestWeight',
             'weight': weight,
         };
-        const signature = this.signL1Action (action, nonce);
+        const signature = await this.l1ActionSignature (action, nonce);
         request['action'] = action;
         request['signature'] = signature;
         const response = await this.privatePostExchange (this.extend (request, params));
         return response;
     }
 
-    buildApproveAgentSig (message: Dict): Dict {
+    /**
+     * @method
+     * @name hyperliquid#setFundingPremiumFormulas
+     * @description sets the funding premium formula of one or more assets of a HIP-3 perp dex, the request must be signed by the deployer of the dex or by one of its sub-deployers
+     * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/hip-3-deployer-actions
+     * @param {object} formulas a dictionary with the unified symbol or the exchange-specific asset name (eg: 'xyz:AAPL') as key and the formula as value, either 'impactMid' (or 'm', the default of the exchange) or 'impactSpread' (or 's')
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a response object
+     */
+    async setFundingPremiumFormulas (formulas: Dict, params: Dict = {}): Promise<Dict> {
+        await this.loadMarkets ();
+        const formulaIds: Dict = {
+            'impactMid': 'm',
+            'impactSpread': 's',
+            'm': 'm',
+            's': 's',
+        };
+        const keys = Object.keys (formulas);
+        const formulasByAsset: Dict = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const formula = this.safeString (formulas, key, '');
+            const formulaId = this.safeString (formulaIds, formula);
+            if (formulaId === undefined) {
+                throw new BadRequest (this.id + ' setFundingPremiumFormulas() supports the impactMid and impactSpread formulas only, got ' + formula + ' for ' + key);
+            }
+            const market = this.safeDict (this.markets, key);
+            const asset = this.safeString (market, 'baseName', key);
+            formulasByAsset[asset] = formulaId;
+        }
+        // the exchange requires the list to be sorted by asset before signing
+        const assets: string[] = this.sort (Object.keys (formulasByAsset));
+        const assetsLength = assets.length;
+        if (assetsLength === 0) {
+            throw new ArgumentsRequired (this.id + ' setFundingPremiumFormulas() requires at least one asset in the formulas argument');
+        }
+        const sortedFormulas: List = [];
+        for (let i = 0; i < assetsLength; i++) {
+            const asset = assets[i];
+            sortedFormulas.push ([ asset, this.safeString (formulasByAsset, asset) ]);
+        }
+        const nonce = this.incrementingNonce ();
+        const request: Dict = {
+            'nonce': nonce,
+        };
+        const action: Dict = {
+            'type': 'perpDeploy',
+            'setFundingPremiumFormulas': sortedFormulas,
+        };
+        const signature = await this.l1ActionSignature (action, nonce);
+        request['action'] = action;
+        request['signature'] = signature;
+        //
+        //     {
+        //         "status": "ok",
+        //         "response": {
+        //             "type": "default"
+        //         }
+        //     }
+        //
+        const response = await this.privatePostExchange (this.extend (request, params));
+        return response;
+    }
+
+    async buildApproveAgentSig (message: Dict): Promise<Dict> {
         const messageTypes: Dict = {
             'HyperliquidTransaction:ApproveAgent': [
                 { 'name': 'hyperliquidChain', 'type': 'string' },
@@ -5647,7 +5970,8 @@ export default class hyperliquid extends Exchange {
                 { 'name': 'nonce', 'type': 'uint64' },
             ],
         };
-        return this.signUserSignedAction (messageTypes, message);
+        const signature = await this.userSignedActionSignature (messageTypes, message);
+        return signature;
     }
 
     /**
@@ -5666,16 +5990,17 @@ export default class hyperliquid extends Exchange {
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         // the name is always part of the signed message, it is empty for the unnamed API wallet
+        const agentNameValue = (agentName === undefined) ? '' : agentName;
         const payload: Dict = {
             'hyperliquidChain': hyperliquidChain,
             'agentAddress': agentAddress,
-            'agentName': (agentName === undefined) ? '' : agentName,
+            'agentName': agentNameValue,
             'nonce': nonce,
         };
-        const sig = this.buildApproveAgentSig (payload);
+        const sig = await this.buildApproveAgentSig (payload);
         const action: Dict = {
             'hyperliquidChain': hyperliquidChain,
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex (),
             'agentAddress': agentAddress,
             'nonce': nonce,
             'type': 'approveAgent',
@@ -5747,7 +6072,7 @@ export default class hyperliquid extends Exchange {
         const requestNonce = (nonce === undefined) ? this.incrementingNonce () : nonce;
         const [ vaultAddressOption, paramsVault ] = this.handleOptionStringAndParams (params, 'createOrder', 'vaultAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
-        const signature = this.signL1Action (action, requestNonce, vaultAddress);
+        const signature = await this.l1ActionSignature (action, requestNonce, vaultAddress);
         const request: Dict = {
             'action': action,
             'nonce': requestNonce,
@@ -5951,9 +6276,9 @@ export default class hyperliquid extends Exchange {
     async postUserSignedAction (actionType: string, primaryType: string, messageTypes: List, message: Dict, nonce: int, params: Dict = {}): Promise<Dict> {
         const types: Dict = {};
         types[primaryType] = messageTypes;
-        const signature = this.signUserSignedAction (types, message);
+        const signature = await this.userSignedActionSignature (types, message);
         const action = this.extend (message, {
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex (),
             'type': actionType,
         });
         const request: Dict = {
@@ -6328,7 +6653,7 @@ export default class hyperliquid extends Exchange {
         return this.safeCurrencyCode (tokenIndex);
     }
 
-    override parseBorrowRate (info: any, currency: Currency = undefined): Dict {
+    override parseBorrowRate (info: Dict | List, currency: Currency = undefined): Dict {
         //
         //     {
         //         "token": "0",
@@ -6439,7 +6764,7 @@ export default class hyperliquid extends Exchange {
      * @param {int} [params.expiresAfter] time in ms after which the sub-account will expire
      * @returns {object} a response object
      */
-    override async createSubAccount (name: string, params: Dict = {}) {
+    override async createSubAccount (name: string, params: Dict = {}): Promise<Dict> {
         const nonce = this.incrementingNonce ();
         const request: Dict = {
             'nonce': nonce,
@@ -6452,7 +6777,7 @@ export default class hyperliquid extends Exchange {
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
         }
-        const signature = this.signL1Action (action, nonce, undefined, expiresAfter);
+        const signature = await this.l1ActionSignature (action, nonce, undefined, expiresAfter);
         request['action'] = action;
         request['signature'] = signature;
         const response = await this.privatePostExchange (this.extend (request, this.omit (params, 'expiresAfter')));
@@ -6481,6 +6806,26 @@ export default class hyperliquid extends Exchange {
     }
 
     handlePublicAddress (methodName: string, params: Dict): [Str, Dict] {
+        const [ user, paramsAddress ] = this.handleOptionalPublicAddress (methodName, params);
+        if (user === undefined) {
+            throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set');
+        }
+        return [ user, paramsAddress ];
+    }
+
+    /**
+     * @method
+     * @ignore
+     * @name hyperliquid#handleOptionalPublicAddress
+     * @description resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+     * @param {string} methodName the unified method whose options are read
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} [params.user] user address
+     * @param {string} [params.subAccountAddress] sub account user address
+     * @param {string} [params.address] user address
+     * @returns {Array} the user address or undefined, and the params without the address keys that were read
+     */
+    handleOptionalPublicAddress (methodName: string, params: Dict): [Str, Dict] {
         const [ userAux, paramsUser ] = this.handleOptionStringAndParams2 (params, methodName, 'user', 'subAccountAddress');
         const [ user, paramsAddress ] = this.handleOptionStringAndParams (paramsUser, methodName, 'address', userAux);
         if ((user !== undefined) && (user !== '')) {
@@ -6489,7 +6834,7 @@ export default class hyperliquid extends Exchange {
         if ((this.walletAddress !== undefined) && (this.walletAddress !== '')) {
             return [ this.walletAddress, paramsAddress ];
         }
-        throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set');
+        return [ undefined, paramsAddress ];
     }
 
     coinToMarketId (coin: Str): Str {
@@ -6522,7 +6867,7 @@ export default class hyperliquid extends Exchange {
         return undefined;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | string | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }
@@ -6597,7 +6942,7 @@ export default class hyperliquid extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): Num {
         const type = this.safeString (params, 'type');
         if (('byType' in config) && (type !== undefined)) {
             const byType = this.safeDict (config, 'byType', {});
@@ -6612,7 +6957,7 @@ export default class hyperliquid extends Exchange {
         const market = this.market (symbol);
         const [ vaultAddressOption, params2 ] = this.handleOptionStringAndParams2 (params, 'createOrder', 'vaultAddress', 'subAccountAddress');
         const vaultAddress: Str = this.formatVaultAddress (vaultAddressOption);
-        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const symbolValue: string = market['symbol'];
         const order: Dict = {
             'symbol': symbolValue,
             'type': type,

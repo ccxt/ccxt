@@ -2,19 +2,28 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
+use crate::test_helpers::Truthy;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testEthMethods() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
-        m
-    }));
-    let privateKey: String = "0x27c9c557bd398e354b57ba58046b055035c47788926eb53fcdb394769ef80e1b".to_string();
-    let publicKey: String = "0x3096cD9827766E03f8b6DF58996399406DC270Af".to_string();
-    let generatedAddress: String = exchange.eth_get_address_from_private_key(Value::from(privateKey), &[]);
-    assert!(((generatedAddress.to_lowercase()) == (publicKey.to_lowercase())));
+    let mut exchange = make_exchange(Value::Map(IndexMap::from([("id".to_string(), Value::Str("sampleexchange".into()))])));
+    let privateKey = "0x27c9c557bd398e354b57ba58046b055035c47788926eb53fcdb394769ef80e1b";
+    let publicKey = "0x3096cD9827766E03f8b6DF58996399406DC270Af";
+    let generatedAddress = exchange.eth_get_address_from_private_key(&Value::from(privateKey), &[]);
+    assert!((generatedAddress.to_lowercase().as_str() == publicKey.to_lowercase().as_str()));
 }

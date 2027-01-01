@@ -34,6 +34,7 @@
 * [fetchDepositWithdrawFees](#fetchdepositwithdrawfees)
 * [watchOrderBook](#watchorderbook)
 * [watchTrades](#watchtrades)
+* [unWatchTrades](#unwatchtrades)
 * [watchMyTrades](#watchmytrades)
 * [watchOrders](#watchorders)
 * [watchBalance](#watchbalance)
@@ -244,7 +245,7 @@ hollaex has large gaps between candles, so it's recommended to specify since
 | since | <code>int</code> | No | timestamp in ms of the earliest candle to fetch |
 | limit | <code>int</code> | No | the maximum amount of candles to fetch (max 500) |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | timestamp in ms of the latest candle to fetch |
+| params.until | <code>int</code> | No | upper timestamp in ms; with since and no limit, the full range is requested |
 
 
 ```javascript
@@ -678,6 +679,31 @@ get the list of most recent trades for a particular symbol
 
 ```javascript
 hollaex.watchTrades (symbol, since?, limit?, params?)
+```
+
+
+<a name="unWatchTrades" id="unwatchtrades"></a>
+
+### unWatchTrades{docsify-ignore}
+unWatches the list of most recent trades for a particular symbol
+
+**Kind**: instance method of [<code>hollaex</code>](#hollaex)  
+**Returns**: <code>any</code> - true once hollaex acknowledges the unsubscribe
+
+**See**
+
+- https://apidocs.hollaex.com/#sending-receiving-messages
+- https://apidocs.hollaex.com/#public-events
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unwatch the trades for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hollaex.unWatchTrades (symbol, params?)
 ```
 
 

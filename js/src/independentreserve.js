@@ -894,7 +894,7 @@ export default class independentreserve extends Exchange {
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market(symbol);
-            const baseCode = this.safeString(market, 'base', '');
+            const baseCode = market['base'];
             const fee = this.safeDict(fees, baseCode, {});
             result[symbol] = {
                 'info': this.safeDict(fee, 'info'),
@@ -931,15 +931,12 @@ export default class independentreserve extends Exchange {
             'secondaryCurrencyCode': market['quoteId'],
             'orderType': orderType,
         };
-        let response;
         request['volume'] = amount;
         if (type === 'limit') {
             request['price'] = price;
-            response = await this.privatePostPlaceLimitOrder(this.extend(request, params));
         }
-        else {
-            response = await this.privatePostPlaceMarketOrder(this.extend(request, params));
-        }
+        const requestParams = this.extend(request, params);
+        const response = (type === 'limit') ? await this.privatePostPlaceLimitOrder(requestParams) : await this.privatePostPlaceMarketOrder(requestParams);
         return this.safeOrder({
             'info': response,
             'id': this.safeString(response, 'OrderGuid'),

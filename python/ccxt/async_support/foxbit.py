@@ -7,18 +7,18 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.foxbit import ImplicitAPI
 import hashlib
 from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
+from ccxt.base.errors import BadRequest
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import AccountSuspended
-from ccxt.base.errors import ArgumentsRequired
-from ccxt.base.errors import BadRequest
-from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
-from ccxt.base.errors import RateLimitExceeded
+from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import OnMaintenance
+from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
@@ -36,7 +36,7 @@ class foxbit(Exchange, ImplicitAPI):
             'version': '1',
             'comment': 'Foxbit Exchange',
             'certified': False,
-            'pro': False,
+            'pro': True,
             'has': {
                 'CORS': True,
                 'spot': True,
@@ -105,46 +105,42 @@ class foxbit(Exchange, ImplicitAPI):
                     'status': 'https://metadata-v2.foxbit.com.br/api',
                 },
                 'www': 'https://app.foxbit.com.br',
-                'doc': [
-                    'https://docs.foxbit.com.br',
-                ],
+                'doc': ['https://docs.foxbit.com.br'],
             },
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
                     # https://docs.foxbit.com.br/rest/v3/#tag/API-Codes/Errors
-                    '400': BadRequest,  # Bad request. An unknown error occurred while processing request parameters.
-                    '429': RateLimitExceeded,  # Too many requests. Request limit exceeded. Try again later.
-                    '404': BadRequest,  # Resource not found. A resource was not found while processing the request.
-                    '500': ExchangeError,  # Internal server error. An unknown error occurred while processing the request.
-                    '2001': AuthenticationError,  # Authentication error. Error authenticating request.
-                    '2002': AuthenticationError,  # Invalid signature. The signature for this request is not valid.
-                    '2003': AuthenticationError,  # Invalid access key. Access key missing, invalid or not found.
-                    '2004': BadRequest,  # Invalid timestamp. Invalid or missing timestamp.
-                    '2005': PermissionDenied,  # IP not allowed. The IP address {IP_ADDR} isn't on the trusted list for this API key.
-                    '3001': PermissionDenied,  # Permission denied. Permission denied for this request.
-                    '3002': PermissionDenied,  # KYC required. A greater level of KYC verification is required to proceed with this request.
-                    '3003': AccountSuspended,  # Member disabled. This member is disabled. Please get in touch with our support for more information.
-                    '4001': BadRequest,  # Validation error. A validation error occurred.
-                    '4002': InsufficientFunds,  # Insufficient funds. Insufficient funds to proceed with this request.
-                    '4003': InvalidOrder,  # Quantity below the minimum allowed. Quantity below the minimum allowed to proceed with this request.
-                    '4004': BadSymbol,  # Invalid symbol. The market or asset symbol is invalid or was not found.
-                    '4005': BadRequest,  # Invalid idempotent. Characters allowed are "a-z", "0-9", "_" or "-", and 36 at max. We recommend UUID v4 in lowercase.
-                    '4007': ExchangeError,  # Locked error. There was an error in your allocated balance, please contact us.
-                    '4008': InvalidOrder,  # Cannot submit order. The order cannot be created.
-                    '4009': PermissionDenied,  # Invalid level. The sub-member does not have the required level to create the transaction.
-                    '4011': RateLimitExceeded,  # Too many open orders. You have reached the limit of open orders per market/side.
-                    '4012': ExchangeError,  # Too many simultaneous account operations. We are currently unable to process your balance change due to simultaneous operations on your account. Please retry shortly.
-                    '5001': ExchangeNotAvailable,  # Service unavailable. The requested resource is currently unavailable. Try again later.
-                    '5002': OnMaintenance,  # Service under maintenance. The requested resource is currently under maintenance. Try again later.
-                    '5003': OnMaintenance,  # Market under maintenance. The market is under maintenance. Try again later.
-                    '5004': InvalidOrder,  # Market is not deep enough. The market is not deep enough to complete your request.
-                    '5005': InvalidOrder,  # Price out of range from market. The order price is out of range from market to complete your request.
-                    '5006': InvalidOrder,  # Significant price deviation detected, exceeding acceptable limits. The order price is exceeding acceptable limits from market to complete your request.
+                    '400': BadRequest,
+                    '429': RateLimitExceeded,
+                    '404': BadRequest,
+                    '500': ExchangeError,
+                    '2001': AuthenticationError,
+                    '2002': AuthenticationError,
+                    '2003': AuthenticationError,
+                    '2004': BadRequest,
+                    '2005': PermissionDenied,
+                    '3001': PermissionDenied,
+                    '3002': PermissionDenied,
+                    '3003': AccountSuspended,
+                    '4001': BadRequest,
+                    '4002': InsufficientFunds,
+                    '4003': InvalidOrder,
+                    '4004': BadSymbol,
+                    '4005': BadRequest,
+                    '4007': ExchangeError,
+                    '4008': InvalidOrder,
+                    '4009': PermissionDenied,
+                    '4011': RateLimitExceeded,
+                    '4012': ExchangeError,
+                    '5001': ExchangeNotAvailable,
+                    '5002': OnMaintenance,
+                    '5003': OnMaintenance,
+                    '5004': InvalidOrder,
+                    '5005': InvalidOrder,
+                    '5006': InvalidOrder,
                 },
-                'broad': {
-                    # todo: add details messages that can be usefull here, like when market is not found
-                },
+                'broad': {},
             },
             'requiredCredentials': {
                 'apiKey': True,
@@ -154,46 +150,98 @@ class foxbit(Exchange, ImplicitAPI):
                 'v3': {
                     'public': {
                         'get': {
-                            'currencies': {'cost': 5},  # 6 requests per second
-                            'markets': {'cost': 5},  # 6 requests per second
-                            'markets/ticker/24hr': {'cost': 60},  # 1 request per 2 seconds
-                            'markets/{market}/orderbook': {'cost': 6},  # 10 requests per 2 seconds
-                            'markets/{market}/candlesticks': {'cost': 12},  # 5 requests per 2 seconds
-                            'markets/{market}/trades/history': {'cost': 12},  # 5 requests per 2 seconds
-                            'markets/{market}/ticker/24hr': {'cost': 15},  # 4 requests per 2 seconds
-                            'markets/sparkline/{window}': {'cost': 20},  # 3 requests per 2 seconds
-                            'travel_rule/operation_reasons': {'cost': 30},  # 2 requests per 2 seconds
+                            'currencies': {
+                                'cost': 5,
+                            },
+                            'markets': {
+                                'cost': 5,
+                            },
+                            'markets/ticker/24hr': {
+                                'cost': 60,
+                            },
+                            'markets/{market}/orderbook': {
+                                'cost': 6,
+                            },
+                            'markets/{market}/candlesticks': {
+                                'cost': 12,
+                            },
+                            'markets/{market}/trades/history': {
+                                'cost': 12,
+                            },
+                            'markets/{market}/ticker/24hr': {
+                                'cost': 15,
+                            },
+                            'markets/sparkline/{window}': {
+                                'cost': 20,
+                            },
+                            'travel_rule/operation_reasons': {
+                                'cost': 30,
+                            },
                         },
                     },
                     'private': {
                         'get': {
-                            'accounts': {'cost': 2},  # 15 requests per second
-                            'accounts/{symbol}/transactions': {'cost': 60},  # 1 requests per 2 seconds
-                            'orders': {'cost': 2},  # 30 requests per 2 seconds
-                            'orders/by-order-id/{id}': {'cost': 2},  # 30 requests per 2 seconds
-                            'trades': {'cost': 6},  # 5 orders per second
-                            'deposits/address': {'cost': 10},  # 3 requests per second
-                            'deposits': {'cost': 10},  # 3 requests per second
-                            'withdrawals': {'cost': 10},  # 3 requests per second
-                            'me/fees/trading': {'cost': 60},  # 1 requests per 2 seconds
-                            'prime_desk/executions/{quote_id}': {'cost': 10},  # 6 requests per 2 seconds
+                            'accounts': {
+                                'cost': 2,
+                            },
+                            'accounts/{symbol}/transactions': {
+                                'cost': 60,
+                            },
+                            'orders': {
+                                'cost': 2,
+                            },
+                            'orders/by-order-id/{id}': {
+                                'cost': 2,
+                            },
+                            'trades': {
+                                'cost': 6,
+                            },
+                            'deposits/address': {
+                                'cost': 10,
+                            },
+                            'deposits': {
+                                'cost': 10,
+                            },
+                            'withdrawals': {
+                                'cost': 10,
+                            },
+                            'me/fees/trading': {
+                                'cost': 60,
+                            },
+                            'prime_desk/executions/{quote_id}': {
+                                'cost': 10,
+                            },
                         },
                         'post': {
-                            'orders': {'cost': 2},  # 30 requests per 2 seconds
-                            'orders/batch': {'cost': 7.5},  # 8 requests per 2 seconds
-                            'orders/cancel-replace': {'cost': 3},  # 20 requests per 2 seconds
-                            'withdrawals': {'cost': 10},  # 3 requests per second
-                            'deposits/{deposit_sn}/travel_rule': {'cost': 30},  # 2 requests per 2 seconds
+                            'orders': {
+                                'cost': 2,
+                            },
+                            'orders/batch': {
+                                'cost': 7.5,
+                            },
+                            'orders/cancel-replace': {
+                                'cost': 3,
+                            },
+                            'withdrawals': {
+                                'cost': 10,
+                            },
+                            'deposits/{deposit_sn}/travel_rule': {
+                                'cost': 30,
+                            },
                         },
                         'put': {
-                            'orders/cancel': {'cost': 2},  # 30 requests per 2 seconds
+                            'orders/cancel': {
+                                'cost': 2,
+                            },
                         },
                     },
                 },
                 'status': {
                     'public': {
                         'get': {
-                            'status': {'cost': 30},  # 1 request per second
+                            'status': {
+                                'cost': 30,
+                            },
                         },
                     },
                 },
@@ -265,7 +313,7 @@ class foxbit(Exchange, ImplicitAPI):
                         'marginMode': False,
                         'triggerPrice': True,
                         'triggerPriceType': {
-                            'last': True,  # foxbit default trigger price type is last, no params will change it
+                            'last': True,
                             'mark': False,
                             'index': False,
                         },
@@ -285,10 +333,10 @@ class foxbit(Exchange, ImplicitAPI):
                         'marketBuyByCost': False,
                         'marketBuyRequiresPrice': False,
                         'selfTradePrevention': {
-                            'expire_maker': True,  # foxbit prevents self trading by default, no params can change this
-                            'expire_taker': True,  # foxbit prevents self trading by default, no params can change this
-                            'expire_both': True,  # foxbit prevents self trading by default, no params can change this
-                            'none': True,  # foxbit prevents self trading by default, no params can change this
+                            'expire_maker': True,
+                            'expire_taker': True,
+                            'expire_both': True,
+                            'none': True,
                         },
                         'trailing': False,
                         'icebergAmount': False,
@@ -300,7 +348,7 @@ class foxbit(Exchange, ImplicitAPI):
                         'marginMode': False,
                         'limit': 100,
                         'daysBack': 90,
-                        'untilDays': 10000,  # high value just to keep clear that there is no range limit, just the limit of the page size
+                        'untilDays': 10000,
                         'symbolRequired': True,
                     },
                     'fetchOrder': {
@@ -323,7 +371,7 @@ class foxbit(Exchange, ImplicitAPI):
                         'marginMode': True,
                         'limit': 100,
                         'daysBack': 90,
-                        'untilDays': 10000,  # high value just to keep clear that there is no range limit, just the limit of the page size
+                        'untilDays': 10000,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -333,7 +381,7 @@ class foxbit(Exchange, ImplicitAPI):
                         'limit': 100,
                         'daysBack': 90,
                         'daysBackCanceled': 90,
-                        'untilDays': 10000,  # high value just to keep clear that there is no range limit, just the limit of the page size
+                        'untilDays': 10000,
                         'trigger': False,
                         'trailing': False,
                         'symbolRequired': False,
@@ -697,9 +745,10 @@ class foxbit(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         defaultLimit = 20
+        depth = defaultLimit if (limit is None) else limit
         request = {
             'market': market['id'],
-            'depth': defaultLimit if (limit is None) else limit,
+            'depth': depth,
         }
         response = await self.v3PublicGetMarketsMarketOrderbook(self.extend(request, params))
         #  {
@@ -881,7 +930,7 @@ class foxbit(Exchange, ImplicitAPI):
 
     async def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
-        fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending(PENDING_CANCEL) is not a state of the order listing and is not returned
+        fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
 
         https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
 
@@ -902,7 +951,7 @@ class foxbit(Exchange, ImplicitAPI):
             raise BadRequest(self.id + ' fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both')
         canceled = await self.fetch_orders_by_status('CANCELED', symbol, since, limit, params)
         partiallyCanceled = await self.fetch_orders_by_status('PARTIALLY_CANCELED', symbol, since, limit, params)
-        orders = self.sort_by(self.array_concat(canceled, partiallyCanceled), 'timestamp')
+        orders = self.sort_by((canceled + partiallyCanceled), 'timestamp')
         pageLimit = limit
         if pageLimit is None:
             pageLimit = 10
@@ -1030,13 +1079,13 @@ class foxbit(Exchange, ImplicitAPI):
                     request['post_only'] = True
                 else:
                     request['time_in_force'] = timeInForce
-                del orderParams['timeInForce']
+                orderParams = self.omit(orderParams, 'timeInForce')
             if postOnly:
                 request['post_only'] = True
-                del orderParams['postOnly']
+                orderParams = self.omit(orderParams, 'postOnly')
             if triggerPrice is not None:
                 request['stop_price'] = self.price_to_precision(symbol, triggerPrice)
-                del orderParams['triggerPrice']
+                orderParams = self.omit(orderParams, 'triggerPrice')
             if type == 'INSTANT':
                 request['amount'] = self.price_to_precision(symbol, self.safe_string(order, 'amount'))
             else:
@@ -1044,7 +1093,9 @@ class foxbit(Exchange, ImplicitAPI):
             if type == 'LIMIT' or type == 'STOP_LIMIT':
                 request['price'] = self.price_to_precision(symbol, self.safe_string(order, 'price'))
             ordersRequests.append(self.extend(request, orderParams))
-        createOrdersRequest = {'data': ordersRequests}
+        createOrdersRequest = {
+            'data': ordersRequests,
+        }
         response = await self.v3PrivatePostOrdersBatch(self.extend(createOrdersRequest, params))
         # {
         #     "data": [
@@ -1122,9 +1173,11 @@ class foxbit(Exchange, ImplicitAPI):
         #         }
         #     ]
         # }
-        return [self.safe_order({
-            'info': response,
-        })]
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1132,7 +1185,7 @@ class foxbit(Exchange, ImplicitAPI):
 
         https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_findByOrderId
 
- @param id
+        @param id
         :param str symbol: it is not used in the foxbit API
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
@@ -1218,7 +1271,7 @@ class foxbit(Exchange, ImplicitAPI):
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
-        Trade history queries will only have data available for the last 3 months, in descending order(most recents trades first).
+        Trade history queries will only have data available for the last 3 months, in descending order (most recents trades first).
 
         https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/TradesController_all
 
@@ -1262,7 +1315,7 @@ class foxbit(Exchange, ImplicitAPI):
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
-        Fetch the deposit address for a currency associated with self account.
+        Fetch the deposit address for a currency associated with this account.
 
         https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_depositAddress
 
@@ -1335,7 +1388,9 @@ class foxbit(Exchange, ImplicitAPI):
         #     ]
         # }
         data = self.safe_list(response, 'data', [])
-        return self.parse_transactions(data, currency, since, limit, {'type': 'deposit'})
+        return self.parse_transactions(data, currency, since, limit, {
+            'type': 'deposit',
+        })
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1394,11 +1449,13 @@ class foxbit(Exchange, ImplicitAPI):
         #     ]
         # }
         data = self.safe_list(response, 'data', [])
-        return self.parse_transactions(data, currency, since, limit, {'type': 'withdrawal'})
+        return self.parse_transactions(data, currency, since, limit, {
+            'type': 'withdrawal',
+        })
 
     async def fetch_transactions(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
-        Fetch all transactions(deposits and withdrawals) made from an account.
+        Fetch all transactions (deposits and withdrawals) made from an account.
 
         https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
         https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
@@ -1413,7 +1470,7 @@ class foxbit(Exchange, ImplicitAPI):
             raise BadRequest(self.id + ' fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals')
         withdrawals = await self.fetch_withdrawals(code, since, limit, params)
         deposits = await self.fetch_deposits(code, since, limit, params)
-        allTransactions = self.array_concat(withdrawals, deposits)
+        allTransactions = (withdrawals + deposits)
         result = self.sort_by(allTransactions, 'timestamp')
         pageLimit = limit
         if pageLimit is None:
@@ -1561,7 +1618,9 @@ class foxbit(Exchange, ImplicitAPI):
         #         "network_code": "ripple"
         #     }
         # }
-        return self.extend(self.parse_transaction(response, currency), {'type': 'withdrawal'})
+        return self.extend(self.parse_transaction(response, currency), {
+            'type': 'withdrawal',
+        })
 
     async def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -1707,7 +1766,7 @@ class foxbit(Exchange, ImplicitAPI):
             'info': ticker,
         }, market)
 
-    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: list, market: Market = None) -> list:
         return [
             self.safe_integer(ohlcv, 0),
             self.safe_number(ohlcv, 1),
@@ -1899,7 +1958,7 @@ class foxbit(Exchange, ImplicitAPI):
             'INTERNAL_TRANSFERING': 'transfer',
             'OTHERS': 'transaction',
         }
-        return self.safe_string(types, type, type)
+        return self.safe_string(types, (type), type)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         # {
@@ -1965,7 +2024,7 @@ class foxbit(Exchange, ImplicitAPI):
             urlPath = 'status'
         apiUrl = self.safe_string(self.urls['api'], urlPath)
         if apiUrl is None:
-            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            raise ExchangeError(self.id + ' sign() has no API URL for this endpoint')
         url = apiUrl + fullPath
         paramsOmitted = self.omit(params, self.extract_params(path))
         timestamp = self.milliseconds()
@@ -2004,9 +2063,14 @@ class foxbit(Exchange, ImplicitAPI):
             headersValue['X-FB-ACCESS-KEY'] = self.apiKey
             headersValue['X-FB-ACCESS-TIMESTAMP'] = str(timestamp)
             headersValue['X-FB-ACCESS-SIGNATURE'] = signature
-        return {'url': url, 'method': method, 'body': requestBody, 'headers': headersValue}
+        return {
+            'url': url,
+            'method': method,
+            'body': requestBody,
+            'headers': headersValue,
+        }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: dict | list | None, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         error = self.safe_dict(response, 'error')

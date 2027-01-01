@@ -20,7 +20,7 @@ function test_json() {
     $obj_json = $exchange->json($obj);
     assert($obj_json === '{"k":"v"}');
     // Test: list
-    $list = [1, 2];
+    $list = array(1, 2);
     $list_json = $exchange->json($list);
     assert($list_json === '[1,2]');
 }

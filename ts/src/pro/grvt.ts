@@ -3,7 +3,7 @@
 
 import grvtRest from '../grvt.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, List, Market, Position, Tickers, int } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, Dictionary, List, Market, Position, Tickers, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -52,7 +52,7 @@ export default class grvt extends grvtRest {
         });
     }
 
-    override handleMessage (client: Client, message: Dict) {
+    override handleMessage (client: Client, message: Dict): void {
         //
         // confirmation
         //
@@ -87,43 +87,45 @@ export default class grvt extends grvtRest {
         if (this.handleErrorMessage (client, message) === true) {
             return;
         }
-        const methods: Dict = {
-            'v1.ticker.s': this.handleTicker,
-            'v1.ticker.d': this.handleTicker,
-            'v1.mini.d': this.handleTicker,
-            'v1.mini.s': this.handleTicker,
-            'v1.trade': this.handleTrades,
-            'v1.candle': this.handleOHLCV,
-            'v1.book.s': this.handleOrderBook,
-            'v1.book.d': this.handleOrderBook,
-            'v1.fill': this.handleMyTrade,
-            'v1.position': this.handlePosition,
-            'v1.order': this.handleOrder,
-        };
         const methodName = this.safeString (message, 'method');
         if (methodName === 'subscribe') {
             // return from confirmation
             return;
         }
         const channel = this.safeString (message, 'stream');
-        const method = this.safeValue (methods, channel);
-        if (method !== undefined) {
-            method.call (this, client, message);
+        if ((channel === 'v1.ticker.s') || (channel === 'v1.ticker.d') || (channel === 'v1.mini.d') || (channel === 'v1.mini.s')) {
+            this.handleTicker (client, message);
+        } else if (channel === 'v1.trade') {
+            this.handleTrades (client, message);
+        } else if (channel === 'v1.candle') {
+            this.handleOHLCV (client, message);
+        } else if ((channel === 'v1.book.s') || (channel === 'v1.book.d')) {
+            this.handleOrderBook (client, message);
+        } else if (channel === 'v1.fill') {
+            this.handleMyTrade (client, message);
+        } else if (channel === 'v1.position') {
+            this.handlePosition (client, message);
+        } else if (channel === 'v1.order') {
+            this.handleOrder (client, message);
         }
     }
 
-    async subscribeMultiple (messageHashes: string[], request: Dict, rawHashes: string[], publicOrPrivate = true): Promise<any> {
+    async subscribeMultiple (messageHashes: string[], request: Dict, rawHashes: string[], publicOrPrivate: boolean = true): Promise<unknown> {
+        const requestId = this.requestId ();
         const payload: Dict = {
             'jsonrpc': '2.0',
             'method': 'subscribe',
             'params': request,
-            'id': this.requestId (),
+            'id': requestId,
         };
         let apiPart: Str = 'privateTrading';
         if (publicOrPrivate) {
             apiPart = 'publicMarket';
         }
-        return await this.watchMultiple (this.safeString (this.urls['api']['ws'], apiPart), messageHashes, payload, rawHashes);
+        // the request id and the message hashes are recorded on the subscription so
+        // handleErrorMessage can route an error frame back to the exact subscription
+        // that caused it and reject the futures the watchers are actually awaiting
+        return await this.watchMultiple (this.safeString (this.urls['api']['ws'], apiPart), messageHashes, payload, rawHashes, { 'id': requestId, 'messageHashes': messageHashes });
     }
 
     override requestId (): int {
@@ -195,7 +197,7 @@ export default class grvt extends grvtRest {
         return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         // v1.ticker.s
         //
@@ -333,7 +335,7 @@ export default class grvt extends grvtRest {
             'stream': 'v1.trade',
             'selectors': rawHashes,
         };
-        const trades = await this.subscribeMultiple (messageHashes, this.extend (params, request), rawHashes);
+        const trades = await this.subscribeMultiple (messageHashes, this.extend (params, request), rawHashes) as ArrayCache;
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -343,7 +345,7 @@ export default class grvt extends grvtRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message: Dict) {
+    handleTrades (client: Client, message: Dict): void {
         //
         //    {
         //        "stream": "v1.trade",
@@ -405,8 +407,8 @@ export default class grvt extends grvtRest {
         }
         const symbolValue: string = this.symbol (symbol);
         params['callerMethodName'] = 'watchOHLCV';
-        const result = await this.watchOHLCVForSymbols ([ [ symbolValue, timeframe ] ], since, limit, params);
-        const bySymbol: Dict = result[symbolValue];
+        const result: Dictionary<Dictionary<OHLCV[]>> = await this.watchOHLCVForSymbols ([ [ symbolValue, timeframe ] ], since, limit, params);
+        const bySymbol: Dictionary<OHLCV[]> = result[symbolValue];
         return bySymbol[timeframe];
     }
 
@@ -421,7 +423,7 @@ export default class grvt extends grvtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -440,7 +442,7 @@ export default class grvt extends grvtRest {
             'stream': 'v1.candle',
             'selectors': rawHashes,
         };
-        const [ symbol, timeframe, stored ] = await this.subscribeMultiple (messageHashes, this.extend (params, request), rawHashes);
+        const [ symbol, timeframe, stored ] = await this.subscribeMultiple (messageHashes, this.extend (params, request), rawHashes) as [ string, string, ArrayCacheByTimestamp ];
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = stored.getLimit (symbol, limit);
@@ -449,7 +451,7 @@ export default class grvt extends grvtRest {
         return this.createOHLCVObject (symbol, timeframe, filtered);
     }
 
-    handleOHLCV (client: Client, message: Dict) {
+    handleOHLCV (client: Client, message: Dict): void {
         //
         //    {
         //        "stream": "v1.candle",
@@ -495,7 +497,7 @@ export default class grvt extends grvtRest {
         client.resolve (resolveData, messageHash);
     }
 
-    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: Dict | List, market: Market = undefined): OHLCV {
         // same as REST api
         return this.parseOHLCV (ohlcv, market);
     }
@@ -567,11 +569,11 @@ export default class grvt extends grvtRest {
             'stream': channel,
             'selectors': rawHashes,
         };
-        const orderbook: WsOrderBook = await this.subscribeMultiple (messageHashes, this.extend (request, paramsInterval), rawHashes);
+        const orderbook = await this.subscribeMultiple (messageHashes, this.extend (request, paramsInterval), rawHashes) as WsOrderBook;
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message: Dict) {
+    handleOrderBook (client: Client, message: Dict): void {
         //
         //    {
         //        "stream": "v1.book.s",
@@ -638,7 +640,7 @@ export default class grvt extends grvtRest {
         client.resolve (orderbook, messageHash);
     }
 
-    async authenticate (params: Dict = {}) {
+    async authenticate (params: Dict = {}): Promise<void> {
         this.checkRequiredCredentials ();
         await this.signIn ();
         const wsOptions = this.safeDict (this.options, 'ws', {});
@@ -660,7 +662,7 @@ export default class grvt extends grvtRest {
                 },
             };
             this.extendExchangeOptions (defaultOptions);
-            this.client (this.safeString (this.urls['api']['ws'], 'privateTrading'));
+            this.client (this.urls['api']['ws']['privateTrading']);
         }
     }
 
@@ -696,7 +698,7 @@ export default class grvt extends grvtRest {
             'stream': 'v1.fill',
             'selectors': rawHashes,
         };
-        const trades = await this.subscribeMultiple (messageHashes, this.extend (request, params), messageHashes, false);
+        const trades = await this.subscribeMultiple (messageHashes, this.extend (request, params), messageHashes, false) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbol, limit);
@@ -704,7 +706,7 @@ export default class grvt extends grvtRest {
         return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleMyTrade (client: Client, message: Dict) {
+    handleMyTrade (client: Client, message: Dict): void {
         //
         //    {
         //        "stream": "v1.fill",
@@ -790,14 +792,14 @@ export default class grvt extends grvtRest {
             'stream': 'v1.position',
             'selectors': rawHashes,
         };
-        const newPositions = await this.subscribeMultiple (messageHashes, this.extend (request, params), rawHashes, false);
+        const newPositions = await this.subscribeMultiple (messageHashes, this.extend (request, params), rawHashes, false) as Position[];
         if (this.newUpdates) {
             return newPositions;
         }
         return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    handlePosition (client: Client, message: Dict) {
+    handlePosition (client: Client, message: Dict): void {
         //
         //    {
         //        "stream": "v1.position",
@@ -869,7 +871,7 @@ export default class grvt extends grvtRest {
             'stream': 'v1.order',
             'selectors': rawHashes,
         };
-        const orders = await this.subscribeMultiple (messageHashes, this.extend (request, params), rawHashes, false);
+        const orders = await this.subscribeMultiple (messageHashes, this.extend (request, params), rawHashes, false) as ArrayCacheBySymbolById;
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbol, limit);
@@ -877,7 +879,7 @@ export default class grvt extends grvtRest {
         return this.filterBySymbolSinceLimit (orders, symbol, since, limitResolved, true);
     }
 
-    handleOrder (client: Client, message: Dict) {
+    handleOrder (client: Client, message: Dict): void {
         //
         //    {
         //        "stream": "v1.order",
@@ -976,10 +978,55 @@ export default class grvt extends grvtRest {
             const body = this.json (response);
             const feedback = this.id + ' ' + body;
             const message = this.safeString (error, 'message');
-            this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
-            this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
-            this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
-            throw new ExchangeError (this.id + ' ' + body);
+            try {
+                this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
+                this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
+                this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
+                // the ws client calls this from its read loop, which has no recover in the
+                // Go port, so an escaping throw (transpiled to panic) kills the process;
+                // reject the pending future instead, as the other ws venues do
+                throw new ExchangeError (feedback);
+            } catch (e) {
+                const id = this.safeString (response, 'id');
+                let handled = false;
+                if (id !== undefined) {
+                    // error frames echo the subscribe request id, so reject only the
+                    // subscription that caused it instead of every pending future
+                    const subscriptionKeys = Object.keys (client.subscriptions);
+                    for (let i = 0; i < subscriptionKeys.length; i++) {
+                        const subscriptionHash = subscriptionKeys[i];
+                        const subscription = this.safeDict (client.subscriptions, subscriptionHash);
+                        const subscriptionId = this.safeString (subscription, 'id');
+                        if (id === subscriptionId) {
+                            if (!handled) {
+                                // the subscription key is the venue's raw selector, while the
+                                // watchers await the message hashes recorded at subscribe time;
+                                // a multi-symbol subscribe shares one id across its raw hashes,
+                                // so reject the shared message hashes once
+                                const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
+                                if (messageHashes !== undefined) {
+                                    for (let j = 0; j < messageHashes.length; j++) {
+                                        const messageHash = messageHashes[j];
+                                        // Rejecting an already settled or repeated hash would fail the next watch.
+                                        if (messageHash in client.futures) {
+                                            client.reject (e, messageHash);
+                                        }
+                                    }
+                                }
+                                handled = true;
+                            }
+                            // the subscription is dead: dropping it lets a retry re-send it
+                            delete client.subscriptions[subscriptionHash];
+                        }
+                    }
+                }
+                if (!handled && id === undefined) {
+                    // no request id to route on: fall back to the connection's pending
+                    // futures, as the other ws venues do
+                    client.reject (e);
+                }
+            }
+            return true;
         }
         return false;
     }

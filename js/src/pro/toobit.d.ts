@@ -1,14 +1,14 @@
 import toobitRest from '../toobit.js';
-import type { Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, List, Market, Strings, Tickers, Balances, Position } from '../base/types.js';
+import type { Int, Str, Ticker, OrderBook, Order, Trade, OHLCV, Dict, Dictionary, List, Market, Strings, Tickers, Balances, Position } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class toobit extends toobitRest {
     describe(): Dict;
-    ping(client: Client): {
-        ping: number;
-    };
+    ping(client: Client): Dict;
     handleListMessage(client: Client, message: List): void;
     handleListItem(client: Client, item: Dict): void;
     handleMessage(client: Client, message: Dict): void;
+    handleStreamMessage(client: Client, message: Dict, topic: string): void;
     handleIncomingPong(client: Client, pongTimestamp: Int): void;
     /**
      * @method
@@ -35,6 +35,38 @@ export default class toobit extends toobitRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     watchTradesForSymbols(symbols: string[], since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    /**
+     * @method
+     * @name toobit#unWatchTrades
+     * @description unsubscribes from the trades channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    unWatchTrades(symbol: string, params?: Dict): Promise<boolean>;
+    /**
+     * @method
+     * @name toobit#unWatchTradesForSymbols
+     * @description unsubscribes from the trades channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<boolean>;
+    /**
+     * @ignore
+     * @method
+     * @name toobit#unSubscribePublic
+     * @description sends a single cancel request for the symbols of a public topic and drops the subscriptions and their cache
+     * @param {string} rawTopic exchange topic name: trade, kline_1m, realtimes, depth or diffDepth
+     * @param {string} symbolValue comma-separated market ids
+     * @param {object} subscription watch hashes and cache keys to clean after sending
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */
+    unSubscribePublic(rawTopic: string, symbolValue: string, subscription: Dict, params?: Dict): Promise<boolean>;
     handleTrades(client: Client, message: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
     /**
@@ -63,9 +95,32 @@ export default class toobit extends toobitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<import("../base/types.js").Dictionary<import("../base/types.js").Dictionary<OHLCV[]>>>;
+    watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
+    /**
+     * @method
+     * @name toobit#unWatchOHLCV
+     * @description unsubscribes from the candlestick channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {string} timeframe the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<boolean>;
+    /**
+     * @method
+     * @name toobit#unWatchOHLCVForSymbols
+     * @description unsubscribes from the candlestick channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+     * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<boolean>;
     handleOHLCV(client: Client, message: Dict): void;
-    parseWsOHLCV(ohlcv: any, market?: Market): OHLCV;
+    parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     /**
      * @method
      * @name toobit#watchTicker
@@ -88,6 +143,28 @@ export default class toobit extends toobitRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    /**
+     * @method
+     * @name toobit#unWatchTicker
+     * @description unsubscribes from the ticker channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    unWatchTicker(symbol: string, params?: Dict): Promise<boolean>;
+    /**
+     * @method
+     * @name toobit#unWatchTickers
+     * @description unsubscribes from the ticker channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<boolean>;
     handleTickers(client: Client, message: Dict): void;
     parseWsTicker(ticker: Dict, market?: Market): Ticker;
     /**
@@ -118,8 +195,36 @@ export default class toobit extends toobitRest {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     watchOrderBookForSymbols(symbols: string[], limit?: Int, params?: Dict): Promise<OrderBook>;
+    /**
+     * @method
+     * @name toobit#unWatchOrderBook
+     * @description unsubscribes from the order book channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<boolean>;
+    /**
+     * @method
+     * @name toobit#unWatchOrderBookForSymbols
+     * @description unsubscribes from the order book channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<boolean>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(bookside: any, delta: any): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
     handleOrderBookPartialSnapshot(client: Client, message: Dict): void;
     setOrderBookSnapshot(client: Client, message: Dict, channel: string): void;
     /**

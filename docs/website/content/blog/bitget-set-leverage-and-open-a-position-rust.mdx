@@ -1,0 +1,104 @@
+---
+title: "How to set leverage and open a futures position on Bitget in Rust"
+description: "Set the leverage of the BTC/USDT perpetual on Bitget and open a long sized from your margin with CCXT in Rust."
+author: CCXT Team
+date: 2026-06-18T09:46:00Z
+tags: [tutorials, rust, bitget, derivatives, positions]
+---
+
+With leverage, the margin you put up controls a larger position. This program takes the margin you want to commit and a leverage, sets that leverage on Bitget, and opens a BTC/USDT long of the matching size.
+
+Position value is margin times leverage. `set_leverage` is called before the order, because the order uses whatever the account setting is at that moment.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `MARGIN_USDT` to the margin to commit; it is required. `LEVERAGE` defaults to 3. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it changes the leverage and places a real order**, and then it also needs `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE`.
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let margin: f64 = env::var("MARGIN_USDT").expect("set MARGIN_USDT").parse()?;
+    let leverage: i64 = env::var("LEVERAGE").unwrap_or("3".into()).parse()?;
+    if !(1..=10).contains(&leverage) {
+        return Err("this example only uses leverage between 1 and 10".into());
+    }
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE"));
+    }
+    let mut exchange = Bitget::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let price = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+    // Margin times leverage is the position value.
+    let notional = margin * leverage as f64;
+    let contract_size = market.contract_size.unwrap_or(1.0);
+    let wanted = notional / (price * contract_size);
+    if wanted < market.precision.amount.unwrap_or(0.0) {
+        return Err(format!("{notional} USDT is below the smallest order on {symbol}").into());
+    }
+    let amount: f64 = exchange
+        .amount_to_precision(Some(symbol), wanted)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    println!("{margin} USDT of margin at {leverage}x = {notional} USDT position");
+    println!("buy {amount} contracts of {symbol} at about {price} (one contract is {contract_size} BTC)");
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to set the leverage and open the long");
+        return Ok(());
+    }
+    // Set the leverage first: the order uses whatever the account setting is.
+    exchange.set_leverage(leverage, Some(symbol), Params::none()).await?;
+    let order = exchange
+        .create_order(symbol, "market", "buy", amount, None, Params::none())
+        .await?;
+    println!("order {:?} status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+MARGIN_USDT=50 cargo run
+```
+
+## Check the result
+
+A dry run prints the plan and stops:
+
+```text
+50 USDT of margin at 3x = 150 USDT position
+buy 0.0029 contracts of BTC/USDT:USDT at about 50929.2 (one contract is 1 BTC)
+Dry run: set SUBMIT=yes to set the leverage and open the long
+```
+
+At 3x, 50 USDT controls a 150 USDT position. A move of about a third against it would consume the margin.
+
+The order matters: leverage first, order second. Reversed, the position would open at whatever leverage was set before. The example caps leverage at 10 as a guard against a typing mistake. Higher leverage does not change the profit per price move, it only reduces the margin held and brings liquidation closer.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

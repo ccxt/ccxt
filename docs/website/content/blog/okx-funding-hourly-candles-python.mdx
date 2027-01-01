@@ -1,0 +1,77 @@
+---
+title: "How to align OKX historical funding rates with hourly perpetual candles in Python"
+description: "Join OKX BTC/USDT perpetual funding history to closed one-hour OHLCV candles with CCXT and pandas. Keep settlement times in UTC and export the result to CSV."
+author: CCXT Team
+date: 2026-12-28T16:45:00Z
+tags: [tutorials, python, okx, funding, ohlcv]
+---
+
+To align OKX funding history with hourly BTC perpetual candles, fetch both series for `BTC/USDT:USDT` and join them on UTC timestamps. The key decision is which candle gets a funding payment at 08:00.
+
+This example labels candles by **opening time**. The 08:00 event belongs to the row that opens at 08:00. Its closing price only becomes available at 09:00. Keep that distinction in mind if the dataset feeds a backtest.
+
+## Export seven days of completed hours
+
+Install `python -m pip install ccxt pandas`. Save as `funding_bars.py` and run `python funding_bars.py`. Both requests use public market data.
+
+```python
+import ccxt
+import pandas as pd
+
+okx = ccxt.okx()
+symbol = "BTC/USDT:USDT"
+hour = 3_600_000
+end = okx.milliseconds() // hour * hour
+start = end - 168 * hour
+
+bars = okx.fetch_ohlcv(symbol, "1h", since=start, limit=168, params={"until": end})
+events = okx.fetch_funding_rate_history(
+    symbol, since=start, limit=200, params={"until": end}
+)
+
+prices = pd.DataFrame(bars, columns=[
+    "time", "open", "high", "low", "close", "volume"
+]).set_index("time")
+expected = list(range(start, end, hour))
+if prices.index.tolist() != expected:
+    raise ValueError("Missing or duplicate hourly candles")
+
+rates = {}
+for event in events:
+    t = event["timestamp"]
+    if t is None or event["fundingRate"] is None:
+        raise ValueError("Incomplete funding event")
+    if start <= t < end:
+        if t % hour or t in rates:
+            raise ValueError("Check off-hour or duplicate funding timestamps")
+        rates[t] = event["fundingRate"]
+if not rates:
+    raise ValueError("No funding settlements in the requested week")
+
+prices["funding_rate"] = prices.index.map(rates)
+prices.index = pd.to_datetime(prices.index, unit="ms", utc=True)
+prices.index.name = "hour_open_utc"
+prices.to_csv("okx-btc-funding.csv", mode="x")
+print(len(prices), "candles and", len(rates), "funding events")
+print(prices.dropna(subset=["funding_rate"]).tail())
+```
+
+## Why are most funding cells blank?
+
+Suppose OKX reports a rate of 0.0001 at 08:00 and there is no settlement at 09:00. The CSV keeps the event on a single row.
+
+| Hour opening in UTC | Funding rate | Meaning |
+| --- | ---: | --- |
+| 07:00 | | No matching event |
+| 08:00 | 0.0001 | Reported rate of 0.01% |
+| 09:00 | | No matching event |
+
+Forward-filling that rate and charging it every hour would count the same payment repeatedly. An explicit zero is a reported rate. A blank simply means the query returned no event at that time. The candle check verifies all 168 hours, but it cannot detect every missing funding event. Check the contract's historical schedule before treating this as a complete ledger.
+
+For a report labeled by hour **end**, shift the candle timestamps by one hour before joining and adjust the query boundaries accordingly. For a strategy making decisions at 08:00, the 08:00 opening row's eventual close is future information.
+
+## Which OKX endpoints does this replace?
+
+The [OKX implicit API reference](https://docs.ccxt.com/docs/exchanges/okx/implicit-api) lists `market/candles` and `public/funding-rate-history`. The [unified methods](https://docs.ccxt.com/docs/exchanges/okx) accept the same symbol and millisecond start time. The custom `until` parameter bounds both requests. For historical funding CCXT reads the settled `realizedRate` field. You can compare it with `event["info"]["realizedRate"]` on a funding record.
+
+One client shares the default rate limiter across both calls. If OKX changes its endpoint format, updating CCXT can keep the join logic intact. For longer periods, download consecutive weekly windows, keep their boundaries distinct and use a new filename for each export. See [OKX candle pagination](/blog/okx-historical-candles-python-csv) for a longer example.

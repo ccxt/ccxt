@@ -7,161 +7,161 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testClone()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            Dictionary<string, object> obj1 = new Dictionary<string, object>() {
-                { "a", 1 },
-                { "b", new List<object>() {1, 2, 3} },
-                { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 1 },
-            { "test2", 1 },
-        }} },
-                { "d", null },
-                { "e", "not_undefined" },
-                { "sub", new Dictionary<string, object>() {
-                    { "a", 1 },
-                    { "b", new List<object>() {1, 2} },
-                    { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 1 },
-            { "test2", 2 },
-        }} },
-                    { "d", null },
-                    { "e", "not_undefined" },
-                    { "other1", "x" },
-                } },
-                { "other1", "x" },
-            };
-            Dictionary<string, object> obj2 = new Dictionary<string, object>() {
-                { "a", 2 },
-                { "b", new List<object>() {3, 4} },
-                { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 2 },
-            { "test3", 3 },
-        }} },
-                { "d", "not_undefined" },
-                { "e", null },
-                { "sub", new Dictionary<string, object>() {
-                    { "a", 2 },
-                    { "b", new List<object>() {3, 4} },
-                    { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 2 },
-            { "test3", 3 },
-        }} },
-                    { "d", "not_undefined" },
-                    { "e", null },
-                    { "other2", "y" },
-                } },
-                { "other2", "y" },
-            };
-            // deepExtend
-            Dictionary<string, object> deepExtended = exchange.deepExtend(obj1, obj2);
-            Dictionary<string, object> compareTo = new Dictionary<string, object>() {
-                { "a", 2 },
-                { "b", new List<object>() {3, 4} },
-                { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 2 },
-            { "test3", 3 },
-        }} },
-                { "d", "not_undefined" },
-                { "e", null },
-                { "sub", new Dictionary<string, object>() {
-                    { "a", 2 },
-                    { "b", new List<object>() {3, 4} },
-                    { "c", new List<object>() {new Dictionary<string, object>() {
-            { "test1", 2 },
-            { "test3", 3 },
-        }} },
-                    { "d", "not_undefined" },
-                    { "e", null },
-                    { "other1", "x" },
-                    { "other2", "y" },
-                } },
-                { "other1", "x" },
-                { "other2", "y" },
-            };
-            // todo: results are different across langs.
-            // to avoid delay to this PR, I comment out this now, but will return to this after this PR merged
-            AssertDeepEqual(exchange, null, "testDeepExtend", deepExtended, compareTo);
-            // -------------------------------------------------------------------------
-            // test immutability / no cross-mutation between clone and original
-            // -------------------------------------------------------------------------
-            // --- test A: shallow-object clone – mutating the clone must not affect original ---
-            Dictionary<string, object> simpleOrig = new Dictionary<string, object>() {
-                { "x", 1 },
-                { "y", "hello" },
-                { "z", null },
-            };
-            Dictionary<string, object> simpleClone = exchange.clone(simpleOrig);
-            Assert(((simpleClone != null && simpleClone.ContainsKey("x") ? simpleClone["x"] : null) is 1 or 1L or 1.0 or 1m), "clone A: x");
-            Assert(((simpleClone != null && simpleClone.ContainsKey("y") ? simpleClone["y"] : null) is "hello"), "clone A: y");
-            Assert(((simpleClone != null && simpleClone.ContainsKey("z") ? simpleClone["z"] : null) == null), "clone A: z");
-            simpleClone["x"] = 999;
-            simpleClone["y"] = "mutated";
-            Assert((((IDictionary<string,object>)simpleOrig)["x"] is 1 or 1L or 1.0 or 1m), "clone A: mutating clone must not change original x");
-            Assert(((((IDictionary<string,object>)simpleOrig)["y"] as string) == "hello"), "clone A: mutating clone must not change original y");
-            // mutating the original must not affect an already-taken clone
-            simpleOrig["x"] = 42;
-            Assert(((simpleClone != null && simpleClone.ContainsKey("x") ? simpleClone["x"] : null) is 999 or 999L or 999.0 or 999m), "clone A: mutating original must not change clone x");
-            // -------------------------------------------------------------------------
-            // --- test B: nested object – verify clone is a shallow copy (top-level keys independent) ---
-            Dictionary<string, object> nestedOrig = new Dictionary<string, object>() {
-                { "top", "original" },
-                { "arr", new List<object>() {10, 20, 30} },
-                { "sub", new Dictionary<string, object>() {
-                    { "inner", "original" },
-                } },
-            };
-            Dictionary<string, object> nestedClone = exchange.clone(nestedOrig);
-            // top-level scalar: independent
-            nestedClone["top"] = "cloned";
-            Assert(((((IDictionary<string,object>)nestedOrig)["top"] as string) == "original"), "clone B: top-level scalar independence – original unchanged");
-            Assert(((nestedClone != null && nestedClone.ContainsKey("top") ? nestedClone["top"] : null) is "cloned"), "clone B: top-level scalar independence – clone updated");
-            nestedOrig["top"] = "changed_orig";
-            Assert(((nestedClone != null && nestedClone.ContainsKey("top") ? nestedClone["top"] : null) is "cloned"), "clone B: changing original top must not affect clone");
-            // -------------------------------------------------------------------------
-            // --- test C: cloning an empty object ---
-            Dictionary<string, object> emptyClone = exchange.clone(new Dictionary<string, object>() {});
-            Assert(((new List<object>(((IDictionary<string,object>)emptyClone).Keys)).Count == 0), "clone C: cloning empty object gives empty object");
-            emptyClone["newKey"] = "injected";
-            // confirm the operation didn't throw and the value was set
-            Assert(((emptyClone != null && emptyClone.ContainsKey("newKey") ? emptyClone["newKey"] : null) is "injected"), "clone C: can add key to clone of empty object");
-            // -------------------------------------------------------------------------
-            // --- test D: cloning an object with undefined values preserves those keys ---
-            Dictionary<string, object> withUndef = new Dictionary<string, object>() {
-                { "present", "yes" },
-                { "absent", null },
-            };
-            Dictionary<string, object> undefClone = exchange.clone(withUndef);
-            Assert((undefClone != null && undefClone.ContainsKey("present")), "clone D: present key must exist in clone");
-            Assert(((undefClone != null && undefClone.ContainsKey("present") ? undefClone["present"] : null) is "yes"), "clone D: present value preserved");
-            Assert((undefClone != null && undefClone.ContainsKey("absent")), "clone D: undefined key must still exist in clone");
-            Assert(((undefClone != null && undefClone.ContainsKey("absent") ? undefClone["absent"] : null) == null), "clone D: undefined value preserved");
-            // mutate clone – original untouched
-            undefClone["present"] = "no";
-            Assert(((((IDictionary<string,object>)withUndef)["present"] as string) == "yes"), "clone D: mutating clone must not change original");
-            // -------------------------------------------------------------------------
-            // --- test E: multi-step: clone → mutate clone → re-clone original → compare ---
-            Dictionary<string, object> masterOrig = new Dictionary<string, object>() {
-                { "a", 1 },
-                { "b", 2 },
-                { "c", 3 },
-            };
-            Dictionary<string, object> clone1 = exchange.clone(masterOrig);
-            clone1["a"] = 100;
-            clone1["d"] = 999; // add extra key
-            // original still pristine
-            Assert((((IDictionary<string,object>)masterOrig)["a"] is 1 or 1L or 1.0 or 1m), "clone E: original a untouched after clone1 mutation");
-            Assert(!(masterOrig.ContainsKey("d")), "clone E: extra key must not appear in original");
-            // second independent clone from the still-pristine original
-            Dictionary<string, object> clone2 = exchange.clone(masterOrig);
-            Assert(((clone2 != null && clone2.ContainsKey("a") ? clone2["a"] : null) is 1 or 1L or 1.0 or 1m), "clone E: clone2 starts from pristine original");
-            Assert(!((clone2 != null && clone2.ContainsKey("d"))), "clone E: clone2 must not inherit clone1 extra key");
-            // mutate clone2 differently
-            clone2["b"] = 200;
-            Assert(((clone1 != null && clone1.ContainsKey("b") ? clone1["b"] : null) is 2 or 2L or 2.0 or 2m), "clone E: clone1.b unaffected by clone2 mutation");
-            Assert((((IDictionary<string,object>)masterOrig)["b"] is 2 or 2L or 2.0 or 2m), "clone E: original.b unaffected by clone2 mutation");
-        }
+    public void testClone()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        Dictionary<string, object> obj1 = new Dictionary<string, object> {
+            ["a"] = 1,
+            ["b"] = new List<object> {1, 2, 3},
+            ["c"] = new List<object> {new Dictionary<string, object> {
+                ["test1"] = 1,
+                ["test2"] = 1,
+            }},
+            ["d"] = null,
+            ["e"] = "not_undefined",
+            ["sub"] = new Dictionary<string, object> {
+                ["a"] = 1,
+                ["b"] = new List<object> {1, 2},
+                ["c"] = new List<object> {new Dictionary<string, object> {
+                    ["test1"] = 1,
+                    ["test2"] = 2,
+                }},
+                ["d"] = null,
+                ["e"] = "not_undefined",
+                ["other1"] = "x",
+            },
+            ["other1"] = "x",
+        };
+        Dictionary<string, object> obj2 = new Dictionary<string, object> {
+            ["a"] = 2,
+            ["b"] = new List<object> {3, 4},
+            ["c"] = new List<object> {new Dictionary<string, object> {
+                ["test1"] = 2,
+                ["test3"] = 3,
+            }},
+            ["d"] = "not_undefined",
+            ["e"] = null,
+            ["sub"] = new Dictionary<string, object> {
+                ["a"] = 2,
+                ["b"] = new List<object> {3, 4},
+                ["c"] = new List<object> {new Dictionary<string, object> {
+                    ["test1"] = 2,
+                    ["test3"] = 3,
+                }},
+                ["d"] = "not_undefined",
+                ["e"] = null,
+                ["other2"] = "y",
+            },
+            ["other2"] = "y",
+        };
+        // deepExtend
+        Dictionary<string, object> deepExtended = exchange.deepExtend(obj1, obj2);
+        Dictionary<string, object> compareTo = new Dictionary<string, object> {
+            ["a"] = 2,
+            ["b"] = new List<object> {3, 4},
+            ["c"] = new List<object> {new Dictionary<string, object> {
+                ["test1"] = 2,
+                ["test3"] = 3,
+            }},
+            ["d"] = "not_undefined",
+            ["e"] = null,
+            ["sub"] = new Dictionary<string, object> {
+                ["a"] = 2,
+                ["b"] = new List<object> {3, 4},
+                ["c"] = new List<object> {new Dictionary<string, object> {
+                    ["test1"] = 2,
+                    ["test3"] = 3,
+                }},
+                ["d"] = "not_undefined",
+                ["e"] = null,
+                ["other1"] = "x",
+                ["other2"] = "y",
+            },
+            ["other1"] = "x",
+            ["other2"] = "y",
+        };
+        // todo: results are different across langs.
+        // to avoid delay to this PR, I comment out this now, but will return to this after this PR merged
+        AssertDeepEqual(exchange, null, "testDeepExtend", deepExtended, compareTo);
+        // -------------------------------------------------------------------------
+        // test immutability / no cross-mutation between clone and original
+        // -------------------------------------------------------------------------
+        // --- test A: shallow-object clone – mutating the clone must not affect original ---
+        Dictionary<string, object> simpleOrig = new Dictionary<string, object> {
+            ["x"] = 1,
+            ["y"] = "hello",
+            ["z"] = null,
+        };
+        Dictionary<string, object> simpleClone = exchange.clone(simpleOrig);
+        Assert(((simpleClone?.TryGetValue("x", out var item1) == true ? item1 : null) is 1 or 1L or 1.0 or 1m), "clone A: x");
+        Assert(((simpleClone?.TryGetValue("y", out var item2) == true ? item2 : null) is "hello"), "clone A: y");
+        Assert(((simpleClone?.TryGetValue("z", out var item3) == true ? item3 : null) == null), "clone A: z");
+        simpleClone["x"] = 999;
+        simpleClone["y"] = "mutated";
+        Assert(((simpleOrig?.TryGetValue("x", out var item4) == true ? item4 : null) is 1 or 1L or 1.0 or 1m), "clone A: mutating clone must not change original x");
+        Assert(((simpleOrig?.TryGetValue("y", out var item5) == true ? item5 : null) is "hello"), "clone A: mutating clone must not change original y");
+        // mutating the original must not affect an already-taken clone
+        simpleOrig["x"] = 42;
+        Assert(((simpleClone?.TryGetValue("x", out var item6) == true ? item6 : null) is 999 or 999L or 999.0 or 999m), "clone A: mutating original must not change clone x");
+        // -------------------------------------------------------------------------
+        // --- test B: nested object – verify clone is a shallow copy (top-level keys independent) ---
+        Dictionary<string, object> nestedOrig = new Dictionary<string, object> {
+            ["top"] = "original",
+            ["arr"] = new List<object> {10, 20, 30},
+            ["sub"] = new Dictionary<string, object> {
+                ["inner"] = "original",
+            },
+        };
+        Dictionary<string, object> nestedClone = exchange.clone(nestedOrig);
+        // top-level scalar: independent
+        nestedClone["top"] = "cloned";
+        Assert(((nestedOrig?.TryGetValue("top", out var item7) == true ? item7 : null) is "original"), "clone B: top-level scalar independence – original unchanged");
+        Assert(((nestedClone?.TryGetValue("top", out var item8) == true ? item8 : null) is "cloned"), "clone B: top-level scalar independence – clone updated");
+        nestedOrig["top"] = "changed_orig";
+        Assert(((nestedClone?.TryGetValue("top", out var item9) == true ? item9 : null) is "cloned"), "clone B: changing original top must not affect clone");
+        // -------------------------------------------------------------------------
+        // --- test C: cloning an empty object ---
+        Dictionary<string, object> emptyClone = exchange.clone(new Dictionary<string, object>());
+        Assert(((new List<object>(emptyClone.Keys)?.Count ?? 0) == 0), "clone C: cloning empty object gives empty object");
+        emptyClone["newKey"] = "injected";
+        // confirm the operation didn't throw and the value was set
+        Assert(((emptyClone?.TryGetValue("newKey", out var item10) == true ? item10 : null) is "injected"), "clone C: can add key to clone of empty object");
+        // -------------------------------------------------------------------------
+        // --- test D: cloning an object with undefined values preserves those keys ---
+        Dictionary<string, object> withUndef = new Dictionary<string, object> {
+            ["present"] = "yes",
+            ["absent"] = null,
+        };
+        Dictionary<string, object> undefClone = exchange.clone(withUndef);
+        Assert((undefClone?.ContainsKey("present") == true), "clone D: present key must exist in clone");
+        Assert(((undefClone?.TryGetValue("present", out var item11) == true ? item11 : null) is "yes"), "clone D: present value preserved");
+        Assert((undefClone?.ContainsKey("absent") == true), "clone D: undefined key must still exist in clone");
+        Assert(((undefClone?.TryGetValue("absent", out var item12) == true ? item12 : null) == null), "clone D: undefined value preserved");
+        // mutate clone – original untouched
+        undefClone["present"] = "no";
+        Assert(((withUndef?.TryGetValue("present", out var item13) == true ? item13 : null) is "yes"), "clone D: mutating clone must not change original");
+        // -------------------------------------------------------------------------
+        // --- test E: multi-step: clone → mutate clone → re-clone original → compare ---
+        Dictionary<string, object> masterOrig = new Dictionary<string, object> {
+            ["a"] = 1,
+            ["b"] = 2,
+            ["c"] = 3,
+        };
+        Dictionary<string, object> clone1 = exchange.clone(masterOrig);
+        clone1["a"] = 100;
+        clone1["d"] = 999;
+        // original still pristine
+        Assert(((masterOrig?.TryGetValue("a", out var item14) == true ? item14 : null) is 1 or 1L or 1.0 or 1m), "clone E: original a untouched after clone1 mutation");
+        Assert(!((masterOrig?.ContainsKey("d") == true)), "clone E: extra key must not appear in original");
+        // second independent clone from the still-pristine original
+        Dictionary<string, object> clone2 = exchange.clone(masterOrig);
+        Assert(((clone2?.TryGetValue("a", out var item15) == true ? item15 : null) is 1 or 1L or 1.0 or 1m), "clone E: clone2 starts from pristine original");
+        Assert(!((clone2?.ContainsKey("d") == true)), "clone E: clone2 must not inherit clone1 extra key");
+        // mutate clone2 differently
+        clone2["b"] = 200;
+        Assert(((clone1?.TryGetValue("b", out var item16) == true ? item16 : null) is 2 or 2L or 2.0 or 2m), "clone E: clone1.b unaffected by clone2 mutation");
+        Assert(((masterOrig?.TryGetValue("b", out var item17) == true ? item17 : null) is 2 or 2L or 2.0 or 2m), "clone E: original.b unaffected by clone2 mutation");
+    }
 }

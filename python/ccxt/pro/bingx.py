@@ -7,9 +7,9 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import NetworkError
 from ccxt.base.precise import Precise
 
@@ -23,13 +23,13 @@ class bingx(ccxt.async_support.bingx):
                 'watchTrades': True,
                 'watchTradesForSymbols': False,
                 'watchOrderBook': True,
-                'watchOrderBookForSymbols': False,  # no longer supported
+                'watchOrderBookForSymbols': False,
                 'watchOHLCV': True,
-                'watchOHLCVForSymbols': False,  # no longer supported
+                'watchOHLCVForSymbols': False,
                 'watchOrders': True,
                 'watchMyTrades': True,
                 'watchTicker': True,
-                'watchTickers': False,  # no longer supported
+                'watchTickers': False,
                 'watchBalance': True,
                 'watchPositions': True,
                 'unWatchOHLCV': True,
@@ -52,7 +52,7 @@ class bingx(ccxt.async_support.bingx):
                 },
             },
             'options': {
-                'listenKeyRefreshRate': 3540000,  # 1 hour (59 mins so we have 1 min to renew the token)
+                'listenKeyRefreshRate': 3540000,
                 'ws': {
                     'gunzip': True,
                 },
@@ -85,23 +85,22 @@ class bingx(ccxt.async_support.bingx):
                     },
                 },
                 'watchBalance': {
-                    'fetchBalanceSnapshot': True,  # needed to be true to keep track of used and free balance
-                    'awaitBalanceSnapshot': True,  # whether to wait for the balance snapshot before providing updates
+                    'fetchBalanceSnapshot': True,
+                    'awaitBalanceSnapshot': True,
                 },
                 'watchPositions': {
                     'fetchPositionsSnapshot': True,
                     'awaitPositionsSnapshot': False,
                 },
                 'watchOrderBook': {
-                    'depth': 100,  # 5, 10, 20, 50, 100
-                    # 'interval': 500, // 100, 200, 500, 1000
+                    'depth': 100,
                 },
                 'watchTrades': {
                     'ignoreDuplicates': True,
                 },
             },
             'streaming': {
-                'keepAlive': 1800000,  # 30 minutes
+                'keepAlive': 1800000,
             },
         })
 
@@ -137,7 +136,7 @@ class bingx(ccxt.async_support.bingx):
         if symbolsAndTimeframes is not None:
             subscription['symbolsAndTimeframes'] = symbolsAndTimeframes
             query = self.omit(query, 'symbolsAndTimeframes')
-        return await self.watch(url, messageHash, self.extend(request, query), subscribeHash, subscription)
+        return await self.watch((url), messageHash, self.extend(request, query), subscribeHash, subscription)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -159,7 +158,7 @@ class bingx(ccxt.async_support.bingx):
         url = self.safe_string(self.urls['api']['ws'], marketType)
         if marketType == 'swap':
             url = self.safe_string(self.urls['api']['ws'], subType)
-        messageHash = self.get_message_hash('ticker', self.safe_string(market, 'symbol'))
+        messageHash = self.get_message_hash('ticker', market['symbol'])
         uuid = self.uuid()
         request = {
             'id': uuid,
@@ -171,7 +170,7 @@ class bingx(ccxt.async_support.bingx):
             'unsubscribe': False,
             'id': uuid,
         }
-        return await self.watch(url, messageHash, self.extend(request, paramsSubType), messageHash, subscription)
+        return await self.watch((url), messageHash, self.extend(request, paramsSubType), messageHash, subscription)
 
     async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
@@ -189,7 +188,7 @@ class bingx(ccxt.async_support.bingx):
             await self.load_markets()
         market = self.market(symbol)
         dataType = self.safe_string(market, 'id', '') + '@ticker'
-        subMessageHash = self.get_message_hash('ticker', self.safe_string(market, 'symbol'))
+        subMessageHash = self.get_message_hash('ticker', market['symbol'])
         messageHash = 'unsubscribe::' + subMessageHash
         topic = 'ticker'
         methodName = 'unWatchTicker'
@@ -360,7 +359,7 @@ class bingx(ccxt.async_support.bingx):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = self.safe_string(market, 'symbol', '')
+        symbolValue = market['symbol']
         marketType, paramsMarketType = self.handle_market_type_and_params('watchTrades', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('watchTrades', market, paramsMarketType, 'linear')
         url = self.safe_string(self.urls['api']['ws'], marketType)
@@ -406,7 +405,7 @@ class bingx(ccxt.async_support.bingx):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        subMessageHash = self.get_message_hash('trade', self.safe_string(market, 'symbol'))
+        subMessageHash = self.get_message_hash('trade', market['symbol'])
         messageHash = 'unsubscribe::' + subMessageHash
         topic = 'trades'
         methodName = 'unWatchTrades'
@@ -505,23 +504,22 @@ class bingx(ccxt.async_support.bingx):
         market = self.safe_market(marketId, None, None, marketType)
         symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'trade::' + symbol
-        trades: list[Trade]
+        trades = None
         if self.safe_dict(message, 'data') is None:
             trades = self.parse_trades(dataList, market)
         else:
             trades = [self.parse_trade(self.safe_dict(message, 'data', {}), market)]
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         for j in range(0, len(trades)):
             stored.append(trades[j])
         client.resolve(stored, messageHash)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscribe%20Market%20Depth%20Data
         https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Partial%20Order%20Book%20Depth
@@ -540,10 +538,10 @@ class bingx(ccxt.async_support.bingx):
         url = self.safe_string(self.urls['api']['ws'], marketType)
         if marketType == 'swap':
             url = self.safe_string(self.urls['api']['ws'], subType)
-        options = self.safe_dict(self.options, 'watchOrderBook', {})
+        options = self.options['watchOrderBook']
         depth = self.safe_string(options, 'depth', '100')
         subscriptionHash = self.safe_string(market, 'id', '') + '@depth' + depth
-        messageHash = self.get_message_hash('orderbook', self.safe_string(market, 'symbol'))
+        messageHash = self.get_message_hash('orderbook', market['symbol'])
         uuid = self.uuid()
         request = {
             'id': uuid,
@@ -562,7 +560,7 @@ class bingx(ccxt.async_support.bingx):
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://bingx-api.github.io/docs-v3/#/en/Spot/Websocket%20Market%20Data/Subscribe%20Market%20Depth%20Data
         https://bingx-api.github.io/docs-v3/#/en/Swap/Websocket%20Market%20Data/Partial%20Order%20Book%20Depth
@@ -575,7 +573,7 @@ class bingx(ccxt.async_support.bingx):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        options = self.safe_dict(self.options, 'watchOrderBook', {})
+        options = self.options['watchOrderBook']
         depth = self.safe_string(options, 'depth', '100')
         subMessageHash = self.safe_string(market, 'id', '') + '@depth' + depth
         messageHash = 'unsubscribe::' + subMessageHash
@@ -583,7 +581,7 @@ class bingx(ccxt.async_support.bingx):
         methodName = 'unWatchOrderBook'
         return await self.un_watch(messageHash, subMessageHash, messageHash, subMessageHash, topic, market, methodName, params)
 
-    def handle_delta(self, bookside: object, delta: object):
+    def handle_delta(self, bookside: object, delta: list | dict):
         price = self.safe_float_2(delta, 0, 'p')
         amount = self.safe_float_2(delta, 1, 'a')
         bookside.store(price, amount)
@@ -668,8 +666,7 @@ class bingx(ccxt.async_support.bingx):
             marketType = 'swap'
         market = self.safe_market(marketId, None, None, marketType)
         symbol = self.safe_string(market, 'symbol', '')
-        orderbook = self.safe_value(self.orderbooks, symbol)
-        if orderbook is None:
+        if not (symbol in self.orderbooks):
             # const limit = [ 5, 10, 20, 50, 100 ]
             subscriptionHash = dataType
             subscription = self.safe_dict(client.subscriptions, subscriptionHash)
@@ -678,10 +675,10 @@ class bingx(ccxt.async_support.bingx):
             limit = self.safe_integer(subscription, 'limit', 100)
             self.orderbooks[symbol] = self.order_book({}, limit)
         orderbook = self.orderbooks[symbol]
-        snapshot: OrderBook
+        snapshot = None
         timestamp = self.safe_integer_2(message, 'timestamp', 'ts')
         timestamp = self.safe_integer_2(data, 'timestamp', 'ts', timestamp)
-        if self.safe_bool(market, 'inverse', False):
+        if market['inverse']:
             snapshot = self.parse_order_book(data, symbol, timestamp, 'bids', 'asks', 'p', 'a')
         else:
             snapshot = self.parse_order_book(data, symbol, timestamp, 'bids', 'asks', 0, 1)
@@ -695,7 +692,7 @@ class bingx(ccxt.async_support.bingx):
             messageHashForAll = self.get_message_hash('orderbook')
             client.resolve(orderbook, messageHashForAll)
 
-    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
         #    {
         #        "c": "28909.0",
@@ -802,7 +799,7 @@ class bingx(ccxt.async_support.bingx):
         market = self.safe_market(marketId, None, None, marketType)
         candles = None
         if isSwap:
-            if self.safe_bool(market, 'inverse', False):
+            if market['inverse']:
                 candles = [self.safe_dict(message, 'data', {})]
             else:
                 candles = self.safe_list(message, 'data', [])
@@ -810,19 +807,21 @@ class bingx(ccxt.async_support.bingx):
             data = self.safe_dict(message, 'data', {})
             candles = [self.safe_dict(data, 'K', {})]
         symbol = self.safe_string(market, 'symbol', '')
-        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
         timeframeParts = dataType.split('_')
         rawTimeframe = self.safe_string(timeframeParts, 1)
         marketOptions = self.safe_dict(self.options, marketType)
         timeframes = self.safe_dict(marketOptions, 'timeframes', {})
         unifiedTimeframe = self.find_timeframe(rawTimeframe, timeframes)
-        if self.safe_value(self.ohlcvs[symbol], unifiedTimeframe) is None:
-            subscriptionHash = dataType
-            subscription = self.safe_dict(client.subscriptions, subscriptionHash)
+        if unifiedTimeframe is None:
+            return
+        symbolOhlcvs = self.safe_dict(self.ohlcvs, symbol, {})
+        if not (unifiedTimeframe in symbolOhlcvs):
+            subscription = self.safe_dict(client.subscriptions, dataType)
             # subscription.limit is only set when watchOHLCV registers the subscription;
             # when handleMessage routes a non-OHLCV-originated subscription here (or the
             # subscription dict was reset on reconnect), fall back to the OHLCVLimit option.
             limit = self.safe_integer(subscription, 'limit', self.safe_integer(self.options, 'OHLCVLimit', 1000))
+            self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
             self.ohlcvs[symbol][unifiedTimeframe] = ArrayCacheByTimestamp(limit)
         stored = self.ohlcvs[symbol][unifiedTimeframe]
         for i in range(0, len(candles)):
@@ -867,7 +866,7 @@ class bingx(ccxt.async_support.bingx):
         options = self.safe_dict(self.options, marketType, {})
         timeframes = self.safe_dict(options, 'timeframes', {})
         rawTimeframe = self.safe_string(timeframes, timeframe, timeframe)
-        messageHash = self.get_message_hash('ohlcv', self.safe_string(market, 'symbol'), timeframe)
+        messageHash = self.get_message_hash('ohlcv', market['symbol'], timeframe)
         subscriptionHash = self.safe_string(market, 'id', '') + '@kline_' + rawTimeframe
         uuid = self.uuid()
         request = {
@@ -912,7 +911,9 @@ class bingx(ccxt.async_support.bingx):
         messageHash = 'unsubscribe::' + subMessageHash
         topic = 'ohlcv'
         methodName = 'unWatchOHLCV'
-        symbolsAndTimeframes = [[market['symbol'], timeframe]]
+        symbolsAndTimeframes = [
+            [market['symbol'], timeframe],
+        ]
         params['symbolsAndTimeframes'] = symbolsAndTimeframes
         return await self.un_watch(messageHash, subMessageHash, messageHash, subMessageHash, topic, market, methodName, params)
 
@@ -936,7 +937,7 @@ class bingx(ccxt.async_support.bingx):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        symbolResolved = market['symbol'] if (market is not None) else symbol
         type, paramsMarketType = self.handle_market_type_and_params('watchOrders', market, params)
         subType = self.handle_sub_type_and_params('watchOrders', market, paramsMarketType, 'linear')[0]
         isSpot = (type == 'spot')
@@ -952,9 +953,9 @@ class bingx(ccxt.async_support.bingx):
             messageHash = spotMessageHash
         if market is not None:
             if isSpot:
-                messageHash = spotMessageHash + ':' + self.safe_string(market, 'symbol', '')
+                messageHash = spotMessageHash + ':' + market['symbol']
             else:
-                messageHash = swapMessageHash + ':' + self.safe_string(market, 'symbol', '')
+                messageHash = swapMessageHash + ':' + market['symbol']
         uuid = self.uuid()
         baseUrl = None
         request = None
@@ -1003,7 +1004,7 @@ class bingx(ccxt.async_support.bingx):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        symbolResolved = market['symbol'] if (market is not None) else symbol
         type, paramsMarketType = self.handle_market_type_and_params('watchMyTrades', market, params)
         subType = self.handle_sub_type_and_params('watchMyTrades', market, paramsMarketType, 'linear')[0]
         isSpot = (type == 'spot')
@@ -1019,9 +1020,9 @@ class bingx(ccxt.async_support.bingx):
             messageHash = spotMessageHash
         if market is not None:
             if isSpot:
-                messageHash = spotMessageHash + ':' + self.safe_string(market, 'symbol', '')
+                messageHash = spotMessageHash + ':' + market['symbol']
             else:
-                messageHash = swapMessageHash + ':' + self.safe_string(market, 'symbol', '')
+                messageHash = swapMessageHash + ':' + market['symbol']
         uuid = self.uuid()
         baseUrl = None
         request = None
@@ -1121,7 +1122,10 @@ class bingx(ccxt.async_support.bingx):
             self.balance[type] = {}
 
     async def load_balance_snapshot(self, client: Client, messageHash: str, type: str, subType: Str):
-        response = await self.fetch_balance({'type': type, 'subType': subType})
+        response = await self.fetch_balance({
+            'type': type,
+            'subType': subType,
+        })
         self.balance[type] = self.extend(response, self.safe_dict(self.balance, type, {}))
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
@@ -1195,7 +1199,10 @@ class bingx(ccxt.async_support.bingx):
             self.positions = ArrayCacheBySymbolBySide()
 
     async def load_positions_snapshot(self, client: Client, messageHash: str, type: str):
-        positions = await self.fetch_positions(None, {'type': type, 'subType': 'linear'})
+        positions = await self.fetch_positions(None, {
+            'type': type,
+            'subType': 'linear',
+        })
         self.positions = ArrayCacheBySymbolBySide()
         cache = self.positions
         for i in range(0, len(positions)):
@@ -1338,7 +1345,9 @@ class bingx(ccxt.async_support.bingx):
             # A network error happened: we can't renew a listen key that does not exist.
             return
         try:
-            await self.userAuthPrivatePutUserDataStream({'listenKey': listenKey})  # extend the expiry
+            await self.userAuthPrivatePutUserDataStream({
+                'listenKey': listenKey,
+            })  # extend the expiry
         except Exception as error:
             types = ['spot', 'linear', 'inverse']
             for i in range(0, len(types)):
@@ -1348,7 +1357,7 @@ class bingx(ccxt.async_support.bingx):
                     continue
                 url = baseUrl + '?listenKey=' + listenKey
                 client = self.client(url)
-                messageHashes = list(client.futures.keys())
+                messageHashes = self.find_message_hashes(client, '')
                 for j in range(0, len(messageHashes)):
                     messageHash = messageHashes[j]
                     client.reject(error, messageHash)
@@ -1517,18 +1526,19 @@ class bingx(ccxt.async_support.bingx):
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheBySymbolById(limit)
         stored = self.orders
+        orderRows = self.orders
         parsedOrder = self.parse_order(self.extend({}, data))
         if not isSpot:
             # The envelope T is the order update time; o.T is the trade time.
             updateTimestamp = self.safe_integer(message, 'T')
             if (updateTimestamp is not None) and (updateTimestamp > 0):
-                orderId = self.safe_string(parsedOrder, 'id')
+                orderId = parsedOrder['id']
                 if orderId is not None:
                     # Linear scan bounded by ordersLimit (default 1000), avoiding cache-specific maps.
                     # Match both id and symbol: several cached orders can share a symbol.
-                    for i in range(0, len(stored)):
-                        previousOrder = stored[i]
-                        if (self.safe_string(previousOrder, 'id') == orderId) and (self.safe_string(previousOrder, 'symbol') == self.safe_string(parsedOrder, 'symbol')):
+                    for i in range(0, len(orderRows)):
+                        previousOrder = orderRows[i]
+                        if (self.safe_string(previousOrder, 'id') == orderId) and (self.safe_string(previousOrder, 'symbol') == parsedOrder['symbol']):
                             previousTimestamp = self.safe_integer(previousOrder, 'lastUpdateTimestamp')
                             if (previousTimestamp is not None) and (updateTimestamp < previousTimestamp):
                                 return
@@ -1688,6 +1698,7 @@ class bingx(ccxt.async_support.bingx):
         self.balance[type] = self.safe_balance(typeBalance)
         client.resolve(self.balance[type], type + ':balance')
 
+    # plain-text frames: only the swap 'Ping' needs an answer, the dict handlers never see them
     def handle_text_message(self, client: Client, message: str):
         if message == 'Ping':
             self.spawn(self.pong, client, {})

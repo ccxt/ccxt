@@ -7,152 +7,153 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public object preciseEqualStr(Exchange exchange, object result, object key, object expected)
-        {
-            return Precise.stringEq(exchange.safeString(result, key), expected);
-        }
-        public void testSafeTicker()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            // CASE 1 - by open
-            Dictionary<string, object> ticker1 = new Dictionary<string, object>() {
-                { "open", 5 },
-                { "change", 1 },
-            };
-            ccxt.Ticker result1 = exchange.safeTicker(ticker1);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result1), "percentage", "20.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result1), "average", "5.5"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result1), "close", "6.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result1), "last", "6.0"));
-            // CASE 2 - by open
-            Dictionary<string, object> ticker2 = new Dictionary<string, object>() {
-                { "open", 5 },
-                { "percentage", 20 },
-            };
-            ccxt.Ticker result2 = exchange.safeTicker(ticker2);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result2), "change", "1.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result2), "average", "5.5"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result2), "close", "6.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result2), "last", "6.0"));
-            // CASE 3 - by close
-            Dictionary<string, object> ticker3 = new Dictionary<string, object>() {
-                { "close", 6 },
-                { "change", 1 },
-            };
-            ccxt.Ticker result3 = exchange.safeTicker(ticker3);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result3), "open", "5.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result3), "percentage", "20.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result3), "average", "5.5"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result3), "last", "6.0"));
-            // CASE 4 - by close
-            Dictionary<string, object> ticker4 = new Dictionary<string, object>() {
-                { "close", 6 },
-                { "percentage", 20 },
-            };
-            ccxt.Ticker result4 = exchange.safeTicker(ticker4);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result4), "open", "5.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result4), "change", "1.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result4), "average", "5.5"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result4), "last", "6.0"));
-            // CASE 5 - by average
-            Dictionary<string, object> ticker5 = new Dictionary<string, object>() {
-                { "average", 5.5 },
-                { "percentage", 20 },
-            };
-            ccxt.Ticker result5 = exchange.safeTicker(ticker5);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result5), "open", "5.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result5), "change", "1.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result5), "close", "6.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result5), "last", "6.0"));
-            // CASE 6
-            Dictionary<string, object> ticker6 = new Dictionary<string, object>() {
-                { "average", 5.5 },
-                { "change", 1 },
-            };
-            ccxt.Ticker result6 = exchange.safeTicker(ticker6);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result6), "open", "5.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result6), "percentage", "20.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result6), "close", "6.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result6), "last", "6.0"));
-            // CASE 7 - by open and close
-            Dictionary<string, object> ticker7 = new Dictionary<string, object>() {
-                { "open", 5 },
-                { "close", 6 },
-            };
-            ccxt.Ticker result7 = exchange.safeTicker(ticker7);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result7), "change", "1.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result7), "percentage", "20.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result7), "average", "5.5"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result7), "last", "6.0"));
-            // CASE 8 - full ticker
-            Dictionary<string, object> ticker8 = new Dictionary<string, object>() {
-                { "open", 5 },
-                { "close", 6 },
-                { "last", 6 },
-                { "high", 6.5 },
-                { "low", 4.5 },
-                { "average", 5.5 },
-                { "bid", 5.9 },
-                { "bidVolume", 100 },
-                { "ask", 6.1 },
-                { "askVolume", 200 },
-                { "change", 1 },
-                { "percentage", 20 },
-                { "vwap", 5.75 },
-                { "baseVolume", 1000 },
-                { "quoteVolume", 5750 },
-                { "previousClose", 4.9 },
-                { "indexPrice", 5.8 },
-                { "markPrice", 5.9 },
-                { "info", new Dictionary<string, object>() {} },
-            };
-            ccxt.Ticker result8 = exchange.safeTicker(ticker8);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "open", "5.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "high", "6.5"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "low", "4.5"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "close", "6.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "last", "6.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "change", "1.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "percentage", "20.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "average", "5.5"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "bid", "5.9"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "bidVolume", "100.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "ask", "6.1"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "askVolume", "200.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "vwap", "5.75"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "baseVolume", "1000.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "quoteVolume", "5750.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "previousClose", "4.9"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "indexPrice", "5.8"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result8), "markPrice", "5.9"));
-            Assert(((((object)result8.info)) != null));
-            // CASE 9 - flat day, a legitimate zero change must be preserved, see https://github.com/ccxt/ccxt/issues/25971
-            Dictionary<string, object> ticker9 = new Dictionary<string, object>() {
-                { "open", 6 },
-                { "close", 6 },
-                { "last", 6 },
-                { "change", 0 },
-                { "percentage", 0 },
-            };
-            ccxt.Ticker result9 = exchange.safeTicker(ticker9);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result9), "change", "0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result9), "percentage", "0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result9), "open", "6.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result9), "last", "6.0"));
-            // CASE 10 - by open and average, the pair that derives close from average
-            Dictionary<string, object> ticker10 = new Dictionary<string, object>() {
-                { "open", 5 },
-                { "average", 5.5 },
-            };
-            ccxt.Ticker result10 = exchange.safeTicker(ticker10);
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result10), "close", "6.0"));
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result10), "last", "6.0"));
-            // the supplied average must survive untouched, and this path deliberately
-            // leaves change and percentage underived - pin that boundary
-            Assert(preciseEqualStr(exchange, ccxt.BaseExchange.FromTicker(result10), "average", "5.5"));
-            Assert(((((object)result10.change)) == null));
-            Assert(((((object)result10.percentage)) == null));
-        }
+    public bool preciseEqualStr(Exchange exchange, object result, object key, object expected)
+    {
+        return Precise.stringEq(exchange.safeString(result, key), expected);
+    }
+
+    public void testSafeTicker()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        // CASE 1 - by open
+        Dictionary<string, object> ticker1 = new Dictionary<string, object> {
+            ["open"] = 5,
+            ["change"] = 1,
+        };
+        ccxt.Ticker result1 = exchange.safeTicker(ticker1);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result1), "percentage", "20.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result1), "average", "5.5"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result1), "close", "6.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result1), "last", "6.0"));
+        // CASE 2 - by open
+        Dictionary<string, object> ticker2 = new Dictionary<string, object> {
+            ["open"] = 5,
+            ["percentage"] = 20,
+        };
+        ccxt.Ticker result2 = exchange.safeTicker(ticker2);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result2), "change", "1.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result2), "average", "5.5"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result2), "close", "6.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result2), "last", "6.0"));
+        // CASE 3 - by close
+        Dictionary<string, object> ticker3 = new Dictionary<string, object> {
+            ["close"] = 6,
+            ["change"] = 1,
+        };
+        ccxt.Ticker result3 = exchange.safeTicker(ticker3);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result3), "open", "5.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result3), "percentage", "20.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result3), "average", "5.5"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result3), "last", "6.0"));
+        // CASE 4 - by close
+        Dictionary<string, object> ticker4 = new Dictionary<string, object> {
+            ["close"] = 6,
+            ["percentage"] = 20,
+        };
+        ccxt.Ticker result4 = exchange.safeTicker(ticker4);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result4), "open", "5.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result4), "change", "1.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result4), "average", "5.5"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result4), "last", "6.0"));
+        // CASE 5 - by average
+        Dictionary<string, object> ticker5 = new Dictionary<string, object> {
+            ["average"] = 5.5,
+            ["percentage"] = 20,
+        };
+        ccxt.Ticker result5 = exchange.safeTicker(ticker5);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result5), "open", "5.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result5), "change", "1.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result5), "close", "6.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result5), "last", "6.0"));
+        // CASE 6
+        Dictionary<string, object> ticker6 = new Dictionary<string, object> {
+            ["average"] = 5.5,
+            ["change"] = 1,
+        };
+        ccxt.Ticker result6 = exchange.safeTicker(ticker6);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result6), "open", "5.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result6), "percentage", "20.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result6), "close", "6.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result6), "last", "6.0"));
+        // CASE 7 - by open and close
+        Dictionary<string, object> ticker7 = new Dictionary<string, object> {
+            ["open"] = 5,
+            ["close"] = 6,
+        };
+        ccxt.Ticker result7 = exchange.safeTicker(ticker7);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result7), "change", "1.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result7), "percentage", "20.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result7), "average", "5.5"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result7), "last", "6.0"));
+        // CASE 8 - full ticker
+        Dictionary<string, object> ticker8 = new Dictionary<string, object> {
+            ["open"] = 5,
+            ["close"] = 6,
+            ["last"] = 6,
+            ["high"] = 6.5,
+            ["low"] = 4.5,
+            ["average"] = 5.5,
+            ["bid"] = 5.9,
+            ["bidVolume"] = 100,
+            ["ask"] = 6.1,
+            ["askVolume"] = 200,
+            ["change"] = 1,
+            ["percentage"] = 20,
+            ["vwap"] = 5.75,
+            ["baseVolume"] = 1000,
+            ["quoteVolume"] = 5750,
+            ["previousClose"] = 4.9,
+            ["indexPrice"] = 5.8,
+            ["markPrice"] = 5.9,
+            ["info"] = new Dictionary<string, object>(),
+        };
+        ccxt.Ticker result8 = exchange.safeTicker(ticker8);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "open", "5.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "high", "6.5"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "low", "4.5"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "close", "6.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "last", "6.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "change", "1.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "percentage", "20.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "average", "5.5"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "bid", "5.9"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "bidVolume", "100.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "ask", "6.1"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "askVolume", "200.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "vwap", "5.75"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "baseVolume", "1000.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "quoteVolume", "5750.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "previousClose", "4.9"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "indexPrice", "5.8"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result8), "markPrice", "5.9"));
+        Assert((result8.info != null));
+        // CASE 9 - flat day, a legitimate zero change must be preserved, see https://github.com/ccxt/ccxt/issues/25971
+        Dictionary<string, object> ticker9 = new Dictionary<string, object> {
+            ["open"] = 6,
+            ["close"] = 6,
+            ["last"] = 6,
+            ["change"] = 0,
+            ["percentage"] = 0,
+        };
+        ccxt.Ticker result9 = exchange.safeTicker(ticker9);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result9), "change", "0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result9), "percentage", "0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result9), "open", "6.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result9), "last", "6.0"));
+        // CASE 10 - by open and average, the pair that derives close from average
+        Dictionary<string, object> ticker10 = new Dictionary<string, object> {
+            ["open"] = 5,
+            ["average"] = 5.5,
+        };
+        ccxt.Ticker result10 = exchange.safeTicker(ticker10);
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result10), "close", "6.0"));
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result10), "last", "6.0"));
+        // the supplied average must survive untouched, and this path deliberately
+        // leaves change and percentage underived - pin that boundary
+        Assert(preciseEqualStr(((Exchange)exchange), BaseExchange.FromTicker(result10), "average", "5.5"));
+        Assert((result10.change == null));
+        Assert((result10.percentage == null));
+    }
 }

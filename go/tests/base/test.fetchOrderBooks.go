@@ -7,44 +7,31 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchOrderBooksAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchOrderBooksBody(ch, exchange, skippedProperties)
-	return ch
-}
-func testFetchOrderBooksBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchOrderBooks"
-	var symbols []string = exchange.GetSymbols()
-	Assert((symbols != nil), exchange.GetId()+" "+method+" requires exchange.Getsymbols() to be loaded")
-	var symbol any
-	if 0 >= 0 && 0 < len(symbols) {
-		symbol = symbols[0]
-	} else {
-		symbol = nil
-	}
-
-	r := <-exchange.FetchOrderBooksAsync([]any{symbol})
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var orderBooks map[string]any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		orderBooks = ccxt.StructResultMap(r.Value, ccxt.OrderBookMapToMap)
-	}
-	AssertDictionaryResponse(exchange, method, orderBooks)
-	var orderBookKeys []string = nil
-	if orderBooks != nil {
-		orderBookKeys = make([]string, 0, len(orderBooks))
-		for objectKey := range orderBooks {
-			orderBookKeys = append(orderBookKeys, objectKey)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchOrderBooks"
+		symbols := exchange.GetSymbols()
+		Assert(symbols != nil, exchange.GetId()+" "+method+" requires exchange.symbols to be loaded")
+		symbol := symbols[0]
+		outcome1 := <-exchange.FetchOrderBooksAsync([]any{symbol})
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
 		}
-	}
-	Assert((len(orderBookKeys) > 0), exchange.GetId()+" "+method+" returned 0 length data")
-	for i := 0; i < len(orderBookKeys); i++ {
-		var symbolInner string = orderBookKeys[i]
-		TestOrderBook(exchange, skippedProperties, method, exchange.SafeValue(orderBooks, symbolInner), symbolInner)
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
+		orderBooks := ccxt.StructResultMap(outcome1.Value, ccxt.OrderBookMapToMap)
+		AssertDictionaryResponse(exchange, method, orderBooks)
+		keys2 := []string{}
+		for key := range orderBooks {
+			keys2 = append(keys2, key)
+		}
+		orderBookKeys := keys2
+		Assert(len(orderBookKeys) > 0, exchange.GetId()+" "+method+" returned 0 length data")
+		for i := 0; i < len(orderBookKeys); i++ {
+			symbolInner := orderBookKeys[i]
+			TestOrderBook(exchange, skippedProperties, method, exchange.SafeValue(orderBooks, symbolInner), symbolInner)
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

@@ -10,1729 +10,1729 @@ abstract class bitfinex extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_config($params = array()) {
+    public function public_get_conf_config($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/{config}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_action_object($params = array()) {
+    public function public_get_conf_pub_action_object($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:{action}:{object}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_action_object_detail($params = array()) {
+    public function public_get_conf_pub_action_object_detail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:{action}:{object}:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_object($params = array()) {
+    public function public_get_conf_pub_map_object($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:{object}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_object_detail($params = array()) {
+    public function public_get_conf_pub_map_object_detail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:{object}:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_currency_detail($params = array()) {
+    public function public_get_conf_pub_map_currency_detail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_currency_sym($params = array()) {
+    public function public_get_conf_pub_map_currency_sym($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:sym', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_currency_label($params = array()) {
+    public function public_get_conf_pub_map_currency_label($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:label', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_currency_unit($params = array()) {
+    public function public_get_conf_pub_map_currency_unit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:unit', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_currency_undl($params = array()) {
+    public function public_get_conf_pub_map_currency_undl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:undl', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_currency_pool($params = array()) {
+    public function public_get_conf_pub_map_currency_pool($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:pool', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_currency_explorer($params = array()) {
+    public function public_get_conf_pub_map_currency_explorer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:explorer', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_currency_tx_fee($params = array()) {
+    public function public_get_conf_pub_map_currency_tx_fee($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:tx:fee', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_map_tx_method($params = array()) {
+    public function public_get_conf_pub_map_tx_method($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:tx:method', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_list_object($params = array()) {
+    public function public_get_conf_pub_list_object($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:{object}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_list_object_detail($params = array()) {
+    public function public_get_conf_pub_list_object_detail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:{object}:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_list_currency($params = array()) {
+    public function public_get_conf_pub_list_currency($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:currency', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_list_pair_exchange($params = array()) {
+    public function public_get_conf_pub_list_pair_exchange($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:pair:exchange', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_list_pair_margin($params = array()) {
+    public function public_get_conf_pub_list_pair_margin($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:pair:margin', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_list_pair_futures($params = array()) {
+    public function public_get_conf_pub_list_pair_futures($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:pair:futures', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_list_competitions($params = array()) {
+    public function public_get_conf_pub_list_competitions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:competitions', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_info_object($params = array()) {
+    public function public_get_conf_pub_info_object($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:{object}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_info_object_detail($params = array()) {
+    public function public_get_conf_pub_info_object_detail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:{object}:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_info_pair($params = array()) {
+    public function public_get_conf_pub_info_pair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:pair', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_info_pair_futures($params = array()) {
+    public function public_get_conf_pub_info_pair_futures($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:pair:futures', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_info_tx_status($params = array()) {
+    public function public_get_conf_pub_info_tx_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:tx:status', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_conf_pub_fees($params = array()) {
+    public function public_get_conf_pub_fees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:fees', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_platform_status($params = array()) {
+    public function public_get_platform_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('platform/status', array('public'), 'GET', $params, array("cost" => 8));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_tickers($params = array()) {
+    public function public_get_tickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_ticker_symbol($params = array()) {
+    public function public_get_ticker_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/{symbol}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_tickers_hist($params = array()) {
+    public function public_get_tickers_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_trades_symbol_hist($params = array()) {
+    public function public_get_trades_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades/{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_book_symbol_precision($params = array()) {
+    public function public_get_book_symbol_precision($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/{precision}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_book_symbol_p0($params = array()) {
+    public function public_get_book_symbol_p0($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/P0', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_book_symbol_p1($params = array()) {
+    public function public_get_book_symbol_p1($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/P1', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_book_symbol_p2($params = array()) {
+    public function public_get_book_symbol_p2($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/P2', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_book_symbol_p3($params = array()) {
+    public function public_get_book_symbol_p3($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/P3', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_book_symbol_r0($params = array()) {
+    public function public_get_book_symbol_r0($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/R0', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_side_section($params = array()) {
+    public function public_get_stats1_key_size_symbol_side_section($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:{side}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_side_last($params = array()) {
+    public function public_get_stats1_key_size_symbol_side_last($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:{side}/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_side_hist($params = array()) {
+    public function public_get_stats1_key_size_symbol_side_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:{side}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_section($params = array()) {
+    public function public_get_stats1_key_size_symbol_section($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_last($params = array()) {
+    public function public_get_stats1_key_size_symbol_last($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_hist($params = array()) {
+    public function public_get_stats1_key_size_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_long_last($params = array()) {
+    public function public_get_stats1_key_size_symbol_long_last($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:long/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_long_hist($params = array()) {
+    public function public_get_stats1_key_size_symbol_long_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:long/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_short_last($params = array()) {
+    public function public_get_stats1_key_size_symbol_short_last($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:short/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_stats1_key_size_symbol_short_hist($params = array()) {
+    public function public_get_stats1_key_size_symbol_short_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:short/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_candles_trade_timeframe_symbol_period_section($params = array()) {
+    public function public_get_candles_trade_timeframe_symbol_period_section($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/trade:{timeframe}:{symbol}:{period}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_candles_trade_timeframe_symbol_section($params = array()) {
+    public function public_get_candles_trade_timeframe_symbol_section($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/trade:{timeframe}:{symbol}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_candles_trade_timeframe_symbol_last($params = array()) {
+    public function public_get_candles_trade_timeframe_symbol_last($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/trade:{timeframe}:{symbol}/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_candles_trade_timeframe_symbol_hist($params = array()) {
+    public function public_get_candles_trade_timeframe_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/trade:{timeframe}:{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_status_type($params = array()) {
+    public function public_get_status_type($params = array()): \React\Promise\PromiseInterface {
         return $this->request('status/{type}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_status_deriv($params = array()) {
+    public function public_get_status_deriv($params = array()): \React\Promise\PromiseInterface {
         return $this->request('status/deriv', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_status_deriv_symbol_hist($params = array()) {
+    public function public_get_status_deriv_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('status/deriv/{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_liquidations_hist($params = array()) {
+    public function public_get_liquidations_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('liquidations/hist', array('public'), 'GET', $params, array("cost" => 80));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_rankings_key_timeframe_symbol_section($params = array()) {
+    public function public_get_rankings_key_timeframe_symbol_section($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rankings/{key}:{timeframe}:{symbol}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_rankings_key_timeframe_symbol_hist($params = array()) {
+    public function public_get_rankings_key_timeframe_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rankings/{key}:{timeframe}:{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_pulse_hist($params = array()) {
+    public function public_get_pulse_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pulse/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_pulse_profile_nickname($params = array()) {
+    public function public_get_pulse_profile_nickname($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pulse/profile/{nickname}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_funding_stats_symbol_hist($params = array()) {
+    public function public_get_funding_stats_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding/stats/{symbol}/hist', array('public'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_get_ext_vasps($params = array()) {
+    public function public_get_ext_vasps($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ext/vasps', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_post_calc_trade_avg($params = array()) {
+    public function public_post_calc_trade_avg($params = array()): \React\Promise\PromiseInterface {
         return $this->request('calc/trade/avg', array('public'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function public_post_calc_fx($params = array()) {
+    public function public_post_calc_fx($params = array()): \React\Promise\PromiseInterface {
         return $this->request('calc/fx', array('public'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_wallets($params = array()) {
+    public function private_post_auth_r_wallets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/wallets', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_wallets_hist($params = array()) {
+    public function private_post_auth_r_wallets_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/wallets/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_orders($params = array()) {
+    public function private_post_auth_r_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_orders_symbol($params = array()) {
+    public function private_post_auth_r_orders_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders/{symbol}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_order_submit($params = array()) {
+    public function private_post_auth_w_order_submit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/submit', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_order_update($params = array()) {
+    public function private_post_auth_w_order_update($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/update', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_order_cancel($params = array()) {
+    public function private_post_auth_w_order_cancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/cancel', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_order_multi($params = array()) {
+    public function private_post_auth_w_order_multi($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/multi', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_order_cancel_multi($params = array()) {
+    public function private_post_auth_w_order_cancel_multi($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/cancel/multi', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_orders_symbol_hist($params = array()) {
+    public function private_post_auth_r_orders_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_orders_hist($params = array()) {
+    public function private_post_auth_r_orders_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_orders_otc_symbol_hist($params = array()) {
+    public function private_post_auth_r_orders_otc_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders/otc/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_order_symbol_id_trades($params = array()) {
+    public function private_post_auth_r_order_symbol_id_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/order/{symbol}:{id}/trades', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_trades_symbol_hist($params = array()) {
+    public function private_post_auth_r_trades_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/trades/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_trades_hist($params = array()) {
+    public function private_post_auth_r_trades_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/trades/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_ledgers_currency_hist($params = array()) {
+    public function private_post_auth_r_ledgers_currency_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/ledgers/{currency}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_ledgers_hist($params = array()) {
+    public function private_post_auth_r_ledgers_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/ledgers/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_info_margin_key($params = array()) {
+    public function private_post_auth_r_info_margin_key($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/margin/{key}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_info_margin_base($params = array()) {
+    public function private_post_auth_r_info_margin_base($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/margin/base', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_info_margin_sym_all($params = array()) {
+    public function private_post_auth_r_info_margin_sym_all($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/margin/sym_all', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_positions($params = array()) {
+    public function private_post_auth_r_positions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/positions', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_position_claim($params = array()) {
+    public function private_post_auth_w_position_claim($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/position/claim', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_position_increase($params = array()) {
+    public function private_post_auth_w_position_increase($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/position/increase:', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_position_increase_info($params = array()) {
+    public function private_post_auth_r_position_increase_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/position/increase/info', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_positions_hist($params = array()) {
+    public function private_post_auth_r_positions_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/positions/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_positions_audit($params = array()) {
+    public function private_post_auth_r_positions_audit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/positions/audit', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_positions_snap($params = array()) {
+    public function private_post_auth_r_positions_snap($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/positions/snap', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_position_update_funding_type($params = array()) {
+    public function private_post_auth_w_position_update_funding_type($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/position/update/funding/type', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_deriv_collateral_set($params = array()) {
+    public function private_post_auth_w_deriv_collateral_set($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/deriv/collateral/set', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_deriv_collateral_limits($params = array()) {
+    public function private_post_auth_w_deriv_collateral_limits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/deriv/collateral/limits', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_offers($params = array()) {
+    public function private_post_auth_r_funding_offers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/offers', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_offers_symbol($params = array()) {
+    public function private_post_auth_r_funding_offers_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/offers/{symbol}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_funding_offer_submit($params = array()) {
+    public function private_post_auth_w_funding_offer_submit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/offer/submit', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_funding_offer_cancel($params = array()) {
+    public function private_post_auth_w_funding_offer_cancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/offer/cancel', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_funding_offer_cancel_all($params = array()) {
+    public function private_post_auth_w_funding_offer_cancel_all($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/offer/cancel/all', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_funding_close($params = array()) {
+    public function private_post_auth_w_funding_close($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/close', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_funding_auto($params = array()) {
+    public function private_post_auth_w_funding_auto($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/auto', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_funding_keep($params = array()) {
+    public function private_post_auth_w_funding_keep($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/keep', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_offers_symbol_hist($params = array()) {
+    public function private_post_auth_r_funding_offers_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/offers/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_offers_hist($params = array()) {
+    public function private_post_auth_r_funding_offers_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/offers/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_loans($params = array()) {
+    public function private_post_auth_r_funding_loans($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/loans', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_loans_hist($params = array()) {
+    public function private_post_auth_r_funding_loans_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/loans/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_loans_symbol($params = array()) {
+    public function private_post_auth_r_funding_loans_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/loans/{symbol}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_loans_symbol_hist($params = array()) {
+    public function private_post_auth_r_funding_loans_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/loans/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_credits($params = array()) {
+    public function private_post_auth_r_funding_credits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/credits', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_credits_hist($params = array()) {
+    public function private_post_auth_r_funding_credits_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/credits/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_credits_symbol($params = array()) {
+    public function private_post_auth_r_funding_credits_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/credits/{symbol}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_credits_symbol_hist($params = array()) {
+    public function private_post_auth_r_funding_credits_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/credits/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_trades_symbol_hist($params = array()) {
+    public function private_post_auth_r_funding_trades_symbol_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/trades/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_funding_trades_hist($params = array()) {
+    public function private_post_auth_r_funding_trades_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/trades/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_info_funding_key($params = array()) {
+    public function private_post_auth_r_info_funding_key($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/funding/{key}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_info_user($params = array()) {
+    public function private_post_auth_r_info_user($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/user', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_summary($params = array()) {
+    public function private_post_auth_r_summary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/summary', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_logins_hist($params = array()) {
+    public function private_post_auth_r_logins_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/logins/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_permissions($params = array()) {
+    public function private_post_auth_r_permissions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/permissions', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_token($params = array()) {
+    public function private_post_auth_w_token($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/token', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_audit_hist($params = array()) {
+    public function private_post_auth_r_audit_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/audit/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_transfer($params = array()) {
+    public function private_post_auth_w_transfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/transfer', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_deposit_address($params = array()) {
+    public function private_post_auth_w_deposit_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/deposit/address', array('private'), 'POST', $params, array("cost" => 24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_deposit_address_all($params = array()) {
+    public function private_post_auth_r_deposit_address_all($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/deposit/address/all', array('private'), 'POST', $params, array("cost" => 24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_deposit_invoice($params = array()) {
+    public function private_post_auth_w_deposit_invoice($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/deposit/invoice', array('private'), 'POST', $params, array("cost" => 24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_ext_invoice_payments($params = array()) {
+    public function private_post_auth_r_ext_invoice_payments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/ext/invoice/payments', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_withdraw($params = array()) {
+    public function private_post_auth_w_withdraw($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/withdraw', array('private'), 'POST', $params, array("cost" => 24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_movements_currency_hist($params = array()) {
+    public function private_post_auth_r_movements_currency_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/movements/{currency}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_movements_hist($params = array()) {
+    public function private_post_auth_r_movements_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/movements/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_movements_info($params = array()) {
+    public function private_post_auth_r_movements_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/movements/info', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_alerts($params = array()) {
+    public function private_post_auth_r_alerts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/alerts', array('private'), 'POST', $params, array("cost" => 5.34));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_alert_set($params = array()) {
+    public function private_post_auth_w_alert_set($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/alert/set', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_alert_price_symbol_price_del($params = array()) {
+    public function private_post_auth_w_alert_price_symbol_price_del($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/alert/price:{symbol}:{price}/del', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_alert_type_symbol_price_del($params = array()) {
+    public function private_post_auth_w_alert_type_symbol_price_del($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/alert/{type}:{symbol}:{price}/del', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_calc_order_avail($params = array()) {
+    public function private_post_auth_calc_order_avail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/calc/order/avail', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_settings_set($params = array()) {
+    public function private_post_auth_w_settings_set($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/settings/set', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_settings($params = array()) {
+    public function private_post_auth_r_settings($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/settings', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_settings_del($params = array()) {
+    public function private_post_auth_w_settings_del($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/settings/del', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_pulse_hist($params = array()) {
+    public function private_post_auth_r_pulse_hist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/pulse/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_pulse_add($params = array()) {
+    public function private_post_auth_w_pulse_add($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/pulse/add', array('private'), 'POST', $params, array("cost" => 16));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_pulse_del($params = array()) {
+    public function private_post_auth_w_pulse_del($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/pulse/del', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_ext_wallets_deposits_request($params = array()) {
+    public function private_post_auth_w_ext_wallets_deposits_request($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/ext/wallets/deposits/request', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_w_ext_wallets_withdrawals_request($params = array()) {
+    public function private_post_auth_w_ext_wallets_withdrawals_request($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/ext/wallets/withdrawals/request', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function private_post_auth_r_ext_wallets_transfers_free_count($params = array()) {
+    public function private_post_auth_r_ext_wallets_transfers_free_count($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/ext/wallets/transfers/free/count', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfConfig($params = array()) {
+    public function publicGetConfConfig($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/{config}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubActionObject($params = array()) {
+    public function publicGetConfPubActionObject($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:{action}:{object}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubActionObjectDetail($params = array()) {
+    public function publicGetConfPubActionObjectDetail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:{action}:{object}:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapObject($params = array()) {
+    public function publicGetConfPubMapObject($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:{object}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapObjectDetail($params = array()) {
+    public function publicGetConfPubMapObjectDetail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:{object}:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapCurrencyDetail($params = array()) {
+    public function publicGetConfPubMapCurrencyDetail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapCurrencySym($params = array()) {
+    public function publicGetConfPubMapCurrencySym($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:sym', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapCurrencyLabel($params = array()) {
+    public function publicGetConfPubMapCurrencyLabel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:label', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapCurrencyUnit($params = array()) {
+    public function publicGetConfPubMapCurrencyUnit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:unit', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapCurrencyUndl($params = array()) {
+    public function publicGetConfPubMapCurrencyUndl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:undl', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapCurrencyPool($params = array()) {
+    public function publicGetConfPubMapCurrencyPool($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:pool', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapCurrencyExplorer($params = array()) {
+    public function publicGetConfPubMapCurrencyExplorer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:explorer', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapCurrencyTxFee($params = array()) {
+    public function publicGetConfPubMapCurrencyTxFee($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:currency:tx:fee', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubMapTxMethod($params = array()) {
+    public function publicGetConfPubMapTxMethod($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:map:tx:method', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubListObject($params = array()) {
+    public function publicGetConfPubListObject($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:{object}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubListObjectDetail($params = array()) {
+    public function publicGetConfPubListObjectDetail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:{object}:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubListCurrency($params = array()) {
+    public function publicGetConfPubListCurrency($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:currency', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubListPairExchange($params = array()) {
+    public function publicGetConfPubListPairExchange($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:pair:exchange', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubListPairMargin($params = array()) {
+    public function publicGetConfPubListPairMargin($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:pair:margin', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubListPairFutures($params = array()) {
+    public function publicGetConfPubListPairFutures($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:pair:futures', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubListCompetitions($params = array()) {
+    public function publicGetConfPubListCompetitions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:list:competitions', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubInfoObject($params = array()) {
+    public function publicGetConfPubInfoObject($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:{object}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubInfoObjectDetail($params = array()) {
+    public function publicGetConfPubInfoObjectDetail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:{object}:{detail}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubInfoPair($params = array()) {
+    public function publicGetConfPubInfoPair($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:pair', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubInfoPairFutures($params = array()) {
+    public function publicGetConfPubInfoPairFutures($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:pair:futures', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubInfoTxStatus($params = array()) {
+    public function publicGetConfPubInfoTxStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:info:tx:status', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetConfPubFees($params = array()) {
+    public function publicGetConfPubFees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('conf/pub:fees', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetPlatformStatus($params = array()) {
+    public function publicGetPlatformStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('platform/status', array('public'), 'GET', $params, array("cost" => 8));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetTickers($params = array()) {
+    public function publicGetTickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetTickerSymbol($params = array()) {
+    public function publicGetTickerSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ticker/{symbol}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetTickersHist($params = array()) {
+    public function publicGetTickersHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetTradesSymbolHist($params = array()) {
+    public function publicGetTradesSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trades/{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetBookSymbolPrecision($params = array()) {
+    public function publicGetBookSymbolPrecision($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/{precision}', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetBookSymbolP0($params = array()) {
+    public function publicGetBookSymbolP0($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/P0', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetBookSymbolP1($params = array()) {
+    public function publicGetBookSymbolP1($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/P1', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetBookSymbolP2($params = array()) {
+    public function publicGetBookSymbolP2($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/P2', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetBookSymbolP3($params = array()) {
+    public function publicGetBookSymbolP3($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/P3', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetBookSymbolR0($params = array()) {
+    public function publicGetBookSymbolR0($params = array()): \React\Promise\PromiseInterface {
         return $this->request('book/{symbol}/R0', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolSideSection($params = array()) {
+    public function publicGetStats1KeySizeSymbolSideSection($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:{side}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolSideLast($params = array()) {
+    public function publicGetStats1KeySizeSymbolSideLast($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:{side}/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolSideHist($params = array()) {
+    public function publicGetStats1KeySizeSymbolSideHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:{side}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolSection($params = array()) {
+    public function publicGetStats1KeySizeSymbolSection($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolLast($params = array()) {
+    public function publicGetStats1KeySizeSymbolLast($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolHist($params = array()) {
+    public function publicGetStats1KeySizeSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolLongLast($params = array()) {
+    public function publicGetStats1KeySizeSymbolLongLast($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:long/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolLongHist($params = array()) {
+    public function publicGetStats1KeySizeSymbolLongHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:long/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolShortLast($params = array()) {
+    public function publicGetStats1KeySizeSymbolShortLast($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:short/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStats1KeySizeSymbolShortHist($params = array()) {
+    public function publicGetStats1KeySizeSymbolShortHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('stats1/{key}:{size}:{symbol}:short/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetCandlesTradeTimeframeSymbolPeriodSection($params = array()) {
+    public function publicGetCandlesTradeTimeframeSymbolPeriodSection($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/trade:{timeframe}:{symbol}:{period}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetCandlesTradeTimeframeSymbolSection($params = array()) {
+    public function publicGetCandlesTradeTimeframeSymbolSection($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/trade:{timeframe}:{symbol}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetCandlesTradeTimeframeSymbolLast($params = array()) {
+    public function publicGetCandlesTradeTimeframeSymbolLast($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/trade:{timeframe}:{symbol}/last', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetCandlesTradeTimeframeSymbolHist($params = array()) {
+    public function publicGetCandlesTradeTimeframeSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('candles/trade:{timeframe}:{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStatusType($params = array()) {
+    public function publicGetStatusType($params = array()): \React\Promise\PromiseInterface {
         return $this->request('status/{type}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStatusDeriv($params = array()) {
+    public function publicGetStatusDeriv($params = array()): \React\Promise\PromiseInterface {
         return $this->request('status/deriv', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetStatusDerivSymbolHist($params = array()) {
+    public function publicGetStatusDerivSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('status/deriv/{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetLiquidationsHist($params = array()) {
+    public function publicGetLiquidationsHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('liquidations/hist', array('public'), 'GET', $params, array("cost" => 80));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetRankingsKeyTimeframeSymbolSection($params = array()) {
+    public function publicGetRankingsKeyTimeframeSymbolSection($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rankings/{key}:{timeframe}:{symbol}/{section}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetRankingsKeyTimeframeSymbolHist($params = array()) {
+    public function publicGetRankingsKeyTimeframeSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('rankings/{key}:{timeframe}:{symbol}/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetPulseHist($params = array()) {
+    public function publicGetPulseHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pulse/hist', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetPulseProfileNickname($params = array()) {
+    public function publicGetPulseProfileNickname($params = array()): \React\Promise\PromiseInterface {
         return $this->request('pulse/profile/{nickname}', array('public'), 'GET', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetFundingStatsSymbolHist($params = array()) {
+    public function publicGetFundingStatsSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('funding/stats/{symbol}/hist', array('public'), 'GET', $params, array("cost" => 10));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicGetExtVasps($params = array()) {
+    public function publicGetExtVasps($params = array()): \React\Promise\PromiseInterface {
         return $this->request('ext/vasps', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicPostCalcTradeAvg($params = array()) {
+    public function publicPostCalcTradeAvg($params = array()): \React\Promise\PromiseInterface {
         return $this->request('calc/trade/avg', array('public'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function publicPostCalcFx($params = array()) {
+    public function publicPostCalcFx($params = array()): \React\Promise\PromiseInterface {
         return $this->request('calc/fx', array('public'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRWallets($params = array()) {
+    public function privatePostAuthRWallets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/wallets', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRWalletsHist($params = array()) {
+    public function privatePostAuthRWalletsHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/wallets/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthROrders($params = array()) {
+    public function privatePostAuthROrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthROrdersSymbol($params = array()) {
+    public function privatePostAuthROrdersSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders/{symbol}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWOrderSubmit($params = array()) {
+    public function privatePostAuthWOrderSubmit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/submit', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWOrderUpdate($params = array()) {
+    public function privatePostAuthWOrderUpdate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/update', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWOrderCancel($params = array()) {
+    public function privatePostAuthWOrderCancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/cancel', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWOrderMulti($params = array()) {
+    public function privatePostAuthWOrderMulti($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/multi', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWOrderCancelMulti($params = array()) {
+    public function privatePostAuthWOrderCancelMulti($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/order/cancel/multi', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthROrdersSymbolHist($params = array()) {
+    public function privatePostAuthROrdersSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthROrdersHist($params = array()) {
+    public function privatePostAuthROrdersHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthROrdersOtcSymbolHist($params = array()) {
+    public function privatePostAuthROrdersOtcSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/orders/otc/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthROrderSymbolIdTrades($params = array()) {
+    public function privatePostAuthROrderSymbolIdTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/order/{symbol}:{id}/trades', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRTradesSymbolHist($params = array()) {
+    public function privatePostAuthRTradesSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/trades/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRTradesHist($params = array()) {
+    public function privatePostAuthRTradesHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/trades/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRLedgersCurrencyHist($params = array()) {
+    public function privatePostAuthRLedgersCurrencyHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/ledgers/{currency}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRLedgersHist($params = array()) {
+    public function privatePostAuthRLedgersHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/ledgers/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRInfoMarginKey($params = array()) {
+    public function privatePostAuthRInfoMarginKey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/margin/{key}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRInfoMarginBase($params = array()) {
+    public function privatePostAuthRInfoMarginBase($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/margin/base', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRInfoMarginSymAll($params = array()) {
+    public function privatePostAuthRInfoMarginSymAll($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/margin/sym_all', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRPositions($params = array()) {
+    public function privatePostAuthRPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/positions', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWPositionClaim($params = array()) {
+    public function privatePostAuthWPositionClaim($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/position/claim', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWPositionIncrease($params = array()) {
+    public function privatePostAuthWPositionIncrease($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/position/increase:', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRPositionIncreaseInfo($params = array()) {
+    public function privatePostAuthRPositionIncreaseInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/position/increase/info', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRPositionsHist($params = array()) {
+    public function privatePostAuthRPositionsHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/positions/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRPositionsAudit($params = array()) {
+    public function privatePostAuthRPositionsAudit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/positions/audit', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRPositionsSnap($params = array()) {
+    public function privatePostAuthRPositionsSnap($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/positions/snap', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWPositionUpdateFundingType($params = array()) {
+    public function privatePostAuthWPositionUpdateFundingType($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/position/update/funding/type', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWDerivCollateralSet($params = array()) {
+    public function privatePostAuthWDerivCollateralSet($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/deriv/collateral/set', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWDerivCollateralLimits($params = array()) {
+    public function privatePostAuthWDerivCollateralLimits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/deriv/collateral/limits', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingOffers($params = array()) {
+    public function privatePostAuthRFundingOffers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/offers', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingOffersSymbol($params = array()) {
+    public function privatePostAuthRFundingOffersSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/offers/{symbol}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWFundingOfferSubmit($params = array()) {
+    public function privatePostAuthWFundingOfferSubmit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/offer/submit', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWFundingOfferCancel($params = array()) {
+    public function privatePostAuthWFundingOfferCancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/offer/cancel', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWFundingOfferCancelAll($params = array()) {
+    public function privatePostAuthWFundingOfferCancelAll($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/offer/cancel/all', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWFundingClose($params = array()) {
+    public function privatePostAuthWFundingClose($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/close', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWFundingAuto($params = array()) {
+    public function privatePostAuthWFundingAuto($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/auto', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWFundingKeep($params = array()) {
+    public function privatePostAuthWFundingKeep($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/funding/keep', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingOffersSymbolHist($params = array()) {
+    public function privatePostAuthRFundingOffersSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/offers/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingOffersHist($params = array()) {
+    public function privatePostAuthRFundingOffersHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/offers/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingLoans($params = array()) {
+    public function privatePostAuthRFundingLoans($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/loans', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingLoansHist($params = array()) {
+    public function privatePostAuthRFundingLoansHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/loans/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingLoansSymbol($params = array()) {
+    public function privatePostAuthRFundingLoansSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/loans/{symbol}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingLoansSymbolHist($params = array()) {
+    public function privatePostAuthRFundingLoansSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/loans/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingCredits($params = array()) {
+    public function privatePostAuthRFundingCredits($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/credits', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingCreditsHist($params = array()) {
+    public function privatePostAuthRFundingCreditsHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/credits/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingCreditsSymbol($params = array()) {
+    public function privatePostAuthRFundingCreditsSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/credits/{symbol}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingCreditsSymbolHist($params = array()) {
+    public function privatePostAuthRFundingCreditsSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/credits/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingTradesSymbolHist($params = array()) {
+    public function privatePostAuthRFundingTradesSymbolHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/trades/{symbol}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRFundingTradesHist($params = array()) {
+    public function privatePostAuthRFundingTradesHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/funding/trades/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRInfoFundingKey($params = array()) {
+    public function privatePostAuthRInfoFundingKey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/funding/{key}', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRInfoUser($params = array()) {
+    public function privatePostAuthRInfoUser($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/info/user', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRSummary($params = array()) {
+    public function privatePostAuthRSummary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/summary', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRLoginsHist($params = array()) {
+    public function privatePostAuthRLoginsHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/logins/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRPermissions($params = array()) {
+    public function privatePostAuthRPermissions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/permissions', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWToken($params = array()) {
+    public function privatePostAuthWToken($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/token', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRAuditHist($params = array()) {
+    public function privatePostAuthRAuditHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/audit/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWTransfer($params = array()) {
+    public function privatePostAuthWTransfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/transfer', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWDepositAddress($params = array()) {
+    public function privatePostAuthWDepositAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/deposit/address', array('private'), 'POST', $params, array("cost" => 24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRDepositAddressAll($params = array()) {
+    public function privatePostAuthRDepositAddressAll($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/deposit/address/all', array('private'), 'POST', $params, array("cost" => 24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWDepositInvoice($params = array()) {
+    public function privatePostAuthWDepositInvoice($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/deposit/invoice', array('private'), 'POST', $params, array("cost" => 24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRExtInvoicePayments($params = array()) {
+    public function privatePostAuthRExtInvoicePayments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/ext/invoice/payments', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWWithdraw($params = array()) {
+    public function privatePostAuthWWithdraw($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/withdraw', array('private'), 'POST', $params, array("cost" => 24));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRMovementsCurrencyHist($params = array()) {
+    public function privatePostAuthRMovementsCurrencyHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/movements/{currency}/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRMovementsHist($params = array()) {
+    public function privatePostAuthRMovementsHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/movements/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRMovementsInfo($params = array()) {
+    public function privatePostAuthRMovementsInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/movements/info', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRAlerts($params = array()) {
+    public function privatePostAuthRAlerts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/alerts', array('private'), 'POST', $params, array("cost" => 5.34));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWAlertSet($params = array()) {
+    public function privatePostAuthWAlertSet($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/alert/set', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWAlertPriceSymbolPriceDel($params = array()) {
+    public function privatePostAuthWAlertPriceSymbolPriceDel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/alert/price:{symbol}:{price}/del', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWAlertTypeSymbolPriceDel($params = array()) {
+    public function privatePostAuthWAlertTypeSymbolPriceDel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/alert/{type}:{symbol}:{price}/del', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthCalcOrderAvail($params = array()) {
+    public function privatePostAuthCalcOrderAvail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/calc/order/avail', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWSettingsSet($params = array()) {
+    public function privatePostAuthWSettingsSet($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/settings/set', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRSettings($params = array()) {
+    public function privatePostAuthRSettings($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/settings', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWSettingsDel($params = array()) {
+    public function privatePostAuthWSettingsDel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/settings/del', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRPulseHist($params = array()) {
+    public function privatePostAuthRPulseHist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/pulse/hist', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWPulseAdd($params = array()) {
+    public function privatePostAuthWPulseAdd($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/pulse/add', array('private'), 'POST', $params, array("cost" => 16));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWPulseDel($params = array()) {
+    public function privatePostAuthWPulseDel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/pulse/del', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWExtWalletsDepositsRequest($params = array()) {
+    public function privatePostAuthWExtWalletsDepositsRequest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/ext/wallets/deposits/request', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthWExtWalletsWithdrawalsRequest($params = array()) {
+    public function privatePostAuthWExtWalletsWithdrawalsRequest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/w/ext/wallets/withdrawals/request', array('private'), 'POST', $params, array("cost" => 2.7));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function privatePostAuthRExtWalletsTransfersFreeCount($params = array()) {
+    public function privatePostAuthRExtWalletsTransfersFreeCount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('auth/r/ext/wallets/transfers/free/count', array('private'), 'POST', $params, array("cost" => 2.7));
     }
 }

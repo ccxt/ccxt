@@ -85,42 +85,50 @@ export default class grvt extends grvtRest {
         if (this.handleErrorMessage(client, message) === true) {
             return;
         }
-        const methods = {
-            'v1.ticker.s': this.handleTicker,
-            'v1.ticker.d': this.handleTicker,
-            'v1.mini.d': this.handleTicker,
-            'v1.mini.s': this.handleTicker,
-            'v1.trade': this.handleTrades,
-            'v1.candle': this.handleOHLCV,
-            'v1.book.s': this.handleOrderBook,
-            'v1.book.d': this.handleOrderBook,
-            'v1.fill': this.handleMyTrade,
-            'v1.position': this.handlePosition,
-            'v1.order': this.handleOrder,
-        };
         const methodName = this.safeString(message, 'method');
         if (methodName === 'subscribe') {
             // return from confirmation
             return;
         }
         const channel = this.safeString(message, 'stream');
-        const method = this.safeValue(methods, channel);
-        if (method !== undefined) {
-            method.call(this, client, message);
+        if ((channel === 'v1.ticker.s') || (channel === 'v1.ticker.d') || (channel === 'v1.mini.d') || (channel === 'v1.mini.s')) {
+            this.handleTicker(client, message);
+        }
+        else if (channel === 'v1.trade') {
+            this.handleTrades(client, message);
+        }
+        else if (channel === 'v1.candle') {
+            this.handleOHLCV(client, message);
+        }
+        else if ((channel === 'v1.book.s') || (channel === 'v1.book.d')) {
+            this.handleOrderBook(client, message);
+        }
+        else if (channel === 'v1.fill') {
+            this.handleMyTrade(client, message);
+        }
+        else if (channel === 'v1.position') {
+            this.handlePosition(client, message);
+        }
+        else if (channel === 'v1.order') {
+            this.handleOrder(client, message);
         }
     }
     async subscribeMultiple(messageHashes, request, rawHashes, publicOrPrivate = true) {
+        const requestId = this.requestId();
         const payload = {
             'jsonrpc': '2.0',
             'method': 'subscribe',
             'params': request,
-            'id': this.requestId(),
+            'id': requestId,
         };
         let apiPart = 'privateTrading';
         if (publicOrPrivate) {
             apiPart = 'publicMarket';
         }
-        return await this.watchMultiple(this.safeString(this.urls['api']['ws'], apiPart), messageHashes, payload, rawHashes);
+        // the request id and the message hashes are recorded on the subscription so
+        // handleErrorMessage can route an error frame back to the exact subscription
+        // that caused it and reject the futures the watchers are actually awaiting
+        return await this.watchMultiple(this.safeString(this.urls['api']['ws'], apiPart), messageHashes, payload, rawHashes, { 'id': requestId, 'messageHashes': messageHashes });
     }
     requestId() {
         this.lockId();
@@ -642,7 +650,7 @@ export default class grvt extends grvtRest {
                 },
             };
             this.extendExchangeOptions(defaultOptions);
-            this.client(this.safeString(this.urls['api']['ws'], 'privateTrading'));
+            this.client(this.urls['api']['ws']['privateTrading']);
         }
     }
     /**
@@ -952,10 +960,56 @@ export default class grvt extends grvtRest {
             const body = this.json(response);
             const feedback = this.id + ' ' + body;
             const message = this.safeString(error, 'message');
-            this.throwExactlyMatchedException(this.exceptions['exact'], errorCode, feedback);
-            this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);
-            this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);
-            throw new ExchangeError(this.id + ' ' + body);
+            try {
+                this.throwExactlyMatchedException(this.exceptions['exact'], errorCode, feedback);
+                this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);
+                this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);
+                // the ws client calls this from its read loop, which has no recover in the
+                // Go port, so an escaping throw (transpiled to panic) kills the process;
+                // reject the pending future instead, as the other ws venues do
+                throw new ExchangeError(feedback);
+            }
+            catch (e) {
+                const id = this.safeString(response, 'id');
+                let handled = false;
+                if (id !== undefined) {
+                    // error frames echo the subscribe request id, so reject only the
+                    // subscription that caused it instead of every pending future
+                    const subscriptionKeys = Object.keys(client.subscriptions);
+                    for (let i = 0; i < subscriptionKeys.length; i++) {
+                        const subscriptionHash = subscriptionKeys[i];
+                        const subscription = this.safeDict(client.subscriptions, subscriptionHash);
+                        const subscriptionId = this.safeString(subscription, 'id');
+                        if (id === subscriptionId) {
+                            if (!handled) {
+                                // the subscription key is the venue's raw selector, while the
+                                // watchers await the message hashes recorded at subscribe time;
+                                // a multi-symbol subscribe shares one id across its raw hashes,
+                                // so reject the shared message hashes once
+                                const messageHashes = this.safeStringList(subscription, ['messageHashes']);
+                                if (messageHashes !== undefined) {
+                                    for (let j = 0; j < messageHashes.length; j++) {
+                                        const messageHash = messageHashes[j];
+                                        // Rejecting an already settled or repeated hash would fail the next watch.
+                                        if (messageHash in client.futures) {
+                                            client.reject(e, messageHash);
+                                        }
+                                    }
+                                }
+                                handled = true;
+                            }
+                            // the subscription is dead: dropping it lets a retry re-send it
+                            delete client.subscriptions[subscriptionHash];
+                        }
+                    }
+                }
+                if (!handled && id === undefined) {
+                    // no request id to route on: fall back to the connection's pending
+                    // futures, as the other ws venues do
+                    client.reject(e);
+                }
+            }
+            return true;
         }
         return false;
     }

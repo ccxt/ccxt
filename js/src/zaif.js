@@ -564,9 +564,10 @@ export default class zaif extends Exchange {
             throw new ExchangeError(this.id + ' createOrder() allows limit orders only');
         }
         const market = this.market(symbol);
+        const action = (side === 'buy') ? 'bid' : 'ask';
         const request = {
             'currency_pair': market['id'],
-            'action': (side === 'buy') ? 'bid' : 'ask',
+            'action': action,
             'amount': amount,
             'price': price,
         };
@@ -835,7 +836,7 @@ export default class zaif extends Exchange {
     }
     sign(path, api = ['public'], method = 'GET', params = {}) {
         const apiName = api[0];
-        const baseApiUrl = this.safeString(this.urls['api'], 'rest');
+        const baseApiUrl = this.urls['api']['rest'];
         if (baseApiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

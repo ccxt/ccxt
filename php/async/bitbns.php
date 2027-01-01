@@ -7,9 +7,9 @@ namespace ccxt\async;
 
 use Exception; // a common import
 use ccxt\async\abstract\bitbns as Exchange;
-use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
+use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -21,7 +21,7 @@ class bitbns extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitbns',
             'name' => 'Bitbns',
-            'countries' => array( 'IN' ), // India
+            'countries' => array('IN'),
             'rateLimit' => 1000,
             'certified' => false,
             'version' => 'v2',
@@ -29,10 +29,10 @@ class bitbns extends Exchange {
             'has' => array(
                 'CORS' => null,
                 'spot' => true,
-                'margin' => null, // has but unimplemented
+                'margin' => null,
                 'swap' => false,
                 'future' => false,
-                'option' => null, // coming soon
+                'option' => null,
                 'cancelAllOrders' => false,
                 'cancelOrder' => true,
                 'createOrder' => true,
@@ -82,65 +82,145 @@ class bitbns extends Exchange {
                 ),
                 'www' => 'https://bitbns.com',
                 'referral' => 'https://ref.bitbns.com/1090961',
-                'doc' => array(
-                    'https://bitbns.com/trade/#/api-trading/',
-                ),
+                'doc' => array('https://bitbns.com/trade/#/api-trading/'),
                 'fees' => 'https://bitbns.com/fees',
             ),
             'api' => array(
                 'www' => array(
                     'get' => array(
-                        'order/fetchMarkets' => array( 'cost' => 1 ),
-                        'order/fetchTickers' => array( 'cost' => 1 ),
-                        'order/fetchOrderbook' => array( 'cost' => 1 ),
-                        'order/getTickerWithVolume' => array( 'cost' => 1 ),
-                        'exchangeData/ohlc' => array( 'cost' => 1 ),
-                        'exchangeData/orderBook' => array( 'cost' => 1 ),
-                        'exchangeData/tradedetails' => array( 'cost' => 1 ),
+                        'order/fetchMarkets' => array(
+                            'cost' => 1,
+                        ),
+                        'order/fetchTickers' => array(
+                            'cost' => 1,
+                        ),
+                        'order/fetchOrderbook' => array(
+                            'cost' => 1,
+                        ),
+                        'order/getTickerWithVolume' => array(
+                            'cost' => 1,
+                        ),
+                        'exchangeData/ohlc' => array(
+                            'cost' => 1,
+                        ),
+                        'exchangeData/orderBook' => array(
+                            'cost' => 1,
+                        ),
+                        'exchangeData/tradedetails' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'v1' => array(
                     'get' => array(
-                        'platform/status' => array( 'cost' => 1 ),
-                        'tickers' => array( 'cost' => 1 ),
-                        'orderbook/sell/{symbol}' => array( 'cost' => 1 ),
-                        'orderbook/buy/{symbol}' => array( 'cost' => 1 ),
+                        'platform/status' => array(
+                            'cost' => 1,
+                        ),
+                        'tickers' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbook/sell/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'orderbook/buy/{symbol}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                     'post' => array(
-                        'currentCoinBalance/EVERYTHING' => array( 'cost' => 1 ),
-                        'getApiUsageStatus/USAGE' => array( 'cost' => 1 ),
-                        'getOrderSocketToken/USAGE' => array( 'cost' => 1 ),
-                        'currentCoinBalance/{symbol}' => array( 'cost' => 1 ),
-                        'orderStatus/{symbol}' => array( 'cost' => 1 ),
-                        'depositHistory/{symbol}' => array( 'cost' => 1 ),
-                        'withdrawHistory/{symbol}' => array( 'cost' => 1 ),
-                        'withdrawHistoryAll/{symbol}' => array( 'cost' => 1 ),
-                        'depositHistoryAll/{symbol}' => array( 'cost' => 1 ),
-                        'userHistoryNew' => array( 'cost' => 1 ),
-                        'listOpenOrders/{symbol}' => array( 'cost' => 1 ),
-                        'listOpenOrdersOther/{symbol}' => array( 'cost' => 1 ),
-                        'listOpenStopOrders/{symbol}' => array( 'cost' => 1 ),
-                        'getCoinAddress/{symbol}' => array( 'cost' => 1 ),
-                        'placeSellOrder/{symbol}' => array( 'cost' => 1 ),
-                        'placeSellOrderOther/{symbol}' => array( 'cost' => 1 ),
-                        'placeBuyOrder/{symbol}' => array( 'cost' => 1 ),
-                        'placeBuyOrderOther/{symbol}' => array( 'cost' => 1 ),
-                        'buyStopLoss/{symbol}' => array( 'cost' => 1 ),
-                        'sellStopLoss/{symbol}' => array( 'cost' => 1 ),
-                        'cancelOrder/{symbol}' => array( 'cost' => 1 ),
-                        'cancelOrderOther/{symbol}' => array( 'cost' => 1 ),
-                        'cancelStopLossOrder/{symbol}' => array( 'cost' => 1 ),
-                        'listExecutedOrders/{symbol}' => array( 'cost' => 1 ),
-                        'placeMarketOrder/{symbol}' => array( 'cost' => 1 ),
-                        'placeMarketOrderQnty/{symbol}' => array( 'cost' => 1 ),
+                        'currentCoinBalance/EVERYTHING' => array(
+                            'cost' => 1,
+                        ),
+                        'getApiUsageStatus/USAGE' => array(
+                            'cost' => 1,
+                        ),
+                        'getOrderSocketToken/USAGE' => array(
+                            'cost' => 1,
+                        ),
+                        'currentCoinBalance/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'orderStatus/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'depositHistory/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawHistory/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'withdrawHistoryAll/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'depositHistoryAll/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'userHistoryNew' => array(
+                            'cost' => 1,
+                        ),
+                        'listOpenOrders/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'listOpenOrdersOther/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'listOpenStopOrders/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'getCoinAddress/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'placeSellOrder/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'placeSellOrderOther/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'placeBuyOrder/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'placeBuyOrderOther/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'buyStopLoss/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'sellStopLoss/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelOrder/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelOrderOther/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'cancelStopLossOrder/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'listExecutedOrders/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'placeMarketOrder/{symbol}' => array(
+                            'cost' => 1,
+                        ),
+                        'placeMarketOrderQnty/{symbol}' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
                 'v2' => array(
                     'post' => array(
-                        'orders' => array( 'cost' => 1 ),
-                        'cancel' => array( 'cost' => 1 ),
-                        'getordersnew' => array( 'cost' => 1 ),
-                        'marginOrders' => array( 'cost' => 1 ),
+                        'orders' => array(
+                            'cost' => 1,
+                        ),
+                        'cancel' => array(
+                            'cost' => 1,
+                        ),
+                        'getordersnew' => array(
+                            'cost' => 1,
+                        ),
+                        'marginOrders' => array(
+                            'cost' => 1,
+                        ),
                     ),
                 ),
             ),
@@ -162,8 +242,8 @@ class bitbns extends Exchange {
                         'triggerPrice' => true,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
-                        'stopLossPrice' => false, // todo with triggerPrice
-                        'takeProfitPrice' => false, // todo with triggerPrice
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => false,
@@ -172,7 +252,7 @@ class bitbns extends Exchange {
                             'GTD' => false,
                         ),
                         'hedged' => false,
-                        'trailing' => false, // todo recheck
+                        'trailing' => false,
                         'leverage' => false,
                         'marketBuyRequiresPrice' => false,
                         'marketBuyByCost' => false,
@@ -219,10 +299,10 @@ class bitbns extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    '400' => '\\ccxt\\BadRequest', // {"msg":"Invalid Request","status":-1,"code":400}
-                    '409' => '\\ccxt\\BadSymbol', // {"data":"","status":0,"error":"coin name not supplied or not yet supported","code":409}
-                    '416' => '\\ccxt\\InsufficientFunds', // {"data":"Oops ! Not sufficient currency to sell","status":0,"error":null,"code":416}
-                    '417' => '\\ccxt\\OrderNotFound', // {"data":[],"status":0,"error":"Nothing to show","code":417}
+                    '400' => '\\ccxt\\BadRequest',
+                    '409' => '\\ccxt\\BadSymbol',
+                    '416' => '\\ccxt\\InsufficientFunds',
+                    '417' => '\\ccxt\\OrderNotFound',
                 ),
                 'broad' => array(),
             ),
@@ -237,7 +317,7 @@ class bitbns extends Exchange {
         /**
          * the latest known information on the availability of the exchange API
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->v1GetPlatformStatus($params));
         //
@@ -254,7 +334,9 @@ class bitbns extends Exchange {
         //
         $statusRaw = $this->safe_string($response, 'status');
         return array(
-            'status' => $this->safe_string(array( '1' => 'ok' ), $statusRaw, $statusRaw),
+            'status' => $this->safe_string(array(
+                '1' => 'ok',
+            ), $statusRaw, $statusRaw),
             'updated' => null,
             'eta' => null,
             'url' => null,
@@ -270,7 +352,7 @@ class bitbns extends Exchange {
         /**
          * retrieves data on all markets for bitbns
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
         $response = Async\await($this->wwwGetOrderFetchMarkets($params));
         //
@@ -317,7 +399,7 @@ class bitbns extends Exchange {
             // INR markets don't need a _INR prefix
             $uppercaseId = $baseId;
             if ($usdt) {
-                $uppercaseId = ($baseId . '_' . $quoteId);
+                $uppercaseId = ($baseId . '_USDT');
             }
             $result[] = array(
                 'id' => $id,
@@ -380,10 +462,10 @@ class bitbns extends Exchange {
     private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -466,7 +548,7 @@ class bitbns extends Exchange {
             'open' => $this->safe_string($ticker, 'open'),
             'close' => $last,
             'last' => $last,
-            'previousClose' => $this->safe_string($ticker, 'previousClose'), // previous day close
+            'previousClose' => $this->safe_string($ticker, 'previousClose'),
             'change' => $this->safe_string($ticker, 'change'),
             'percentage' => $this->safe_string($ticker, 'percentage'),
             'average' => $this->safe_string($ticker, 'average'),
@@ -483,9 +565,9 @@ class bitbns extends Exchange {
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -534,7 +616,7 @@ class bitbns extends Exchange {
             'datetime' => $this->iso8601($timestamp),
         );
         $data = $this->safe_dict($response, 'data', array());
-        $keys = is_array($data) ? array_keys($data) : array();
+        $keys = (is_array($data) ? array_keys($data) : array());
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $parts = explode('availableorder', $key);
@@ -566,7 +648,7 @@ class bitbns extends Exchange {
         /**
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -598,12 +680,6 @@ class bitbns extends Exchange {
             '0' => 'open',
             '1' => 'open',
             '2' => 'done',
-            // 'PARTIALLY_FILLED': 'open',
-            // 'FILLED': 'closed',
-            // 'CANCELED': 'canceled',
-            // 'PENDING_CANCEL': 'canceling', // currently unused
-            // 'REJECTED': 'rejected',
-            // 'EXPIRED': 'expired',
         );
         return $this->safe_string($statuses, $status, $status);
     }
@@ -697,35 +773,32 @@ class bitbns extends Exchange {
          * @see https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-2/place-orders
          * @see https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-1/market-orders-quantity  // market orders
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {float} [$params->triggerPrice] the $price at which a trigger order is triggered at
+         * @param {float} [$params.triggerPrice] the price at which a trigger order is triggered at
          *
          * EXCHANGE SPECIFIC PARAMETERS
-         * @param {float} [$params->target_rate] *requires $params->trail_rate when set, $type must be 'limit'* a bracket order is placed when set
-         * @param {float} [$params->trail_rate] *requires $params->target_rate when set, $type must be 'limit'* a bracket order is placed when set
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @param {float} [$params.target_rate] *requires params.trail_rate when set, type must be 'limit'* a bracket order is placed when set
+         * @param {float} [$params.trail_rate] *requires params.target_rate when set, type must be 'limit'* a bracket order is placed when set
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 't_rate' ));
+        $triggerPrice = $this->safe_string_n($params, array('triggerPrice', 'stopPrice', 't_rate'));
         $targetRate = $this->safe_string($params, 'target_rate');
         $trailRate = $this->safe_string($params, 'trail_rate');
-        $paramsOmitted = $this->omit($params, array( 'triggerPrice', 'stopPrice', 'trail_rate', 'target_rate', 't_rate' ));
+        $paramsOmitted = $this->omit($params, array('triggerPrice', 'stopPrice', 'trail_rate', 'target_rate', 't_rate'));
         $this->check_required_argument('createOrder', $side, 'side');
         $request = array(
             'side' => strtoupper($side),
             'symbol' => $market['uppercaseId'],
             'quantity' => $this->amount_to_precision($symbol, $amount),
-            // 'target_rate': this.priceToPrecision (symbol, targetRate),
-            // 't_rate': this.priceToPrecision (symbol, stopPrice),
-            // 'trail_rate': this.priceToPrecision (symbol, trailRate),
         );
         if ($type === 'limit') {
             $request['rate'] = $this->price_to_precision($symbol, $price);
@@ -741,12 +814,8 @@ class bitbns extends Exchange {
         if ($trailRate !== null) {
             $request['trail_rate'] = $this->price_to_precision($symbol, $trailRate);
         }
-        $response = null;
-        if ($type === 'limit') {
-            $response = Async\await($this->v2PostOrders($this->extend($request, $paramsOmitted)));
-        } else {
-            $response = Async\await($this->v1PostPlaceMarketOrderQntySymbol($this->extend($request, $paramsOmitted)));
-        }
+        $requestParams = $this->extend($request, $paramsOmitted);
+        $response = ($type === 'limit') ? Async\await($this->v2PostOrders($requestParams)) : Async\await($this->v1PostPlaceMarketOrderQntySymbol($requestParams));
         //
         //     {
         //         "data":"Successfully placed bid to purchase currency",
@@ -771,11 +840,11 @@ class bitbns extends Exchange {
          * @see https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-2/cancel-orders
          * @see https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-1/cancel-stop-loss-orders
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if cancelling a trigger order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @param {boolean} [$params.trigger] true if cancelling a trigger order
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -785,7 +854,7 @@ class bitbns extends Exchange {
         }
         $market = $this->market($symbol);
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($params, array( 'trigger', 'stop' ));
+        $paramsOmitted = $this->omit($params, array('trigger', 'stop'));
         $request = array(
             'entry_id' => $id,
             'symbol' => $market['uppercaseId'],
@@ -810,10 +879,10 @@ class bitbns extends Exchange {
          *
          * @see https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-1/order-status
          *
-         * @param {string} $id order $id
-         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
@@ -869,15 +938,15 @@ class bitbns extends Exchange {
         /**
          * fetch all unfilled currently open orders
          *
-         * @see https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-2/order-status-$limit
-         * @see https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-2/order-status-limit/order-status-stop-$limit
+         * @see https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-2/order-status-limit
+         * @see https://docs.bitbns.com/bitbns/rest-endpoints/order-apis/version-2/order-status-limit/order-status-stop-limit
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->trigger] true if fetching trigger orders
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {boolean} [$params.trigger] true if fetching trigger orders
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a symbol argument');
@@ -887,15 +956,16 @@ class bitbns extends Exchange {
         }
         $market = $this->market($symbol);
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop');
-        $paramsOmitted = $this->omit($params, array( 'trigger', 'stop' ));
+        $paramsOmitted = $this->omit($params, array('trigger', 'stop'));
         $quoteSide = 'listOpen';
         if ($market['quoteId'] === 'USDT') {
             $quoteSide = 'usdtListOpen';
         }
+        $side = ($isTrigger === true) ? ($quoteSide . 'StopOrders') : ($quoteSide . 'Orders');
         $request = array(
             'symbol' => $market['uppercaseId'],
             'page' => 0,
-            'side' => ($isTrigger === true) ? ($quoteSide . 'StopOrders') : ($quoteSide . 'Orders'),
+            'side' => $side,
         );
         $response = Async\await($this->v2PostGetordersnew($this->extend($request, $paramsOmitted)));
         //
@@ -1010,11 +1080,11 @@ class bitbns extends Exchange {
     private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch all trades made by the user
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
@@ -1082,12 +1152,12 @@ class bitbns extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * get the list of most recent trades for a particular symbol
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchTrades() requires a symbol argument');
@@ -1118,11 +1188,11 @@ class bitbns extends Exchange {
     private function do_fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch all deposits made to an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($code === null) {
             throw new ArgumentsRequired($this->id . ' fetchDeposits() requires a currency code argument');
@@ -1170,11 +1240,11 @@ class bitbns extends Exchange {
     private function do_fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch all withdrawals made from an account
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         if ($code === null) {
             throw new ArgumentsRequired($this->id . ' fetchWithdrawals() requires a currency code argument');
@@ -1202,13 +1272,13 @@ class bitbns extends Exchange {
                 '1' => 'ok',
             ),
             'withdrawal' => array(
-                '0' => 'pending', // Email Sent
-                '1' => 'canceled', // Cancelled (different from 1 = ok in deposits)
-                '2' => 'pending', // Awaiting Approval
-                '3' => 'failed', // Rejected
-                '4' => 'pending', // Processing
-                '5' => 'failed', // Failure
-                '6' => 'ok', // Completed
+                '0' => 'pending',
+                '1' => 'canceled',
+                '2' => 'pending',
+                '3' => 'failed',
+                '4' => 'pending',
+                '5' => 'failed',
+                '6' => 'ok',
             ),
         );
         $statuses = $this->safe_dict($statusesByType, $type, array());
@@ -1257,7 +1327,10 @@ class bitbns extends Exchange {
         $feeCost = $this->safe_number($transaction, 'fee');
         $fee = null;
         if ($feeCost !== null) {
-            $fee = array( 'currency' => $code, 'cost' => $feeCost );
+            $fee = array(
+                'currency' => $code,
+                'cost' => $feeCost,
+            );
         }
         return array(
             'info' => $transaction,
@@ -1289,10 +1362,10 @@ class bitbns extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit $address for a $currency associated with this account
-         * @param {string} $code unified $currency $code
+         * fetch the deposit address for a currency associated with this account
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1367,7 +1440,12 @@ class bitbns extends Exchange {
             $requestHeaders['X-BITBNS-SIGNATURE'] = $signature;
             $requestHeaders['Content-Type'] = 'application/x-www-form-urlencoded';
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => $requestBody,
+            'headers' => $requestHeaders,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {

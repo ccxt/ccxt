@@ -1,0 +1,69 @@
+---
+title: "How to troubleshoot OKX and Hyperliquid authentication in Python"
+description: "Use CCXT fetch_balance in Python on OKX and Hyperliquid. Reading public wallet state cannot prove the agent is authorized."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, okx, hyperliquid, security]
+---
+
+Reading public wallet state cannot prove the agent is authorized. Check the agent address separately and verify approval before trading. The script confirms only that the key derives the expected agent address. It does not check that the agent is approved for the account.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `OKX_API_KEY`, `OKX_SECRET`, `OKX_PASSPHRASE`, `HL_ADDRESS` and `HL_AGENT_KEY` in the process environment. Configure `AGENT_ADDRESS` for this run.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+okx = ccxt.okx(
+    {
+        "apiKey": os.environ["OKX_API_KEY"],
+        "secret": os.environ["OKX_SECRET"],
+        "password": os.environ["OKX_PASSPHRASE"],
+    }
+)
+hyperliquid = ccxt.hyperliquid(
+    {
+        "walletAddress": os.environ["HL_ADDRESS"],
+        "privateKey": os.environ["HL_AGENT_KEY"],
+    }
+)
+for client in [okx, hyperliquid]:
+    try:
+        client.check_required_credentials()
+        if (
+            client.id == "hyperliquid"
+            and client.eth_get_address_from_private_key(client.privateKey).lower()
+            != os.environ["AGENT_ADDRESS"].lower()
+        ):
+            raise ccxt.AuthenticationError("Agent mismatch")
+        client.fetch_balance()
+        print(client.id, "readable")
+    except ccxt.AuthenticationError:
+        print(client.id, "credentials rejected")
+    except ccxt.NetworkError:
+        print(client.id, "transport failure")
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

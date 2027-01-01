@@ -1,0 +1,66 @@
+---
+title: "How to place an immediate-or-cancel order on Hyperliquid in Python"
+description: "Use CCXT create_order in Python on Hyperliquid. An IOC can fill partly before its remainder expires."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, orders, derivatives]
+---
+
+An IOC can fill partly before its remainder expires. Read the order back and inspect the executed size whatever the final status. When nothing matches, Hyperliquid rejects the order and CCXT raises `InvalidOrder`.
+
+In CCXT, `create_order` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `example.py`. Set `HL_ADDRESS` and `HL_AGENT_KEY` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.hyperliquid(
+    {
+        "walletAddress": os.environ["HL_ADDRESS"],
+        "privateKey": os.environ["HL_AGENT_KEY"],
+    }
+)
+symbol = "BTC/USDC:USDC"
+
+
+def ioc(amount):
+    p = exchange.fetch_order_book(symbol)["asks"][0][0]
+    try:
+        order = exchange.create_order(
+            symbol, "limit", "buy", amount, p, {"timeInForce": "Ioc"}
+        )
+    except ccxt.InvalidOrder as err:
+        print("Rejected, nothing filled:", err)
+        return None
+    return exchange.fetch_order(order["id"], symbol)
+
+
+result = ioc(0.001)
+if result:
+    print(result["status"], result["filled"], result["remaining"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

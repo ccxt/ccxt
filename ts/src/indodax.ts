@@ -6,7 +6,7 @@ import Exchange from './abstract/indodax.js';
 import { ExchangeError, ArgumentsRequired, InsufficientFunds, InvalidOrder, OrderNotFound, AuthenticationError, BadSymbol } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type{ Dictionary, Balances, Currency, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, Fee, List, NullableDict, DepositWithdrawFee, Endpoint, Bool } from './base/types.js';
+import type { Dictionary, BalanceAccount, Balances, Currency, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, int, DepositAddress, Fee, List, NullableDict, DepositWithdrawFee, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -385,6 +385,7 @@ export default class indodax extends Exchange {
             }
             const isMaintenance = this.safeInteger (market, 'is_maintenance');
             const inMaintenance = (isMaintenance !== undefined) && (isMaintenance !== 0);
+            const active = inMaintenance ? false : true;
             result.push ({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -400,7 +401,7 @@ export default class indodax extends Exchange {
                 'swap': false,
                 'future': false,
                 'option': false,
-                'active': inMaintenance ? false : true,
+                'active': active,
                 'contract': false,
                 'linear': undefined,
                 'inverse': undefined,
@@ -455,7 +456,7 @@ export default class indodax extends Exchange {
         for (let i = 0; i < currencyIds.length; i++) {
             const currencyId = currencyIds[i];
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['free'] = this.safeString (free, currencyId);
             account['used'] = this.safeString (used, currencyId);
             if (code !== undefined) {
@@ -698,7 +699,7 @@ export default class indodax extends Exchange {
         return this.parseTrades (response, market, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "Time": 1708416900,
@@ -1114,7 +1115,7 @@ export default class indodax extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    override async fetchTransactionFee (code: string, params: Dict = {}) {
+    override async fetchTransactionFee (code: string, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1394,6 +1395,7 @@ export default class indodax extends Exchange {
                 'rate': undefined,
             };
         }
+        const transactionType = (depositId === undefined) ? 'withdraw' : 'deposit';
         return {
             'id': this.safeString2 (transaction, 'withdraw_id', 'deposit_id'),
             'txid': this.safeString2 (transaction, 'txid', 'tx'),
@@ -1404,7 +1406,7 @@ export default class indodax extends Exchange {
             'address': this.safeString (transaction, 'withdraw_address'),
             'addressTo': undefined,
             'amount': this.safeNumberN (transaction, [ 'amount', 'withdraw_amount', 'deposit_amount' ]),
-            'type': (depositId === undefined) ? 'withdraw' : 'deposit',
+            'type': transactionType,
             'currency': this.safeCurrencyCode (undefined, currency),
             'status': this.parseTransactionStatus (status),
             'updated': undefined,
@@ -1567,29 +1569,30 @@ export default class indodax extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
-        if (response === undefined) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
+        if ((response === undefined) || (response === null)) {
             return undefined;
         }
         // { success: 0, error: "invalid order." }
         // or
         // [{ data, ... }, { ... }, ... ]
         // {"success":"1","status":"approved","withdraw_currency":"strm","withdraw_address":"0x2b9A8cd5535D99b419aEfFBF1ae8D90a7eBdb24E","withdraw_amount":"2165.05767839","fee":"21.11000000","amount_after_fee":"2143.94767839","submit_time":"1730759489","withdraw_id":"strm-3423","txid":""}
-        if (Array.isArray (response)) {
-            return undefined; // public endpoints may return []-arrays
+        if (Array.isArray (response) || !this.isDictionary (response)) {
+            return undefined; // public endpoints may return []-arrays or non-JSON text
         }
-        const error = this.safeString (response, 'error', '');
-        const status = this.safeString (response, 'success');
+        const data: Dict = response;
+        const error = this.safeString (data, 'error', '');
+        const status = this.safeString (data, 'success');
         if ((status === undefined) && (error === '')) {
             return undefined; // no 'success' property on public responses
         }
         if (status === 'approved') {
             return undefined;
         }
-        if (this.safeInteger (response, 'success', 0) === 1) {
+        if (this.safeInteger (data, 'success', 0) === 1) {
             // { success: 1, return: { orders: [] }}
-            if (!('return' in response)) {
-                throw new ExchangeError (this.id + ': malformed response: ' + this.json (response));
+            if (!('return' in data)) {
+                throw new ExchangeError (this.id + ': malformed response: ' + this.json (data));
             } else {
                 return undefined;
             }

@@ -73,7 +73,7 @@ export default class alpaca extends alpacaRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     async watchTicker(symbol, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'crypto');
+        const url = this.urls['api']['ws']['crypto'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -99,7 +99,7 @@ export default class alpaca extends alpacaRest {
         //    ]
         //
         const ticker = this.parseTicker(message);
-        const symbol = this.safeString(ticker, 'symbol');
+        const symbol = ticker['symbol'];
         const tickerSymbol = this.safeString(ticker, 'symbol', '');
         const messageHash = 'ticker:' + tickerSymbol;
         if (symbol !== undefined) {
@@ -157,13 +157,13 @@ export default class alpaca extends alpacaRest {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'crypto');
+        const url = this.urls['api']['ws']['crypto'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const request = {
             'action': 'subscribe',
             'bars': [market['id']],
@@ -193,13 +193,13 @@ export default class alpaca extends alpacaRest {
         //
         const marketId = this.safeString(message, 'S');
         const symbol = this.safeSymbol(marketId);
-        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), '1m');
-        if (stored === undefined) {
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!('1m' in symbolOhlcvs)) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol]['1m'] = stored;
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol]['1m'] = new ArrayCacheByTimestamp(limit);
         }
+        const stored = this.ohlcvs[symbol]['1m'];
         const parsed = this.parseOHLCV(message);
         stored.append(parsed);
         const messageHash = 'ohlcv:' + symbol;
@@ -216,13 +216,13 @@ export default class alpaca extends alpacaRest {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async watchOrderBook(symbol, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'crypto');
+        const url = this.urls['api']['ws']['crypto'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'orderbook' + ':' + symbolValue;
         const request = {
             'action': 'subscribe',
@@ -275,7 +275,6 @@ export default class alpaca extends alpacaRest {
             orderbook['datetime'] = datetime;
         }
         const messageHash = 'orderbook' + ':' + symbol;
-        this.orderbooks[symbol] = orderbook;
         client.resolve(orderbook, messageHash);
     }
     handleDelta(bookside, delta) {
@@ -294,13 +293,13 @@ export default class alpaca extends alpacaRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'crypto');
+        const url = this.urls['api']['ws']['crypto'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = this.safeString(market, 'symbol', '');
+        const symbolValue = market['symbol'];
         const messageHash = 'trade:' + symbolValue;
         const request = {
             'action': 'subscribe',
@@ -327,12 +326,11 @@ export default class alpaca extends alpacaRest {
         //
         const marketId = this.safeString(message, 'S');
         const symbol = this.safeSymbol(marketId);
-        let stored = this.safeValue(this.trades, symbol);
-        if (stored === undefined) {
+        if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            stored = new ArrayCache(limit);
-            this.trades[symbol] = stored;
+            this.trades[symbol] = new ArrayCache(limit);
         }
+        const stored = this.trades[symbol];
         const parsed = this.parseTrade(message);
         stored.append(parsed);
         const messageHash = 'trade' + ':' + symbol;
@@ -347,11 +345,10 @@ export default class alpaca extends alpacaRest {
      * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trade structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {boolean} [params.unifiedMargin] use unified margin account
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     async watchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading');
+        const url = this.urls['api']['ws']['trading'];
         await this.authenticate(url);
         let messageHash = 'myTrades';
         if (this.markets === undefined) {
@@ -360,7 +357,7 @@ export default class alpaca extends alpacaRest {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            const marketSymbol = this.safeString(market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             symbolResolved = marketSymbol;
             messageHash = 'myTrades:' + marketSymbol;
         }
@@ -375,7 +372,7 @@ export default class alpaca extends alpacaRest {
         if (this.newUpdates) {
             limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
+        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
     }
     /**
      * @method
@@ -388,7 +385,7 @@ export default class alpaca extends alpacaRest {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async watchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        const url = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading');
+        const url = this.urls['api']['ws']['trading'];
         await this.authenticate(url);
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -397,7 +394,7 @@ export default class alpaca extends alpacaRest {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            const marketSymbol = this.safeString(market, 'symbol', '');
+            const marketSymbol = market['symbol'];
             symbolResolved = marketSymbol;
             messageHash = 'orders:' + marketSymbol;
         }
@@ -530,16 +527,15 @@ export default class alpaca extends alpacaRest {
         if (event !== 'fill' && event !== 'partial_fill') {
             return;
         }
-        const rawOrder = this.safeDict(data, 'order', {});
-        let myTrades = this.myTrades;
-        if (myTrades === undefined) {
-            const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            myTrades = new ArrayCacheBySymbolById(limit);
-        }
-        const trade = this.parseMyTrade(rawOrder);
+        const trade = this.parseMyTrade(data);
         if (trade === undefined) {
             return;
         }
+        if (this.myTrades === undefined) {
+            const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
+            this.myTrades = new ArrayCacheBySymbolById(limit);
+        }
+        const myTrades = this.myTrades;
         myTrades.append(trade);
         const tradeSymbol = this.safeString(trade, 'symbol', '');
         let messageHash = 'myTrades:' + tradeSymbol;
@@ -549,45 +545,37 @@ export default class alpaca extends alpacaRest {
     }
     parseMyTrade(trade, market = undefined) {
         //
+        // the fill event envelope, the order snapshot is nested
+        //
         //    {
-        //        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
-        //        "client_order_id": "0f1f3764-107a-4d09-8b9a-d75a11738f5c",
-        //        "created_at": "2022-12-16T02:28:51.673531798-05:00",
-        //        "updated_at": "2022-12-16T02:28:51.678736847-05:00",
-        //        "submitted_at": "2022-12-16T02:28:51.673015558-05:00",
-        //        "filled_at": null,
-        //        "expired_at": null,
-        //        "cancel_requested_at": null,
-        //        "canceled_at": null,
-        //        "failed_at": null,
-        //        "replaced_at": null,
-        //        "replaced_by": null,
-        //        "replaces": null,
-        //        "asset_id": "276e2673-764b-4ab6-a611-caf665ca6340",
-        //        "symbol": "BTC/USD",
-        //        "asset_class": "crypto",
-        //        "notional": null,
-        //        "qty": "0.01",
-        //        "filled_qty": "0",
-        //        "filled_avg_price": null,
-        //        "order_class": '',
-        //        "order_type": "market",
-        //        "type": "market",
-        //        "side": "buy",
-        //        "time_in_force": "gtc",
-        //        "limit_price": null,
-        //        "stop_price": null,
-        //        "status": "new",
-        //        "extended_hours": false,
-        //        "legs": null,
-        //        "trail_percent": null,
-        //        "trail_price": null,
-        //        "hwm": null
+        //        "at": "2026-09-18T13:19:45.035521Z",
+        //        "event_id": "01M2TARJCBBPGJ4TG85D0VRCKF",
+        //        "event": "fill",
+        //        "timestamp": "2026-09-18T13:19:45.018819297Z",
+        //        "price": "0.08518",
+        //        "qty": "130",
+        //        "position_qty": "259.025",
+        //        "execution_id": "f3af83c1-4855-41f7-aa1a-40a7d248637c",
+        //        "swap_rate": "1",
+        //        "settle_date": "2026-09-18",
+        //        "order": {
+        //            "id": "9e09dabb-c49a-4531-b895-54247a336467",
+        //            "symbol": "DOGE/USD",
+        //            "qty": "130",
+        //            "filled_qty": "130",
+        //            "filled_avg_price": "0.08518",
+        //            "filled_at": "2026-09-18T13:19:45.018819297Z",
+        //            "type": "market",
+        //            "side": "sell",
+        //            "status": "filled",
+        //            ...
+        //        }
         //    }
         //
-        const marketId = this.safeString(trade, 'symbol');
-        const datetime = this.safeString(trade, 'filled_at');
-        let type = this.safeString(trade, 'type');
+        const order = this.safeDict(trade, 'order', {});
+        const marketId = this.safeString(order, 'symbol');
+        const timestamp = this.parse8601(this.safeString(trade, 'timestamp'));
+        let type = this.safeString(order, 'type');
         if (type === undefined) {
             return undefined;
         }
@@ -596,17 +584,17 @@ export default class alpaca extends alpacaRest {
             type = 'limit';
         }
         return this.safeTrade({
-            'id': this.safeString(trade, 'i'),
+            'id': this.safeString(trade, 'execution_id'),
             'info': trade,
-            'timestamp': this.parse8601(datetime),
-            'datetime': datetime,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
             'symbol': this.safeSymbol(marketId, undefined, '/'),
-            'order': this.safeString(trade, 'id'),
+            'order': this.safeString(order, 'id'),
             'type': type,
-            'side': this.safeString(trade, 'side'),
-            'takerOrMaker': (type === 'market') ? 'taker' : 'maker',
-            'price': this.safeString(trade, 'filled_avg_price'),
-            'amount': this.safeString(trade, 'filled_qty'),
+            'side': this.safeString(order, 'side'),
+            'takerOrMaker': undefined, // the event carries no liquidity flag
+            'price': this.safeString(trade, 'price'), // the price of the single execution, while the order filled_avg_price is cumulative
+            'amount': this.safeString(trade, 'qty'), // the size of the single execution, while the order filled_qty is cumulative
             'cost': undefined,
             'fee': undefined,
         }, market);
@@ -616,14 +604,13 @@ export default class alpaca extends alpacaRest {
         const messageHash = 'authenticated';
         const client = this.client(url);
         const future = client.reusableFuture(messageHash);
-        const authenticated = this.safeValue(client.subscriptions, messageHash);
-        if (authenticated === undefined) {
+        if (!(messageHash in client.subscriptions)) {
             let request = {
                 'action': 'auth',
                 'key': this.apiKey,
                 'secret': this.secret,
             };
-            const tradingUrl = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading');
+            const tradingUrl = this.urls['api']['ws']['trading'];
             if (url === tradingUrl) {
                 // this auth request is being deprecated in test environment
                 request = {
@@ -666,7 +653,7 @@ export default class alpaca extends alpacaRest {
     }
     handleCryptoMessage(client, message) {
         for (let i = 0; i < message.length; i++) {
-            const data = message[i];
+            const data = this.safeDict(message, i, {});
             const T = this.safeString(data, 'T');
             const msg = this.safeString(data, 'msg');
             if (T === 'subscription') {
@@ -681,16 +668,20 @@ export default class alpaca extends alpacaRest {
                 this.handleAuthenticate(client, data);
                 return;
             }
-            const methods = {
-                'error': this.handleErrorMessage,
-                'b': this.handleOHLCV,
-                'q': this.handleTicker,
-                't': this.handleTrades,
-                'o': this.handleOrderBook,
-            };
-            const method = this.safeValue(methods, T);
-            if (method !== undefined) {
-                method.call(this, client, data);
+            if (T === 'error') {
+                this.handleErrorMessage(client, data);
+            }
+            else if (T === 'b') {
+                this.handleOHLCV(client, data);
+            }
+            else if (T === 'q') {
+                this.handleTicker(client, data);
+            }
+            else if (T === 't') {
+                this.handleTrades(client, data);
+            }
+            else if (T === 'o') {
+                this.handleOrderBook(client, data);
             }
         }
     }
@@ -701,8 +692,8 @@ export default class alpaca extends alpacaRest {
             'listening': this.handleSubscription,
             'trade_updates': this.handleTradeUpdate,
         };
-        const method = this.safeValue(methods, stream);
-        if (method !== undefined) {
+        if ((stream !== undefined) && (stream in methods)) {
+            const method = methods[stream];
             method.call(this, client, message);
         }
     }
@@ -742,8 +733,7 @@ export default class alpaca extends alpacaRest {
         const data = this.safeDict(message, 'data', {});
         const status = this.safeString(data, 'status');
         if (T === 'success' || status === 'authorized') {
-            const promise = client.futures['authenticated'];
-            promise.resolve(message);
+            client.reusableFuture('authenticated').resolve(message);
             return;
         }
         throw new AuthenticationError(this.id + ' failed to authenticate.');

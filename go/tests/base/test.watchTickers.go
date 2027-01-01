@@ -7,156 +7,108 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestWatchTickersAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchTickersBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		withoutSymbol := TestWatchTickersHelperAsync(exchange, skippedProperties, nil, map[string]any{})
+		withSymbol := TestWatchTickersHelperAsync(exchange, skippedProperties, []string{symbol}, map[string]any{})
+		outcome1 := <-ccxt.PromiseAllTyped[any, ccxt.AsyncResult[any]](withSymbol, withoutSymbol)
+		if outcome1.Err != nil {
+			panic(outcome1.Err)
+		}
+		ch <- ccxt.AsyncResult[any]{Value: true}
+	}()
 	return ch
 }
-func testWatchTickersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var withoutSymbol <-chan ccxt.AsyncResult[any] = TestWatchTickersHelperAsync(exchange, skippedProperties, nil, map[string]any{})
-	var withSymbol <-chan ccxt.AsyncResult[any] = TestWatchTickersHelperAsync(exchange, skippedProperties, []string{symbol}, map[string]any{})
 
-	r := <-ccxt.PromiseAllTyped[any, ccxt.AsyncResult[any]](withSymbol, withoutSymbol)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	return nil
-}
 func TestWatchTickersHelperAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, argSymbols []string, argParams map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchTickersHelperBody(ch, exchange, skippedProperties, argSymbols, argParams)
-	return ch
-}
-func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, argSymbols []string, argParams map[string]any) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "watchTickers"
-	var now int64 = exchange.Milliseconds()
-	var ends int64 = now + 15000
-	var maxIdleTime int = 5000
-	var idle bool = false
-	for (now < ends) && !idle {
-		var response map[string]any = map[string]any{}
-		var success bool = true
-		var shouldReturn bool = false
-		var startTime int64 = exchange.Milliseconds()
-
-		{
-			func() (ret_ any) {
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "watchTickers"
+		now := exchange.Milliseconds()
+		ends := now + int64(15000)
+		maxIdleTime := 5000
+		idle := false
+		for (now < ends) && !idle {
+			response := map[string]any{}
+			success := true
+			shouldReturn := false
+			startTime := exchange.Milliseconds()
+			func() {
 				defer func() {
 					if e := recover(); e != nil {
-						if e == "break" {
-							return
-						}
-						ret_ = func() any {
-							// catch block:
-							eErr, _ := e.(*ccxt.Error)
-							// for some exchanges, specifically watchTickers method not subscribe
-							// to "all tickers" itself, and it requires symbols to be set
-							// so, in such case, if it's arguments-required exception, we don't
-							// mark tests as failed, but just skip them
-							if (eErr != nil && ccxt.ArgumentsRequiredFamily[eErr.Type]) && ((argSymbols == nil) || (len(argSymbols) == 0)) {
-								// todo: provide random symbols to try
-								// return;
-								// return false;
-								shouldReturn = true
-							} else if !IsTemporaryFailure(eErr) {
+						typed1, _ := e.(*ccxt.Error)
+						if (typed1 != nil) && ccxt.ArgumentsRequiredFamily[typed1.Type] && ((argSymbols == nil) || (len(argSymbols) == 0)) {
+							shouldReturn = true
+						} else {
+							typed2, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(typed2) {
 								panic(e)
 							}
-							success = false
-							return nil
-						}()
+						}
+						success = false
 					}
 				}()
-				// try block:
-
-				r := <-exchange.(ccxt.IWatchTickers).WatchTickersAsync(argSymbols)
-				if r.Err != nil {
-					panic(r.Err)
+				outcome3 := <-exchange.(ccxt.IWatchTickers).WatchTickersAsync(argSymbols)
+				if outcome3.Err != nil {
+					panic(outcome3.Err)
 				}
-				if ccxt.StructAbsent(r.Value) {
-					response = nil
-				} else {
-					response = ccxt.StructResultMap(r.Value, ccxt.TickerMapToMap)
-				}
-				return nil
+				response = ccxt.StructResultMap(outcome3.Value, ccxt.TickerMapToMap)
 			}()
-
-		}
-		now = exchange.Milliseconds()
-		if shouldReturn {
-
-			ch <- ccxt.AsyncResult[any]{Value: false}
-			return nil
-		}
-		if success {
-			Assert((response != nil), exchange.GetId()+" "+method+" "+exchange.Json(argSymbols)+" must return a dictionary. "+exchange.Json(response))
-			var values []any = nil
-			if response != nil {
-				values = make([]any, 0, len(response))
-				for _, objectValue := range response {
-					values = append(values, objectValue)
+			now = exchange.Milliseconds()
+			if shouldReturn {
+				ch <- ccxt.AsyncResult[any]{Value: false}
+				return
+			}
+			if success {
+				dict5, matches4 := any(response).(map[string]any)
+				Assert(matches4 && (dict5 != nil), exchange.GetId()+" "+method+" "+exchange.Json(argSymbols)+" must return a dictionary. "+exchange.Json(response))
+				values6 := []any{}
+				for _, value := range response {
+					values6 = append(values6, value)
 				}
-			}
-			var checkedSymbol *string = nil
-			if (argSymbols != nil) && (len(argSymbols) == 1) {
-				checkedSymbol = &argSymbols[0]
-			}
-			if checkedSymbol != nil {
-				AssertNonEmtpyArray(exchange, skippedProperties, method, values, *checkedSymbol)
-			} else {
-				AssertNonEmtpyArray(exchange, skippedProperties, method, values)
-			}
-			for i := 0; i < len(values); i++ {
-				var ticker any = exchange.SafeDict(values, i, map[string]any{})
-
-				{
-					func() (ret_ any) {
+				values := values6
+				var checkedSymbol *string
+				if (argSymbols != nil) && (len(argSymbols) == 1) {
+					var arg7 string = argSymbols[0]
+					checkedSymbol = &arg7
+				}
+				if checkedSymbol != nil {
+					AssertNonEmtpyArray(exchange, skippedProperties, method, values, *checkedSymbol)
+				} else {
+					AssertNonEmtpyArray(exchange, skippedProperties, method, values)
+				}
+				for i := 0; i < len(values); i++ {
+					ticker := exchange.SafeDict(values, i, map[string]any{})
+					func() {
 						defer func() {
 							if ex := recover(); ex != nil {
-								if ex == "break" {
-									return
-								}
-								ret_ = func() any {
-									// catch block:
-									var ohlcv []any = nil
-									var tickerSymbol *string = exchange.SafeString(ticker, "symbol")
-									if (tickerSymbol != nil) && TickerExceptionNeedsOhlcv(ex, exchange, ticker) {
-
-										var argTimeframe string = "1d"
-										var argLimit int64 = 5
-										r1 := <-exchange.(ccxt.IFetchOHLCV).FetchOHLCVAsync(*tickerSymbol, &argTimeframe, nil, &argLimit, map[string]any{})
-										if r1.Err != nil {
-											panic(r1.Err)
-										}
-										if r1.Value == nil {
-											ohlcv = nil
-										} else {
-											ohlcv = ccxt.OHLCVsToList(r1.Value)
-										}
+								var ohlcv []any
+								tickerSymbol := exchange.SafeString(ticker, "symbol")
+								if (tickerSymbol != nil) && TickerExceptionNeedsOhlcv(ex, exchange, ticker) {
+									var arg8 string = "1d"
+									var arg9 int64 = int64(5)
+									outcome10 := <-exchange.(ccxt.IFetchOHLCV).FetchOHLCVAsync(*tickerSymbol, &arg8, nil, &arg9, map[string]any{})
+									if outcome10.Err != nil {
+										panic(outcome10.Err)
 									}
-									ValidateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv)
-									return nil
-								}()
+									ohlcv = ccxt.OHLCVsToList(outcome10.Value)
+								}
+								ValidateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv)
 							}
 						}()
-						// try block:
-						if checkedSymbol != nil {
-							TestTicker(exchange, skippedProperties, method, ticker, *checkedSymbol)
-						} else {
-							TestTicker(exchange, skippedProperties, method, ticker, nil)
-						}
-						return nil
+						TestTicker(exchange, skippedProperties, method, ticker, checkedSymbol)
 					}()
-
+				}
+				if (now - startTime) > int64(maxIdleTime) {
+					idle = true
 				}
 			}
-			if (now - startTime) > int64(maxIdleTime) {
-				idle = true
-			}
 		}
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

@@ -1,0 +1,134 @@
+---
+title: "How to build a crypto market maker in Python"
+description: "Build a paper-trading market maker in Python with CCXT: quote both sides of the Binance order book, skew quotes with inventory, and understand the risks before going live."
+author: CCXT Team
+date: 2026-07-24T14:20:00Z
+tags: [tutorials, python, market-making, strategies, websockets]
+---
+
+A market maker quotes both sides of a market: a bid a little below the price and an ask a little above. When both fill, it keeps the difference. It sounds like free money and it is not, which is why this guide builds one that trades on paper first.
+
+By the end you will have a working quoting loop on live Binance data, a clear picture of how it makes and loses money, and a list of what stands between it and a real one.
+
+## How a market maker earns
+
+Suppose BTC trades around 50,000. You bid 49,975 and offer 50,025. A seller hits your bid, then a buyer lifts your offer. You bought at 49,975 and sold at 50,025: 50 USDT of spread per coin, minus fees.
+
+The risk is everything that happens between those two fills. If the price falls after you buy, you are holding coins worth less than you paid. That is **inventory risk**. And the traders who hit your quotes are not random: the best-informed ones trade with you just before the price moves against you. That is **adverse selection**, and it is the reason naive market making loses money.
+
+Two controls address this. A wider spread earns more per round trip but fills less often. And **inventory skew** shifts both quotes to work off a position: when you are long, lower the bid and the ask, so you buy less eagerly and sell more eagerly.
+
+## The paper market maker
+
+```bash
+pip install ccxt
+```
+
+```python
+import asyncio
+import ccxt.pro
+
+
+async def main():
+    symbol = 'BTC/USDT'
+    half_spread = 0.0005      # quote 5 basis points either side of the mid
+    size = 0.001              # BTC per quote
+    max_inventory = 0.005     # stop adding to a position beyond this
+    skew = 0.0002             # shift quotes by 2 bps per lot of inventory
+
+    exchange = ccxt.pro.binance()
+    await exchange.load_markets()
+    inventory, cash, fills = 0.0, 0.0, 0
+    bid = ask = None
+    try:
+        for _ in range(300):
+            book = await exchange.watch_order_book(symbol)
+            if not book['bids'] or not book['asks']:
+                continue
+            best_bid, best_ask = book['bids'][0][0], book['asks'][0][0]
+            mid = (best_bid + best_ask) / 2
+
+            # A resting quote fills when the market trades through it.
+            if bid is not None and best_ask <= bid and inventory + size <= max_inventory:
+                inventory += size
+                cash -= bid * size
+                fills += 1
+                print(f'paper fill: bought {size} at {bid}')
+            if ask is not None and best_bid >= ask and inventory - size >= -max_inventory:
+                inventory -= size
+                cash += ask * size
+                fills += 1
+                print(f'paper fill: sold {size} at {ask}')
+
+            # Lean the quotes against the inventory: long -> lower both, short -> raise both.
+            shift = -skew * (inventory / size)
+            bid = float(exchange.price_to_precision(symbol, mid * (1 - half_spread + shift)))
+            ask = float(exchange.price_to_precision(symbol, mid * (1 + half_spread + shift)))
+        print(f'{fills} paper fills, inventory {inventory:+.4f} BTC, PnL {cash + inventory * mid:+.4f} USDT')
+    finally:
+        await exchange.close()
+
+
+asyncio.run(main())
+```
+
+Run it and it prints a line for each simulated fill, then a summary after 300 order book updates:
+
+```text
+0 paper fills, inventory +0.0000 BTC, PnL +0.0000 USDT
+```
+
+That is a real run, and zero fills is the honest result. Quotes five basis points from the mid on BTC/USDT rarely get touched in the half minute those 300 updates take. Lower `half_spread` to `0.0001` or run for longer and fills appear, and with them the lesson: closer quotes fill more and are picked off more.
+
+## How it works
+
+**A live book.** `watch_order_book` opens a WebSocket and returns the current book each time it changes. CCXT applies the exchange's updates for you, so `book['bids'][0][0]` is always the best bid.
+
+**Paper fills.** The simulation counts a quote as filled when the market trades through it: the best ask drops to your bid, or the best bid rises to your ask. This is conservative. A real order at the same price as the best quote sits in a queue and might or might not fill.
+
+**Skew.** `shift` moves both quotes against the inventory. Each lot you are long lowers your prices by two basis points.
+
+**An inventory cap.** Beyond `max_inventory` the bot stops adding to the position. Without this, a one-way market fills the same side again and again.
+
+**Valid prices.** `price_to_precision` rounds each quote to Binance's tick size.
+
+**Mark-to-market PnL.** Cash plus inventory valued at the mid. A market maker's profit is not real until the inventory is flat.
+
+## What the simulation leaves out
+
+Treat the paper result as a best case. A real market maker faces all of these.
+
+- **Fees.** Every fill pays one. On many exchanges a maker fee of a few basis points is the same size as the spread you are quoting. Your spread has to clear fees on both sides.
+- **Queue position.** Your order joins a line at its price. Fills come later than the simulation assumes, or not at all.
+- **Latency.** By the time your new quote arrives, the price may have moved. Stale quotes are the ones informed traders hit.
+- **Partial fills and cancellations.** Real orders fill in pieces, and a cancel can arrive after a fill.
+- **Volatility.** In a fast move, a fixed spread is far too tight.
+
+## From paper to live
+
+When you replace the simulated fills with real orders, these are the CCXT pieces you need:
+
+```python
+# Rest a quote that can only ever be a maker order.
+order = await exchange.create_order(symbol, 'limit', 'buy', size, bid, {'postOnly': True})
+
+# Move it when the mid moves.
+await exchange.cancel_order(order['id'], symbol)
+
+# Learn about fills as they happen.
+orders = await exchange.watch_orders(symbol)
+```
+
+`postOnly` matters. It makes the exchange reject a quote that would cross the book, so you never pay a taker fee by accident. Cancel everything on shutdown, in a `finally` block, so a crash does not leave orders in the market. And start on demo trading: with demo keys, `exchange.enable_demo_trading(True)` gives you real order handling with no real money.
+
+## Should you use a market-making framework instead?
+
+Honestly, maybe. **Hummingbot** exists for exactly this. It ships tested market-making strategies, including Avellaneda-Stoikov with its volatility and inventory models, cross-exchange market making, paper trading without API keys, and the operational tooling to run a bot for weeks. If your goal is to run a known strategy and tune its parameters, it will get you there faster than the forty lines above, and it is better at this job than a general-purpose library.
+
+Build on CCXT instead when the strategy is yours. A framework gives you its strategies and its structure. The moment you want quotes driven by a signal it does not have, a hedge on a second exchange it does not connect, or logic that does not fit its executor model, you are working against it. With CCXT the loop is your code, and you can see every decision in it.
+
+CCXT is also the more portable base. The loop above runs on Bybit, OKX or Hyperliquid by changing the class name, because the order book, the order call and the precision helpers are the same on each. Quoting on one venue and hedging on another, the classic cross-exchange strategy, is the same code pointed at two exchange objects. And when the Python version becomes the bottleneck, the same API exists in Go, Rust and C#.
+
+So: for a standard strategy you want to run, look at Hummingbot. For a strategy you want to design, understand and own, start here. Most people who are serious about market making end up needing the second.
+
+For the economics in more depth, see [Market making: the strategy exchanges pay you to run](/blog/market-making-with-ccxt).

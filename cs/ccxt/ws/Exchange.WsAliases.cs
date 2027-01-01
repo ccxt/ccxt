@@ -41,6 +41,7 @@ public class  Deribit: deribit { public Deribit(object args = null) : base(args)
 public class  Derive: derive { public Derive(object args = null) : base(args) { } }
 public class  Dydx: dydx { public Dydx(object args = null) : base(args) { } }
 public class  Extended: extended { public Extended(object args = null) : base(args) { } }
+public class  Foxbit: foxbit { public Foxbit(object args = null) : base(args) { } }
 public class  Gate: gate { public Gate(object args = null) : base(args) { } }
 public class  Gateeu: gateeu { public Gateeu(object args = null) : base(args) { } }
 public class  Gemini: gemini { public Gemini(object args = null) : base(args) { } }

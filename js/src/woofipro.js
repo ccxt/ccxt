@@ -1340,7 +1340,7 @@ export default class woofipro extends Exchange {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = this.safeString(market, 'symbol');
+            symbolResolved = market['symbol'];
             request['symbol'] = market['id'];
         }
         if (since !== undefined) {
@@ -1871,7 +1871,7 @@ export default class woofipro extends Exchange {
             const childOrders = [];
             const closeSide = (orderSide === 'BUY') ? 'SELL' : 'BUY';
             if (hasStopLoss) {
-                const stopLossPrice = this.safeValue2(stopLoss, 'triggerPrice', 'price', stopLoss);
+                const stopLossPrice = this.safeString2(stopLoss, 'triggerPrice', 'price');
                 const stopLossOrder = {
                     'side': closeSide,
                     'algo_type': 'TP_SL',
@@ -1882,7 +1882,7 @@ export default class woofipro extends Exchange {
                 childOrders.push(stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitPrice = this.safeValue2(takeProfit, 'triggerPrice', 'price', takeProfit);
+                const takeProfitPrice = this.safeString2(takeProfit, 'triggerPrice', 'price');
                 const takeProfitOrder = {
                     'side': closeSide,
                     'algo_type': 'TP_SL',
@@ -1936,45 +1936,41 @@ export default class woofipro extends Exchange {
         const takeProfit = this.safeDict(params, 'takeProfit');
         const paramsChildOrders = this.safeList(params, 'childOrders');
         const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (paramsChildOrders !== undefined);
-        let response = undefined;
-        if (isConditional) {
-            response = await this.v1PrivatePostAlgoOrder(request);
-            //
-            // {
-            //     "success": true,
-            //     "timestamp": 1702989203989,
-            //     "data": {
-            //       "order_id": 13,
-            //       "client_order_id": "testclientid",
-            //       "algo_type": "STOP",
-            //       "quantity": 100.12
-            //     }
-            // }
-            //
-        }
-        else {
-            response = await this.v1PrivatePostOrder(request);
-            //
-            // {
-            //     "success": true,
-            //     "timestamp": 1702989203989,
-            //     "data": {
-            //       "order_id": 13,
-            //       "client_order_id": "testclientid",
-            //       "order_type": "LIMIT",
-            //       "order_price": 100.12,
-            //       "order_quantity": 0.987654,
-            //       "order_amount": 0.8,
-            //       "error_message": "none"
-            //     }
-            // }
-            //
-        }
-        const data = this.safeDict(response, 'data', {});
-        data['timestamp'] = this.safeInteger(response, 'timestamp');
-        const order = this.parseOrder(data, market);
+        const response = (isConditional) ? await this.v1PrivatePostAlgoOrder(request) : await this.v1PrivatePostOrder(request);
+        // conditional
+        // {
+        //     "success": true,
+        //     "timestamp": 1702989203989,
+        //     "data": {
+        //       "order_id": 13,
+        //       "client_order_id": "testclientid",
+        //       "algo_type": "STOP",
+        //       "quantity": 100.12
+        //     }
+        // }
+        //
+        // {
+        //     "success": true,
+        //     "timestamp": 1702989203989,
+        //     "data": {
+        //       "order_id": 13,
+        //       "client_order_id": "testclientid",
+        //       "order_type": "LIMIT",
+        //       "order_price": 100.12,
+        //       "order_quantity": 0.987654,
+        //       "order_amount": 0.8,
+        //       "error_message": "none"
+        //     }
+        // }
+        //
+        const order = this.parseOrderResponse(response, market);
         order['type'] = type;
         return order;
+    }
+    parseOrderResponse(response, market) {
+        const data = this.safeDict(response, 'data', {});
+        data['timestamp'] = this.safeInteger(response, 'timestamp');
+        return this.parseOrder(data, market);
     }
     /**
      * @method
@@ -2075,39 +2071,35 @@ export default class woofipro extends Exchange {
             request[orderQtyKey] = this.amountToPrecision(symbol, amount);
         }
         const paramsOmitted = this.omit(params, ['stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent']);
-        let response = undefined;
         this.checkRequiredArgument('editOrder', side, 'side');
         if (isConditional) {
-            response = await this.v1PrivatePutAlgoOrder(this.extend(request, paramsOmitted));
+            const algoResponse = await this.v1PrivatePutAlgoOrder(this.extend(request, paramsOmitted));
+            return this.parseOrderResponse(algoResponse, market);
+        }
+        request['symbol'] = market['id'];
+        request['side'] = side.toUpperCase();
+        const orderType = type.toUpperCase();
+        const timeInForce = this.safeStringLower(paramsOmitted, 'timeInForce');
+        const isMarket = orderType === 'MARKET';
+        const postOnly = this.isPostOnly(isMarket, false, paramsOmitted);
+        if (postOnly) {
+            request['order_type'] = 'POST_ONLY';
+        }
+        else if (timeInForce === 'fok') {
+            request['order_type'] = 'FOK';
+        }
+        else if (timeInForce === 'ioc') {
+            request['order_type'] = 'IOC';
         }
         else {
-            request['symbol'] = market['id'];
-            request['side'] = side.toUpperCase();
-            const orderType = type.toUpperCase();
-            const timeInForce = this.safeStringLower(paramsOmitted, 'timeInForce');
-            const isMarket = orderType === 'MARKET';
-            const postOnly = this.isPostOnly(isMarket, false, paramsOmitted);
-            if (postOnly) {
-                request['order_type'] = 'POST_ONLY';
-            }
-            else if (timeInForce === 'fok') {
-                request['order_type'] = 'FOK';
-            }
-            else if (timeInForce === 'ioc') {
-                request['order_type'] = 'IOC';
-            }
-            else {
-                request['order_type'] = orderType;
-            }
-            const clientOrderId = this.safeStringN(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id']);
-            const paramsOmitted2 = this.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce']);
-            if (clientOrderId !== undefined) {
-                request['client_order_id'] = clientOrderId;
-            }
-            // request['side'] = side.toUpperCase ();
-            // request['symbol'] = market['id'];
-            response = await this.v1PrivatePutOrder(this.extend(request, paramsOmitted2));
+            request['order_type'] = orderType;
         }
+        const clientOrderId = this.safeStringN(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id']);
+        const paramsOmitted2 = this.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce']);
+        if (clientOrderId !== undefined) {
+            request['client_order_id'] = clientOrderId;
+        }
+        const response = await this.v1PrivatePutOrder(this.extend(request, paramsOmitted2));
         //
         // {
         //     "success": true,
@@ -2117,9 +2109,7 @@ export default class woofipro extends Exchange {
         //     }
         // }
         //
-        const data = this.safeDict(response, 'data', {});
-        data['timestamp'] = this.safeInteger(response, 'timestamp');
-        return this.parseOrder(data, market);
+        return this.parseOrderResponse(response, market);
     }
     /**
      * @method
@@ -2155,29 +2145,17 @@ export default class woofipro extends Exchange {
         const clientOrderIdUnified = this.safeString2(paramsOmitted, 'clOrdID', 'clientOrderId');
         const clientOrderIdExchangeSpecific = this.safeString(paramsOmitted, 'client_order_id', clientOrderIdUnified);
         const isByClientOrder = clientOrderIdExchangeSpecific !== undefined;
-        let response = undefined;
-        if (trigger) {
-            if (isByClientOrder) {
-                request['client_order_id'] = clientOrderIdExchangeSpecific;
-                const paramsOmitted2 = this.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id']);
-                response = await this.v1PrivateDeleteAlgoClientOrder(this.extend(request, paramsOmitted2));
-            }
-            else {
-                request['order_id'] = id;
-                response = await this.v1PrivateDeleteAlgoOrder(this.extend(request, paramsOmitted));
-            }
+        const extendParams = { 'symbol': symbol };
+        if (isByClientOrder) {
+            request['client_order_id'] = clientOrderIdExchangeSpecific;
+            extendParams['client_order_id'] = clientOrderIdExchangeSpecific;
         }
         else {
-            if (isByClientOrder) {
-                request['client_order_id'] = clientOrderIdExchangeSpecific;
-                const paramsOmitted3 = this.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id']);
-                response = await this.v1PrivateDeleteClientOrder(this.extend(request, paramsOmitted3));
-            }
-            else {
-                request['order_id'] = id;
-                response = await this.v1PrivateDeleteOrder(this.extend(request, paramsOmitted));
-            }
+            request['order_id'] = id;
+            extendParams['id'] = id;
         }
+        const paramsOrder = (isByClientOrder) ? this.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id']) : paramsOmitted;
+        const query = this.extend(request, paramsOrder);
         //
         // {
         //     "success": true,
@@ -2193,17 +2171,12 @@ export default class woofipro extends Exchange {
         //     "status": "CANCEL_SENT"
         // }
         //
-        const extendParams = { 'symbol': symbol };
-        if (isByClientOrder) {
-            extendParams['client_order_id'] = clientOrderIdExchangeSpecific;
-        }
-        else {
-            extendParams['id'] = id;
-        }
         if (trigger) {
-            const parsedResponse = (response === undefined) ? {} : response;
+            const algoResponse = (isByClientOrder) ? await this.v1PrivateDeleteAlgoClientOrder(query) : await this.v1PrivateDeleteAlgoOrder(query);
+            const parsedResponse = (algoResponse === undefined) ? {} : algoResponse;
             return this.extend(this.parseOrder(parsedResponse), extendParams);
         }
+        const response = (isByClientOrder) ? await this.v1PrivateDeleteClientOrder(query) : await this.v1PrivateDeleteOrder(query);
         const data = this.safeDict(response, 'data', {});
         return this.extend(this.parseOrder(data), extendParams);
     }
@@ -2226,15 +2199,14 @@ export default class woofipro extends Exchange {
         const clientOrderIds = this.safeListN(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids']);
         const paramsOmitted = this.omit(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids']);
         const request = {};
-        let response = undefined;
         if (clientOrderIds !== undefined) {
             request['client_order_ids'] = clientOrderIds.join(',');
-            response = await this.v1PrivateDeleteClientBatchOrder(this.extend(request, paramsOmitted));
         }
         else {
             request['order_ids'] = ids.join(',');
-            response = await this.v1PrivateDeleteBatchOrder(this.extend(request, paramsOmitted));
         }
+        const query = this.extend(request, paramsOmitted);
+        const response = (clientOrderIds !== undefined) ? await this.v1PrivateDeleteClientBatchOrder(query) : await this.v1PrivateDeleteBatchOrder(query);
         //
         // {
         //     "success": true,
@@ -2270,19 +2242,20 @@ export default class woofipro extends Exchange {
             const market = this.market(symbol);
             request['symbol'] = market['id'];
         }
-        let response = undefined;
         if (trigger === true) {
-            response = await this.v1PrivateDeleteAlgoOrders(this.extend(request, paramsOmitted));
+            const algoResponse = await this.v1PrivateDeleteAlgoOrders(this.extend(request, paramsOmitted));
+            //
+            // {
+            //     "success": true,
+            //     "timestamp": 1702989203989,
+            //     "status": "CANCEL_ALL_SENT"
+            // }
+            //
+            return [this.safeOrder({ 'info': algoResponse })];
         }
-        else {
-            response = await this.v1PrivateDeleteOrders(this.extend(request, paramsOmitted));
-        }
-        // trigger
-        // {
-        //     "success": true,
-        //     "timestamp": 1702989203989,
-        //      "status": "CANCEL_ALL_SENT"
-        // }
+        const order = {
+            'info': await this.v1PrivateDeleteOrders(this.extend(request, paramsOmitted)),
+        };
         //
         // {
         //     "success": true,
@@ -2292,11 +2265,7 @@ export default class woofipro extends Exchange {
         //     }
         // }
         //
-        return [
-            this.safeOrder({
-                'info': response,
-            }),
-        ];
+        return [this.safeOrder(order)];
     }
     /**
      * @method
@@ -2325,27 +2294,14 @@ export default class woofipro extends Exchange {
         const request = {};
         const clientOrderId = this.safeStringN(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
         const paramsOmitted = this.omit(params, ['stop', 'trigger', 'clOrdID', 'clientOrderId', 'client_order_id']);
-        let response = undefined;
-        if (trigger) {
-            if (clientOrderId !== undefined && clientOrderId !== '') {
-                request['client_order_id'] = clientOrderId;
-                response = await this.v1PrivateGetAlgoClientOrderClientOrderId(this.extend(request, paramsOmitted));
-            }
-            else {
-                request['oid'] = id;
-                response = await this.v1PrivateGetAlgoOrderOid(this.extend(request, paramsOmitted));
-            }
+        const isByClientOrder = (clientOrderId !== undefined) && (clientOrderId !== '');
+        if (isByClientOrder) {
+            request['client_order_id'] = clientOrderId;
         }
         else {
-            if ((clientOrderId !== undefined) && (clientOrderId !== '')) {
-                request['client_order_id'] = clientOrderId;
-                response = await this.v1PrivateGetClientOrderClientOrderId(this.extend(request, paramsOmitted));
-            }
-            else {
-                request['oid'] = id;
-                response = await this.v1PrivateGetOrderOid(this.extend(request, paramsOmitted));
-            }
+            request['oid'] = id;
         }
+        const response = await this.fetchOrderById(trigger, isByClientOrder, this.extend(request, paramsOmitted));
         //
         // {
         //     "success": true,
@@ -2378,6 +2334,18 @@ export default class woofipro extends Exchange {
             parsedOrders = {};
         }
         return this.parseOrder(this.extend({}, parsedOrders), market);
+    }
+    async fetchOrderById(trigger, isByClientOrder, request) {
+        if (trigger) {
+            if (isByClientOrder) {
+                return await this.v1PrivateGetAlgoClientOrderClientOrderId(request);
+            }
+            return await this.v1PrivateGetAlgoOrderOid(request);
+        }
+        if (isByClientOrder) {
+            return await this.v1PrivateGetClientOrderClientOrderId(request);
+        }
+        return await this.v1PrivateGetOrderOid(request);
     }
     /**
      * @method
@@ -2426,13 +2394,8 @@ export default class woofipro extends Exchange {
             request['algo_type'] = 'STOP';
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('end_t', request, paramsOmitted);
-        let response = undefined;
-        if (isTrigger) {
-            response = await this.v1PrivateGetAlgoOrders(this.extend(requestUntil, paramsUntil));
-        }
-        else {
-            response = await this.v1PrivateGetOrders(this.extend(requestUntil, paramsUntil));
-        }
+        const query = this.extend(requestUntil, paramsUntil);
+        const response = (isTrigger) ? await this.v1PrivateGetAlgoOrders(query) : await this.v1PrivateGetOrders(query);
         //
         //     {
         //         "success": true,
@@ -2919,7 +2882,7 @@ export default class woofipro extends Exchange {
         const signature = ecdsa(hash.slice(-64), privateKey.slice(-64), secp256k1, undefined);
         const r = this.safeString(signature, 'r', '');
         const s = this.safeString(signature, 's', '');
-        const v = this.intToBase16(this.sum(27, signature['v']));
+        const v = this.intToBase16(this.sum(27, this.safeInteger(signature, 'v')));
         return '0x' + r.padStart(64, '0') + s.padStart(64, '0') + v;
     }
     signMessage(message, privateKey) {
@@ -3065,7 +3028,7 @@ export default class woofipro extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const marketSymbol = this.safeString(market, 'symbol', '');
+        const marketSymbol = market['symbol'];
         const marginModes = await this.fetchMarginModes([marketSymbol], params);
         const marginMode = this.safeDict(marginModes, market['symbol']);
         if (marginMode === undefined) {
@@ -3116,6 +3079,7 @@ export default class woofipro extends Exchange {
         //
         const timestamp = this.safeInteger(data, 'timestamp');
         const success = this.safeBool(data, 'success', false);
+        const status = (success) ? 'ok' : 'failed';
         return {
             'info': data,
             'symbol': this.safeString(market, 'symbol'),
@@ -3124,7 +3088,7 @@ export default class woofipro extends Exchange {
             'amount': undefined,
             'total': undefined,
             'code': this.safeString(market, 'settle'),
-            'status': (success) ? 'ok' : 'failed',
+            'status': status,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
         };

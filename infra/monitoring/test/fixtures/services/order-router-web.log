@@ -1,0 +1,3 @@
+{"level":30,"time":1796337153713,"pid":2368598,"hostname":"vm3","reqId":"req-2rg","req":{"method":"GET","url":"/router/api/quote?key=s3cr3t","host":"docs.ccxt.com","remoteAddress":"203.0.113.80","remotePort":49225},"msg":"incoming request"}
+{"level":50,"time":1796337153714,"pid":2368598,"hostname":"vm3","err":{"type":"Error","message":"upstream failed for 198.51.100.44"},"msg":"route failed"}
+{"level":40,"time":1796337153715,"pid":2368598,"hostname":"vm3","apiKey":"PROBEK1","api_key":"PROBEK2","access_token":"PROBEK3","apiSecret":"PROBEK4","privateKey":"PROBEK5","x-api-key":"PROBEK6","passwd":"PROBEK7","authToken":"PROBEK8","credentials":"PROBEK9","prompt_tokens":12,"tokens_in":7,"msg":"credential probe"}

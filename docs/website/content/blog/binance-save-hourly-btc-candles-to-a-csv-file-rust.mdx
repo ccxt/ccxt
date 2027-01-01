@@ -1,0 +1,77 @@
+---
+title: "How to save Bitcoin candles from Binance to CSV in Rust"
+description: "Fetch 200 hourly BTC/USDT candles from Binance with fetch_ohlcv in Rust and write the closed ones to a CSV file."
+author: CCXT Team
+date: 2026-12-05T18:52:00Z
+tags: [tutorials, rust, binance, ohlcv, market-data]
+---
+
+A candle history in a CSV file is the usual starting point for a backtest or a chart. This program asks Binance for the latest 200 hourly BTC/USDT candles and writes them to `btc-usdt-1h.csv`.
+
+`fetch_ohlcv` returns a `Vec<[f64; 6]>`. Each candle is `[timestamp, open, high, low, close, volume]`, with the timestamp being the candle's opening time in milliseconds.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use std::fs::File;
+use std::io::Write;
+
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let hour_ms = 3_600_000;
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let candles = exchange
+        .fetch_ohlcv(symbol, Some("1h"), None, Some(200), Params::none())
+        .await?;
+
+    let now = exchange.milliseconds();
+    let mut file = File::create("btc-usdt-1h.csv")?;
+    writeln!(file, "timestamp,open,high,low,close,volume")?;
+    let mut rows = 0;
+    for c in &candles {
+        let opened = c[0] as i64;
+        if opened + hour_ms > now {
+            continue; // the last candle is still forming
+        }
+        writeln!(file, "{},{},{},{},{},{}", opened, c[1], c[2], c[3], c[4], c[5])?;
+        rows += 1;
+    }
+    println!("Wrote {rows} closed candles to btc-usdt-1h.csv");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The program prints how many rows it wrote, and the file starts like this:
+
+```text
+timestamp,open,high,low,close,volume
+1797926400000,44957.14,45637.97,44836.09,45533.89,825.56544
+1797930000000,45533.89,45678.9,45295.03,45377.22,1262.26613
+```
+
+You get 199 rows, not 200. The newest candle is still forming, so its close and volume keep changing until the hour ends. The loop skips any candle whose hour has not finished. Keep that check whenever the file feeds a strategy, or the last row will not match what the exchange reports later.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

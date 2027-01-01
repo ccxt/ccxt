@@ -12,129 +12,73 @@ import io.github.ccxt.types.OrderBook;
 import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Trade;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
-public class Bitopro extends io.github.ccxt.exchanges.Bitopro
-{
-   public Bitopro () {
-       super();
-   }
-
-   public Bitopro (Object options) {
-       super(options);
-   }
-
-    public Map<String, Object> describe()
-    {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
-            put( "has", new HashMap<String, Object>() {{
-                put( "ws", true );
-                put( "watchBalance", true );
-                put( "watchMyTrades", true );
-                put( "watchOHLCV", false );
-                put( "watchOrderBook", true );
-                put( "watchOrders", false );
-                put( "watchTicker", true );
-                put( "watchTickers", false );
-                put( "watchTrades", true );
-                put( "watchTradesForSymbols", false );
-            }} );
-            put( "urls", new HashMap<String, Object>() {{
-                put( "ws", new HashMap<String, Object>() {{
-                    put( "public", "wss://stream.bitopro.com:443/ws/v1/pub" );
-                    put( "private", "wss://stream.bitopro.com:443/ws/v1/pub/auth" );
-                }} );
-            }} );
-            put( "requiredCredentials", new HashMap<String, Object>() {{
-                put( "apiKey", true );
-                put( "secret", true );
-                put( "login", true );
-            }} );
-            put( "options", new HashMap<String, Object>() {{
-                put( "tradesLimit", 1000 );
-                put( "ordersLimit", 1000 );
-                put( "ws", new HashMap<String, Object>() {{
-                    put( "options", new HashMap<String, Object>() {{
-                        put( "headers", new HashMap<String, Object>() {{}} );
-                    }} );
-                }} );
-            }} );
-        }});
+public class Bitopro extends io.github.ccxt.exchanges.Bitopro {
+    public Bitopro() {
+        super();
     }
 
-    public CompletableFuture<Object> watchPublic(String path, String messageHash, String marketId)
-    {
+    public Bitopro(Object options) {
+        super(options);
+    }
+
+    public Map<String, Object> describe() {
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", true); put("watchOHLCV", false); put("watchOrderBook", true); put("watchOrders", false); put("watchTicker", true); put("watchTickers", false); put("watchTrades", true); put("watchTradesForSymbols", false); }}); put("urls", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://stream.bitopro.com:443/ws/v1/pub"); put("private", "wss://stream.bitopro.com:443/ws/v1/pub/auth"); }}); }}); put("requiredCredentials", new HashMap<String, Object>() {{ put("apiKey", true); put("secret", true); put("login", true); }}); put("options", new HashMap<String, Object>() {{ put("tradesLimit", 1000L); put("ordersLimit", 1000L); put("ws", new HashMap<String, Object>() {{ put("options", new HashMap<String, Object>() {{ put("headers", new HashMap<String, Object>()); }}); }}); }}); }});
+    }
+
+    public CompletableFuture<Object> watchPublic(String path, String messageHash, String marketId) {
         return BaseExchange.supplyAsync(() -> this.watchPublicCore(path, messageHash, marketId));
     }
 
-    private Object watchPublicCore(String path, String messageHash, String marketId)
-    {
-
-        String wsUrl = this.safeString(this.urls.get("ws"), "public");
-        if (java.util.Objects.equals(wsUrl, null))
-        {
-            throw new ExchangeError((this.id + " watchPublic() has no public websocket url")) ;
+    private Object watchPublicCore(String path, String messageHash, String marketId) {
+        Map<String, Object> wsUrls = (Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("ws")));
+        String wsUrl = (String) (((wsUrls) == null ? null : (wsUrls).get("public")));
+        if (((wsUrl) == null)) {
+            throw new ExchangeError((this.id + " watchPublic() has no public websocket url"));
         }
         String url = ((((wsUrl + "/") + path) + "/") + marketId);
-        return (this.watch(url, messageHash, null, messageHash, null)).join();
-
+        return (this.<Object>watch(url, messageHash, null, messageHash, null)).join();
     }
 
     /**
-     * @method
-     * @name bitopro#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/public/order_book_stream.md
-     * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
-    {
-        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
     }
 
-    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters)
-    {
-
-        if (!java.util.Objects.equals(limit, null))
-        {
-            if (((limit != 5)) && ((limit != 10)) && ((limit != 20)) && ((limit != 50)) && ((limit != 100)) && ((limit != 500)) && ((limit != 1000)))
-            {
-                throw new ExchangeError((this.id + " watchOrderBook limit argument must be undefined, 5, 10, 20, 50, 100, 500 or 1000")) ;
+    private OrderBook watchOrderBookCore(String symbol, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((limit) != null)) {
+            if ((((((((((((((!java.util.Objects.equals(limit, 5L))) && ((!java.util.Objects.equals(limit, 10L))))) && ((!java.util.Objects.equals(limit, 20L))))) && ((!java.util.Objects.equals(limit, 50L))))) && ((!java.util.Objects.equals(limit, 100L))))) && ((!java.util.Objects.equals(limit, 500L))))) && ((!java.util.Objects.equals(limit, 1000L))))) {
+                throw new ExchangeError((this.id + " watchOrderBook limit argument must be undefined, 5, 10, 20, 50, 100, 500 or 1000"));
             }
         }
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String symbolValue = this.safeString(market, "symbol", "");
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = (("ORDER_BOOK" + ":") + symbolValue);
         String marketIdValue = this.safeString(market, "id", "");
         String limitSuffix = "";
-        if (!java.util.Objects.equals(limit, null))
-        {
+        if (((limit) != null)) {
             String limitString = this.numberToString(limit);
-            if (!java.util.Objects.equals(limitString, null))
-            {
+            if (((limitString) != null)) {
                 limitSuffix = (":" + limitString);
             }
         }
         String endPart = (marketIdValue + limitSuffix);
-        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchPublic("order-books", messageHash, endPart)).join();
-        return orderbook.limit();
-
+        Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublic("order-books", messageHash, endPart)).join());
+        return new OrderBook(((io.github.ccxt.ws.WsOrderBook) (orderbook)).limit());
     }
 
-    public void handleOrderBook(Client client, Map<String, Object> message)
-    {
+    public void handleOrderBook(Client client, Map<String, Object> message) {
         //
         //     {
         //         "event": "ORDER_BOOK",
@@ -159,61 +103,43 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         String marketId = this.safeString(message, "pair");
         Map<String, Object> market = this.safeMarket(marketId, null, "_", null);
         String symbol = this.safeString(market, "symbol", "");
-        String eventVar = this.safeString(message, "event");
-        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) this.safeValue(this.orderbooks, symbol);
-        if (java.util.Objects.equals(orderbook, null))
-        {
-            orderbook = this.orderBook(new HashMap<String, Object>() {{}});
-        }
+        String event = this.safeString(message, "event");
+        io.github.ccxt.ws.WsOrderBook orderbook = this.orderBook(new HashMap<String, Object>());
         Long timestamp = this.safeInteger(message, "timestamp");
-        Map<String, Object> snapshot = this.parseOrderBook(message, symbol, timestamp, "bids", "asks", "price", "amount", 2);
-        orderbook.reset(snapshot);
-        if (!java.util.Objects.equals(eventVar, null))
-        {
-            String messageHash = ((eventVar + ":") + symbol);
-            client.resolve(orderbook, messageHash);
+        Map<String, Object> snapshot = this.parseOrderBook(message, symbol, timestamp, "bids", "asks", "price", "amount", null);
+        (orderbook).reset(snapshot);
+        if (((event) != null)) {
+            String messageHash = ((event + ":") + symbol);
+            (client).resolve(orderbook, messageHash);
         }
     }
 
     /**
-     * @method
-     * @name bitopro#watchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/public/trade_stream.md
-     * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
-    {
-        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private List<Trade> watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String symbolValue = this.safeString(market, "symbol", "");
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = (("TRADE" + ":") + symbolValue);
         String marketIdValue = this.safeString(market, "id", "");
-        List<Object> trades = (List<Object>) (this.watchPublic("trades", messageHash, marketIdValue)).join();
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) ((this.watchPublic("trades", messageHash, marketIdValue)).join());
         Long limitResolved = limit;
-        if (this.newUpdates)
-        {
+        if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
-
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
-    public void handleTrade(Client client, Map<String, Object> message)
-    {
+    public void handleTrade(Client client, Map<String, Object> message) {
         //
         //     {
         //         "event": "TRADE",
@@ -236,78 +162,60 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         String marketId = this.safeString(message, "pair");
         Map<String, Object> market = this.safeMarket(marketId, null, "_", null);
         String symbol = this.safeString(market, "symbol", "");
-        String eventVar = this.safeString(message, "event");
-        List<Object> rawData = this.safeList(message, "data", new ArrayList<Object>(Arrays.asList()));
-        List<Object> trades = this.parseTrades(rawData, market, null, null, new HashMap<String, Object>() {{}});
-        io.github.ccxt.ws.ArrayCache tradesCache = (io.github.ccxt.ws.ArrayCache) this.safeValue(this.trades, symbol);
-        if (java.util.Objects.equals(tradesCache, null))
-        {
-            Long limit = this.safeInteger(this.options, "tradesLimit", 1000);
-            tradesCache = new ArrayCache(((Number)limit).intValue());
+        String event = this.safeString(message, "event");
+        List<Object> rawData = this.safeList(message, "data", new ArrayList<Object>());
+        List<Object> trades = this.parseTrades(rawData, market, null, null, new HashMap<String, Object>());
+        if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
+            Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
+            (this.trades).put(symbol, new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
-        for (var i = 0; i < trades.size(); i++)
-        {
-            Map<String, Object> trade = (Map<String, Object>) (trades == null || i < 0 || i >= trades.size() ? null : trades.get(i));
-            tradesCache.append(trade);
+        io.github.ccxt.ws.ArrayCache tradesCache = (io.github.ccxt.ws.ArrayCache) (((this.trades) == null ? null : (this.trades).get(symbol)));
+        for (int i = 0; i < (int) ((long) (trades).size()); i++) {
+            (tradesCache).append(((trades) == null || (i) < 0 || (i) >= (trades).size() ? null : (trades).get(i)));
         }
-        this.trades.put(symbol, tradesCache);
-        if (!java.util.Objects.equals(eventVar, null))
-        {
-            String messageHash = ((eventVar + ":") + symbol);
-            client.resolve(tradesCache, messageHash);
+        if (((event) != null)) {
+            String messageHash = ((event + ":") + symbol);
+            (client).resolve(tradesCache, messageHash);
         }
     }
 
     /**
-     * @method
-     * @name bitopro#watchMyTrades
      * @description watches information on multiple trades made by the user
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/private/matches_stream.md
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
-    {
-        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
     }
 
-    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
-    {
-
+    private List<Trade> watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String messageHash = "USER_TRADE";
-        if (!java.util.Objects.equals(symbol, null))
-        {
+        if (((symbol) != null)) {
             Map<String, Object> market = this.market(symbol);
-            String symbolValue = this.safeString(market, "symbol", "");
+            String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
             messageHash = ((messageHash + ":") + symbolValue);
         }
-        String wsUrl = this.safeString(this.urls.get("ws"), "private");
-        if (java.util.Objects.equals(wsUrl, null))
-        {
-            throw new ExchangeError((this.id + " watchMyTrades() has no private websocket url")) ;
+        Map<String, Object> wsUrls = (Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("ws")));
+        String wsUrl = (String) (((wsUrls) == null ? null : (wsUrls).get("private")));
+        if (((wsUrl) == null)) {
+            throw new ExchangeError((this.id + " watchMyTrades() has no private websocket url"));
         }
         String url = ((wsUrl + "/") + "user-trades");
         this.authenticate(url);
-        List<Object> trades = (this.<List<Object>>watch(url, messageHash, null, messageHash, null)).join();
+        io.github.ccxt.ws.ArrayCache trades = (this.<io.github.ccxt.ws.ArrayCache>watch(url, messageHash, null, messageHash, null)).join();
         Long limitResolved = limit;
-        if (this.newUpdates)
-        {
+        if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
-
+        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
-    public void handleMyTrade(Client client, Map<String, Object> message)
-    {
+    public void handleMyTrade(Client client, Map<String, Object> message) {
         //
         //     {
         //         "event": "USER_TRADE",
@@ -331,35 +239,31 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         //         }
         //     }
         //
-        Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
+        Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
         String baseId = this.safeString(data, "base");
         String quoteId = this.safeString(data, "quote");
         String base = this.safeCurrencyCode(baseId, null);
         String quote = this.safeCurrencyCode(quoteId, null);
-        if ((java.util.Objects.equals(base, null)) || (java.util.Objects.equals(quote, null)))
-        {
+        if ((((((base) == null))) || ((((quote) == null))))) {
             return;
         }
         String marketSymbol = ((base + "/") + quote);
         String symbol = this.symbol(marketSymbol);
         String messageHash = this.safeString(message, "event");
-        if (java.util.Objects.equals(this.myTrades, null))
-        {
-            Long limit = this.safeInteger(this.options, "tradesLimit", 1000);
-            this.myTrades = new ArrayCache.ArrayCacheBySymbolById(((Number)limit).intValue());
+        if (((this.myTrades) == null)) {
+            Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
+            this.myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
         }
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) this.myTrades;
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
         Map<String, Object> parsed = this.parseWsTrade(data, null);
-        trades.append(parsed);
-        client.resolve(trades, messageHash);
-        if (!java.util.Objects.equals(messageHash, null))
-        {
-            client.resolve(trades, ((messageHash + ":") + symbol));
+        (trades).append(parsed);
+        (client).resolve(trades, messageHash);
+        if (((messageHash) != null)) {
+            (client).resolve(trades, ((messageHash + ":") + symbol));
         }
     }
 
-    public Trade parseWsTrade(Map<String, Object> trade, Map<String, Object> market)
-    {
+    public Trade parseWsTrade(Map<String, Object> trade, Map<String, Object> market) {
         //
         //     {
         //         "base": "usdt",
@@ -386,8 +290,7 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         String base = this.safeCurrencyCode(baseId, null);
         String quote = this.safeCurrencyCode(quoteId, null);
         String symbol = null;
-        if ((!java.util.Objects.equals(base, null)) && (!java.util.Objects.equals(quote, null)))
-        {
+        if ((((((base) != null))) && ((((quote) != null))))) {
             String marketSymbol = ((base + "/") + quote);
             symbol = this.symbol(marketSymbol);
         }
@@ -395,13 +298,10 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         String price = this.safeString(trade, "price");
         String type = this.safeStringLower(trade, "orderType");
         String side = this.safeString(trade, "side");
-        if (!java.util.Objects.equals(side, null))
-        {
-            if (java.util.Objects.equals(side, "ask"))
-            {
+        if (((side) != null)) {
+            if (java.util.Objects.equals(side, "ask")) {
                 side = "sell";
-            } else if (java.util.Objects.equals(side, "bid"))
-            {
+            } else if (java.util.Objects.equals(side, "bid")) {
                 side = "buy";
             }
         }
@@ -409,76 +309,60 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         Map<String, Object> fee = null;
         String feeAmount = this.safeString(trade, "fee");
         String feeSymbol = this.safeCurrencyCode(this.safeString(trade, "feeCurrency"), null);
-        if (!java.util.Objects.equals(feeAmount, null))
-        {
-            {
-                HashMap<String, Object> hx4NewMap0 = new HashMap<String, Object>();
-                hx4NewMap0.put("cost", feeAmount);
-                hx4NewMap0.put("currency", feeSymbol);
-                hx4NewMap0.put("rate", null);
-                fee = hx4NewMap0;
-            }
+        if (((feeAmount) != null)) {
+            Map<String, Object> _m0 = new HashMap<String, Object>();
+            _m0.put("cost", feeAmount);
+            _m0.put("currency", feeSymbol);
+            _m0.put("rate", null);
+            fee = _m0;
         }
         Boolean isMaker = this.safeBool(trade, "isMaker", null);
         String takerOrMaker = null;
-        if (!java.util.Objects.equals(isMaker, null))
-        {
-            if (Boolean.TRUE.equals(isMaker))
-            {
+        if (((isMaker) != null)) {
+            if (Boolean.TRUE.equals(isMaker)) {
                 takerOrMaker = "maker";
-            } else
-            {
+            } else {
                 takerOrMaker = "taker";
             }
         }
-        HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
-        mapLiteral1.put("id", id);
-        mapLiteral1.put("info", trade);
-        mapLiteral1.put("order", orderId);
-        mapLiteral1.put("timestamp", timestamp);
-        mapLiteral1.put("datetime", this.iso8601(timestamp));
-        mapLiteral1.put("symbol", symbol);
-        mapLiteral1.put("takerOrMaker", takerOrMaker);
-        mapLiteral1.put("type", type);
-        mapLiteral1.put("side", side);
-        mapLiteral1.put("price", price);
-        mapLiteral1.put("amount", amount);
-        mapLiteral1.put("cost", null);
-        mapLiteral1.put("fee", fee);
-        return this.safeTrade(mapLiteral1, marketResolved);
+        Map<String, Object> _m1 = new HashMap<String, Object>();
+        _m1.put("id", id);
+        _m1.put("info", trade);
+        _m1.put("order", orderId);
+        _m1.put("timestamp", timestamp);
+        _m1.put("datetime", this.iso8601(timestamp));
+        _m1.put("symbol", symbol);
+        _m1.put("takerOrMaker", takerOrMaker);
+        _m1.put("type", type);
+        _m1.put("side", side);
+        _m1.put("price", price);
+        _m1.put("amount", amount);
+        _m1.put("cost", null);
+        _m1.put("fee", fee);
+        return this.safeTrade(_m1, marketResolved);
     }
 
     /**
-     * @method
-     * @name bitopro#watchTicker
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/public/ticker_stream.md
-     * @param {string} symbol unified symbol of the market to fetch the ticker for
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters)
-    {
-        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, params));
     }
 
-    private Object watchTickerCore(String symbol, Map<String, Object> parameters)
-    {
-
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+    private Ticker watchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         Map<String, Object> market = this.market(symbol);
-        String symbolValue = this.safeString(market, "symbol", "");
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
         String messageHash = (("TICKER" + ":") + symbolValue);
         String marketIdValue = this.safeString(market, "id", "");
-        return (this.watchPublic("tickers", messageHash, marketIdValue)).join();
-
+        return new Ticker((Map<String, Object>) (Object) ((this.watchPublic("tickers", messageHash, marketIdValue)).join()));
     }
 
-    public void handleTicker(Client client, Map<String, Object> message)
-    {
+    public void handleTicker(Client client, Map<String, Object> message) {
         //
         //     {
         //         "event": "TICKER",
@@ -498,100 +382,85 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         //     }
         //
         String marketId = this.safeStringLower(message, "pair");
-        if (java.util.Objects.equals(marketId, null))
-        {
-            return;  // some TICKER frames arrive without a pair - nothing to resolve them against
+        if (((marketId) == null)) {
+            return;
         }
         // market-ids are lowercase in REST API and uppercase in WS API
         Map<String, Object> market = this.safeMarket(marketId, null, "_", null);
         String symbol = this.safeString(market, "symbol", "");
-        String eventVar = this.safeString(message, "event");
-        Map<String, Object> result = (Map<String, Object>) this.parseTicker(message, market);
-        result.put("symbol", this.safeString(market, "symbol")); // symbol returned from REST's parseTicker is distorted for WS, so re-set it from market object
+        String event = this.safeString(message, "event");
+        Map<String, Object> result = this.parseTicker(message, market);
+        (result).put("symbol", this.safeString(market, "symbol"));
         Long timestamp = this.safeInteger(message, "timestamp");
-        result.put("timestamp", timestamp);
-        result.put("datetime", this.iso8601(timestamp)); // we shouldn't set "datetime" string provided by server, as those values are obviously wrong offset from UTC
-        this.tickers.put(symbol, result);
-        if (!java.util.Objects.equals(eventVar, null))
-        {
-            String messageHash = ((eventVar + ":") + symbol);
-            client.resolve(result, messageHash);
+        (result).put("timestamp", timestamp);
+        (result).put("datetime", this.iso8601(timestamp));
+        (this.tickers).put(symbol, result);
+        if (((event) != null)) {
+            String messageHash = ((event + ":") + symbol);
+            (client).resolve(result, messageHash);
         }
     }
 
-    public void authenticate(String url)
-    {
-        if ((!java.util.Objects.equals(this.clients, null)) && (((Map<?, ?>)this.clients).containsKey(url)))
-        {
+    public void authenticate(String url) {
+        if ((((((this.clients) != null))) && ((((this.clients) != null && (this.clients).containsKey(url)))))) {
             return;
         }
         this.checkRequiredCredentials(true);
         Long nonce = this.milliseconds();
-        String rawData = this.json(new HashMap<String, Object>() {{
-            put( "nonce", nonce );
-            put( "identity", Bitopro.this.login );
-        }});
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("nonce", nonce);
+        _m0.put("identity", this.login);
+        String rawData = this.json(_m0);
         String payload = this.stringToBase64(rawData);
         String signature = this.hmac(this.encode(payload), this.encode(this.secret), sha384());
-        Map<String, Object> defaultOptions = new HashMap<String, Object>() {{
-            put( "ws", new HashMap<String, Object>() {{
-                put( "options", new HashMap<String, Object>() {{
-                    put( "headers", new HashMap<String, Object>() {{}} );
-                }} );
-            }} );
-        }};
+        Map<String, Object> defaultOptions = new HashMap<String, Object>();
+        Map<String, Object> _m1 = new HashMap<String, Object>();
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        _m2.put("headers", new HashMap<String, Object>());
+        _m1.put("options", _m2);
+        defaultOptions.put("ws", _m1);
         // this.options = this.extend (defaultOptions, this.options);
         this.extendExchangeOptions(defaultOptions);
-        Map<String, Object> wsOptions = this.safeDict(this.options, "ws", new HashMap<String, Object>() {{}});
-        Map<String, Object> wsInnerOptions = this.safeDict(wsOptions, "options", new HashMap<String, Object>() {{}});
+        Object wsOptions = ((this.options) == null ? null : (this.options).get("ws"));
+        Map<String, Object> wsInnerOptions = this.safeDict(wsOptions, "options", new HashMap<String, Object>());
         Map<String, Object> originalHeaders = this.safeDict(wsInnerOptions, "headers", null);
-        Map<String, Object> headers = new HashMap<String, Object>() {{
-            put( "X-BITOPRO-API", "ccxt" );
-            put( "X-BITOPRO-APIKEY", Bitopro.this.apiKey );
-            put( "X-BITOPRO-PAYLOAD", payload );
-            put( "X-BITOPRO-SIGNATURE", signature );
-        }};
-        wsInnerOptions.put("headers", headers);
+        Map<String, Object> headers = new HashMap<String, Object>();
+        headers.put("X-BITOPRO-API", "ccxt");
+        headers.put("X-BITOPRO-APIKEY", this.apiKey);
+        headers.put("X-BITOPRO-PAYLOAD", payload);
+        headers.put("X-BITOPRO-SIGNATURE", signature);
+        (wsInnerOptions).put("headers", headers);
         // instantiate client
         this.client(url);
-        wsInnerOptions.put("headers", originalHeaders);
+        (wsInnerOptions).put("headers", originalHeaders);
     }
 
     /**
-     * @method
-     * @name bitopro#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://github.com/bitoex/bitopro-offical-api-docs/blob/master/ws/private/user_balance_stream.md
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters)
-    {
-        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    public CompletableFuture<Balances> watchBalance(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(params));
     }
 
-    private Object watchBalanceCore(Map<String, Object> parameters)
-    {
-
+    private Balances watchBalanceCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
         this.checkRequiredCredentials(true);
-        if (java.util.Objects.equals(this.markets, null))
-        {
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String messageHash = "ACCOUNT_BALANCE";
-        String wsUrl = this.safeString(this.urls.get("ws"), "private");
-        if (java.util.Objects.equals(wsUrl, null))
-        {
-            throw new ExchangeError((this.id + " watchBalance() has no private websocket url")) ;
+        Map<String, Object> wsUrls = (Map<String, Object>) (((this.urls) == null ? null : (this.urls).get("ws")));
+        String wsUrl = (String) (((wsUrls) == null ? null : (wsUrls).get("private")));
+        if (((wsUrl) == null)) {
+            throw new ExchangeError((this.id + " watchBalance() has no private websocket url"));
         }
         String url = ((wsUrl + "/") + "account-balance");
         this.authenticate(url);
-        return (this.watch(url, messageHash, null, messageHash, null)).join();
-
+        return new Balances((this.<Map<String, Object>>watch(url, messageHash, null, messageHash, null)).join());
     }
 
-    public void handleBalance(Client client, Map<String, Object> message)
-    {
+    public void handleBalance(Client client, Map<String, Object> message) {
         //
         //     {
         //         "event": "ACCOUNT_BALANCE",
@@ -608,74 +477,51 @@ public class Bitopro extends io.github.ccxt.exchanges.Bitopro
         //         }
         //     }
         //
-        String eventVar = this.safeString(message, "event");
-        Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
+        String event = this.safeString(message, "event");
+        Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
         Long timestamp = this.safeInteger(message, "timestamp");
         String datetime = this.safeString(message, "datetime");
-        List<String> currencies = new ArrayList<String>(data.keySet());
+        List<String> currencies = new ArrayList<String>((data).keySet());
         // merge updates into the existing balance object instead of building a
         // fresh one: a consumer awakened by an earlier message holds a
         // reference to this.balance, and Client.resolve is a no-op while
         // nobody is awaiting, so a replaced object would make updates landing
         // in that window invisible to the consumer forever (same class as
         // issue #26773)
-        if (java.util.Objects.equals(this.balance, null))
-        {
-            this.balance = new HashMap<String, Object>() {{}};
+        if (((this.balance) == null)) {
+            this.balance = new HashMap<String, Object>();
         }
-        this.balance.put("info", data);
-        this.balance.put("timestamp", timestamp);
-        this.balance.put("datetime", datetime);
-        for (var i = 0; i < currencies.size(); i++)
-        {
+        (this.balance).put("info", data);
+        (this.balance).put("timestamp", timestamp);
+        (this.balance).put("datetime", datetime);
+        for (int i = 0; i < (int) ((long) (currencies).size()); i++) {
             String currency = this.safeString(currencies, i);
-            Map<String, Object> balance = this.safeDict(data, currency, new HashMap<String, Object>() {{}});
+            Map<String, Object> balance = this.safeDict(data, currency, new HashMap<String, Object>());
             String currencyId = this.safeString(balance, "currency");
             String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
-            account.put("free", this.safeString(balance, "available"));
-            account.put("total", this.safeString(balance, "amount"));
-            if (!java.util.Objects.equals(code, null))
-            {
-                this.balance.put(code, account);
+            (account).put("free", this.safeString(balance, "available"));
+            (account).put("total", this.safeString(balance, "amount"));
+            if (((code) != null)) {
+                (this.balance).put(code, account);
             }
         }
         this.balance = this.safeBalance(this.balance);
-        client.resolve(this.balance, eventVar);
+        (client).resolve(this.balance, event);
     }
 
-    public void handleMessage(Client client, Map<String, Object> message)
-    {
-        Map<String, String> methods = new HashMap<String, String>() {{
-            put("TRADE", "handleTrade");
-            put("TICKER", "handleTicker");
-            put("ORDER_BOOK", "handleOrderBook");
-            put("ACCOUNT_BALANCE", "handleBalance");
-            put("USER_TRADE", "handleMyTrade");
-        }};
-        String eventVar = this.safeString(message, "event");
-        String method = methods.get(eventVar);
-        if (!java.util.Objects.equals(method, null))
-        {
-            switch (method) {
-                case "handleTrade":
-                    this.handleTrade(client, message);
-                    break;
-                case "handleTicker":
-                    this.handleTicker(client, message);
-                    break;
-                case "handleOrderBook":
-                    this.handleOrderBook(client, message);
-                    break;
-                case "handleBalance":
-                    this.handleBalance(client, message);
-                    break;
-                case "handleMyTrade":
-                    this.handleMyTrade(client, message);
-                    break;
-                default:
-                    throw new RuntimeException("Method not found: " + method);
-            }
+    public void handleMessage(Client client, Map<String, Object> message) {
+        String event = this.safeString(message, "event");
+        if (java.util.Objects.equals(event, "TRADE")) {
+            this.handleTrade(client, message);
+        } else if (java.util.Objects.equals(event, "TICKER")) {
+            this.handleTicker(client, message);
+        } else if (java.util.Objects.equals(event, "ORDER_BOOK")) {
+            this.handleOrderBook(client, message);
+        } else if (java.util.Objects.equals(event, "ACCOUNT_BALANCE")) {
+            this.handleBalance(client, message);
+        } else if (java.util.Objects.equals(event, "USER_TRADE")) {
+            this.handleMyTrade(client, message);
         }
     }
 }

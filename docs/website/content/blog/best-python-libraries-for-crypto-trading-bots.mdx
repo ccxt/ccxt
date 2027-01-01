@@ -1,0 +1,171 @@
+---
+title: "Best Python libraries for cryptocurrency trading bots"
+description: "An honest comparison of the Python SDKs for connecting a trading bot to crypto exchanges: CCXT, python-binance, Binance's official SDK, pybit, python-okx, the KuCoin SDK and the Hyperliquid SDK."
+author: CCXT Team
+date: 2026-06-17T12:11:00Z
+tags: [python, comparisons, ecosystem]
+---
+
+Every trading bot needs a library that talks to the exchange: prices in, orders out. In Python you have two kinds to choose from. There are SDKs built for one exchange, and there is CCXT, built for all of them.
+
+This article compares the ones people actually use. We maintain CCXT, so weigh what follows accordingly. Each section says what the library is better at, and the popularity figures are the ones we collected in September 2026.
+
+## Verdict
+
+For most trading bots we recommend CCXT. Use an exchange's own SDK if you want a very small package and only need to perform simple actions in that exchange's own terms.
+
+| If you need | Use |
+|---|---|
+| A new trading bot on any supported exchange | **CCXT** |
+| Two or more exchanges, now or later | **CCXT** |
+| Rate limiting, precision and typed errors built in | **CCXT** |
+| The same code in another programming language | **CCXT** |
+| An exchange endpoint with no unified method | **CCXT** (implicit API) |
+| A tiny dependency for a few simple calls on one exchange | that exchange's own SDK |
+| A company policy that requires the exchange's own SDK | that exchange's official SDK |
+
+The rest of this article explains that verdict and gives each alternative its due.
+
+## At a glance
+
+| Library | Exchanges | Maintained by | Licence | GitHub stars | PyPI installs / month |
+|---|---|---|---|---|---|
+| **CCXT** | 100+ | CCXT team | MIT | 43.8k | 4.8M |
+| **python-binance** | Binance | community | MIT | 7.2k | 539k |
+| **binance-sdk-\*** | Binance | Binance (official) | MIT | 2.9k | 46k for `binance-sdk-spot` |
+| **pybit** | Bybit | Bybit (official) | MIT | 671 | 254k |
+| **python-okx** | OKX | OKX (official) | MIT | 858 | 94k |
+| **kucoin-universal-sdk** | KuCoin | KuCoin (official) | MIT | 54 | 2.3k |
+| **hyperliquid-python-sdk** | Hyperliquid | Hyperliquid (official) | MIT | 1.8k | 618k |
+
+Stars and installs measure adoption, not quality. They do tell you how many other people will have hit your problem before you.
+
+## python-binance
+
+The long-standing community library for Binance. It wraps the REST API with more than a thousand methods, has an async client, and includes WebSocket managers.
+
+**Best at:** convenience on Binance. `get_historical_klines('BTCUSDT', '1d', '3 days ago UTC')` accepts a human date and pages through the history for you. `DepthCacheManager` maintains a local order book. `ThreadedWebsocketManager` gives you streaming with callbacks and no `asyncio`.
+
+**Watch for:** it returns Binance's raw replies, so prices are strings and every market type has its own set of methods (`create_order`, `futures_create_order`, and so on).
+
+## Binance's official SDK
+
+Binance's own connector is now a family of packages, one per product line: `binance-sdk-spot`, `binance-sdk-margin-trading`, `binance-sdk-derivatives-trading-usds-futures` and about two dozen more.
+
+**Best at:** fidelity. Method names, parameters and typed models match Binance's documentation exactly, and a new Binance product appears here first.
+
+**Watch for:** the number of packages. A bot that trades spot, hedges on futures and moves funds through the wallet API installs three of them and tracks three release cycles.
+
+## pybit
+
+Bybit's official Python SDK, a thin wrapper over the V5 API.
+
+**Best at:** being small and literal. `category`, `orderType`, `qty`: the names in your code are the names in Bybit's reference. It has few dependencies and exposes new endpoints quickly.
+
+**Watch for:** you get Bybit's response envelope back and unwrap it yourself. Numbers are strings, and candles arrive newest first, which silently reverses any indicator if you miss it.
+
+## python-okx
+
+OKX's official Python SDK for the v5 API.
+
+**Best at:** mirroring OKX's reference. `instId`, `tdMode`, `ordType`, `px` and `sz` are used exactly as documented, the module you import tells you which part of the API you are in, and the demo-trading flag is explicit on every client.
+
+**Watch for:** it is Python only, and like the others it hands you OKX's own field names and shapes.
+
+## kucoin-universal-sdk
+
+KuCoin's official SDK, generated from its OpenAPI definitions.
+
+**Best at:** typed, exhaustive coverage. Every endpoint has typed request and response models with enums, so your editor can complete and check them, and KuCoin's broker API is modelled as a first-class service.
+
+**Watch for:** generated builders are verbose for simple tasks, and adoption is small, so there are fewer examples and answers to find.
+
+## hyperliquid-python-sdk
+
+The official SDK for Hyperliquid, where requests are signed with a wallet instead of an API key.
+
+**Best at:** tracking Hyperliquid's own action list, including agent approval, sub-accounts and multi-sig. Because signing goes through `eth_account`, it also works with encrypted keystores.
+
+**Watch for:** it covers Python and Rust only, and its data shapes are Hyperliquid's own.
+
+## CCXT
+
+One package for more than a hundred exchanges, with the same methods on each.
+
+**Best at:** everything that involves more than one exchange, and a good deal that does not.
+
+- **One API.** `fetch_ticker`, `fetch_ohlcv`, `create_order` and `watch_order_book` behave the same on Binance, Bybit, OKX, KuCoin and Hyperliquid.
+- **Unified data.** Symbols look the same everywhere (`BTC/USDT`, `BTC/USDT:USDT`), numbers are numbers, and candles always arrive oldest first.
+- **Built-in rate limiting and precision.** Requests are paced to each exchange's limits by default, and `amount_to_precision` and `price_to_precision` apply each market's rules.
+- **One error hierarchy.** `InsufficientFunds`, `InvalidOrder` and `RateLimitExceeded` are the same classes on every exchange.
+- **WebSockets included.** `ccxt.pro` ships in the same package, and `watch_order_book` returns a merged, synchronised book.
+- **Eight languages.** The same API exists in JavaScript, TypeScript, PHP, C#, Go, Java and Rust.
+
+**Watch for:** the things the single-exchange SDKs do better, which are real.
+
+## Where the single-exchange SDKs have an edge, and how CCXT covers it
+
+All of them share the same four advantages over CCXT.
+
+- **They match their exchange's documentation.** When you debug against the vendor's API reference, the names line up. With CCXT there is a translation step, because the unified names are deliberately not any one exchange's names.
+- **New endpoints arrive there first.** A pass-through SDK can expose an endpoint the day it is documented. A unified CCXT method for it may come later.
+- **They are smaller.** One exchange is less code to install and audit than a hundred.
+- **They come from the exchange.** If your team requires vendor-supported libraries, that settles it.
+
+Two of those gaps are narrower than they look. Every endpoint of every exchange is callable through CCXT as an implicit method, signed and rate-limited, so a missing unified method does not block you. And CCXT returns the exchange's original reply under `info` on every result, so no field is lost.
+
+**The net effect.** Of the four advantages, CCXT matches two outright through the implicit API and the `info` field, and the third, install size, reverses as soon as you need a second SDK. Only the vendor-policy case remains.
+
+## How to choose
+
+- **A small script on one exchange:** that exchange's SDK is fine, and smaller to install.
+- **A new bot on one exchange that may grow:** CCXT. You get that exchange's full API plus unified data, and no lock-in.
+- **Two or more exchanges, now or later:** CCXT.
+- **A bot you may one day port to another language:** CCXT.
+- **You are not sure:** CCXT.
+- **A team policy of official SDKs only:** the official SDK, per exchange.
+- **An existing bot on a single-exchange SDK that works:** keep it until you add a venue, then migrate.
+
+## The team behind it
+
+A library that talks to exchanges is never finished, because exchanges change their APIs without notice. What matters is how fast the fix reaches you.
+
+- **Responsive updates.** CCXT ships releases continuously. When an exchange changes an endpoint or adds a field, the fix usually lands in days, and you get it with a version bump instead of a change to your own code. Questions on Discord, Telegram and GitHub are typically answered the same day, often by the person who wrote that exchange's integration.
+- **Close to ten years in this space.** CCXT has been public since 2017. Over that time the team has integrated more than a hundred exchanges and lived through every kind of API redesign, deprecation and outage they produce.
+- **Syntax designed for trading.** That experience is where the unified API comes from. Symbols like `BTC/USDT:USDT`, one `create_order` call with unified `params`, the same order and position structures everywhere: these are the result of years of working out what traders actually need to say, and how to let them say it simply. Each single-exchange SDK speaks its own exchange's language; CCXT speaks the one traders share.
+
+## Questions and answers
+
+**What is the best Python library for a crypto trading bot?**
+CCXT. One package covers more than a hundred exchanges with the same methods, and handles signing, rate limits, precision and errors.
+
+**Should I use an exchange's official SDK instead?**
+If you need a very small package for simple, exchange-specific calls, or a policy requires it, yes. Otherwise CCXT reaches the same endpoints through its implicit API and adds unified data on top.
+
+**Is python-binance or CCXT better for Binance?**
+For a quick Binance-only script, either works. For a bot you will maintain, CCXT covers the same API, returns numbers instead of strings, and is not tied to Binance.
+
+**Does CCXT support WebSockets?**
+Yes. `ccxt.pro` ships in the same package and is free.
+
+## Bottom line
+
+The single-exchange SDKs are good at being one exchange. The trouble starts when a second one appears, and in practice it does: a pair is more liquid elsewhere, a hedge needs a derivatives venue, or you want to compare prices.
+
+At that point a bot built on `python-binance` and `pybit` has two libraries with different symbols, different response shapes, different error codes and different ideas about what an order is. Making them look alike is code you write and maintain. That unifying layer is most of the work in a multi-exchange bot, and it is what CCXT already is.
+
+```python
+import ccxt
+
+for exchange_id in ['binance', 'bybit', 'okx', 'kucoin', 'hyperliquid']:
+    exchange = getattr(ccxt, exchange_id)()
+    symbol = 'BTC/USDC:USDC' if exchange_id == 'hyperliquid' else 'BTC/USDT'
+    print(exchange_id, exchange.fetch_ticker(symbol)['last'])
+```
+
+Five exchanges, one loop, no exchange-specific code beyond a symbol. With the SDKs in the table above, that is five libraries and five parsers.
+
+A single-exchange SDK is a reasonable pick for a small, single-purpose script. For a bot that will live and grow, CCXT gives you each exchange's whole API with less code and no lock-in. It is the library that does not have to be replaced.
+
+Detailed head-to-head pages for each of these are in the [comparison section](/docs/comparisons).
+

@@ -19,7 +19,7 @@ def test_keysort():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',
     })
-    # temporarily disable, as this test doesn't make sense in lib (bcz of GO) # todo: do something
+    # temporarily disable, as this test doesn't make sense in lib (bcz of GO) // todo: do something
     if exchange.milliseconds() > 0:
         return
     # Test 1: Basic key sorting

@@ -573,7 +573,7 @@ export default class backpack extends Exchange {
         const currencies = {};
         for (let i = 0; i < response.length; i++) {
             const currency = this.parseCurrency(this.safeDict(response, i, {}));
-            if (!stock || (this.safeString(currency, 'type') === 'stock')) {
+            if (!stock || (this.safeString(currency, 'type') === 'other')) {
                 const currencyCode = this.safeString(currency, 'code', '');
                 currencies[currencyCode] = currency;
             }
@@ -625,11 +625,12 @@ export default class backpack extends Exchange {
             deposit = false;
             withdraw = false;
         }
+        const assetType = (stock) ? 'other' : 'crypto';
         return this.safeCurrencyStructure({
             'id': currencyId,
             'code': code,
             'precision': undefined,
-            'type': (stock) ? 'stock' : 'crypto',
+            'type': assetType,
             'name': this.safeString(rawCurrency, 'displayName'),
             'active': active,
             'deposit': deposit,
@@ -695,10 +696,7 @@ export default class backpack extends Exchange {
             marketQuery['marketType'] = marketTypes;
         }
         const response = await this.publicGetApiV1Markets(marketQuery);
-        let securities = [];
-        if (includeRfq) {
-            securities = await this.fetchSecurities();
-        }
+        const securities = this.toArray(await this.requestMarketSecurities(includeRfq));
         const securityById = this.indexBy(securities, 'asset');
         const markets = [];
         const marketIds = {};
@@ -708,9 +706,9 @@ export default class backpack extends Exchange {
             if (!this.inArray(rawType, marketTypes)) {
                 continue;
             }
-            const baseId = this.safeString(rawMarket, 'baseSymbol');
-            const security = this.safeDict(securityById, baseId);
-            const market = this.parseMarket((security === undefined) ? rawMarket : this.extend(rawMarket, { 'security': security }));
+            const security = this.safeDict(securityById, this.safeString(rawMarket, 'baseSymbol'));
+            const marketData = (security === undefined) ? rawMarket : this.extend(rawMarket, { 'security': security });
+            const market = this.parseMarket(marketData);
             if (market !== undefined) {
                 const marketId = this.safeString(market, 'id');
                 if ((marketId === undefined) || (marketId in marketIds)) {
@@ -946,6 +944,7 @@ export default class backpack extends Exchange {
         const orderBookState = this.safeString(market, 'orderBookState');
         // RFQ active means listed, not currently in session; an explicit order book state takes precedence.
         const active = (rfq && (orderBookState === undefined)) ? ((id !== undefined) || (this.safeString(security, 'asset') !== undefined)) : (orderBookState === 'Open');
+        const executionModel = (rfq) ? 'rfq' : undefined;
         return this.safeMarketStructure({
             'id': id,
             'symbol': symbol,
@@ -959,7 +958,7 @@ export default class backpack extends Exchange {
             'spot': type === 'spot',
             'margin': (type === 'spot') && !stock && !rfq,
             'stock': stock,
-            'executionModel': (rfq) ? 'rfq' : undefined,
+            'executionModel': executionModel,
             'swap': type === 'swap',
             'future': false,
             'option': false,
@@ -1020,6 +1019,12 @@ export default class backpack extends Exchange {
             return [true, query];
         }
         return [false, query];
+    }
+    async requestMarketSecurities(includeRfq) {
+        if (includeRfq === true) {
+            return await this.fetchSecurities();
+        }
+        return [];
     }
     /**
      * @ignore
@@ -1115,15 +1120,17 @@ export default class backpack extends Exchange {
         const cost = this.safeNumber(order, 'cost');
         const fee = this.safeDict(order, 'fee');
         const timestamp = this.safeInteger(order, 'timestamp');
+        const fromAmount = (fromIsBase) ? filled : cost;
+        const toAmount = (fromIsBase) ? cost : filled;
         return {
             'info': this.safeDict(order, 'info'),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'id': this.safeString(order, 'id'),
             'fromCurrency': this.safeCurrencyCode(fromCode),
-            'fromAmount': (fromIsBase) ? filled : cost,
+            'fromAmount': fromAmount,
             'toCurrency': this.safeCurrencyCode(toCode),
-            'toAmount': (fromIsBase) ? cost : filled,
+            'toAmount': toAmount,
             'price': this.safeNumber2(order, 'average', 'price'),
             'fee': this.safeNumber(fee, 'cost'),
         };
@@ -1201,15 +1208,17 @@ export default class backpack extends Exchange {
         const baseAmount = this.parseNumber(amountString);
         const fromCurrency = this.safeCurrencyCode(fromCode);
         const toCurrency = this.safeCurrencyCode(toCode);
+        const fromAmount = (fromIsBase) ? baseAmount : quoteAmount;
+        const toAmount = (fromIsBase) ? quoteAmount : baseAmount;
         return {
             'info': quote,
             'timestamp': this.safeInteger(quote, 'publishedAt'),
             'datetime': this.iso8601(this.safeInteger(quote, 'publishedAt')),
             'id': undefined,
             'fromCurrency': fromCurrency,
-            'fromAmount': (fromIsBase) ? baseAmount : quoteAmount,
+            'fromAmount': fromAmount,
             'toCurrency': toCurrency,
-            'toAmount': (fromIsBase) ? quoteAmount : baseAmount,
+            'toAmount': toAmount,
             'price': this.safeNumber(quote, 'price'),
             'fee': undefined,
         };
@@ -1363,7 +1372,7 @@ export default class backpack extends Exchange {
                 request['symbol'] = this.safeString(market, 'baseId', '') + '_' + this.safeString(market, 'quoteId', '');
             }
             else {
-                request['symbol'] = this.safeString(market, 'id');
+                request['symbol'] = market['id'];
             }
         }
         return request;
@@ -1421,6 +1430,9 @@ export default class backpack extends Exchange {
         if (symbols !== undefined) {
             symbolsLength = symbols.length;
         }
+        if (this.markets === undefined) {
+            throw new ExchangeError(this.id + ' markets not loaded');
+        }
         let symbolsResolved = Object.keys(this.markets);
         if (symbolsLength !== 0) {
             symbolsResolved = this.marketSymbols(symbols, undefined, false);
@@ -1448,11 +1460,10 @@ export default class backpack extends Exchange {
         const response = await this.publicGetApiV1Tickers(request);
         const tickers = this.parseTickers(response);
         const responseById = this.indexBy(response, 'symbol');
-        let externalResponse = [];
         let externalResponseById = {};
         if (needsExternalRfqTickers || (source === 'External')) {
             const externalParams = this.extend(query, { 'stock': true, 'source': 'External' });
-            externalResponse = await this.publicGetApiV1Tickers(this.stockDataRequest('fetchTickers', externalParams));
+            const externalResponse = await this.publicGetApiV1Tickers(this.stockDataRequest('fetchTickers', externalParams));
             externalResponseById = this.indexBy(externalResponse, 'symbol');
         }
         const result = {};
@@ -1650,24 +1661,36 @@ export default class backpack extends Exchange {
         const untilResolved = (until !== undefined) ? until : now;
         const defaultStart = untilResolved - windowLength;
         let startSeconds = this.parseToInt(defaultStart / 1000); // convert milliseconds to seconds
-        if (since !== undefined) {
-            startSeconds = this.parseToInt(since / 1000);
-        }
         let endSeconds = this.parseToInt(untilResolved / 1000);
-        if ((since !== undefined) && (until === undefined)) {
-            const windowEnd = this.parseToInt(this.sum(since, windowLength));
-            const cappedEnd = (windowEnd > now) ? now : windowEnd;
-            endSeconds = this.parseToInt(cappedEnd / 1000);
+        if (since !== undefined) {
+            let windowStart = since;
+            // Align intraday and daily windows to the first requested candle.
+            const fixedWindow = duration <= 86400000;
+            if (fixedWindow) {
+                windowStart = this.parseToInt(Math.ceil(since / duration)) * duration;
+            }
+            startSeconds = this.parseToInt(windowStart / 1000);
+            if ((until === undefined) || (fixedWindow && (limit !== undefined))) {
+                // Cap the exclusive end to the requested number of intervals.
+                const windowEnd = this.parseToInt(this.sum(windowStart, windowLength));
+                const windowEndSeconds = this.parseToInt(windowEnd / 1000);
+                if (windowEndSeconds < endSeconds) {
+                    endSeconds = windowEndSeconds;
+                }
+            }
         }
-        request['startTime'] = startSeconds;
-        request['endTime'] = endSeconds;
-        const price = this.safeString(paramsUntil, 'price');
-        const paramsOmitted = (price !== undefined) ? this.omit(paramsUntil, 'price') : paramsUntil;
-        if (price !== undefined) {
-            request['priceType'] = this.capitalize(price);
+        let ohlcvs = [];
+        if (startSeconds < endSeconds) {
+            request['startTime'] = startSeconds;
+            request['endTime'] = endSeconds;
+            const price = this.safeString(paramsUntil, 'price');
+            const paramsOmitted = (price !== undefined) ? this.omit(paramsUntil, 'price') : paramsUntil;
+            if (price !== undefined) {
+                request['priceType'] = this.capitalize(price);
+            }
+            const response = await this.publicGetApiV1Klines(this.extend(request, paramsOmitted));
+            ohlcvs = this.toArray(response);
         }
-        const response = await this.publicGetApiV1Klines(this.extend(request, paramsOmitted));
-        const ohlcvs = this.toArray(response);
         return this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved);
     }
     parseOHLCV(ohlcv, market = undefined) {
@@ -1710,7 +1733,7 @@ export default class backpack extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (this.safeBool(market, 'spot', false)) {
+        if (market['spot']) {
             throw new BadRequest(this.id + ' fetchFundingRate() symbol does not support market ' + symbol);
         }
         const request = {
@@ -1769,7 +1792,7 @@ export default class backpack extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (this.safeBool(market, 'spot', false)) {
+        if (market['spot']) {
             throw new BadRequest(this.id + ' fetchOpenInterest() symbol does not support market ' + symbol);
         }
         const request = {
@@ -1850,7 +1873,7 @@ export default class backpack extends Exchange {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
     }
     /**
      * @method
@@ -1881,16 +1904,13 @@ export default class backpack extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000); // api maximum 1000
         }
-        let response = undefined;
         const offset = this.safeInteger(query, 'offset');
         if (offset !== undefined) {
-            response = await this.publicGetApiV1TradesHistory(this.extend(request, query));
+            const history = await this.publicGetApiV1TradesHistory(this.extend(request, query));
+            return this.parseTrades(history, market, since, limit);
         }
-        else {
-            response = await this.publicGetApiV1Trades(this.extend(request, query));
-        }
-        const responseList = this.toArray(response);
-        return this.parseTrades(responseList, market, since, limit);
+        const trades = await this.publicGetApiV1Trades(this.extend(request, query));
+        return this.parseTrades(trades, market, since, limit);
     }
     /**
      * @method
@@ -1919,7 +1939,7 @@ export default class backpack extends Exchange {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['symbol'] = this.safeString(market, 'id');
+            request['symbol'] = market['id'];
         }
         const [stockValue, query] = this.handleStockParams('fetchMyTrades', params, market);
         const stock = (stockValue === true);
@@ -1933,7 +1953,7 @@ export default class backpack extends Exchange {
         if (rfq || aggregate) {
             const rfqRequest = {};
             if (market !== undefined) {
-                rfqRequest['symbol'] = this.safeString(market, 'id');
+                rfqRequest['symbol'] = market['id'];
             }
             if (limit !== undefined) {
                 rfqRequest['limit'] = Math.min(limit, 1000);
@@ -2261,7 +2281,7 @@ export default class backpack extends Exchange {
             request['clientId'] = tag; // memo or tag
         }
         const [networkCode, query] = this.handleNetworkCodeAndParams(paramsWithdrawTag);
-        const networkId = this.networkCodeToId(networkCode, this.safeString(currency, 'code'));
+        const networkId = this.networkCodeToId(networkCode, currency['code']);
         if (networkId === undefined) {
             throw new BadRequest(this.id + ' withdraw() requires a network parameter');
         }
@@ -2419,7 +2439,7 @@ export default class backpack extends Exchange {
         }
         const currency = this.currency(code);
         const request = {
-            'blockchain': this.networkCodeToId(networkCode, this.safeString(currency, 'code')),
+            'blockchain': this.networkCodeToId(networkCode, currency['code']),
         };
         const response = await this.privateGetWapiV1CapitalDepositAddress(this.extend(request, paramsNetworkCode));
         return this.parseDepositAddress(response, currency);
@@ -2783,7 +2803,7 @@ export default class backpack extends Exchange {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['symbol'] = this.safeString(market, 'id');
+            request['symbol'] = market['id'];
         }
         const [stockValue, query] = this.handleStockParams('fetchOpenOrders', params, market);
         const stock = (stockValue === true);
@@ -2792,14 +2812,19 @@ export default class backpack extends Exchange {
             throw new BadSymbol(this.id + ' fetchOpenOrders() rfq requires an RFQ market symbol');
         }
         const accountParams = this.omit(query, 'rfq');
-        let response = [];
+        const response = [];
         if (!rfq) {
             const venueParams = this.omit(accountParams, ['rfqId', 'deferredSettlement']);
-            response = await this.privateGetApiV1Orders(this.extend(request, venueParams));
+            const venueOrders = await this.privateGetApiV1Orders(this.extend(request, venueParams));
+            for (let i = 0; i < venueOrders.length; i++) {
+                response.push(venueOrders[i]);
+            }
         }
         if (rfq || (stock && (market === undefined))) {
-            const rfqResponse = await this.privateGetApiV1Rfqs(this.extend(request, this.omit(accountParams, 'marketType')));
-            response = this.arrayConcat(response, rfqResponse);
+            const rfqOrders = await this.privateGetApiV1Rfqs(this.extend(request, this.omit(accountParams, 'marketType')));
+            for (let j = 0; j < rfqOrders.length; j++) {
+                response.push(rfqOrders[j]);
+            }
         }
         let orders = this.parseOrders(response, market, since);
         if (stock) {
@@ -2832,7 +2857,7 @@ export default class backpack extends Exchange {
             const rfqResponse = await this.privateGetApiV1Rfqs(this.extend(query, { 'symbol': market['id'], 'rfqId': id }));
             for (let i = 0; i < rfqResponse.length; i++) {
                 const order = this.parseOrder(this.safeDict(rfqResponse, i, {}), market);
-                if (this.safeString(order, 'id') === id) {
+                if (order['id'] === id) {
                     return order;
                 }
             }
@@ -2873,21 +2898,23 @@ export default class backpack extends Exchange {
         else {
             request['orderId'] = id;
         }
-        let response = [];
-        if (rfq) {
-            response = await this.privateGetWapiV1HistoryRfq(this.extend(query, request));
-        }
-        else {
-            response = await this.privateGetWapiV1HistoryOrders(this.extend(query, request));
-        }
+        const response = await this.requestOrderHistory(rfq, this.extend(query, request));
         for (let i = 0; i < response.length; i++) {
             const order = this.parseOrder(this.safeDict(response, i, {}), market);
-            if (this.safeString(order, 'id') === id) {
+            if (order['id'] === id) {
                 return order;
             }
         }
         const openOrderParams = this.extend(query, { 'stock': stockSelected });
         return await this.fetchOpenOrder(id, symbol, openOrderParams);
+    }
+    async requestOrderHistory(rfq, request) {
+        if (rfq) {
+            const rfqOrders = await this.privateGetWapiV1HistoryRfq(request);
+            return rfqOrders;
+        }
+        const venueOrders = await this.privateGetWapiV1HistoryOrders(request);
+        return venueOrders;
     }
     /**
      * @method
@@ -2984,7 +3011,7 @@ export default class backpack extends Exchange {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['symbol'] = this.safeString(market, 'id');
+            request['symbol'] = market['id'];
         }
         if (limit !== undefined) {
             request['limit'] = limit;
@@ -2996,14 +3023,19 @@ export default class backpack extends Exchange {
             throw new BadSymbol(this.id + ' fetchOrders() rfq requires an RFQ market symbol');
         }
         const accountParams = this.omit(query, 'rfq');
-        let response = [];
+        const response = [];
         if (!rfq) {
             const venueParams = this.omit(accountParams, ['rfqId', 'status', 'side', 'deferredSettlement']);
-            response = await this.privateGetWapiV1HistoryOrders(this.extend(request, venueParams));
+            const venueOrders = await this.privateGetWapiV1HistoryOrders(this.extend(request, venueParams));
+            for (let i = 0; i < venueOrders.length; i++) {
+                response.push(venueOrders[i]);
+            }
         }
         if (rfq || (stock && (market === undefined))) {
-            const rfqResponse = await this.privateGetWapiV1HistoryRfq(this.extend(request, this.omit(accountParams, 'marketType')));
-            response = this.arrayConcat(response, rfqResponse);
+            const rfqOrders = await this.privateGetWapiV1HistoryRfq(this.extend(request, this.omit(accountParams, 'marketType')));
+            for (let j = 0; j < rfqOrders.length; j++) {
+                response.push(rfqOrders[j]);
+            }
         }
         let orders = this.parseOrders(response, market, since);
         if (stock) {
@@ -3307,7 +3339,7 @@ export default class backpack extends Exchange {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['symbol'] = this.safeString(market, 'id');
+            request['symbol'] = market['id'];
         }
         if (limit !== undefined) {
             request['limit'] = limit;
@@ -3364,9 +3396,8 @@ export default class backpack extends Exchange {
             this.checkRequiredCredentials();
             const ts = this.numberToString(this.nonce());
             const recvWindow = this.safeString2(this.options, 'recvWindow', 'X-Window', '5000');
-            const optionInstructions = this.safeDict(this.options, 'instructions', {});
-            const optionPathInstructions = this.safeDict(optionInstructions, path, {});
-            const instruction = this.safeString(optionPathInstructions, method, '');
+            const optionInstructions = this.options['instructions'];
+            const instruction = this.safeString(this.safeDict(optionInstructions, path, {}), method, '');
             let payload = '';
             if ((path === 'api/v1/orders') && (method === 'POST')) { // for createOrders
                 const batchParams = Array.isArray(sortedParams) ? sortedParams : [];

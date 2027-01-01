@@ -5,6 +5,7 @@
 **Kind**: global class  
 **Extends**: <code>Exchange</code>  
 
+* [fetchMarkets](#fetchmarkets)
 * [fetchStatus](#fetchstatus)
 * [fetchBalance](#fetchbalance)
 * [fetchOpenOrders](#fetchopenorders)
@@ -19,6 +20,26 @@
 * [fetchWithdrawals](#fetchwithdrawals)
 * [watchOrderBook](#watchorderbook)
 * [watchTrades](#watchtrades)
+
+<a name="fetchMarkets" id="fetchmarkets"></a>
+
+### fetchMarkets{docsify-ignore}
+retrieves data on all markets for coincheck
+
+**Kind**: instance method of [<code>coincheck</code>](#coincheck)  
+**Returns**: <code>Array&lt;object&gt;</code> - an array of objects representing market data
+
+**See**: https://coincheck.com/documents/exchange/api#status-retrieval  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+coincheck.fetchMarkets (params?)
+```
+
 
 <a name="fetchStatus" id="fetchstatus"></a>
 

@@ -10,493 +10,493 @@ abstract class bitbns extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function www_get_order_fetchmarkets($params = array()) {
+    public function www_get_order_fetchmarkets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order/fetchMarkets', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function www_get_order_fetchtickers($params = array()) {
+    public function www_get_order_fetchtickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order/fetchTickers', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function www_get_order_fetchorderbook($params = array()) {
+    public function www_get_order_fetchorderbook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order/fetchOrderbook', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function www_get_order_gettickerwithvolume($params = array()) {
+    public function www_get_order_gettickerwithvolume($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order/getTickerWithVolume', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function www_get_exchangedata_ohlc($params = array()) {
+    public function www_get_exchangedata_ohlc($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchangeData/ohlc', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function www_get_exchangedata_orderbook($params = array()) {
+    public function www_get_exchangedata_orderbook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchangeData/orderBook', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function www_get_exchangedata_tradedetails($params = array()) {
+    public function www_get_exchangedata_tradedetails($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchangeData/tradedetails', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_get_platform_status($params = array()) {
+    public function v1_get_platform_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('platform/status', array('v1'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_get_tickers($params = array()) {
+    public function v1_get_tickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers', array('v1'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_get_orderbook_sell_symbol($params = array()) {
+    public function v1_get_orderbook_sell_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderbook/sell/{symbol}', array('v1'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_get_orderbook_buy_symbol($params = array()) {
+    public function v1_get_orderbook_buy_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderbook/buy/{symbol}', array('v1'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_currentcoinbalance_everything($params = array()) {
+    public function v1_post_currentcoinbalance_everything($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currentCoinBalance/EVERYTHING', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_getapiusagestatus_usage($params = array()) {
+    public function v1_post_getapiusagestatus_usage($params = array()): \React\Promise\PromiseInterface {
         return $this->request('getApiUsageStatus/USAGE', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_getordersockettoken_usage($params = array()) {
+    public function v1_post_getordersockettoken_usage($params = array()): \React\Promise\PromiseInterface {
         return $this->request('getOrderSocketToken/USAGE', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_currentcoinbalance_symbol($params = array()) {
+    public function v1_post_currentcoinbalance_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currentCoinBalance/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_orderstatus_symbol($params = array()) {
+    public function v1_post_orderstatus_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderStatus/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_deposithistory_symbol($params = array()) {
+    public function v1_post_deposithistory_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depositHistory/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_withdrawhistory_symbol($params = array()) {
+    public function v1_post_withdrawhistory_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawHistory/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_withdrawhistoryall_symbol($params = array()) {
+    public function v1_post_withdrawhistoryall_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawHistoryAll/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_deposithistoryall_symbol($params = array()) {
+    public function v1_post_deposithistoryall_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depositHistoryAll/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_userhistorynew($params = array()) {
+    public function v1_post_userhistorynew($params = array()): \React\Promise\PromiseInterface {
         return $this->request('userHistoryNew', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_listopenorders_symbol($params = array()) {
+    public function v1_post_listopenorders_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('listOpenOrders/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_listopenordersother_symbol($params = array()) {
+    public function v1_post_listopenordersother_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('listOpenOrdersOther/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_listopenstoporders_symbol($params = array()) {
+    public function v1_post_listopenstoporders_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('listOpenStopOrders/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_getcoinaddress_symbol($params = array()) {
+    public function v1_post_getcoinaddress_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('getCoinAddress/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_placesellorder_symbol($params = array()) {
+    public function v1_post_placesellorder_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeSellOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_placesellorderother_symbol($params = array()) {
+    public function v1_post_placesellorderother_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeSellOrderOther/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_placebuyorder_symbol($params = array()) {
+    public function v1_post_placebuyorder_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeBuyOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_placebuyorderother_symbol($params = array()) {
+    public function v1_post_placebuyorderother_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeBuyOrderOther/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_buystoploss_symbol($params = array()) {
+    public function v1_post_buystoploss_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('buyStopLoss/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_sellstoploss_symbol($params = array()) {
+    public function v1_post_sellstoploss_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sellStopLoss/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_cancelorder_symbol($params = array()) {
+    public function v1_post_cancelorder_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancelOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_cancelorderother_symbol($params = array()) {
+    public function v1_post_cancelorderother_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancelOrderOther/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_cancelstoplossorder_symbol($params = array()) {
+    public function v1_post_cancelstoplossorder_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancelStopLossOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_listexecutedorders_symbol($params = array()) {
+    public function v1_post_listexecutedorders_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('listExecutedOrders/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_placemarketorder_symbol($params = array()) {
+    public function v1_post_placemarketorder_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeMarketOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1_post_placemarketorderqnty_symbol($params = array()) {
+    public function v1_post_placemarketorderqnty_symbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeMarketOrderQnty/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v2_post_orders($params = array()) {
+    public function v2_post_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('v2'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v2_post_cancel($params = array()) {
+    public function v2_post_cancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel', array('v2'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v2_post_getordersnew($params = array()) {
+    public function v2_post_getordersnew($params = array()): \React\Promise\PromiseInterface {
         return $this->request('getordersnew', array('v2'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v2_post_marginorders($params = array()) {
+    public function v2_post_marginorders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('marginOrders', array('v2'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function wwwGetOrderFetchMarkets($params = array()) {
+    public function wwwGetOrderFetchMarkets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order/fetchMarkets', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function wwwGetOrderFetchTickers($params = array()) {
+    public function wwwGetOrderFetchTickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order/fetchTickers', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function wwwGetOrderFetchOrderbook($params = array()) {
+    public function wwwGetOrderFetchOrderbook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order/fetchOrderbook', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function wwwGetOrderGetTickerWithVolume($params = array()) {
+    public function wwwGetOrderGetTickerWithVolume($params = array()): \React\Promise\PromiseInterface {
         return $this->request('order/getTickerWithVolume', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function wwwGetExchangeDataOhlc($params = array()) {
+    public function wwwGetExchangeDataOhlc($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchangeData/ohlc', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function wwwGetExchangeDataOrderBook($params = array()) {
+    public function wwwGetExchangeDataOrderBook($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchangeData/orderBook', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function wwwGetExchangeDataTradedetails($params = array()) {
+    public function wwwGetExchangeDataTradedetails($params = array()): \React\Promise\PromiseInterface {
         return $this->request('exchangeData/tradedetails', array('www'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1GetPlatformStatus($params = array()) {
+    public function v1GetPlatformStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('platform/status', array('v1'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1GetTickers($params = array()) {
+    public function v1GetTickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('tickers', array('v1'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1GetOrderbookSellSymbol($params = array()) {
+    public function v1GetOrderbookSellSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderbook/sell/{symbol}', array('v1'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1GetOrderbookBuySymbol($params = array()) {
+    public function v1GetOrderbookBuySymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderbook/buy/{symbol}', array('v1'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostCurrentCoinBalanceEVERYTHING($params = array()) {
+    public function v1PostCurrentCoinBalanceEVERYTHING($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currentCoinBalance/EVERYTHING', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostGetApiUsageStatusUSAGE($params = array()) {
+    public function v1PostGetApiUsageStatusUSAGE($params = array()): \React\Promise\PromiseInterface {
         return $this->request('getApiUsageStatus/USAGE', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostGetOrderSocketTokenUSAGE($params = array()) {
+    public function v1PostGetOrderSocketTokenUSAGE($params = array()): \React\Promise\PromiseInterface {
         return $this->request('getOrderSocketToken/USAGE', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostCurrentCoinBalanceSymbol($params = array()) {
+    public function v1PostCurrentCoinBalanceSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('currentCoinBalance/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostOrderStatusSymbol($params = array()) {
+    public function v1PostOrderStatusSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orderStatus/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostDepositHistorySymbol($params = array()) {
+    public function v1PostDepositHistorySymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depositHistory/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostWithdrawHistorySymbol($params = array()) {
+    public function v1PostWithdrawHistorySymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawHistory/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostWithdrawHistoryAllSymbol($params = array()) {
+    public function v1PostWithdrawHistoryAllSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('withdrawHistoryAll/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostDepositHistoryAllSymbol($params = array()) {
+    public function v1PostDepositHistoryAllSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('depositHistoryAll/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostUserHistoryNew($params = array()) {
+    public function v1PostUserHistoryNew($params = array()): \React\Promise\PromiseInterface {
         return $this->request('userHistoryNew', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostListOpenOrdersSymbol($params = array()) {
+    public function v1PostListOpenOrdersSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('listOpenOrders/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostListOpenOrdersOtherSymbol($params = array()) {
+    public function v1PostListOpenOrdersOtherSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('listOpenOrdersOther/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostListOpenStopOrdersSymbol($params = array()) {
+    public function v1PostListOpenStopOrdersSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('listOpenStopOrders/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostGetCoinAddressSymbol($params = array()) {
+    public function v1PostGetCoinAddressSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('getCoinAddress/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostPlaceSellOrderSymbol($params = array()) {
+    public function v1PostPlaceSellOrderSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeSellOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostPlaceSellOrderOtherSymbol($params = array()) {
+    public function v1PostPlaceSellOrderOtherSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeSellOrderOther/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostPlaceBuyOrderSymbol($params = array()) {
+    public function v1PostPlaceBuyOrderSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeBuyOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostPlaceBuyOrderOtherSymbol($params = array()) {
+    public function v1PostPlaceBuyOrderOtherSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeBuyOrderOther/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostBuyStopLossSymbol($params = array()) {
+    public function v1PostBuyStopLossSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('buyStopLoss/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostSellStopLossSymbol($params = array()) {
+    public function v1PostSellStopLossSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('sellStopLoss/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostCancelOrderSymbol($params = array()) {
+    public function v1PostCancelOrderSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancelOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostCancelOrderOtherSymbol($params = array()) {
+    public function v1PostCancelOrderOtherSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancelOrderOther/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostCancelStopLossOrderSymbol($params = array()) {
+    public function v1PostCancelStopLossOrderSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancelStopLossOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostListExecutedOrdersSymbol($params = array()) {
+    public function v1PostListExecutedOrdersSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('listExecutedOrders/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostPlaceMarketOrderSymbol($params = array()) {
+    public function v1PostPlaceMarketOrderSymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeMarketOrder/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v1PostPlaceMarketOrderQntySymbol($params = array()) {
+    public function v1PostPlaceMarketOrderQntySymbol($params = array()): \React\Promise\PromiseInterface {
         return $this->request('placeMarketOrderQnty/{symbol}', array('v1'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v2PostOrders($params = array()) {
+    public function v2PostOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('orders', array('v2'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v2PostCancel($params = array()) {
+    public function v2PostCancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('cancel', array('v2'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v2PostGetordersnew($params = array()) {
+    public function v2PostGetordersnew($params = array()): \React\Promise\PromiseInterface {
         return $this->request('getordersnew', array('v2'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function v2PostMarginOrders($params = array()) {
+    public function v2PostMarginOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('marginOrders', array('v2'), 'POST', $params, array("cost" => 1));
     }
 }

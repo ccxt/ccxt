@@ -1,0 +1,579 @@
+# OpenTelemetry Collector config for the CCXT docs server (docs.ccxt.com, ccxt.com, mcp.ccxt.com,
+# docs.ccxt.com/router). Ships host, container, postgres and nginx metrics plus nginx, systemd and
+# container logs to PostHog over OTLP/HTTP. See ../README.md for the runbook.
+#
+# Secrets and per-box settings come from the environment (/root/ccxt-otelcol.env on the box, see
+# ../otelcol.env.example). `${env:NAME:-default}` falls back to the default when NAME is unset.
+#
+# Privacy: nginx access logs never leave the box with a client IP, a remote user, a query string or
+# a referer query string (dropped in the receiver, before any processor sees them), and every log
+# body/attribute is scrubbed of IPv4/IPv6 addresses, query strings and bearer/API tokens on the way
+# out (transform/scrub). Keep that processor LAST before batch in every logs pipeline.
+
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:13133
+  file_storage:
+    # Persists file offsets and the export queue across restarts, so a restart neither re-sends nor
+    # drops logs. Lives on the named volume mounted by compose.yaml.
+    directory: /var/lib/otelcol/storage
+    create_directory: true
+
+receivers:
+  # ---------------------------------------------------------------- metrics: host
+  hostmetrics:
+    collection_interval: 60s
+    # The host's / is mounted read-only at /hostfs; this makes every scraper read the HOST's
+    # /proc, /sys and filesystems instead of the container's.
+    root_path: /hostfs
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization:
+            enabled: true
+      load: {}
+      memory:
+        metrics:
+          system.memory.utilization:
+            enabled: true
+      disk:
+        exclude:
+          devices: ['^loop', '^ram', '^sr']
+          match_type: regexp
+      filesystem:
+        # Docker creates one overlay mount per container, plus tmpfs/nsfs mounts: excluding them
+        # keeps the series count (and PostHog's per-series cost) to the real disks.
+        exclude_fs_types:
+          fs_types: [autofs, binfmt_misc, bpf, cgroup, cgroup2, configfs, debugfs, devpts, devtmpfs, fuse.lxcfs, fusectl, hugetlbfs, mqueue, nsfs, overlay, proc, procfs, pstore, rpc_pipefs, securityfs, selinuxfs, squashfs, sysfs, tmpfs, tracefs]
+          match_type: strict
+        exclude_mount_points:
+          mount_points: ['^/var/lib/docker/.*', '^/run/.*', '^/snap/.*', '^/boot/efi$']
+          match_type: regexp
+        metrics:
+          system.filesystem.utilization:
+            enabled: true
+      network:
+        # veth*/br-*/docker0 come and go with every container and deploy.
+        exclude:
+          interfaces: ['^veth', '^br-', '^docker', '^lo$']
+          match_type: regexp
+      paging: {}
+      processes: {}
+
+  # ---------------------------------------------------------------- metrics: containers
+  docker_stats:
+    # Through docker-socket-proxy (compose.yaml), which allows only GET/HEAD on containers,
+    # events, ping and version: the collector never holds the Docker socket itself. The proxy's
+    # unix socket is in a volume only this container mounts, so no other process can reach it.
+    endpoint: unix:///run/dockerproxy/docker.sock
+    collection_interval: 60s
+    timeout: 20s
+    # Must not exceed the daemon's API version: `docker version --format '{{.Server.APIVersion}}'`.
+    # Docker Engine 29+ refuses anything below 1.44.
+    api_version: "${env:DOCKER_API_VERSION:-1.44}"
+    metrics:
+      container.restarts:
+        enabled: true
+      container.uptime:
+        enabled: true
+
+  # ---------------------------------------------------------------- metrics: router-postgres
+  postgresql:
+    endpoint: "${env:POSTGRES_ENDPOINT:-127.0.0.1:5433}"
+    transport: tcp
+    username: "${env:POSTGRES_MONITOR_USER:-otel_monitor}"
+    password: "${env:POSTGRES_MONITOR_PASSWORD}"
+    # Empty = every non-template database the role can CONNECT to.
+    databases: []
+    collection_interval: 60s
+    tls:
+      # router-postgres listens on loopback only and has no server certificate.
+      insecure: true
+    metrics:
+      postgresql.deadlocks:
+        enabled: true
+      postgresql.database.locks:
+        enabled: true
+
+  # ---------------------------------------------------------------- metrics: nginx
+  nginx:
+    # The loopback-only stub_status server from ../nginx/otelcol-stub-status.conf.
+    endpoint: "${env:NGINX_STATUS_URL:-http://127.0.0.1:18080/nginx_status}"
+    collection_interval: 30s
+
+  # ---------------------------------------------------------------- metrics: uptime
+  # Public URLs on purpose: they cover DNS, TLS, nginx and the app together, i.e. what a user sees
+  # (and http_check reports the TLS certificate's remaining lifetime). The MCP server's /readyz and
+  # /healthz are NOT reachable publicly (nginx sends everything but /mcp to the docs), and on
+  # loopback they sit on whichever blue/green port (8098/8099) is live, so the check posts a
+  # JSON-RPC `ping` to the public /mcp endpoint instead: 200 = app answering, 502/504 = it is down.
+  http_check:
+    collection_interval: 60s
+    metrics:
+      httpcheck.tls.cert_remaining:
+        enabled: true
+    targets:
+      - endpoint: https://docs.ccxt.com/
+        method: GET
+        headers:
+          User-Agent: ccxt-otelcol-httpcheck
+      - endpoint: https://ccxt.com/
+        method: GET
+        headers:
+          User-Agent: ccxt-otelcol-httpcheck
+      - endpoint: https://mcp.ccxt.com/mcp
+        method: POST
+        headers:
+          User-Agent: ccxt-otelcol-httpcheck
+          Content-Type: application/json
+          Accept: application/json, text/event-stream
+        body: '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+      - endpoint: https://docs.ccxt.com/router/api/health
+        method: GET
+        headers:
+          User-Agent: ccxt-otelcol-httpcheck
+      - endpoint: https://docs.ccxt.com/router/health
+        method: GET
+        headers:
+          User-Agent: ccxt-otelcol-httpcheck
+
+  # ---------------------------------------------------------------- metrics: order router (prom-client)
+  # The router API serves /metrics on loopback :8080 and the ingest process on loopback :9109
+  # (nginx answers 403 for /router/api/metrics, so these must be scraped on the box). Override the
+  # targets in the env file; to turn the scrape off, drop prometheus/router from the
+  # metrics pipeline at the bottom of this file.
+  prometheus/router:
+    config:
+      scrape_configs:
+        - job_name: order-router
+          scrape_interval: 30s
+          scrape_timeout: 10s
+          metrics_path: /metrics
+          static_configs:
+            - targets: ["${env:ROUTER_METRICS_TARGET:-127.0.0.1:8080}"]
+        - job_name: order-router-ingest
+          scrape_interval: 30s
+          scrape_timeout: 10s
+          metrics_path: /metrics
+          static_configs:
+            - targets: ["${env:INGEST_METRICS_TARGET:-127.0.0.1:9109}"]
+
+  # The collector's own health (otelcol_exporter_send_failed_*, otelcol_receiver_refused_*, queue
+  # size), so a broken pipeline shows up in PostHog instead of as silence.
+  prometheus/self:
+    config:
+      scrape_configs:
+        - job_name: otelcol
+          scrape_interval: 60s
+          static_configs:
+            - targets: ["127.0.0.1:8888"]
+
+  # Loopback-only OTLP intake, so services on this host can later push their own logs, metrics and
+  # traces through the same PostHog exporter (http://127.0.0.1:4318). Not reachable from containers
+  # on Docker bridge networks.
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+      http:
+        endpoint: 127.0.0.1:4318
+
+  # ---------------------------------------------------------------- logs: nginx
+  # ASSUMED FORMAT: nginx's `combined` (or nginx.org's `main`, which only appends
+  # "$http_x_forwarded_for" — that trailing field is discarded):
+  #   $remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent"
+  # optionally followed by ` rt=$request_time host=$host` (../nginx/otelcol-log-format.conf) to get
+  # latency and the virtual host. Lines that do not match are still shipped, but only after
+  # transform/scrub has removed IPs and query strings from the raw line.
+  file_log/nginx_access:
+    include: [/var/log/nginx/*access*.log]
+    start_at: end
+    storage: file_storage
+    include_file_name: true
+    resource:
+      service.name: nginx
+    attributes:
+      log.source: nginx.access
+    operators:
+      - type: regex_parser
+        id: access
+        regex: '^(?P<client_address>\S+) \S+ (?P<remote_user>\S+) \[(?P<time_local>[^\]]+)\] "(?P<method>[A-Z]+) (?P<target>\S+) (?P<protocol>[^"]*)" (?P<status>\d{3}) (?P<bytes>\d+|-) "(?P<referer>[^"]*)" "(?P<user_agent>[^"]*)"(?:.*\brt=(?P<request_time>[0-9.]+))?(?:.*\bhost=(?P<host>[^\s"]+))?.*$'
+        on_error: send_quiet
+        timestamp:
+          parse_from: attributes.time_local
+          layout: '%d/%b/%Y:%H:%M:%S %z'
+        severity:
+          parse_from: attributes.status
+          mapping:
+            error: 5xx
+            warn: 4xx
+            info: [2xx, 3xx, 1xx]
+      # PRIVACY: the client IP and remote user never get past this point.
+      - type: remove
+        if: 'attributes.client_address != nil'
+        field: attributes.client_address
+      - type: remove
+        if: 'attributes.remote_user != nil'
+        field: attributes.remote_user
+      - type: remove
+        if: 'attributes.time_local != nil'
+        field: attributes.time_local
+      # PRIVACY: keep only the path of the request target and of the referer; query strings and
+      # fragments can carry tokens.
+      - type: regex_parser
+        if: 'attributes.target != nil'
+        parse_from: attributes.target
+        regex: '^(?P<url_path>[^?#]*)'
+        on_error: send_quiet
+      - type: remove
+        if: 'attributes.target != nil'
+        field: attributes.target
+      - type: regex_parser
+        if: 'attributes.referer != nil'
+        parse_from: attributes.referer
+        regex: '^(?P<referer_path>[^?#]*)'
+        on_error: send_quiet
+      - type: remove
+        if: 'attributes.referer != nil'
+        field: attributes.referer
+      - type: move
+        if: 'attributes.method != nil'
+        from: attributes.method
+        to: attributes["http.request.method"]
+      - type: move
+        if: 'attributes.url_path != nil'
+        from: attributes.url_path
+        to: attributes["url.path"]
+      - type: move
+        if: 'attributes.status != nil'
+        from: attributes.status
+        to: attributes["http.response.status_code"]
+      - type: move
+        if: 'attributes.bytes != nil'
+        from: attributes.bytes
+        to: attributes["http.response.body.size"]
+      - type: move
+        if: 'attributes.user_agent != nil'
+        from: attributes.user_agent
+        to: attributes["user_agent.original"]
+      - type: move
+        if: 'attributes.referer_path != nil'
+        from: attributes.referer_path
+        to: attributes["http.request.header.referer"]
+      - type: move
+        if: 'attributes.protocol != nil'
+        from: attributes.protocol
+        to: attributes["network.protocol.name"]
+      - type: move
+        if: 'attributes.request_time != nil'
+        from: attributes.request_time
+        to: attributes["http.server.request.duration"]
+      - type: move
+        if: 'attributes.host != nil'
+        from: attributes.host
+        to: attributes["server.address"]
+
+  file_log/nginx_error:
+    include: [/var/log/nginx/*error*.log]
+    start_at: end
+    storage: file_storage
+    include_file_name: true
+    resource:
+      service.name: nginx
+    attributes:
+      log.source: nginx.error
+    operators:
+      # 2026/12/03 14:00:00 [error] 1234#1234: *5678 connect() failed ..., client: 1.2.3.4, ...
+      - type: regex_parser
+        regex: '^(?P<time>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}) \[(?P<nginx_level>\w+)\] \d+#\d+: (?:\*\d+ )?(?P<message>.*)$'
+        on_error: send_quiet
+        timestamp:
+          parse_from: attributes.time
+          layout: '%Y/%m/%d %H:%M:%S'
+        severity:
+          parse_from: attributes.nginx_level
+          mapping:
+            fatal: [emerg, alert, crit]
+            error: error
+            warn: warn
+            info: [notice, info]
+            debug: debug
+      - type: move
+        if: 'attributes.message != nil'
+        from: attributes.message
+        to: body
+      - type: remove
+        if: 'attributes.time != nil'
+        field: attributes.time
+      - type: remove
+        if: 'attributes.nginx_level != nil'
+        field: attributes.nginx_level
+
+  # ---------------------------------------------------------------- logs: service log files
+  # The router units and the AI proxy run with StandardOutput=append:/var/log/<unit>.log, so their
+  # output never reaches the journal. Read through the read-only /hostfs mount; the file name is
+  # the service name. order-router-audit.log is deliberately not read.
+  file_log/services:
+    include:
+      - /hostfs/var/log/order-router.log
+      - /hostfs/var/log/order-router-web.log
+      - /hostfs/var/log/order-router-ingest.log
+      - /hostfs/var/log/ccxt-ai-proxy.log
+    start_at: end
+    storage: file_storage
+    include_file_name: true
+    attributes:
+      log.source: service.file
+    operators:
+      - type: regex_parser
+        parse_from: attributes["log.file.name"]
+        regex: '^(?P<svc>[a-z0-9-]+)\.log$'
+        on_error: send_quiet
+      - type: move
+        if: 'attributes.svc != nil'
+        from: attributes.svc
+        to: resource["service.name"]
+
+  # ---------------------------------------------------------------- logs: systemd units
+  # Needs journalctl, which the stock collector image does not ship: hence ../Dockerfile.
+  journald/units:
+    directory: /var/log/journal
+    units:
+      - order-router.service
+      - order-router-web.service
+      - order-router-ingest.service
+      - ccxt-ai-proxy.service
+    # journald PRIORITY 7 (debug) is never read. pino's own `level` is applied in transform/parse.
+    priority: info
+    start_at: end
+    convert_message_bytes: true
+    operators:
+      - type: severity_parser
+        parse_from: body.PRIORITY
+        on_error: send_quiet
+        mapping:
+          fatal: ["0", "1", "2"]
+          error: "3"
+          warn: "4"
+          info: ["5", "6"]
+          debug: "7"
+      - type: move
+        from: body._SYSTEMD_UNIT
+        to: resource["service.name"]
+        on_error: send_quiet
+      # Replace the journal record (dozens of _FIELDS) with just its message.
+      - type: move
+        from: body.MESSAGE
+        to: body
+        on_error: send_quiet
+
+  # ---------------------------------------------------------------- logs: docker containers
+  # Docker's json-file driver: {"log":"...\n","stream":"stderr","time":"...","attrs":{"tag":"<name>"}}.
+  # The container NAME is only in the line when the daemon sets `"log-opts": {"tag": "{{.Name}}"}`
+  # (README, step 5); without it lines arrive with container.id only and service.name "docker".
+  # The collector's own container logs with the `local` driver, so it never reads itself here.
+  file_log/docker:
+    include: [/var/lib/docker/containers/*/*-json.log]
+    start_at: end
+    storage: file_storage
+    include_file_path: true
+    include_file_name: false
+    max_log_size: 64KiB
+    attributes:
+      log.source: docker
+    operators:
+      - type: json_parser
+        on_error: send_quiet
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: '2006-01-02T15:04:05.999999999Z07:00'
+      - type: regex_parser
+        parse_from: attributes["log.file.path"]
+        regex: '^/var/lib/docker/containers/(?P<container_id>[0-9a-f]{64})/'
+        on_error: send_quiet
+      - type: move
+        if: 'attributes.container_id != nil'
+        from: attributes.container_id
+        to: resource["container.id"]
+      - type: move
+        if: 'attributes.attrs != nil and attributes.attrs.tag != nil'
+        from: attributes.attrs.tag
+        to: resource["container.name"]
+      - type: remove
+        if: 'attributes.attrs != nil'
+        field: attributes.attrs
+      - type: remove
+        if: 'attributes.time != nil'
+        field: attributes.time
+      - type: remove
+        field: attributes["log.file.path"]
+      - type: move
+        if: 'attributes.stream != nil'
+        from: attributes.stream
+        to: attributes["log.iostream"]
+      - type: move
+        if: 'attributes.log != nil'
+        from: attributes.log
+        to: body
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 100
+
+  resourcedetection:
+    # env: OTEL_RESOURCE_ATTRIBUTES (e.g. host.name=... to override); system: the box's hostname
+    # (the collector shares the host's network/UTS namespace).
+    detectors: [env, system]
+    override: false
+    system:
+      hostname_sources: [os]
+      resource_attributes:
+        host.name:
+          enabled: true
+        os.type:
+          enabled: false
+
+  resource:
+    attributes:
+      - key: deployment.environment
+        value: "${env:DEPLOYMENT_ENVIRONMENT:-production}"
+        action: upsert
+
+  # Normalise every log source to: service.name, severity, a one-line string body.
+  transform/parse:
+    error_mode: ignore
+    log_statements:
+      # docker: service.name from the container name, without blue/green port suffixes
+      - set(resource.attributes["service.name"], resource.attributes["container.name"]) where resource.attributes["service.name"] == nil and resource.attributes["container.name"] != nil
+      - replace_pattern(resource.attributes["service.name"], "^(ccxt-docs)-[0-9]+$", "$$1")
+      - replace_pattern(resource.attributes["service.name"], "^(ccxt-mcp)-[0-9]+-(hosted)-[0-9]+$", "$$1-$$2")
+      - set(resource.attributes["service.name"], "docker") where resource.attributes["service.name"] == nil and resource.attributes["container.id"] != nil
+      # journald: order-router.service -> order-router
+      - replace_pattern(resource.attributes["service.name"], "\\.service$", "")
+      - replace_pattern(log.body, "[\\r\\n]+$", "") where IsString(log.body)
+      # nginx access: optional fields that were absent come out of the regex as "" (or "-")
+      - delete_key(log.attributes, "http.server.request.duration") where log.attributes["http.server.request.duration"] == ""
+      - delete_key(log.attributes, "server.address") where log.attributes["server.address"] == ""
+      - delete_key(log.attributes, "http.request.header.referer") where log.attributes["http.request.header.referer"] == "-" or log.attributes["http.request.header.referer"] == ""
+      - delete_key(log.attributes, "http.response.body.size") where log.attributes["http.response.body.size"] == "-"
+      # nginx access: a short body; the details stay in attributes
+      - set(log.body, Concat([log.attributes["http.request.method"], log.attributes["url.path"], log.attributes["http.response.status_code"]], " ")) where log.attributes["log.source"] == "nginx.access" and log.attributes["url.path"] != nil
+      - set(log.attributes["http.response.status_code"], Int(log.attributes["http.response.status_code"])) where log.attributes["http.response.status_code"] != nil
+      - set(log.attributes["http.response.body.size"], Int(log.attributes["http.response.body.size"])) where log.attributes["http.response.body.size"] != nil
+      - set(log.attributes["http.server.request.duration"], Double(log.attributes["http.server.request.duration"])) where log.attributes["http.server.request.duration"] != nil
+      # JSON log lines (pino from the order router / ai proxy, any JSON logger in a container)
+      - merge_maps(log.attributes, ParseJSON(log.body), "insert") where IsString(log.body) and IsMatch(log.body, "^\\s*\\{")
+      - set(log.severity_number, SEVERITY_NUMBER_TRACE) where log.attributes["level"] == 10 or log.attributes["level"] == "trace"
+      - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where log.attributes["level"] == 20 or log.attributes["level"] == "debug"
+      - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.attributes["level"] == 30 or log.attributes["level"] == "info"
+      - set(log.severity_number, SEVERITY_NUMBER_WARN) where log.attributes["level"] == 40 or log.attributes["level"] == "warn" or log.attributes["level"] == "warning"
+      - set(log.severity_number, SEVERITY_NUMBER_ERROR) where log.attributes["level"] == 50 or log.attributes["level"] == "error"
+      - set(log.severity_number, SEVERITY_NUMBER_FATAL) where log.attributes["level"] == 60 or log.attributes["level"] == "fatal"
+      - set(log.body, log.attributes["msg"]) where log.attributes["msg"] != nil
+      - set(log.body, log.attributes["message"]) where log.attributes["msg"] == nil and log.attributes["message"] != nil
+      # the AI proxy's own lines: {"ts":..., "kind":"ai_proxy", ...}
+      - set(log.body, log.attributes["kind"]) where log.attributes["msg"] == nil and log.attributes["message"] == nil and log.attributes["kind"] != nil
+      - delete_matching_keys(log.attributes, "^(level|msg|message|time|pid|hostname|v)$")
+      # hosted MCP server: "[ccxt-mcp] [warning] ..."
+      - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where IsString(log.body) and IsMatch(log.body, "^\\[ccxt-mcp\\] \\[debug\\]")
+      - set(log.severity_number, SEVERITY_NUMBER_INFO) where IsString(log.body) and IsMatch(log.body, "^\\[ccxt-mcp\\] \\[info\\]")
+      - set(log.severity_number, SEVERITY_NUMBER_WARN) where IsString(log.body) and IsMatch(log.body, "^\\[ccxt-mcp\\] \\[warning\\]")
+      - set(log.severity_number, SEVERITY_NUMBER_ERROR) where IsString(log.body) and IsMatch(log.body, "^\\[ccxt-mcp\\] \\[error\\]")
+      # anything still without a level counts as info
+      - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_number == SEVERITY_NUMBER_UNSPECIFIED
+      - set(log.severity_text, "TRACE") where log.severity_number >= 1 and log.severity_number <= 4
+      - set(log.severity_text, "DEBUG") where log.severity_number >= 5 and log.severity_number <= 8
+      - set(log.severity_text, "INFO") where log.severity_number >= 9 and log.severity_number <= 12
+      - set(log.severity_text, "WARN") where log.severity_number >= 13 and log.severity_number <= 16
+      - set(log.severity_text, "ERROR") where log.severity_number >= 17 and log.severity_number <= 20
+      - set(log.severity_text, "FATAL") where log.severity_number >= 21
+
+  # Volume cap: drop debug noise, our own uptime probes and successful static-asset hits.
+  filter/logs:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'log.severity_number < SEVERITY_NUMBER_INFO'
+        - 'log.attributes["user_agent.original"] == "ccxt-otelcol-httpcheck"'
+        - 'log.attributes["log.source"] == "nginx.access" and log.attributes["http.response.status_code"] < 400 and IsMatch(log.attributes["url.path"], "(^/_next/static/|^/router/static/|\\.(js|mjs|css|map|png|jpe?g|gif|svg|ico|webp|avif|woff2?|ttf|txt|xml)$)")'
+
+  # PRIVACY: last line of defence for every log, whatever its source or format.
+  #   IPv4; IPv6 written out in full (8 groups) or compressed with "::" (a bare "12:34:56" clock
+  #   time is neither); query strings with a key=value; bearer tokens; phc_/phx_/sk- style keys.
+  transform/scrub:
+    error_mode: ignore
+    log_statements:
+      - replace_pattern(log.body, "\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b", "<ip>") where IsString(log.body)
+      - replace_pattern(log.body, "\\b[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){7}\\b", "<ip>") where IsString(log.body)
+      - replace_pattern(log.body, "\\b[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?", "<ip>") where IsString(log.body)
+      - replace_pattern(log.body, "\\?[A-Za-z0-9_.%\\[\\]-]+=[^\\s\"']*", "?<redacted>") where IsString(log.body)
+      - replace_pattern(log.body, "(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", "$${1}<redacted>") where IsString(log.body)
+      - replace_pattern(log.body, "\\b(?:phc|phx|sk)[_-][A-Za-z0-9_-]{16,}", "<redacted>") where IsString(log.body)
+      - flatten(log.attributes)
+      # Network identity: exact key names (or a key's last dotted segment).
+      - delete_matching_keys(log.attributes, "(?i)(^|\\.)(remote_?addr(ess)?|client_?ip|client\\.address|ip|x-forwarded-for|x-real-ip|cf-connecting-ip|authorization|cookie|set-cookie)$")
+      # Credentials: anywhere in the key, so apiKey, api_key, x-api-key, apiSecret, privateKey,
+      # passwd and credentials all go. "token" only at the end of a key (access_token, authToken):
+      # prompt_tokens, tokens_in and token_count are counts, and stay.
+      - delete_matching_keys(log.attributes, "(?i)(passw(or)?d|secret|api[_-]?key|private[_-]?key|signature|credential|token$)")
+      - replace_all_patterns(log.attributes, "value", "\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b", "<ip>")
+      - replace_all_patterns(log.attributes, "value", "\\b[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){7}\\b", "<ip>")
+      - replace_all_patterns(log.attributes, "value", "\\b[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?", "<ip>")
+      - replace_all_patterns(log.attributes, "value", "\\?[A-Za-z0-9_.%\\[\\]-]+=[^\\s\"']*", "?<redacted>")
+      - replace_all_patterns(log.attributes, "value", "(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", "$${1}<redacted>")
+      - replace_all_patterns(log.attributes, "value", "\\b(?:phc|phx|sk)[_-][A-Za-z0-9_-]{16,}", "<redacted>")
+
+  batch:
+    send_batch_size: 2048
+    send_batch_max_size: 4096
+    timeout: 10s
+
+exporters:
+  otlp_http/posthog:
+    logs_endpoint: "${env:POSTHOG_OTLP_HOST:-https://eu.i.posthog.com}/i/v1/logs"
+    metrics_endpoint: "${env:POSTHOG_OTLP_HOST:-https://eu.i.posthog.com}/i/v1/metrics"
+    traces_endpoint: "${env:POSTHOG_OTLP_HOST:-https://eu.i.posthog.com}/i/v1/traces"
+    headers:
+      Authorization: "Bearer ${env:POSTHOG_PROJECT_TOKEN}"
+    compression: gzip
+    timeout: 30s
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 60s
+      max_elapsed_time: 30m
+    sending_queue:
+      enabled: true
+      num_consumers: 2
+      queue_size: 2000
+      storage: file_storage
+
+service:
+  extensions: [health_check, file_storage]
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      level: basic
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 127.0.0.1
+                port: 8888
+  pipelines:
+    metrics:
+      receivers: [hostmetrics, docker_stats, postgresql, nginx, http_check, prometheus/router, prometheus/self, otlp]
+      processors: [memory_limiter, resourcedetection, resource, batch]
+      exporters: [otlp_http/posthog]
+    logs:
+      receivers: [file_log/nginx_access, file_log/nginx_error, file_log/services, journald/units, file_log/docker, otlp]
+      processors: [memory_limiter, resourcedetection, resource, transform/parse, filter/logs, transform/scrub, batch]
+      exporters: [otlp_http/posthog]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resourcedetection, resource, batch]
+      exporters: [otlp_http/posthog]

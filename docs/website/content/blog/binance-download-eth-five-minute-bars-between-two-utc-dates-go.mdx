@@ -1,0 +1,75 @@
+---
+title: "How to download Ethereum candles from Binance between two dates in Go"
+description: "Use CCXT FetchOHLCV in Go on Binance. Treat the end date as exclusive."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, ohlcv]
+---
+
+Treat the end date as exclusive. Set `FROM` and `TO` to RFC3339 timestamps and send standard output to a CSV file. The download stops before a bar that has not closed yet.
+
+In CCXT, `FetchOHLCV` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Configure `FROM` and `TO` for this run. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"log"
+	"os"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000})
+	start := must(time.Parse(time.RFC3339, os.Getenv("FROM"))).UnixMilli()
+	end := must(time.Parse(time.RFC3339, os.Getenv("TO"))).UnixMilli()
+	for start < end {
+		rows := must(e.FetchOHLCV("ETH/USDT", ccxt.WithFetchOHLCVTimeframe("5m"), ccxt.WithFetchOHLCVSince(start), ccxt.WithFetchOHLCVLimit(500)))
+		if len(rows) == 0 {
+			break
+		}
+		prev := start
+		for _, r := range rows {
+			if r.Timestamp >= end || r.Timestamp+300000 > time.Now().UnixMilli() {
+				return
+			}
+			fmt.Printf("%d,%f,%f,%f,%f,%f\n", r.Timestamp, r.Open, r.High, r.Low, r.Close, r.Volume)
+			start = r.Timestamp + 300000
+		}
+		if start <= prev {
+			log.Fatal("Cursor stalled")
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

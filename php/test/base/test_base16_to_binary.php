@@ -31,17 +31,17 @@ function test_base16_to_binary() {
     assert($exchange->binary_to_base16($binary4) === '00');
     // Test 5: single byte max
     $binary5 = $exchange->base16_to_binary('ff');
-    assert($exchange->binary_length($binary5) === 1);
+    assert(in_array($exchange->binary_length($binary5), array(1, 1.0), true));
     assert($exchange->is_binary_message($binary5));
     // Test 6: 8 bytes (like a timestamp encoding)
     // 00 00 00 00 49 96 02 d2 = 1234567890
     $binary6 = $exchange->base16_to_binary('00000000499602d2');
     assert($exchange->binary_to_base16($binary6) === '00000000499602d2');
-    assert($exchange->binary_length($binary6) === 8);
+    assert(in_array($exchange->binary_length($binary6), array(8, 8.0), true));
     // Test 7: roundtrip with deadbeef
     $binary7 = $exchange->base16_to_binary('deadbeef');
     assert($exchange->binary_to_base16($binary7) === 'deadbeef');
-    assert($exchange->binary_length($binary7) === 4);
+    assert(in_array($exchange->binary_length($binary7), array(4, 4.0), true));
     // Test 8: roundtrip binaryToBase16 -> base16ToBinary
     $hex8 = 'cafebabe';
     $binary8 = $exchange->base16_to_binary($hex8);

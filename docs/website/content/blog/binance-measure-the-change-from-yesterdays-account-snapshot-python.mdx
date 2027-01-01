@@ -1,0 +1,65 @@
+---
+title: "How to track daily changes in your Binance balance in Python"
+description: "Use CCXT fetch_balance in Python on Binance. Compare adjacent UTC dates and make the first run a baseline."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, portfolio]
+---
+
+Compare adjacent UTC dates and make the first run a baseline. A valuation change can include transfers, price changes and trading fees.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+import ccxt
+
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+balance = exchange.fetch_balance()["total"]
+quotes = exchange.fetch_tickers()
+values = {}
+for coin, qty in balance.items():
+    if not qty:
+        continue
+    price = 1 if coin == "USDT" else quotes.get(coin + "/USDT", {}).get("last")
+    if price:
+        values[coin] = qty * price
+    else:
+        print("Unpriced", coin)
+total = sum(values.values())
+stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+path = Path(f"portfolio-{stamp}.json")
+prior = sorted(p for p in Path(".").glob("portfolio-*.json") if p < path)
+if prior:
+    print("Change USDT", total - json.loads(prior[-1].read_text())["total"])
+path.write_text(json.dumps({"total": total, "values": values}, indent=2))
+print(path, total)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Schedule one invocation per UTC day. The comparison uses the latest earlier file. If a date is missing, the difference spans more than one day.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

@@ -1,0 +1,64 @@
+---
+title: "How to calculate VWAP from OKX trades in Go"
+description: "Use CCXT FetchTrades in Go on OKX. A two-unit trade deserves twice the weight of a one-unit trade."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, okx, market-data]
+---
+
+A two-unit trade deserves twice the weight of a one-unit trade. Accumulate quote cost and base size from the same set of valid rows.
+
+In CCXT, `FetchTrades` returns recent public executions for one market.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewOkx(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	var cost, amount float64
+	for _, t := range must(e.FetchTrades(s)) {
+		if t.Price != nil && t.Amount != nil {
+			cost += *t.Price * *t.Amount
+			amount += *t.Amount
+		}
+	}
+	if amount > 0 {
+		fmt.Println(cost / amount)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

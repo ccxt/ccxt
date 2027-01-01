@@ -7,31 +7,26 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestFetchClosedOrdersAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testFetchClosedOrdersBody(ch, exchange, skippedProperties, symbol)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchClosedOrders"
+		var arg1 string = symbol
+		outcome2 := <-exchange.(ccxt.IFetchClosedOrders).FetchClosedOrdersAsync(&arg1, nil, nil, map[string]any{})
+		if outcome2.Err != nil {
+			panic(outcome2.Err)
+		}
+		orders := ccxt.OrdersToList(outcome2.Value)
+		AssertNonEmtpyArray(exchange, skippedProperties, method, orders, symbol)
+		now := exchange.Milliseconds()
+		for i := 0; i < len(orders); i++ {
+			order := orders[i]
+			TestOrder(exchange, skippedProperties, method, order, symbol, now)
+			AssertInArray(exchange, skippedProperties, method, order, "status", []any{"closed", "canceled"}, true)
+		}
+		AssertTimestampOrder(exchange, method, symbol, orders, true)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
 	return ch
-}
-func testFetchClosedOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "fetchClosedOrders"
-
-	r := <-exchange.(ccxt.IFetchClosedOrders).FetchClosedOrdersAsync(&symbol, nil, nil, map[string]any{})
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var orders []any = nil
-	if r.Value != nil {
-		orders = ccxt.OrdersToList(r.Value)
-	}
-	AssertNonEmtpyArray(exchange, skippedProperties, method, orders, symbol)
-	var now int64 = exchange.Milliseconds()
-	for i := 0; i < len(orders); i++ {
-		var order any = orders[i]
-		TestOrder(exchange, skippedProperties, method, order, symbol, now)
-		AssertInArray(exchange, skippedProperties, method, order, "status", []any{"closed", "canceled"}, true)
-	}
-	AssertTimestampOrder(exchange, method, symbol, orders, true)
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
 }

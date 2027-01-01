@@ -10,1249 +10,1249 @@ abstract class blofin extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_instruments($params = array()) {
+    public function public_get_market_instruments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/instruments', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_instruments_history($params = array()) {
+    public function public_get_market_instruments_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/instruments-history', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_tickers($params = array()) {
+    public function public_get_market_tickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/tickers', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_books($params = array()) {
+    public function public_get_market_books($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/books', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_trades($params = array()) {
+    public function public_get_market_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_mark_price($params = array()) {
+    public function public_get_market_mark_price($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/mark-price', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_funding_rate($params = array()) {
+    public function public_get_market_funding_rate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/funding-rate', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_funding_rate_history($params = array()) {
+    public function public_get_market_funding_rate_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/funding-rate-history', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_candles($params = array()) {
+    public function public_get_market_candles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_index_candles($params = array()) {
+    public function public_get_market_index_candles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/index-candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_mark_price_candles($params = array()) {
+    public function public_get_market_mark_price_candles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/mark-price-candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_market_position_tiers($params = array()) {
+    public function public_get_market_position_tiers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/position-tiers', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_spot_market_instruments($params = array()) {
+    public function public_get_spot_market_instruments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/instruments', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_spot_market_tickers($params = array()) {
+    public function public_get_spot_market_tickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/tickers', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_spot_market_books($params = array()) {
+    public function public_get_spot_market_books($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/books', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_spot_market_trades($params = array()) {
+    public function public_get_spot_market_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function public_get_spot_market_candles($params = array()) {
+    public function public_get_spot_market_candles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_asset_balances($params = array()) {
+    public function private_get_asset_balances($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/balances', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_asset_bills($params = array()) {
+    public function private_get_asset_bills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/bills', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_asset_withdrawal_history($params = array()) {
+    public function private_get_asset_withdrawal_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/withdrawal-history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_asset_deposit_history($params = array()) {
+    public function private_get_asset_deposit_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/deposit-history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_asset_deposit_address($params = array()) {
+    public function private_get_asset_deposit_address($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/deposit-address', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_account_config($params = array()) {
+    public function private_get_account_config($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/config', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_asset_currencies($params = array()) {
+    public function private_get_asset_currencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/currencies', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_account_balance($params = array()) {
+    public function private_get_account_balance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_account_positions($params = array()) {
+    public function private_get_account_positions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/positions', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_account_positions_history($params = array()) {
+    public function private_get_account_positions_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/positions-history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_account_funding_fees($params = array()) {
+    public function private_get_account_funding_fees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/funding-fees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_account_margin_mode($params = array()) {
+    public function private_get_account_margin_mode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/margin-mode', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_account_position_mode($params = array()) {
+    public function private_get_account_position_mode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/position-mode', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_account_leverage_info($params = array()) {
+    public function private_get_account_leverage_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/leverage-info', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_account_batch_leverage_info($params = array()) {
+    public function private_get_account_batch_leverage_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/batch-leverage-info', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_orders_pending($params = array()) {
+    public function private_get_trade_orders_pending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_order_detail($params = array()) {
+    public function private_get_trade_order_detail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order-detail', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_orders_tpsl_pending($params = array()) {
+    public function private_get_trade_orders_tpsl_pending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-tpsl-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_order_tpsl_detail($params = array()) {
+    public function private_get_trade_order_tpsl_detail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order-tpsl-detail', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_orders_algo_pending($params = array()) {
+    public function private_get_trade_orders_algo_pending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-algo-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_orders_history($params = array()) {
+    public function private_get_trade_orders_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_orders_tpsl_history($params = array()) {
+    public function private_get_trade_orders_tpsl_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-tpsl-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_orders_algo_history($params = array()) {
+    public function private_get_trade_orders_algo_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-algo-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_fills_history($params = array()) {
+    public function private_get_trade_fills_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/fills-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_trade_order_price_range($params = array()) {
+    public function private_get_trade_order_price_range($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order/price-range', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_affiliate_basic($params = array()) {
+    public function private_get_affiliate_basic($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/basic', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_affiliate_referral_code($params = array()) {
+    public function private_get_affiliate_referral_code($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/referral-code', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_affiliate_invitees($params = array()) {
+    public function private_get_affiliate_invitees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/invitees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_affiliate_sub_invitees($params = array()) {
+    public function private_get_affiliate_sub_invitees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/sub-invitees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_affiliate_sub_affiliates($params = array()) {
+    public function private_get_affiliate_sub_affiliates($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/sub-affiliates', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_affiliate_invitees_daily_info($params = array()) {
+    public function private_get_affiliate_invitees_daily_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/invitees/daily/info', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_instruments($params = array()) {
+    public function private_get_copytrading_instruments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/instruments', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_config($params = array()) {
+    public function private_get_copytrading_config($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/config', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_account_balance($params = array()) {
+    public function private_get_copytrading_account_balance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_account_positions_by_order($params = array()) {
+    public function private_get_copytrading_account_positions_by_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/positions-by-order', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_account_positions_details_by_order($params = array()) {
+    public function private_get_copytrading_account_positions_details_by_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/positions-details-by-order', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_account_positions_by_contract($params = array()) {
+    public function private_get_copytrading_account_positions_by_contract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/positions-by-contract', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_account_position_mode($params = array()) {
+    public function private_get_copytrading_account_position_mode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/position-mode', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_account_leverage_info($params = array()) {
+    public function private_get_copytrading_account_leverage_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/leverage-info', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_trade_orders_pending($params = array()) {
+    public function private_get_copytrading_trade_orders_pending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/orders-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_trade_pending_tpsl_by_contract($params = array()) {
+    public function private_get_copytrading_trade_pending_tpsl_by_contract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/pending-tpsl-by-contract', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_trade_position_history_by_order($params = array()) {
+    public function private_get_copytrading_trade_position_history_by_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/position-history-by-order', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_trade_orders_history($params = array()) {
+    public function private_get_copytrading_trade_orders_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/orders-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_copytrading_trade_pending_tpsl_by_order($params = array()) {
+    public function private_get_copytrading_trade_pending_tpsl_by_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/pending-tpsl-by-order', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_user_query_apikey($params = array()) {
+    public function private_get_user_query_apikey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('user/query-apikey', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_spot_trade_fills_history($params = array()) {
+    public function private_get_spot_trade_fills_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/fills-history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_spot_trade_orders_pending($params = array()) {
+    public function private_get_spot_trade_orders_pending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/orders-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_spot_trade_order_detail($params = array()) {
+    public function private_get_spot_trade_order_detail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/order-detail', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_spot_trade_orders_algo_pending($params = array()) {
+    public function private_get_spot_trade_orders_algo_pending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/orders-algo-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_spot_trade_orders_history($params = array()) {
+    public function private_get_spot_trade_orders_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/orders-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_spot_trade_orders_algo_history($params = array()) {
+    public function private_get_spot_trade_orders_algo_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/orders-algo-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_get_spot_trade_order_price_range($params = array()) {
+    public function private_get_spot_trade_order_price_range($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/order/price-range', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_asset_transfer($params = array()) {
+    public function private_post_asset_transfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/transfer', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_asset_demo_apply_money($params = array()) {
+    public function private_post_asset_demo_apply_money($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/demo-apply-money', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_asset_withdrawal_apply($params = array()) {
+    public function private_post_asset_withdrawal_apply($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/withdrawal-apply', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_account_set_margin_mode($params = array()) {
+    public function private_post_account_set_margin_mode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/set-margin-mode', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_account_set_position_mode($params = array()) {
+    public function private_post_account_set_position_mode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/set-position-mode', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_account_set_leverage($params = array()) {
+    public function private_post_account_set_leverage($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/set-leverage', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_order($params = array()) {
+    public function private_post_trade_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_batch_orders($params = array()) {
+    public function private_post_trade_batch_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_order_tpsl($params = array()) {
+    public function private_post_trade_order_tpsl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order-tpsl', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_order_algo($params = array()) {
+    public function private_post_trade_order_algo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_cancel_order($params = array()) {
+    public function private_post_trade_cancel_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/cancel-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_cancel_batch_orders($params = array()) {
+    public function private_post_trade_cancel_batch_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/cancel-batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_cancel_tpsl($params = array()) {
+    public function private_post_trade_cancel_tpsl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/cancel-tpsl', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_cancel_algo($params = array()) {
+    public function private_post_trade_cancel_algo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/cancel-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_amend_order($params = array()) {
+    public function private_post_trade_amend_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/amend-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_amend_batch_orders($params = array()) {
+    public function private_post_trade_amend_batch_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/amend-batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_amend_tpsl($params = array()) {
+    public function private_post_trade_amend_tpsl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/amend-tpsl', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_amend_algo($params = array()) {
+    public function private_post_trade_amend_algo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/amend-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_trade_close_position($params = array()) {
+    public function private_post_trade_close_position($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/close-position', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_spot_trade_order($params = array()) {
+    public function private_post_spot_trade_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_spot_trade_batch_orders($params = array()) {
+    public function private_post_spot_trade_batch_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_spot_trade_order_algo($params = array()) {
+    public function private_post_spot_trade_order_algo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/order-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_spot_trade_cancel_order($params = array()) {
+    public function private_post_spot_trade_cancel_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/cancel-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_spot_trade_cancel_batch_orders($params = array()) {
+    public function private_post_spot_trade_cancel_batch_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/cancel-batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_spot_trade_cancel_algo($params = array()) {
+    public function private_post_spot_trade_cancel_algo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/cancel-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_account_set_position_mode($params = array()) {
+    public function private_post_copytrading_account_set_position_mode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/set-position-mode', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_account_set_leverage($params = array()) {
+    public function private_post_copytrading_account_set_leverage($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/set-leverage', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_trade_place_order($params = array()) {
+    public function private_post_copytrading_trade_place_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/place-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_trade_cancel_order($params = array()) {
+    public function private_post_copytrading_trade_cancel_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/cancel-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_trade_place_tpsl_by_contract($params = array()) {
+    public function private_post_copytrading_trade_place_tpsl_by_contract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/place-tpsl-by-contract', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_trade_cancel_tpsl_by_contract($params = array()) {
+    public function private_post_copytrading_trade_cancel_tpsl_by_contract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/cancel-tpsl-by-contract', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_trade_place_tpsl_by_order($params = array()) {
+    public function private_post_copytrading_trade_place_tpsl_by_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/place-tpsl-by-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_trade_cancel_tpsl_by_order($params = array()) {
+    public function private_post_copytrading_trade_cancel_tpsl_by_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/cancel-tpsl-by-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_trade_close_position_by_order($params = array()) {
+    public function private_post_copytrading_trade_close_position_by_order($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/close-position-by-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function private_post_copytrading_trade_close_position_by_contract($params = array()) {
+    public function private_post_copytrading_trade_close_position_by_contract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/close-position-by-contract', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketInstruments($params = array()) {
+    public function publicGetMarketInstruments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/instruments', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketInstrumentsHistory($params = array()) {
+    public function publicGetMarketInstrumentsHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/instruments-history', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketTickers($params = array()) {
+    public function publicGetMarketTickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/tickers', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketBooks($params = array()) {
+    public function publicGetMarketBooks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/books', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketTrades($params = array()) {
+    public function publicGetMarketTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketMarkPrice($params = array()) {
+    public function publicGetMarketMarkPrice($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/mark-price', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketFundingRate($params = array()) {
+    public function publicGetMarketFundingRate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/funding-rate', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketFundingRateHistory($params = array()) {
+    public function publicGetMarketFundingRateHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/funding-rate-history', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketCandles($params = array()) {
+    public function publicGetMarketCandles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketIndexCandles($params = array()) {
+    public function publicGetMarketIndexCandles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/index-candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketMarkPriceCandles($params = array()) {
+    public function publicGetMarketMarkPriceCandles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/mark-price-candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetMarketPositionTiers($params = array()) {
+    public function publicGetMarketPositionTiers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('market/position-tiers', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetSpotMarketInstruments($params = array()) {
+    public function publicGetSpotMarketInstruments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/instruments', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetSpotMarketTickers($params = array()) {
+    public function publicGetSpotMarketTickers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/tickers', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetSpotMarketBooks($params = array()) {
+    public function publicGetSpotMarketBooks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/books', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetSpotMarketTrades($params = array()) {
+    public function publicGetSpotMarketTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/trades', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function publicGetSpotMarketCandles($params = array()) {
+    public function publicGetSpotMarketCandles($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/market/candles', array('public'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAssetBalances($params = array()) {
+    public function privateGetAssetBalances($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/balances', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAssetBills($params = array()) {
+    public function privateGetAssetBills($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/bills', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAssetWithdrawalHistory($params = array()) {
+    public function privateGetAssetWithdrawalHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/withdrawal-history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAssetDepositHistory($params = array()) {
+    public function privateGetAssetDepositHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/deposit-history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAssetDepositAddress($params = array()) {
+    public function privateGetAssetDepositAddress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/deposit-address', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountConfig($params = array()) {
+    public function privateGetAccountConfig($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/config', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAssetCurrencies($params = array()) {
+    public function privateGetAssetCurrencies($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/currencies', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountBalance($params = array()) {
+    public function privateGetAccountBalance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountPositions($params = array()) {
+    public function privateGetAccountPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/positions', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountPositionsHistory($params = array()) {
+    public function privateGetAccountPositionsHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/positions-history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountFundingFees($params = array()) {
+    public function privateGetAccountFundingFees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/funding-fees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountMarginMode($params = array()) {
+    public function privateGetAccountMarginMode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/margin-mode', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountPositionMode($params = array()) {
+    public function privateGetAccountPositionMode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/position-mode', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountLeverageInfo($params = array()) {
+    public function privateGetAccountLeverageInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/leverage-info', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAccountBatchLeverageInfo($params = array()) {
+    public function privateGetAccountBatchLeverageInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/batch-leverage-info', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeOrdersPending($params = array()) {
+    public function privateGetTradeOrdersPending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeOrderDetail($params = array()) {
+    public function privateGetTradeOrderDetail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order-detail', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeOrdersTpslPending($params = array()) {
+    public function privateGetTradeOrdersTpslPending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-tpsl-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeOrderTpslDetail($params = array()) {
+    public function privateGetTradeOrderTpslDetail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order-tpsl-detail', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeOrdersAlgoPending($params = array()) {
+    public function privateGetTradeOrdersAlgoPending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-algo-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeOrdersHistory($params = array()) {
+    public function privateGetTradeOrdersHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeOrdersTpslHistory($params = array()) {
+    public function privateGetTradeOrdersTpslHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-tpsl-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeOrdersAlgoHistory($params = array()) {
+    public function privateGetTradeOrdersAlgoHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/orders-algo-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeFillsHistory($params = array()) {
+    public function privateGetTradeFillsHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/fills-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetTradeOrderPriceRange($params = array()) {
+    public function privateGetTradeOrderPriceRange($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order/price-range', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAffiliateBasic($params = array()) {
+    public function privateGetAffiliateBasic($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/basic', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAffiliateReferralCode($params = array()) {
+    public function privateGetAffiliateReferralCode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/referral-code', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAffiliateInvitees($params = array()) {
+    public function privateGetAffiliateInvitees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/invitees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAffiliateSubInvitees($params = array()) {
+    public function privateGetAffiliateSubInvitees($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/sub-invitees', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAffiliateSubAffiliates($params = array()) {
+    public function privateGetAffiliateSubAffiliates($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/sub-affiliates', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetAffiliateInviteesDailyInfo($params = array()) {
+    public function privateGetAffiliateInviteesDailyInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('affiliate/invitees/daily/info', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingInstruments($params = array()) {
+    public function privateGetCopytradingInstruments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/instruments', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingConfig($params = array()) {
+    public function privateGetCopytradingConfig($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/config', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingAccountBalance($params = array()) {
+    public function privateGetCopytradingAccountBalance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/balance', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingAccountPositionsByOrder($params = array()) {
+    public function privateGetCopytradingAccountPositionsByOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/positions-by-order', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingAccountPositionsDetailsByOrder($params = array()) {
+    public function privateGetCopytradingAccountPositionsDetailsByOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/positions-details-by-order', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingAccountPositionsByContract($params = array()) {
+    public function privateGetCopytradingAccountPositionsByContract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/positions-by-contract', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingAccountPositionMode($params = array()) {
+    public function privateGetCopytradingAccountPositionMode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/position-mode', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingAccountLeverageInfo($params = array()) {
+    public function privateGetCopytradingAccountLeverageInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/leverage-info', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingTradeOrdersPending($params = array()) {
+    public function privateGetCopytradingTradeOrdersPending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/orders-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingTradePendingTpslByContract($params = array()) {
+    public function privateGetCopytradingTradePendingTpslByContract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/pending-tpsl-by-contract', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingTradePositionHistoryByOrder($params = array()) {
+    public function privateGetCopytradingTradePositionHistoryByOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/position-history-by-order', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingTradeOrdersHistory($params = array()) {
+    public function privateGetCopytradingTradeOrdersHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/orders-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetCopytradingTradePendingTpslByOrder($params = array()) {
+    public function privateGetCopytradingTradePendingTpslByOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/pending-tpsl-by-order', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetUserQueryApikey($params = array()) {
+    public function privateGetUserQueryApikey($params = array()): \React\Promise\PromiseInterface {
         return $this->request('user/query-apikey', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetSpotTradeFillsHistory($params = array()) {
+    public function privateGetSpotTradeFillsHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/fills-history', array('private'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetSpotTradeOrdersPending($params = array()) {
+    public function privateGetSpotTradeOrdersPending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/orders-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetSpotTradeOrderDetail($params = array()) {
+    public function privateGetSpotTradeOrderDetail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/order-detail', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetSpotTradeOrdersAlgoPending($params = array()) {
+    public function privateGetSpotTradeOrdersAlgoPending($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/orders-algo-pending', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetSpotTradeOrdersHistory($params = array()) {
+    public function privateGetSpotTradeOrdersHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/orders-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetSpotTradeOrdersAlgoHistory($params = array()) {
+    public function privateGetSpotTradeOrdersAlgoHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/orders-algo-history', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privateGetSpotTradeOrderPriceRange($params = array()) {
+    public function privateGetSpotTradeOrderPriceRange($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/order/price-range', array('private'), 'GET', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAssetTransfer($params = array()) {
+    public function privatePostAssetTransfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/transfer', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAssetDemoApplyMoney($params = array()) {
+    public function privatePostAssetDemoApplyMoney($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/demo-apply-money', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAssetWithdrawalApply($params = array()) {
+    public function privatePostAssetWithdrawalApply($params = array()): \React\Promise\PromiseInterface {
         return $this->request('asset/withdrawal-apply', array('private'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAccountSetMarginMode($params = array()) {
+    public function privatePostAccountSetMarginMode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/set-margin-mode', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAccountSetPositionMode($params = array()) {
+    public function privatePostAccountSetPositionMode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/set-position-mode', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostAccountSetLeverage($params = array()) {
+    public function privatePostAccountSetLeverage($params = array()): \React\Promise\PromiseInterface {
         return $this->request('account/set-leverage', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeOrder($params = array()) {
+    public function privatePostTradeOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeBatchOrders($params = array()) {
+    public function privatePostTradeBatchOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeOrderTpsl($params = array()) {
+    public function privatePostTradeOrderTpsl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order-tpsl', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeOrderAlgo($params = array()) {
+    public function privatePostTradeOrderAlgo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/order-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeCancelOrder($params = array()) {
+    public function privatePostTradeCancelOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/cancel-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeCancelBatchOrders($params = array()) {
+    public function privatePostTradeCancelBatchOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/cancel-batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeCancelTpsl($params = array()) {
+    public function privatePostTradeCancelTpsl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/cancel-tpsl', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeCancelAlgo($params = array()) {
+    public function privatePostTradeCancelAlgo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/cancel-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeAmendOrder($params = array()) {
+    public function privatePostTradeAmendOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/amend-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeAmendBatchOrders($params = array()) {
+    public function privatePostTradeAmendBatchOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/amend-batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeAmendTpsl($params = array()) {
+    public function privatePostTradeAmendTpsl($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/amend-tpsl', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeAmendAlgo($params = array()) {
+    public function privatePostTradeAmendAlgo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/amend-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostTradeClosePosition($params = array()) {
+    public function privatePostTradeClosePosition($params = array()): \React\Promise\PromiseInterface {
         return $this->request('trade/close-position', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSpotTradeOrder($params = array()) {
+    public function privatePostSpotTradeOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSpotTradeBatchOrders($params = array()) {
+    public function privatePostSpotTradeBatchOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSpotTradeOrderAlgo($params = array()) {
+    public function privatePostSpotTradeOrderAlgo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/order-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSpotTradeCancelOrder($params = array()) {
+    public function privatePostSpotTradeCancelOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/cancel-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSpotTradeCancelBatchOrders($params = array()) {
+    public function privatePostSpotTradeCancelBatchOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/cancel-batch-orders', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostSpotTradeCancelAlgo($params = array()) {
+    public function privatePostSpotTradeCancelAlgo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('spot/trade/cancel-algo', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingAccountSetPositionMode($params = array()) {
+    public function privatePostCopytradingAccountSetPositionMode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/set-position-mode', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingAccountSetLeverage($params = array()) {
+    public function privatePostCopytradingAccountSetLeverage($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/account/set-leverage', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingTradePlaceOrder($params = array()) {
+    public function privatePostCopytradingTradePlaceOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/place-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingTradeCancelOrder($params = array()) {
+    public function privatePostCopytradingTradeCancelOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/cancel-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingTradePlaceTpslByContract($params = array()) {
+    public function privatePostCopytradingTradePlaceTpslByContract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/place-tpsl-by-contract', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingTradeCancelTpslByContract($params = array()) {
+    public function privatePostCopytradingTradeCancelTpslByContract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/cancel-tpsl-by-contract', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingTradePlaceTpslByOrder($params = array()) {
+    public function privatePostCopytradingTradePlaceTpslByOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/place-tpsl-by-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingTradeCancelTpslByOrder($params = array()) {
+    public function privatePostCopytradingTradeCancelTpslByOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/cancel-tpsl-by-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingTradeClosePositionByOrder($params = array()) {
+    public function privatePostCopytradingTradeClosePositionByOrder($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/close-position-by-order', array('private'), 'POST', $params, array("cost" => 1.67));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function privatePostCopytradingTradeClosePositionByContract($params = array()) {
+    public function privatePostCopytradingTradeClosePositionByContract($params = array()): \React\Promise\PromiseInterface {
         return $this->request('copytrading/trade/close-position-by-contract', array('private'), 'POST', $params, array("cost" => 1.67));
     }
 }

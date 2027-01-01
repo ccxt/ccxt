@@ -35,6 +35,8 @@ ruleTester.run ('no-raw-index', rule, {
         wrap ('const tagAndParams = this.handleParamString (params, \'tag\');\nconst tag = tagAndParams[0];\nconst until = this.handleUntilOption (\'end\', request, params)[0];'),
         // structure returned by a typed parser (hitbtc fetchTradingFees)
         wrap ('const fee = this.parseTradingFee (this.safeDict (response, i, {}));\nconst symbol = fee[\'symbol\'];'),
+        // Typed IR native WS caches, client maps, and URL/exception tables
+        wrap ('const ob = this.orderbooks[\'BTC/USDT\'];\nconst asks = ob[\'asks\'];\nconst c = this.ohlcvs[\'BTC/USDT\'][\'1m\'];\nconst u = this.urls[\'api\'][\'ws\'][\'public\'];\nconst e = this.exceptions[\'ws\'][\'exact\'];\nconst f = client.futures[\'h\'];'),
         // ratchet: findings at or under the baseline pass
         { 'code': wrap ('const x = response[\'data\'];'), 'filename': 'ts/src/foo.ts', 'options': [ { 'baseline': { 'ts/src/foo.ts': 1 } } ] },
         // out of scope: tests

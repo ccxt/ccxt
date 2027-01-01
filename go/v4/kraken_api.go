@@ -321,3 +321,98 @@ func (this *Kraken) PrivatePostEarnStrategies(args ...any) <-chan EndpointResult
 func (this *Kraken) PrivatePostEarnAllocations(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.RequestAsync("Earn/Allocations", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
+
+// PrivatePostGetClosedStrategies returns a channel that yields a JSON object.
+func (this *Kraken) PrivatePostGetClosedStrategies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetClosedStrategies", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// PrivatePostGetOpenStrategies returns a channel that yields a JSON object.
+func (this *Kraken) PrivatePostGetOpenStrategies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetOpenStrategies", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// PrivatePostListAccountTransfers returns a channel that yields a JSON object.
+func (this *Kraken) PrivatePostListAccountTransfers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ListAccountTransfers", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// PrivatePostQueryStrategies returns a channel that yields a JSON object.
+func (this *Kraken) PrivatePostQueryStrategies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("QueryStrategies", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV1FeesMethodId returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV1FeesMethodId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/fees/{method_id}", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV1Addresses returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV1Addresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/addresses", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV1AssetsDirection returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV1AssetsDirection(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/assets/{direction}", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV2DepositAddresses returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV2DepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v2/deposit/addresses", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV1LimitsDepositAssetClassAsset returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV1LimitsDepositAssetClassAsset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/limits/deposit/{asset_class}/{asset}", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV1Deposits returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV1Deposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/deposits", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV1MethodsDirection returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV1MethodsDirection(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/methods/{direction}", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV1Networks returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV1Networks(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/networks", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV1LimitsWithdrawalAssetClassAsset returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV1LimitsWithdrawalAssetClassAsset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/limits/withdrawal/{asset_class}/{asset}", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingGetV1Withdrawals returns a channel that yields a JSON object.
+func (this *Kraken) FundingGetV1Withdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/withdrawals", []string{"funding"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingPostV1Addresses returns a channel that yields a JSON object.
+func (this *Kraken) FundingPostV1Addresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/addresses", []string{"funding"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingPostV1Withdrawals returns a channel that yields a JSON object.
+func (this *Kraken) FundingPostV1Withdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/withdrawals", []string{"funding"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingPutV1DepositAddress returns a channel that yields a JSON object.
+func (this *Kraken) FundingPutV1DepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/deposit/address", []string{"funding"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingPutV1AddressesId returns a channel that yields a JSON object.
+func (this *Kraken) FundingPutV1AddressesId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/addresses/{id}", []string{"funding"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}
+
+// FundingDeleteV1AddressesId returns a channel that yields a JSON object.
+func (this *Kraken) FundingDeleteV1AddressesId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/addresses/{id}", []string{"funding"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
+}

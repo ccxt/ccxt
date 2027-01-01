@@ -7,67 +7,47 @@ import "github.com/ccxt/ccxt/go/v4"
 
 func TestWatchTradesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchTradesBody(ch, exchange, skippedProperties, symbol)
-	return ch
-}
-func testWatchTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var method string = "watchTrades"
-	var now int64 = exchange.Milliseconds()
-	var ends int64 = now + 15000
-	var maxIdleTime int = 5000
-	var idle bool = false
-	for (now < ends) && !idle {
-		var response []any = []any{}
-		var success bool = true
-		var startTime int64 = exchange.Milliseconds()
-
-		{
-			func() (ret_ any) {
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "watchTrades"
+		now := exchange.Milliseconds()
+		ends := now + int64(15000)
+		maxIdleTime := 5000
+		idle := false
+		for (now < ends) && !idle {
+			response := []any{}
+			success := true
+			startTime := exchange.Milliseconds()
+			func() {
 				defer func() {
 					if e := recover(); e != nil {
-						if e == "break" {
-							return
+						typed1, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(typed1) {
+							panic(e)
 						}
-						ret_ = func() any {
-							// catch block:
-							eErr, _ := e.(*ccxt.Error)
-							if !IsTemporaryFailure(eErr) {
-								panic(e)
-							}
-							success = false
-							return nil
-						}()
+						success = false
 					}
 				}()
-				// try block:
-
-				r := <-exchange.(ccxt.IWatchTrades).WatchTradesAsync(symbol)
-				if r.Err != nil {
-					panic(r.Err)
+				outcome2 := <-exchange.(ccxt.IWatchTrades).WatchTradesAsync(symbol)
+				if outcome2.Err != nil {
+					panic(outcome2.Err)
 				}
-				if r.Value == nil {
-					response = nil
-				} else {
-					response = ccxt.TradesToList(r.Value)
-				}
-				return nil
+				response = ccxt.TradesToList(outcome2.Value)
 			}()
-
-		}
-		now = exchange.Milliseconds()
-		if success {
-			AssertNonEmtpyArray(exchange, skippedProperties, method, response)
-			for i := 0; i < len(response); i++ {
-				TestTrade(exchange, skippedProperties, method, response[i], symbol, now, true)
+			now = exchange.Milliseconds()
+			if success {
+				AssertNonEmtpyArray(exchange, skippedProperties, method, response)
+				for i := 0; i < len(response); i++ {
+					TestTrade(exchange, skippedProperties, method, response[i], symbol, now, true)
+				}
+				if (now - startTime) > int64(maxIdleTime) {
+					idle = true
+				}
 			}
-			if (now - startTime) > int64(maxIdleTime) {
-				idle = true
-			}
 		}
-	}
-
-	ch <- ccxt.AsyncResult[any]{Value: true}
-	return nil
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

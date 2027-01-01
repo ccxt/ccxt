@@ -49,7 +49,7 @@ class coincheck(ccxt.async_support.coincheck):
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
         https://coincheck.com/documents/exchange/api#websocket-order-book
 
@@ -63,6 +63,17 @@ class coincheck(ccxt.async_support.coincheck):
         market = self.market(symbol)
         messageHash = 'orderbook:' + market['symbol']
         url = self.urls['api']['ws']
+        # Let watch create a new client so it applies the reconnect backoff.
+        subscribed = False
+        if url in self.clients:
+            client = self.client(url)
+            subscribed = (messageHash in client.subscriptions)
+        if not subscribed:
+            if not (market['symbol'] in self.orderbooks):
+                self.orderbooks[market['symbol']] = self.order_book()
+            storedOrderBook = self.orderbooks[market['symbol']]
+            storedOrderBook['nonce'] = None
+            storedOrderBook.cache = []
         request = {
             'type': 'subscribe',
             'channel': self.safe_string(market, 'id', '') + '-orderbook',
@@ -71,7 +82,9 @@ class coincheck(ccxt.async_support.coincheck):
         orderbook = await self.watch(url, messageHash, message, messageHash)
         return orderbook.limit()
 
-    def handle_order_book(self, client: Client, message: list[object]):
+    def handle_order_book(self, client: Client, message: list):
+        #
+        # initial snapshot is fetched with fetchOrderBook, the feed sends only the deltas
         #
         #     [
         #         "btc_jpy",
@@ -93,13 +106,61 @@ class coincheck(ccxt.async_support.coincheck):
         #     ]
         #
         symbol = self.safe_string(self.market(self.safe_string(message, 0)), 'symbol', '')
-        data = self.safe_dict(message, 1, {})
-        timestamp = self.safe_timestamp(data, 'last_update_at')
-        snapshot = self.parse_order_book(data, symbol, timestamp)
-        orderbook = self.order_book(snapshot)
-        self.orderbooks[symbol] = orderbook
+        if not (symbol in self.orderbooks):
+            return
+        storedOrderBook = self.orderbooks[symbol]
+        nonce = self.safe_integer(storedOrderBook, 'nonce')
+        delta = self.safe_dict(message, 1, {})
         messageHash = 'orderbook:' + symbol
-        client.resolve(orderbook, messageHash)
+        if nonce is None:
+            cache = storedOrderBook.cache
+            cacheLength = self.parse_to_int(len(cache))
+            snapshotDelay = self.parse_to_int(self.handle_option('watchOrderBook', 'snapshotDelay', 6))
+            if cacheLength == snapshotDelay:
+                self.spawn(self.fetch_order_book_snapshot, client, messageHash, {
+                    'symbol': symbol,
+                })
+            storedOrderBook.cache.append(delta)
+            return
+        self.handle_book_delta(storedOrderBook, delta)
+        client.resolve(storedOrderBook, messageHash)
+
+    async def fetch_order_book_snapshot(self, client: Client, messageHash: str, subscription: dict):
+        symbol = self.safe_string(subscription, 'symbol', '')
+        try:
+            snapshot = await self.fetch_rest_order_book_safe(symbol)
+            # Disconnect rejects the pending watch. Its late snapshot must not reset a reconnected book.
+            if not (messageHash in client.futures):
+                return
+            if not (symbol in self.orderbooks):
+                # if the orderbook is dropped before the snapshot is received
+                return
+            orderbook = self.orderbooks[symbol]
+            orderbook.reset(snapshot)
+            # the deltas and the rest snapshot have no sequence numbers, replay the whole cache
+            messages = orderbook.cache
+            orderbook.cache = []
+            for i in range(0, len(messages)):
+                messageItem = self.safe_dict(messages, i, {})
+                self.handle_book_delta(orderbook, messageItem)
+            self.orderbooks[symbol] = orderbook
+            client.resolve(orderbook, messageHash)
+        except Exception as e:
+            del client.subscriptions[messageHash]
+            client.reject(e, messageHash)
+
+    def handle_book_delta(self, orderbook: object, delta: dict | list | None):
+        timestamp = self.safe_timestamp(delta, 'last_update_at')
+        book = orderbook
+        book['timestamp'] = timestamp
+        book['datetime'] = self.iso8601(timestamp)
+        book['nonce'] = self.safe_integer(delta, 'last_update_at')
+        self.handle_deltas(orderbook['asks'], self.safe_list(delta, 'asks', []))
+        self.handle_deltas(orderbook['bids'], self.safe_list(delta, 'bids', []))
+
+    def handle_delta(self, bookside: object, delta: list):
+        bidAsk = self.parse_order_book_bid_ask(delta, 0, 1)
+        bookside.storeArray(bidAsk)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -129,7 +190,7 @@ class coincheck(ccxt.async_support.coincheck):
             limitResolved = trades.getLimit(market['symbol'], limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    def handle_trades(self, client: Client, message: list[object]):
+    def handle_trades(self, client: Client, message: list):
         #
         #     [
         #         [
@@ -146,13 +207,12 @@ class coincheck(ccxt.async_support.coincheck):
         #
         first = self.safe_list(message, 0, [])
         symbol = self.safe_string(self.market(self.safe_string(first, 2)), 'symbol', '')
-        stored = self.safe_value(self.trades, symbol)
-        if stored is None:
+        if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
-            self.trades[symbol] = stored
+            self.trades[symbol] = ArrayCache(limit)
+        stored = self.trades[symbol]
         for i in range(0, len(message)):
-            data = self.safe_value(message, i)
+            data = self.safe_list(message, i, [])
             trade = self.parse_ws_trade(data)
             stored.append(trade)
         messageHash = 'trade:' + symbol
@@ -194,7 +254,7 @@ class coincheck(ccxt.async_support.coincheck):
 
     def handle_list_message(self, client: Client, message: list):
         data = self.safe_list(message, 0)
-        if not isinstance(data, list):
+        if data is None:
             self.handle_order_book(client, message)
         else:
             self.handle_trades(client, message)

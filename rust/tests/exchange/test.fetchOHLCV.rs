@@ -2,128 +2,184 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub async fn testFetchOHLCV(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let method: String = "fetchOHLCV".to_string();
-    let timeframeKeys: Value = Value::Array(exchange.timeframes().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), Value::from(method.as_str()), Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    }));
-    assert!(Value::Int(timeframeKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)); // prefer 1m timeframe if available, otherwise return the first one
-    let mut chosenTimeframeKey: Value = Value::Str("1m".into());
-    if !exchange.in_array(chosenTimeframeKey.clone(), timeframeKeys.clone()) {
-        chosenTimeframeKey = timeframeKeys.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
+pub async fn testFetchOHLCV(mut exchange: Value, skippedProperties: Value, symbol: Value) -> Value {
+    let skippedProperties = match &skippedProperties { Value::Dict(d) => Some(d), _ => None };
+    let symbol = symbol.as_str();
+    let method = "fetchOHLCV";
+    let timeframeKeys = Arc::new(exchange.timeframes().as_map().into_iter().flat_map(IndexMap::keys).map(|k| Value::from(k.as_str())).collect::<Vec<Value>>());
+    let logText = shared::log_template(&exchange, Value::from(method), Value::Map(IndexMap::new()));
+    assert!(((timeframeKeys.len() as i64) > 0i64));
+    let mut chosenTimeframeKey = Some("1m");
+    if !({ let __n = Value::from(chosenTimeframeKey); ContainerArg::any_item(&(&timeframeKeys), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
+        chosenTimeframeKey = timeframeKeys.get(0i64 as usize).unwrap_or(&NULL).as_str();
     }
-    let durationMs: Value = (match (&(Value::Int(exchange.parse_timeframe(&chosenTimeframeKey))), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null });
-    //
-    // check for all possible "since" & "limit" combinations, where one of them could be undefined and the other not
-    //
-    let sinceArray: Value = Value::from(vec![Value::Null, (match (&(Value::Int(exchange.milliseconds())), &((match (&(durationMs), &(Value::Int(2800))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
-        Value::Float(y)) => Value::Float(x * y), _ => Value::Null }))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })]); // eg, "since" was a date of 2800 bars back
-    let limitsArray: Value = Value::from(vec![Value::Null, Value::Int(50), Value::Int(25000)]);
-    {
-                let mut i: i64 = 0;
-        let mut __for_first_1: bool = true;
-        while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (sinceArray.len() as i64) } {
-        let sinceCurrent: Value = sinceArray.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        {
-                        let mut j: i64 = 0;
-            let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (limitsArray.len() as i64) } {
-            let limit: Value = limitsArray.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null);
-            let ohlcvs: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![symbol.clone(), chosenTimeframeKey.clone(), sinceCurrent.clone(), limit.clone()]).await;
-            // we can't expect array to have values, because requested period might have zero bars for valid reason
-            // testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
-            helperFetchOHLCVChecker(exchange.clone(), skippedProperties.clone(), symbol.clone(), ohlcvs, chosenTimeframeKey.clone(), sinceCurrent.clone(), limit);
-        }
+    let durationMs = (exchange.parse_timeframe(chosenTimeframeKey) * 1000i64);
+    let sinceArray = Arc::new(vec![Value::Null, Value::Int((exchange.milliseconds() - (durationMs * 2800i64)))]);
+    let limitsArray = Arc::new(vec![Value::Null, Value::Int(50i64), Value::Int(25000i64)]);
+    for i in 0i64..(sinceArray.len() as i64) {
+        let sinceCurrent = sinceArray.get(i as usize).and_then(Value::as_i64);
+        for j in 0i64..(limitsArray.len() as i64) {
+            let limit = limitsArray.get(j as usize).and_then(Value::as_i64);
+            let ohlcvs = live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![Value::from(symbol), Value::from(chosenTimeframeKey), Value::from(sinceCurrent), Value::from(limit)]).await;
+            helperFetchOHLCVChecker(&exchange, skippedProperties, symbol, &ohlcvs, chosenTimeframeKey, &Value::from(sinceCurrent), &Value::from(limit));
         }
     }
+    if { let __n = "1d"; ContainerArg::any_item(&(&timeframeKeys), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) } {
+        helperFetchOHLCVVolumeNotional(&mut exchange, skippedProperties, symbol).await;
     }
     return Value::Bool(true);
-
-    Value::Null
 }
-fn helperFetchOHLCVChecker(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value, mut ohlcvs: Value, mut timeframe: Value, mut since: Value, mut limit: Value) {
-    let method: Value = Value::Str("fetchOHLCV".into());
-    let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    }));
-    assert!((matches!(&ohlcvs, Value::Arr(_))));
-    let now: Value = Value::Int(exchange.milliseconds());
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_2: bool = true;
-        while { if !__for_first_2 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_2 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(ohlcvs.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_list(&ohlcvs, i.clone(), &[Value::from(vec![])]), symbol.clone(), now.clone());
+fn helperFetchOHLCVChecker(exchange: &Value, skippedProperties: Option<&Dict>, symbol: Option<&str>, ohlcvs: &Value, timeframe: Option<&str>, since: &Value, limit: &Value) {
+    let method = "fetchOHLCV";
+    let logText = shared::log_template(exchange, Value::from(method), Value::Map(IndexMap::new()));
+    assert!(matches!(ohlcvs, Value::Arr(_)));
+    let now = exchange.milliseconds();
+    for i in 0i64..(ohlcvs.len() as i64) {
+        { let __v0 = Value::Arr(if let Value::Arr(__a) = exchange.safe_list(ohlcvs, Value::Int(i), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() }); testOHLCV(exchange, skippedProperties, method, match &__v0 { Value::Arr(a) => Some(a), _ => None }, symbol, now) };
     }
+    let durationMs = (exchange.parse_timeframe(timeframe) * 1000i64);
+    let barsLength = (ohlcvs.len() as i64);
+    if !matches!(limit, Value::Null) {
+        assert!(((barsLength as f64) <= limit.as_f64().unwrap_or(f64::NAN)));
     }
-    let durationMs: Value = (match (&(Value::Int(exchange.parse_timeframe(timeframe))), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null });
-    let mut barsLength: i64 = ohlcvs.len() as i64;
-    // check bars amounts, to be between 0 and limit
-    // less then limit
-    if (limit != Value::Null) {
-        assert!((barsLength as f64) <= limit.as_f64().unwrap_or(f64::NAN));
-    }
-    // ensure bars amount is more than zero
-    if (barsLength == 0) {
-        // zero-amount of bars should not be tolerated for major exchanges, because it would indicate implementation issue
-        // so unless the target exchange (probably mostly lower end exchanges) is skipped, we should assert that
-        if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareAmountToZero"))) {
-            assert!(barsLength > 0);
+    if (barsLength == 0i64) {
+        if !(skippedProperties.is_some_and(|d| d.contains_key("compareAmountToZero"))) {
+            assert!((barsLength > 0i64));
         }
         return;
     }
-    {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_3: bool = true;
-        while { if !__for_first_3 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_3 = false; i.as_f64().unwrap_or(f64::NAN) < (barsLength as f64) } {
-        let ohlcv: Value = exchange.safe_list(&ohlcvs, i.clone(), &[Value::from(vec![])]);
-        let mut barTs: Value = exchange.safe_integer(&ohlcv, Value::Int(0), &[]);
-        if (barTs != Value::Null) {
-            // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-            if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareTimestampToSince"))) {
-                if (i.as_f64() == Some(0.0)) && (since != Value::Null) {
-                    assert!(barTs.as_f64().unwrap_or(f64::NAN) >= since.as_f64().unwrap_or(f64::NAN));
+    for i in 0i64..barsLength {
+        let ohlcv = if let Value::Arr(__a) = exchange.safe_list(ohlcvs, Value::Int(i), &[Value::Array(Vec::<Value>::new())]) { __a } else { Default::default() };
+        let barTs = exchange.safe_integer(&ohlcv, 0i64, &[]);
+        if !matches!(&barTs, Value::Null) {
+            if !(skippedProperties.is_some_and(|d| d.contains_key("compareTimestampToSince"))) {
+                if ((i == 0i64) && !matches!(since, Value::Null)) {
+                    assert!((barTs.as_f64().unwrap_or(f64::NAN) >= since.as_f64().unwrap_or(f64::NAN)));
                 }
             }
-            // if this is the last bar, then check if it's <= now
-            if (i.as_f64() == Value::Int((barsLength - 1)).as_f64()) {
-                if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareToNow"))) {
-                    assert!(barTs.as_f64().unwrap_or(f64::NAN) <= now.as_f64().unwrap_or(f64::NAN));
+            if (&Value::Int(i) == &Value::Int((barsLength - 1i64))) {
+                if !(skippedProperties.is_some_and(|d| d.contains_key("compareToNow"))) {
+                    assert!((barTs.as_f64().unwrap_or(f64::NAN) <= (now as f64)));
                 }
-                // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-                if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareTimestampToLimit"))) {
-                    if (since != Value::Null) && (limit != Value::Null) {
-                        let maxExpectedTs: Value = (match (&(since), &(((match (&(limit), &(durationMs)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y),
-                            _ => Value::Null })))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                        assert!(barTs.as_f64().unwrap_or(f64::NAN) <= maxExpectedTs.as_f64().unwrap_or(f64::NAN));
+                if !(skippedProperties.is_some_and(|d| d.contains_key("compareTimestampToLimit"))) {
+                    if (!matches!(since, Value::Null) && !matches!(limit, Value::Null)) {
+                        let maxExpectedTs = (since.as_f64().unwrap_or(f64::NAN) + (limit.as_f64().unwrap_or(f64::NAN) * (durationMs as f64)));
+                        assert!((barTs.as_f64().unwrap_or(f64::NAN) <= maxExpectedTs));
                     }
                 }
             }
         }
-        // we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
-        if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareDuration"))) {
-            if i.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN) {
-                let barTsInt: Option<i64> = exchange.safe_integer(&ohlcv, Value::Int(0), &[]).as_i64();
-                let previousBarTs: Option<i64> = exchange.safe_integer(exchange.safe_list(&ohlcvs, (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
-                    Value::Float(y)) => Value::Float(x - y), _ => Value::Null }), &[]), Value::Int(0), &[]).as_i64();
-                assert!((barTsInt.is_some()) && (previousBarTs.is_some()));
-                if (barTsInt.is_some()) && (previousBarTs.is_some()) {
-                    let mut diffBetweenCurrentAndPrevious: Value = Value::from((if let (Some(__l), Some(__r)) = (barTsInt, previousBarTs) { Some(__l - __r) } else { None }));
-                    assert!(diffBetweenCurrentAndPrevious.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
-                    // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                    let mut isRoundNumber: Value = exchange.is_round_number((match ((diffBetweenCurrentAndPrevious).as_f64(), (durationMs).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
-                    assert!(isRoundNumber.as_bool() == Some(true));
+        if !(skippedProperties.is_some_and(|d| d.contains_key("compareDuration"))) {
+            if (i > 0i64) {
+                let barTsInt = exchange.safe_integer(&ohlcv, 0i64, &[]);
+                let previousBarTs = exchange.safe_integer(&exchange.safe_list(ohlcvs, Value::Int((i - 1i64)), &[]), 0i64, &[]);
+                assert!((!matches!(&barTsInt, Value::Null) && !matches!(&previousBarTs, Value::Null)));
+                if (!matches!(&barTsInt, Value::Null) && !matches!(&previousBarTs, Value::Null)) {
+                    let diffBetweenCurrentAndPrevious = (barTsInt.as_f64().unwrap_or(f64::NAN) - previousBarTs.as_f64().unwrap_or(f64::NAN));
+                    assert!((diffBetweenCurrentAndPrevious > (0i64 as f64)));
+                    let isRoundNumber = exchange.is_round_number(Value::Float((diffBetweenCurrentAndPrevious / (durationMs as f64))));
+                    assert!(Truthy::truthy(&isRoundNumber));
                 }
             }
         }
     }
+}
+async fn helperFetchOHLCVVolumeNotional(exchange: &mut Value, skippedProperties: Option<&Dict>, symbol: Option<&str>) -> Value {
+    let method = "fetchOHLCV";
+    if (exchange.has().key_read("fetchTicker") != Value::Bool(true)) {
+        return Value::Bool(true);
     }
+    if skippedProperties.is_some_and(|d| d.contains_key("ohlcvVolumeNotional")) {
+        return Value::Bool(true);
+    }
+    let market = exchange.market(Value::from(symbol));
+    let mut methods = exchange.safe_dict(&exchange.features(), market.key_read("type"), &[]);
+    let subType = exchange.safe_string_opt(&market, "subType", &[]);
+    if subType.is_some() {
+        methods = exchange.safe_dict(&methods, Value::from(subType), &[]);
+    }
+    let features = exchange.safe_dict(&methods, Value::from(method), &[]);
+    let volumeUnit = exchange.safe_string_opt(&features, "volume", &[]);
+    let allowedVolumeUnits = Arc::new(vec![Value::Str("base".into()), Value::Str("quote".into()), Value::Str("contracts".into())]);
+    if !({ let __n = &volumeUnit; ContainerArg::any_item(&(&allowedVolumeUnits), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }) {
+        return Value::Bool(true);
+    }
+    if Truthy::truthy(&market.key_read("inverse")) {
+        return Value::Bool(true);
+    }
+    let mut candleLimit = Value::Int(100i64);
+    let maxLimit = exchange.safe_integer(&features, "limit", &[]);
+    if (!matches!(&maxLimit, Value::Null) && (maxLimit.as_f64().unwrap_or(f64::NAN) < candleLimit.as_f64().unwrap_or(f64::NAN))) {
+        candleLimit = maxLimit;
+    }
+    let ticker = live_dispatch::dispatch(&mut *exchange, "fetch_ticker", vec![Value::from(symbol)]).await;
+    let dailyCandles = live_dispatch::dispatch(&mut *exchange, "fetch_ohlcv", vec![Value::from(symbol), Value::Str("1d".into()), Value::Null, candleLimit]).await;
+    let nowMs = exchange.milliseconds();
+    let oneDay = 86400000i64;
+    let wholeDays = exchange.parse_to_int(((nowMs as f64) / (oneDay as f64)));
+    let utcDayStart = (wholeDays.map_or(f64::NAN, |n| n as f64) * (oneDay as f64));
+    let mut closedCandle = Value::Null;
+    let mut closedTimestamp = Value::Null;
+    let candlesLength = (dailyCandles.len() as i64);
+    for i in 0i64..candlesLength {
+        let candle = dailyCandles.read(&Value::Int(i));
+        let candleTimestamp = exchange.safe_integer(&candle, 0i64, &[]);
+        if (!matches!(&candleTimestamp, Value::Null) && (candleTimestamp.as_f64().unwrap_or(f64::NAN) < utcDayStart)) {
+            if (matches!(&closedTimestamp, Value::Null) || (candleTimestamp.as_f64().unwrap_or(f64::NAN) > closedTimestamp.as_f64().unwrap_or(f64::NAN))) {
+                closedCandle = candle;
+                closedTimestamp = candleTimestamp;
+            }
+        }
+    }
+    if matches!(&closedCandle, Value::Null) {
+        return Value::Bool(true);
+    }
+    let close = exchange.omit_zero(Value::from(exchange.safe_string_opt(&closedCandle, 4i64, &[])));
+    let candleVolume = exchange.omit_zero(Value::from(exchange.safe_string_opt(&closedCandle, 5i64, &[])));
+    let quoteVolume = exchange.omit_zero(Value::from(exchange.safe_string_opt(&ticker, "quoteVolume", &[])));
+    if ((close.is_none() || candleVolume.is_none()) || quoteVolume.is_none()) {
+        return Value::Bool(true);
+    }
+    let mut contractSize = exchange.safe_string_opt(&market, "contractSize", &[]);
+    if contractSize.is_none() {
+        contractSize = Some(String::from("1"));
+    }
+    let mut notional = Value::Null;
+    if (volumeUnit.as_deref() == Some("quote")) {
+        notional = Value::from(candleVolume);
+    } else {
+        let mut multiplier = Some(String::from("1"));
+        if (volumeUnit.as_deref() == Some("contracts")) {
+            multiplier = contractSize;
+        }
+        notional = Precise::stringMul(&Precise::stringMul(&candleVolume, &multiplier), &close);
+    }
+    let mut larger = notional.clone();
+    let mut smaller = Value::from(&quoteVolume);
+    if Truthy::truthy(&Precise::stringGt(&quoteVolume, &notional)) {
+        larger = Value::from(&quoteVolume);
+        smaller = notional.clone();
+    }
+    let threshold = Precise::stringMul(&smaller, "10");
+    let logText = shared::log_template(&*exchange, Value::from(method), closedCandle);
+    assert!(Truthy::truthy(&Precise::stringLt(&larger, &threshold)));
+    return Value::Bool(true);
 }

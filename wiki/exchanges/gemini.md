@@ -434,19 +434,19 @@ gemini.createDepositAddress (code, params?)
 <a name="fetchOHLCV" id="fetchohlcv"></a>
 
 ### fetchOHLCV{docsify-ignore}
-fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
 
 **Kind**: instance method of [<code>gemini</code>](#gemini)  
 **Returns**: <code>Array&lt;Array&lt;int&gt;&gt;</code> - A list of candles ordered as timestamp, open, high, low, close, volume
 
-**See**: https://docs.gemini.com/rest-api/#candles  
+**See**: https://developer.gemini.com/trading/rest-api/market-data/list-candles  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified symbol of the market to fetch OHLCV data for |
 | timeframe | <code>string</code> | Yes | the length of time each candle represents |
-| since | <code>int</code> | No | timestamp in ms of the earliest candle to fetch |
-| limit | <code>int</code> | No | the maximum amount of candles to fetch |
+| since | <code>int</code> | No | inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles |
+| limit | <code>int</code> | No | maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 

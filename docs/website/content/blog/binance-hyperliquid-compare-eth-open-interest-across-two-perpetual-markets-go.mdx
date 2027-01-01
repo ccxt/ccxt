@@ -1,0 +1,64 @@
+---
+title: "How to compare open interest on Binance and Hyperliquid in Go"
+description: "Use CCXT FetchOpenInterest in Go on Binance USD-M and Hyperliquid. Compare base quantities only when both venues report ETH units."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, hyperliquid, derivatives]
+---
+
+Compare base quantities only when both venues report ETH units. Separate quote-value fields can otherwise create a misleading ratio.
+
+In CCXT, `FetchOpenInterest` reads outstanding exposure for a contract.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewBinanceusdm(map[string]any{"timeout": 10000})
+	a := ccxt.NewHyperliquid(map[string]any{"timeout": 10000})
+	l := must(e.FetchOpenInterest("ETH/USDT:USDT"))
+	r := must(a.FetchOpenInterest("ETH/USDC:USDC"))
+	fmt.Println(val(l.Symbol), val(l.OpenInterestAmount), val(r.Symbol), val(r.OpenInterestAmount))
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance USD-M methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

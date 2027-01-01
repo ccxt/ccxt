@@ -43,19 +43,9 @@ vtable = vtable[:vtable.index('\n};')]
 for csharpType in re.findall(r": '([\w<>]+)'", vtable):
     record_need(need, csharpType)
 
-# Sync struct-returning row builders (parseTrade/safeTrade/...) and nested field funnels
-# (FromFee) live in build/csharp-struct-returns.js rather than TYPED_CORES.
-struct_singular = set()
-public_nested = set()
-try:
-    sr_src = open('build/csharp-struct-returns.js', encoding='utf-8').read()
-    struct_singular.update(re.findall(r"'(\w+)': \{ 'kind': 'one',", sr_src))
-    nf = re.search(r'const NESTED_FIELD_FUNNELS = \{([^}]+)\};', sr_src)
-    if nf:
-        for helper in re.findall(r"'(From\w+)'", nf.group(1)):
-            public_nested.add(helper[4:])
-except FileNotFoundError:
-    pass
+# Sync struct-returning row builders and nested field funnels that keep singular/public From* helpers.
+struct_singular = {'AllGreeks', 'OptionChain', 'Order', 'OrderBook', 'OrderBookL3', 'Ticker', 'Trade'}
+public_nested = {'Fee'}
 
 # ------------------------------------------------------------- struct scraping
 IDENT = r'@?\w+'

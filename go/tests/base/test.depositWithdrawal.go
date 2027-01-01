@@ -6,8 +6,7 @@ import "github.com/ccxt/ccxt/go/v4"
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 func TestDepositWithdrawal(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, requestedCode any, now any) {
-	entryMap, _ := entry.(map[string]any)
-	var format map[string]any = map[string]any{
+	format := map[string]any{
 		"info":        map[string]any{},
 		"id":          "1234",
 		"txid":        "0x1345FEG45EAEF7",
@@ -27,17 +26,18 @@ func TestDepositWithdrawal(exchange ccxt.ICoreExchange, skippedProperties map[st
 		"updated":     1502962946233,
 		"fee":         map[string]any{},
 	}
-	var emptyAllowedFor []any = []any{"address", "addressTo", "addressFrom", "tag", "tagTo", "tagFrom"} // below we still do Assertion for to/from
+	emptyAllowedFor := []string{"address", "addressTo", "addressFrom", "tag", "tagTo", "tagFrom"}
 	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
 	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, now, "timestamp", true)
-	AssertCurrencyCode(exchange, skippedProperties, method, entry, entryMap["currency"], requestedCode, true)
+	typed1, _ := entry.(map[string]any)
+	AssertCurrencyCode(exchange, skippedProperties, method, entry, typed1["currency"], requestedCode, true)
 	AssertUnifiedNetworkCode(exchange, skippedProperties, method, entry, exchange.SafeString(entry, "network"))
-	//
 	AssertInArray(exchange, skippedProperties, method, entry, "status", []any{"ok", "pending", "failed", "rejected", "canceled"}, true)
 	AssertInArray(exchange, skippedProperties, method, entry, "type", []any{"deposit", "withdrawal"}, true)
 	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0", true)
 	AssertFeeStructure(exchange, skippedProperties, method, entry, "fee", true)
-	if IsEqual(entryMap["type"], "deposit") {
+	typed2, _ := entry.(map[string]any)
+	if IsEqual(typed2["type"], "deposit") {
 		AssertType(exchange, skippedProperties, entry, "addressFrom", format)
 	} else {
 		AssertType(exchange, skippedProperties, entry, "addressTo", format)

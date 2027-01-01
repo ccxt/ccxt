@@ -1175,7 +1175,7 @@ export default class bitso extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const precisionSymbol = this.safeString(market, 'symbol', '');
+        const precisionSymbol = market['symbol'];
         const request = {
             'book': market['id'],
             'side': side,
@@ -1639,7 +1639,7 @@ export default class bitso extends Exchange {
                     'deposit': this.safeNumber(this.safeDict(result, code), 'deposit'),
                     'withdraw': this.safeNumber(withdrawalFees, currencyId),
                     'info': {
-                        'deposit': this.safeValue(this.safeDict(this.safeDict(result, code), 'info'), 'deposit'),
+                        'deposit': this.safeDict(this.safeDict(this.safeDict(result, code), 'info'), 'deposit'),
                         'withdraw': this.safeNumber(withdrawalFees, currencyId),
                     },
                 };
@@ -1829,23 +1829,7 @@ export default class bitso extends Exchange {
             'address': address,
             'destination_tag': tagWithdrawTag,
         };
-        const withdrawRequest = this.extend(request, paramsWithdrawTag);
-        let response = undefined;
-        if (method === 'Bitcoin') {
-            response = await this.privatePostBitcoinWithdrawal(withdrawRequest);
-        }
-        else if (method === 'Ether') {
-            response = await this.privatePostEtherWithdrawal(withdrawRequest);
-        }
-        else if (method === 'Ripple') {
-            response = await this.privatePostRippleWithdrawal(withdrawRequest);
-        }
-        else if (method === 'Bcash') {
-            response = await this.privatePostBcashWithdrawal(withdrawRequest);
-        }
-        else {
-            response = await this.privatePostLitecoinWithdrawal(withdrawRequest);
-        }
+        const response = await this.submitWithdrawal(method, this.extend(request, paramsWithdrawTag));
         //
         //     {
         //         "success": true,
@@ -1868,6 +1852,23 @@ export default class bitso extends Exchange {
         const payload = this.safeList(response, 'payload', []);
         const first = this.safeDict(payload, 0, {});
         return this.parseTransaction(first, currency);
+    }
+    async submitWithdrawal(method, request) {
+        if (method === 'Bitcoin') {
+            return await this.privatePostBitcoinWithdrawal(request);
+        }
+        else if (method === 'Ether') {
+            return await this.privatePostEtherWithdrawal(request);
+        }
+        else if (method === 'Ripple') {
+            return await this.privatePostRippleWithdrawal(request);
+        }
+        else if (method === 'Bcash') {
+            return await this.privatePostBcashWithdrawal(request);
+        }
+        else {
+            return await this.privatePostLitecoinWithdrawal(request);
+        }
     }
     parseTransaction(transaction, currency = undefined) {
         //
@@ -1917,6 +1918,8 @@ export default class bitso extends Exchange {
         const withdrawId = this.safeString(transaction, 'wid');
         const networkCode = this.networkIdToCode(networkId, this.safeString(currencyResolved, 'code'));
         const networkCodeUpper = (networkCode !== undefined) ? networkCode.toUpperCase() : undefined;
+        const address = (withdrawalAddress !== undefined) ? withdrawalAddress : receivingAddress;
+        const transactionType = (withdrawId === undefined) ? 'deposit' : 'withdrawal';
         return {
             'id': this.safeString2(transaction, 'wid', 'fid'),
             'txid': this.safeString(details, 'tx_hash'),
@@ -1924,10 +1927,10 @@ export default class bitso extends Exchange {
             'datetime': datetime,
             'network': networkCodeUpper,
             'addressFrom': receivingAddress,
-            'address': (withdrawalAddress !== undefined) ? withdrawalAddress : receivingAddress,
+            'address': address,
             'addressTo': withdrawalAddress,
             'amount': this.safeNumber(transaction, 'amount'),
-            'type': (withdrawId === undefined) ? 'deposit' : 'withdrawal',
+            'type': transactionType,
             'currency': this.safeCurrencyCode(currencyId, currencyResolved),
             'status': this.parseTransactionStatus(status),
             'updated': undefined,
@@ -1962,7 +1965,7 @@ export default class bitso extends Exchange {
                 endpoint += '?' + this.urlencode(query);
             }
         }
-        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        const apiUrl = this.urls['api']['rest'];
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }

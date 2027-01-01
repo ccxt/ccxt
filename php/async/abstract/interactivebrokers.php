@@ -10,2317 +10,2317 @@ abstract class interactivebrokers extends \ccxt\async\Exchange {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_pnl_partitioned($params = array()) {
+    public function webapi_get_v1_api_iserver_account_pnl_partitioned($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/pnl/partitioned', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_acesws_accountid_signatures_and_owners($params = array()) {
+    public function webapi_get_v1_api_acesws_accountid_signatures_and_owners($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/acesws/:accountId/signatures-and-owners', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_accounts($params = array()) {
+    public function webapi_get_v1_api_iserver_accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/accounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_search_searchpattern($params = array()) {
+    public function webapi_get_v1_api_iserver_account_search_searchpattern($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/search/:searchPattern', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_accountid_summary_balances($params = array()) {
+    public function webapi_get_v1_api_iserver_account_accountid_summary_balances($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary/balances', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_accountid_summary_margins($params = array()) {
+    public function webapi_get_v1_api_iserver_account_accountid_summary_margins($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary/margins', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_accountid_summary_market_value($params = array()) {
+    public function webapi_get_v1_api_iserver_account_accountid_summary_market_value($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary/market_value', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_accountid_summary($params = array()) {
+    public function webapi_get_v1_api_iserver_account_accountid_summary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_accountid_summary_available_funds($params = array()) {
+    public function webapi_get_v1_api_iserver_account_accountid_summary_available_funds($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary/available_funds', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_mta($params = array()) {
+    public function webapi_get_v1_api_iserver_account_mta($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/mta', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_alert_alertid($params = array()) {
+    public function webapi_get_v1_api_iserver_account_alert_alertid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/alert/:alertId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_accountid_alerts($params = array()) {
+    public function webapi_get_v1_api_iserver_account_accountid_alerts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/alerts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_currency_pairs($params = array()) {
+    public function webapi_get_v1_api_iserver_currency_pairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/currency/pairs', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_exchangerate($params = array()) {
+    public function webapi_get_v1_api_iserver_exchangerate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/exchangerate', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_contract_conid_info($params = array()) {
+    public function webapi_get_v1_api_iserver_contract_conid_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/contract/:conid/info', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_secdef_info($params = array()) {
+    public function webapi_get_v1_api_iserver_secdef_info($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/info', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_trsrv_secdef($params = array()) {
+    public function webapi_get_v1_api_trsrv_secdef($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/secdef', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_contract_conid_info_and_rules($params = array()) {
+    public function webapi_get_v1_api_iserver_contract_conid_info_and_rules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/contract/:conid/info-and-rules', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_get_v1_api_trsrv_all_conids($params = array()) {
+    public function webapi_get_v1_api_trsrv_all_conids($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/all-conids', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_contract_conid_algos($params = array()) {
+    public function webapi_get_v1_api_iserver_contract_conid_algos($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/contract/:conid/algos', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_secdef_bond_filters($params = array()) {
+    public function webapi_get_v1_api_iserver_secdef_bond_filters($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/bond-filters', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_trsrv_futures($params = array()) {
+    public function webapi_get_v1_api_trsrv_futures($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/futures', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_get_v1_api_iserver_secdef_search($params = array()) {
+    public function webapi_get_v1_api_iserver_secdef_search($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/search', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_trsrv_stocks($params = array()) {
+    public function webapi_get_v1_api_trsrv_stocks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/stocks', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_secdef_strikes($params = array()) {
+    public function webapi_get_v1_api_iserver_secdef_strikes($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/strikes', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_trsrv_secdef_schedule($params = array()) {
+    public function webapi_get_v1_api_trsrv_secdef_schedule($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/secdef/schedule', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_forecast_category_tree($params = array()) {
+    public function webapi_get_v1_api_forecast_category_tree($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/category/tree', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_forecast_contract_details($params = array()) {
+    public function webapi_get_v1_api_forecast_contract_details($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/contract/details', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_forecast_contract_rules($params = array()) {
+    public function webapi_get_v1_api_forecast_contract_rules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/contract/rules', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_forecast_contract_schedules($params = array()) {
+    public function webapi_get_v1_api_forecast_contract_schedules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/contract/schedules', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_forecast_contract_market($params = array()) {
+    public function webapi_get_v1_api_forecast_contract_market($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/contract/market', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_allocation_group($params = array()) {
+    public function webapi_get_v1_api_iserver_account_allocation_group($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_allocation_accounts($params = array()) {
+    public function webapi_get_v1_api_iserver_account_allocation_accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/accounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_allocation_presets($params = array()) {
+    public function webapi_get_v1_api_iserver_account_allocation_presets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/presets', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_allocation_models($params = array()) {
+    public function webapi_get_v1_api_iserver_account_allocation_models($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/models', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_fyi_deliveryoptions($params = array()) {
+    public function webapi_get_v1_api_fyi_deliveryoptions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/deliveryoptions', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_fyi_disclaimer_typecode($params = array()) {
+    public function webapi_get_v1_api_fyi_disclaimer_typecode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/disclaimer/:typecode', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_fyi_settings($params = array()) {
+    public function webapi_get_v1_api_fyi_settings($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/settings', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_fyi_unreadnumber($params = array()) {
+    public function webapi_get_v1_api_fyi_unreadnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/unreadnumber', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_fyi_notifications($params = array()) {
+    public function webapi_get_v1_api_fyi_notifications($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/notifications', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_marketdata_unsubscribeall($params = array()) {
+    public function webapi_get_v1_api_iserver_marketdata_unsubscribeall($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/marketdata/unsubscribeall', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_marketdata_history($params = array()) {
+    public function webapi_get_v1_api_iserver_marketdata_history($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/marketdata/history', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_get_v1_api_iserver_marketdata_snapshot($params = array()) {
+    public function webapi_get_v1_api_iserver_marketdata_snapshot($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/marketdata/snapshot', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_orders($params = array()) {
+    public function webapi_get_v1_api_iserver_account_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/orders', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_order_status_orderid($params = array()) {
+    public function webapi_get_v1_api_iserver_account_order_status_orderid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/order/status/:orderId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_get_v1_api_iserver_account_trades($params = array()) {
+    public function webapi_get_v1_api_iserver_account_trades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/trades', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_portfolio_accountid_allocation($params = array()) {
+    public function webapi_get_v1_api_portfolio_accountid_allocation($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/allocation', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_portfolio_accountid_meta($params = array()) {
+    public function webapi_get_v1_api_portfolio_accountid_meta($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/meta', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_portfolio_accountid_ledger($params = array()) {
+    public function webapi_get_v1_api_portfolio_accountid_ledger($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/ledger', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_portfolio_accountid_summary($params = array()) {
+    public function webapi_get_v1_api_portfolio_accountid_summary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/summary', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_get_v1_api_portfolio_accountid_position_conid($params = array()) {
+    public function webapi_get_v1_api_portfolio_accountid_position_conid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/position/:conid', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_portfolio_accountid_positions_pageid($params = array()) {
+    public function webapi_get_v1_api_portfolio_accountid_positions_pageid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/positions/:pageId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_get_v1_api_portfolio2_accountid_positions($params = array()) {
+    public function webapi_get_v1_api_portfolio2_accountid_positions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio2/:accountId/positions', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_portfolio_positions_conid($params = array()) {
+    public function webapi_get_v1_api_portfolio_positions_conid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/positions/:conid', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_portfolio_accountid_combo_positions($params = array()) {
+    public function webapi_get_v1_api_portfolio_accountid_combo_positions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/combo/positions', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_get_v1_api_portfolio_accounts($params = array()) {
+    public function webapi_get_v1_api_portfolio_accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/accounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_get_v1_api_portfolio_subaccounts($params = array()) {
+    public function webapi_get_v1_api_portfolio_subaccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/subaccounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_get_v1_api_portfolio_subaccounts2($params = array()) {
+    public function webapi_get_v1_api_portfolio_subaccounts2($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/subaccounts2', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_sso_validate($params = array()) {
+    public function webapi_get_v1_api_sso_validate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/sso/validate', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_scanner_params($params = array()) {
+    public function webapi_get_v1_api_iserver_scanner_params($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/scanner/params', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_watchlist($params = array()) {
+    public function webapi_get_v1_api_iserver_watchlist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/watchlist', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_iserver_watchlists($params = array()) {
+    public function webapi_get_v1_api_iserver_watchlists($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/watchlists', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_accounts_accountid_details($params = array()) {
+    public function webapi_get_gw_api_v1_accounts_accountid_details($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/details', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_accounts_status($params = array()) {
+    public function webapi_get_gw_api_v1_accounts_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/status', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_accounts_accountid_login_messages($params = array()) {
+    public function webapi_get_gw_api_v1_accounts_accountid_login_messages($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/login-messages', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_accounts_login_messages($params = array()) {
+    public function webapi_get_gw_api_v1_accounts_login_messages($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/login-messages', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_accounts_accountid_tasks($params = array()) {
+    public function webapi_get_gw_api_v1_accounts_accountid_tasks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/tasks', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_accounts_accountid_status($params = array()) {
+    public function webapi_get_gw_api_v1_accounts_accountid_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/status', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_accounts_accountid_kyc($params = array()) {
+    public function webapi_get_gw_api_v1_accounts_accountid_kyc($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/kyc', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_accounts($params = array()) {
+    public function webapi_get_gw_api_v1_accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_client_instructions_clientinstructionid($params = array()) {
+    public function webapi_get_gw_api_v1_client_instructions_clientinstructionid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/client-instructions/:clientInstructionId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_instructions_instructionid($params = array()) {
+    public function webapi_get_gw_api_v1_instructions_instructionid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instructions/:instructionId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_instruction_sets_instructionsetid($params = array()) {
+    public function webapi_get_gw_api_v1_instruction_sets_instructionsetid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instruction-sets/:instructionSetId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_statements_available($params = array()) {
+    public function webapi_get_gw_api_v1_statements_available($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/statements/available', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_tax_documents_available($params = array()) {
+    public function webapi_get_gw_api_v1_tax_documents_available($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-documents/available', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_trade_confirmations_available($params = array()) {
+    public function webapi_get_gw_api_v1_trade_confirmations_available($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/trade-confirmations/available', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_enumerations_complex_asset_transfer($params = array()) {
+    public function webapi_get_gw_api_v1_enumerations_complex_asset_transfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/enumerations/complex-asset-transfer', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_enumerations_enumerationtype($params = array()) {
+    public function webapi_get_gw_api_v1_enumerations_enumerationtype($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/enumerations/:enumerationType', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_forms($params = array()) {
+    public function webapi_get_gw_api_v1_forms($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/forms', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_participating_banks($params = array()) {
+    public function webapi_get_gw_api_v1_participating_banks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/participating-banks', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_requests($params = array()) {
+    public function webapi_get_gw_api_v1_requests($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/requests', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_forms_required_forms($params = array()) {
+    public function webapi_get_gw_api_v1_forms_required_forms($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/forms/required-forms', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_requests_requestid_status($params = array()) {
+    public function webapi_get_gw_api_v1_requests_requestid_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/requests/:requestId/status', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_validations_usernames_username($params = array()) {
+    public function webapi_get_gw_api_v1_validations_usernames_username($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/validations/usernames/:username', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_restrictions_list($params = array()) {
+    public function webapi_get_gw_api_v1_restrictions_list($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/list', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_restrictions_lists_ids($params = array()) {
+    public function webapi_get_gw_api_v1_restrictions_lists_ids($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/lists/ids', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_restrictions_restriction($params = array()) {
+    public function webapi_get_gw_api_v1_restrictions_restriction($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/restriction', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_restrictions_ids($params = array()) {
+    public function webapi_get_gw_api_v1_restrictions_ids($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/ids', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_restrictions_user($params = array()) {
+    public function webapi_get_gw_api_v1_restrictions_user($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/user', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_restrictions_account($params = array()) {
+    public function webapi_get_gw_api_v1_restrictions_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/account', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_restrictions_restriction_scope($params = array()) {
+    public function webapi_get_gw_api_v1_restrictions_restriction_scope($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/restriction-scope', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_tax_vouchers_requestid_download($params = array()) {
+    public function webapi_get_gw_api_v1_tax_vouchers_requestid_download($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/:requestId/download', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_tax_vouchers_dividends($params = array()) {
+    public function webapi_get_gw_api_v1_tax_vouchers_dividends($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/dividends', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_tax_vouchers_active_countries($params = array()) {
+    public function webapi_get_gw_api_v1_tax_vouchers_active_countries($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/active-countries', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_tax_vouchers_years($params = array()) {
+    public function webapi_get_gw_api_v1_tax_vouchers_years($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/years', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_tax_vouchers_requestid_state($params = array()) {
+    public function webapi_get_gw_api_v1_tax_vouchers_requestid_state($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/:requestId/state', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_gw_api_v1_echo_https($params = array()) {
+    public function webapi_get_gw_api_v1_echo_https($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/echo/https', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_md_regsnapshot($params = array()) {
+    public function webapi_get_v1_api_md_regsnapshot($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/md/regsnapshot', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_get_v1_api_contract_trading_schedule($params = array()) {
+    public function webapi_get_v1_api_contract_trading_schedule($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/contract/trading-schedule', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_oauth_request_token($params = array()) {
+    public function webapi_post_v1_api_oauth_request_token($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/oauth/request_token', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_oauth_access_token($params = array()) {
+    public function webapi_post_v1_api_oauth_access_token($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/oauth/access_token', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_oauth_live_session_token($params = array()) {
+    public function webapi_post_v1_api_oauth_live_session_token($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/oauth/live_session_token', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_sso_browser_sessions($params = array()) {
+    public function webapi_post_gw_api_v1_sso_browser_sessions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/sso-browser-sessions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_sso_sessions($params = array()) {
+    public function webapi_post_gw_api_v1_sso_sessions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/sso-sessions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_oauth2_api_v1_token($params = array()) {
+    public function webapi_post_oauth2_api_v1_token($params = array()): \React\Promise\PromiseInterface {
         return $this->request('oauth2/api/v1/token', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_dynaccount($params = array()) {
+    public function webapi_post_v1_api_iserver_dynaccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/dynaccount', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_account($params = array()) {
+    public function webapi_post_v1_api_iserver_account($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_accountid_alert_activate($params = array()) {
+    public function webapi_post_v1_api_iserver_account_accountid_alert_activate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/alert/activate', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_accountid_alert($params = array()) {
+    public function webapi_post_v1_api_iserver_account_accountid_alert($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/alert', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_contract_rules($params = array()) {
+    public function webapi_post_v1_api_iserver_contract_rules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/contract/rules', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapi_post_v1_api_iserver_secdef_search($params = array()) {
+    public function webapi_post_v1_api_iserver_secdef_search($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/search', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_allocation_group($params = array()) {
+    public function webapi_post_v1_api_iserver_account_allocation_group($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_allocation_group_delete($params = array()) {
+    public function webapi_post_v1_api_iserver_account_allocation_group_delete($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group/delete', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_allocation_group_single($params = array()) {
+    public function webapi_post_v1_api_iserver_account_allocation_group_single($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group/single', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_allocation_presets($params = array()) {
+    public function webapi_post_v1_api_iserver_account_allocation_presets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/presets', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_fa_preset_get($params = array()) {
+    public function webapi_post_v1_api_fa_fa_preset_get($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/fa-preset/get', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_accounts_details($params = array()) {
+    public function webapi_post_v1_api_fa_model_accounts_details($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/accounts-details', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_invest_divest($params = array()) {
+    public function webapi_post_v1_api_fa_model_invest_divest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/invest-divest', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_is_full_master($params = array()) {
+    public function webapi_post_v1_api_fa_is_full_master($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/is-full-master', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_cash_analyzer($params = array()) {
+    public function webapi_post_v1_api_fa_model_cash_analyzer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/cash-analyzer', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_rebalance_to_existing_targets($params = array()) {
+    public function webapi_post_v1_api_fa_model_rebalance_to_existing_targets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/rebalance/to-existing-targets', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_rebalance_to_new_targets($params = array()) {
+    public function webapi_post_v1_api_fa_model_rebalance_to_new_targets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/rebalance/to-new-targets', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_rebalance_to_specific_targets($params = array()) {
+    public function webapi_post_v1_api_fa_model_rebalance_to_specific_targets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/rebalance/to-specific-targets', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_list($params = array()) {
+    public function webapi_post_v1_api_fa_model_list($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/list', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_positions($params = array()) {
+    public function webapi_post_v1_api_fa_model_positions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/positions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_summary($params = array()) {
+    public function webapi_post_v1_api_fa_model_summary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/summary', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_save($params = array()) {
+    public function webapi_post_v1_api_fa_model_save($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/save', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_fa_preset_save($params = array()) {
+    public function webapi_post_v1_api_fa_fa_preset_save($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/fa-preset/save', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_modelcode_orders($params = array()) {
+    public function webapi_post_v1_api_iserver_account_modelcode_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:modelCode/orders', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_submit_transfers($params = array()) {
+    public function webapi_post_v1_api_fa_model_submit_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/submit-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_invest_divest_positions($params = array()) {
+    public function webapi_post_v1_api_fa_model_invest_divest_positions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/invest-divest-positions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fa_model_tws_invest_divest($params = array()) {
+    public function webapi_post_v1_api_fa_model_tws_invest_divest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/tws-invest-divest', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fyi_settings_typecode($params = array()) {
+    public function webapi_post_v1_api_fyi_settings_typecode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/settings/:typecode', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_fyi_deliveryoptions_device($params = array()) {
+    public function webapi_post_v1_api_fyi_deliveryoptions_device($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/deliveryoptions/device', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_marketdata_unsubscribe($params = array()) {
+    public function webapi_post_v1_api_iserver_marketdata_unsubscribe($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/marketdata/unsubscribe', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function webapi_post_v1_api_iserver_reply_replyid($params = array()) {
+    public function webapi_post_v1_api_iserver_reply_replyid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/reply/:replyId', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_notification($params = array()) {
+    public function webapi_post_v1_api_iserver_notification($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/notification', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_accountid_order_orderid($params = array()) {
+    public function webapi_post_v1_api_iserver_account_accountid_order_orderid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/order/:orderId', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_accountid_orders_whatif($params = array()) {
+    public function webapi_post_v1_api_iserver_account_accountid_orders_whatif($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/orders/whatif', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_questions_suppress_reset($params = array()) {
+    public function webapi_post_v1_api_iserver_questions_suppress_reset($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/questions/suppress/reset', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function webapi_post_v1_api_iserver_account_accountid_orders($params = array()) {
+    public function webapi_post_v1_api_iserver_account_accountid_orders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/orders', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_questions_suppress($params = array()) {
+    public function webapi_post_v1_api_iserver_questions_suppress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/questions/suppress', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_portfolio_accountid_positions_invalidate($params = array()) {
+    public function webapi_post_v1_api_portfolio_accountid_positions_invalidate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/positions/invalidate', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_pa_performance($params = array()) {
+    public function webapi_post_v1_api_pa_performance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/pa/performance', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_pa_allperiods($params = array()) {
+    public function webapi_post_v1_api_pa_allperiods($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/pa/allperiods', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_pa_allocation($params = array()) {
+    public function webapi_post_v1_api_pa_allocation($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/pa/allocation', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_pa_transactions($params = array()) {
+    public function webapi_post_v1_api_pa_transactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/pa/transactions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_scanner_run($params = array()) {
+    public function webapi_post_v1_api_iserver_scanner_run($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/scanner/run', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_tickle($params = array()) {
+    public function webapi_post_v1_api_tickle($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/tickle', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_auth_status($params = array()) {
+    public function webapi_post_v1_api_iserver_auth_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/auth/status', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_auth_ssodh_init($params = array()) {
+    public function webapi_post_v1_api_iserver_auth_ssodh_init($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/auth/ssodh/init', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_iserver_watchlist($params = array()) {
+    public function webapi_post_v1_api_iserver_watchlist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/watchlist', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_accounts_accountid_tasks($params = array()) {
+    public function webapi_post_gw_api_v1_accounts_accountid_tasks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/tasks', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_accounts($params = array()) {
+    public function webapi_post_gw_api_v1_accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_accounts_documents($params = array()) {
+    public function webapi_post_gw_api_v1_accounts_documents($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/documents', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_instructions_cancel($params = array()) {
+    public function webapi_post_gw_api_v1_instructions_cancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instructions/cancel', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_bank_instructions_bulk($params = array()) {
+    public function webapi_post_gw_api_v1_bank_instructions_bulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/bank-instructions:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_instructions_cancel_bulk($params = array()) {
+    public function webapi_post_gw_api_v1_instructions_cancel_bulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instructions/cancel:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_external_asset_transfers_bulk($params = array()) {
+    public function webapi_post_gw_api_v1_external_asset_transfers_bulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-asset-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v2_external_asset_transfers_bulk($params = array()) {
+    public function webapi_post_gw_api_v2_external_asset_transfers_bulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v2/external-asset-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_external_cash_transfers_bulk($params = array()) {
+    public function webapi_post_gw_api_v1_external_cash_transfers_bulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-cash-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_internal_asset_transfers_bulk($params = array()) {
+    public function webapi_post_gw_api_v1_internal_asset_transfers_bulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/internal-asset-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_internal_cash_transfers_bulk($params = array()) {
+    public function webapi_post_gw_api_v1_internal_cash_transfers_bulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/internal-cash-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_instructions_query($params = array()) {
+    public function webapi_post_gw_api_v1_instructions_query($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instructions/query', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_bank_instructions($params = array()) {
+    public function webapi_post_gw_api_v1_bank_instructions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/bank-instructions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_external_cash_transfers($params = array()) {
+    public function webapi_post_gw_api_v1_external_cash_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-cash-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_internal_cash_transfers($params = array()) {
+    public function webapi_post_gw_api_v1_internal_cash_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/internal-cash-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_external_asset_transfers($params = array()) {
+    public function webapi_post_gw_api_v1_external_asset_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-asset-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v2_external_asset_transfers($params = array()) {
+    public function webapi_post_gw_api_v2_external_asset_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v2/external-asset-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_internal_asset_transfers($params = array()) {
+    public function webapi_post_gw_api_v1_internal_asset_transfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/internal-asset-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_bank_instructions_query($params = array()) {
+    public function webapi_post_gw_api_v1_bank_instructions_query($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/bank-instructions/query', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_external_cash_transfers_query($params = array()) {
+    public function webapi_post_gw_api_v1_external_cash_transfers_query($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-cash-transfers/query', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_tax_documents($params = array()) {
+    public function webapi_post_gw_api_v1_tax_documents($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-documents', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_trade_confirmations($params = array()) {
+    public function webapi_post_gw_api_v1_trade_confirmations($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/trade-confirmations', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_statements($params = array()) {
+    public function webapi_post_gw_api_v1_statements($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/statements', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_restrictions($params = array()) {
+    public function webapi_post_gw_api_v1_restrictions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_restrictions_verify($params = array()) {
+    public function webapi_post_gw_api_v1_restrictions_verify($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/verify', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_balances_query($params = array()) {
+    public function webapi_post_gw_api_v1_balances_query($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/balances/query', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_tax_vouchers($params = array()) {
+    public function webapi_post_gw_api_v1_tax_vouchers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_gw_api_v1_echo_signed_jwt($params = array()) {
+    public function webapi_post_gw_api_v1_echo_signed_jwt($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/echo/signed-jwt', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_post_v1_api_logout($params = array()) {
+    public function webapi_post_v1_api_logout($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/logout', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_put_v1_api_iserver_account_allocation_group($params = array()) {
+    public function webapi_put_v1_api_iserver_account_allocation_group($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group', array('webapi'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_put_v1_api_fyi_disclaimer_typecode($params = array()) {
+    public function webapi_put_v1_api_fyi_disclaimer_typecode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/disclaimer/:typecode', array('webapi'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_put_v1_api_fyi_notifications_notificationid($params = array()) {
+    public function webapi_put_v1_api_fyi_notifications_notificationid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/notifications/:notificationId', array('webapi'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_put_v1_api_fyi_deliveryoptions_email($params = array()) {
+    public function webapi_put_v1_api_fyi_deliveryoptions_email($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/deliveryoptions/email', array('webapi'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_delete_v1_api_iserver_account_accountid_alert_alertid($params = array()) {
+    public function webapi_delete_v1_api_iserver_account_accountid_alert_alertid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/alert/:alertId', array('webapi'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_delete_v1_api_fyi_deliveryoptions_deviceid($params = array()) {
+    public function webapi_delete_v1_api_fyi_deliveryoptions_deviceid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/deliveryoptions/:deviceId', array('webapi'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_delete_v1_api_iserver_account_accountid_order_orderid($params = array()) {
+    public function webapi_delete_v1_api_iserver_account_accountid_order_orderid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/order/:orderId', array('webapi'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_delete_v1_api_iserver_watchlist($params = array()) {
+    public function webapi_delete_v1_api_iserver_watchlist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/watchlist', array('webapi'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_patch_gw_api_v1_accounts($params = array()) {
+    public function webapi_patch_gw_api_v1_accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts', array('webapi'), 'PATCH', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_patch_gw_api_v1_accounts_accountid_status($params = array()) {
+    public function webapi_patch_gw_api_v1_accounts_accountid_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/status', array('webapi'), 'PATCH', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_patch_gw_api_v1_accounts_accountid_tasks($params = array()) {
+    public function webapi_patch_gw_api_v1_accounts_accountid_tasks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/tasks', array('webapi'), 'PATCH', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapi_patch_gw_api_v1_requests_requestid_status($params = array()) {
+    public function webapi_patch_gw_api_v1_requests_requestid_status($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/requests/:requestId/status', array('webapi'), 'PATCH', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountPnlPartitioned($params = array()) {
+    public function webapiGetV1ApiIserverAccountPnlPartitioned($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/pnl/partitioned', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiAceswsAccountIdSignaturesAndOwners($params = array()) {
+    public function webapiGetV1ApiAceswsAccountIdSignaturesAndOwners($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/acesws/:accountId/signatures-and-owners', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccounts($params = array()) {
+    public function webapiGetV1ApiIserverAccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/accounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountSearchSearchPattern($params = array()) {
+    public function webapiGetV1ApiIserverAccountSearchSearchPattern($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/search/:searchPattern', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAccountIdSummaryBalances($params = array()) {
+    public function webapiGetV1ApiIserverAccountAccountIdSummaryBalances($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary/balances', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAccountIdSummaryMargins($params = array()) {
+    public function webapiGetV1ApiIserverAccountAccountIdSummaryMargins($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary/margins', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAccountIdSummaryMarketValue($params = array()) {
+    public function webapiGetV1ApiIserverAccountAccountIdSummaryMarketValue($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary/market_value', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAccountIdSummary($params = array()) {
+    public function webapiGetV1ApiIserverAccountAccountIdSummary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAccountIdSummaryAvailableFunds($params = array()) {
+    public function webapiGetV1ApiIserverAccountAccountIdSummaryAvailableFunds($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/summary/available_funds', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountMta($params = array()) {
+    public function webapiGetV1ApiIserverAccountMta($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/mta', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAlertAlertId($params = array()) {
+    public function webapiGetV1ApiIserverAccountAlertAlertId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/alert/:alertId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAccountIdAlerts($params = array()) {
+    public function webapiGetV1ApiIserverAccountAccountIdAlerts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/alerts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverCurrencyPairs($params = array()) {
+    public function webapiGetV1ApiIserverCurrencyPairs($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/currency/pairs', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverExchangerate($params = array()) {
+    public function webapiGetV1ApiIserverExchangerate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/exchangerate', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverContractConidInfo($params = array()) {
+    public function webapiGetV1ApiIserverContractConidInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/contract/:conid/info', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverSecdefInfo($params = array()) {
+    public function webapiGetV1ApiIserverSecdefInfo($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/info', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiTrsrvSecdef($params = array()) {
+    public function webapiGetV1ApiTrsrvSecdef($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/secdef', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverContractConidInfoAndRules($params = array()) {
+    public function webapiGetV1ApiIserverContractConidInfoAndRules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/contract/:conid/info-and-rules', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiGetV1ApiTrsrvAllConids($params = array()) {
+    public function webapiGetV1ApiTrsrvAllConids($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/all-conids', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverContractConidAlgos($params = array()) {
+    public function webapiGetV1ApiIserverContractConidAlgos($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/contract/:conid/algos', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverSecdefBondFilters($params = array()) {
+    public function webapiGetV1ApiIserverSecdefBondFilters($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/bond-filters', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiTrsrvFutures($params = array()) {
+    public function webapiGetV1ApiTrsrvFutures($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/futures', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiGetV1ApiIserverSecdefSearch($params = array()) {
+    public function webapiGetV1ApiIserverSecdefSearch($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/search', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiTrsrvStocks($params = array()) {
+    public function webapiGetV1ApiTrsrvStocks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/stocks', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverSecdefStrikes($params = array()) {
+    public function webapiGetV1ApiIserverSecdefStrikes($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/strikes', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiTrsrvSecdefSchedule($params = array()) {
+    public function webapiGetV1ApiTrsrvSecdefSchedule($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/trsrv/secdef/schedule', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiForecastCategoryTree($params = array()) {
+    public function webapiGetV1ApiForecastCategoryTree($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/category/tree', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiForecastContractDetails($params = array()) {
+    public function webapiGetV1ApiForecastContractDetails($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/contract/details', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiForecastContractRules($params = array()) {
+    public function webapiGetV1ApiForecastContractRules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/contract/rules', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiForecastContractSchedules($params = array()) {
+    public function webapiGetV1ApiForecastContractSchedules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/contract/schedules', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiForecastContractMarket($params = array()) {
+    public function webapiGetV1ApiForecastContractMarket($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/forecast/contract/market', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAllocationGroup($params = array()) {
+    public function webapiGetV1ApiIserverAccountAllocationGroup($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAllocationAccounts($params = array()) {
+    public function webapiGetV1ApiIserverAccountAllocationAccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/accounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAllocationPresets($params = array()) {
+    public function webapiGetV1ApiIserverAccountAllocationPresets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/presets', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountAllocationModels($params = array()) {
+    public function webapiGetV1ApiIserverAccountAllocationModels($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/models', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiFyiDeliveryoptions($params = array()) {
+    public function webapiGetV1ApiFyiDeliveryoptions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/deliveryoptions', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiFyiDisclaimerTypecode($params = array()) {
+    public function webapiGetV1ApiFyiDisclaimerTypecode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/disclaimer/:typecode', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiFyiSettings($params = array()) {
+    public function webapiGetV1ApiFyiSettings($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/settings', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiFyiUnreadnumber($params = array()) {
+    public function webapiGetV1ApiFyiUnreadnumber($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/unreadnumber', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiFyiNotifications($params = array()) {
+    public function webapiGetV1ApiFyiNotifications($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/notifications', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverMarketdataUnsubscribeall($params = array()) {
+    public function webapiGetV1ApiIserverMarketdataUnsubscribeall($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/marketdata/unsubscribeall', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverMarketdataHistory($params = array()) {
+    public function webapiGetV1ApiIserverMarketdataHistory($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/marketdata/history', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiGetV1ApiIserverMarketdataSnapshot($params = array()) {
+    public function webapiGetV1ApiIserverMarketdataSnapshot($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/marketdata/snapshot', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountOrders($params = array()) {
+    public function webapiGetV1ApiIserverAccountOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/orders', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverAccountOrderStatusOrderId($params = array()) {
+    public function webapiGetV1ApiIserverAccountOrderStatusOrderId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/order/status/:orderId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiGetV1ApiIserverAccountTrades($params = array()) {
+    public function webapiGetV1ApiIserverAccountTrades($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/trades', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiPortfolioAccountIdAllocation($params = array()) {
+    public function webapiGetV1ApiPortfolioAccountIdAllocation($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/allocation', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiPortfolioAccountIdMeta($params = array()) {
+    public function webapiGetV1ApiPortfolioAccountIdMeta($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/meta', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiPortfolioAccountIdLedger($params = array()) {
+    public function webapiGetV1ApiPortfolioAccountIdLedger($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/ledger', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiPortfolioAccountIdSummary($params = array()) {
+    public function webapiGetV1ApiPortfolioAccountIdSummary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/summary', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiGetV1ApiPortfolioAccountIdPositionConid($params = array()) {
+    public function webapiGetV1ApiPortfolioAccountIdPositionConid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/position/:conid', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiPortfolioAccountIdPositionsPageId($params = array()) {
+    public function webapiGetV1ApiPortfolioAccountIdPositionsPageId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/positions/:pageId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiGetV1ApiPortfolio2AccountIdPositions($params = array()) {
+    public function webapiGetV1ApiPortfolio2AccountIdPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio2/:accountId/positions', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiPortfolioPositionsConid($params = array()) {
+    public function webapiGetV1ApiPortfolioPositionsConid($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/positions/:conid', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiPortfolioAccountIdComboPositions($params = array()) {
+    public function webapiGetV1ApiPortfolioAccountIdComboPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/combo/positions', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiGetV1ApiPortfolioAccounts($params = array()) {
+    public function webapiGetV1ApiPortfolioAccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/accounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiGetV1ApiPortfolioSubaccounts($params = array()) {
+    public function webapiGetV1ApiPortfolioSubaccounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/subaccounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiGetV1ApiPortfolioSubaccounts2($params = array()) {
+    public function webapiGetV1ApiPortfolioSubaccounts2($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/subaccounts2', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiSsoValidate($params = array()) {
+    public function webapiGetV1ApiSsoValidate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/sso/validate', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverScannerParams($params = array()) {
+    public function webapiGetV1ApiIserverScannerParams($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/scanner/params', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverWatchlist($params = array()) {
+    public function webapiGetV1ApiIserverWatchlist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/watchlist', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiIserverWatchlists($params = array()) {
+    public function webapiGetV1ApiIserverWatchlists($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/watchlists', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1AccountsAccountIdDetails($params = array()) {
+    public function webapiGetGwApiV1AccountsAccountIdDetails($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/details', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1AccountsStatus($params = array()) {
+    public function webapiGetGwApiV1AccountsStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/status', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1AccountsAccountIdLoginMessages($params = array()) {
+    public function webapiGetGwApiV1AccountsAccountIdLoginMessages($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/login-messages', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1AccountsLoginMessages($params = array()) {
+    public function webapiGetGwApiV1AccountsLoginMessages($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/login-messages', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1AccountsAccountIdTasks($params = array()) {
+    public function webapiGetGwApiV1AccountsAccountIdTasks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/tasks', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1AccountsAccountIdStatus($params = array()) {
+    public function webapiGetGwApiV1AccountsAccountIdStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/status', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1AccountsAccountIdKyc($params = array()) {
+    public function webapiGetGwApiV1AccountsAccountIdKyc($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/kyc', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1Accounts($params = array()) {
+    public function webapiGetGwApiV1Accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1ClientInstructionsClientInstructionId($params = array()) {
+    public function webapiGetGwApiV1ClientInstructionsClientInstructionId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/client-instructions/:clientInstructionId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1InstructionsInstructionId($params = array()) {
+    public function webapiGetGwApiV1InstructionsInstructionId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instructions/:instructionId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1InstructionSetsInstructionSetId($params = array()) {
+    public function webapiGetGwApiV1InstructionSetsInstructionSetId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instruction-sets/:instructionSetId', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1StatementsAvailable($params = array()) {
+    public function webapiGetGwApiV1StatementsAvailable($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/statements/available', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1TaxDocumentsAvailable($params = array()) {
+    public function webapiGetGwApiV1TaxDocumentsAvailable($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-documents/available', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1TradeConfirmationsAvailable($params = array()) {
+    public function webapiGetGwApiV1TradeConfirmationsAvailable($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/trade-confirmations/available', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1EnumerationsComplexAssetTransfer($params = array()) {
+    public function webapiGetGwApiV1EnumerationsComplexAssetTransfer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/enumerations/complex-asset-transfer', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1EnumerationsEnumerationType($params = array()) {
+    public function webapiGetGwApiV1EnumerationsEnumerationType($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/enumerations/:enumerationType', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1Forms($params = array()) {
+    public function webapiGetGwApiV1Forms($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/forms', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1ParticipatingBanks($params = array()) {
+    public function webapiGetGwApiV1ParticipatingBanks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/participating-banks', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1Requests($params = array()) {
+    public function webapiGetGwApiV1Requests($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/requests', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1FormsRequiredForms($params = array()) {
+    public function webapiGetGwApiV1FormsRequiredForms($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/forms/required-forms', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1RequestsRequestIdStatus($params = array()) {
+    public function webapiGetGwApiV1RequestsRequestIdStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/requests/:requestId/status', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1ValidationsUsernamesUsername($params = array()) {
+    public function webapiGetGwApiV1ValidationsUsernamesUsername($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/validations/usernames/:username', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1RestrictionsList($params = array()) {
+    public function webapiGetGwApiV1RestrictionsList($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/list', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1RestrictionsListsIds($params = array()) {
+    public function webapiGetGwApiV1RestrictionsListsIds($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/lists/ids', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1RestrictionsRestriction($params = array()) {
+    public function webapiGetGwApiV1RestrictionsRestriction($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/restriction', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1RestrictionsIds($params = array()) {
+    public function webapiGetGwApiV1RestrictionsIds($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/ids', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1RestrictionsUser($params = array()) {
+    public function webapiGetGwApiV1RestrictionsUser($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/user', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1RestrictionsAccount($params = array()) {
+    public function webapiGetGwApiV1RestrictionsAccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/account', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1RestrictionsRestrictionScope($params = array()) {
+    public function webapiGetGwApiV1RestrictionsRestrictionScope($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/restriction-scope', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1TaxVouchersRequestIdDownload($params = array()) {
+    public function webapiGetGwApiV1TaxVouchersRequestIdDownload($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/:requestId/download', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1TaxVouchersDividends($params = array()) {
+    public function webapiGetGwApiV1TaxVouchersDividends($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/dividends', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1TaxVouchersActiveCountries($params = array()) {
+    public function webapiGetGwApiV1TaxVouchersActiveCountries($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/active-countries', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1TaxVouchersYears($params = array()) {
+    public function webapiGetGwApiV1TaxVouchersYears($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/years', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1TaxVouchersRequestIdState($params = array()) {
+    public function webapiGetGwApiV1TaxVouchersRequestIdState($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers/:requestId/state', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetGwApiV1EchoHttps($params = array()) {
+    public function webapiGetGwApiV1EchoHttps($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/echo/https', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiMdRegsnapshot($params = array()) {
+    public function webapiGetV1ApiMdRegsnapshot($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/md/regsnapshot', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiGetV1ApiContractTradingSchedule($params = array()) {
+    public function webapiGetV1ApiContractTradingSchedule($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/contract/trading-schedule', array('webapi'), 'GET', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiOauthRequestToken($params = array()) {
+    public function webapiPostV1ApiOauthRequestToken($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/oauth/request_token', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiOauthAccessToken($params = array()) {
+    public function webapiPostV1ApiOauthAccessToken($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/oauth/access_token', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiOauthLiveSessionToken($params = array()) {
+    public function webapiPostV1ApiOauthLiveSessionToken($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/oauth/live_session_token', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1SsoBrowserSessions($params = array()) {
+    public function webapiPostGwApiV1SsoBrowserSessions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/sso-browser-sessions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1SsoSessions($params = array()) {
+    public function webapiPostGwApiV1SsoSessions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/sso-sessions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostOauth2ApiV1Token($params = array()) {
+    public function webapiPostOauth2ApiV1Token($params = array()): \React\Promise\PromiseInterface {
         return $this->request('oauth2/api/v1/token', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverDynaccount($params = array()) {
+    public function webapiPostV1ApiIserverDynaccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/dynaccount', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAccount($params = array()) {
+    public function webapiPostV1ApiIserverAccount($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAccountAccountIdAlertActivate($params = array()) {
+    public function webapiPostV1ApiIserverAccountAccountIdAlertActivate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/alert/activate', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAccountAccountIdAlert($params = array()) {
+    public function webapiPostV1ApiIserverAccountAccountIdAlert($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/alert', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverContractRules($params = array()) {
+    public function webapiPostV1ApiIserverContractRules($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/contract/rules', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<list<mixed>>
      */
-    public function webapiPostV1ApiIserverSecdefSearch($params = array()) {
+    public function webapiPostV1ApiIserverSecdefSearch($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/secdef/search', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAccountAllocationGroup($params = array()) {
+    public function webapiPostV1ApiIserverAccountAllocationGroup($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAccountAllocationGroupDelete($params = array()) {
+    public function webapiPostV1ApiIserverAccountAllocationGroupDelete($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group/delete', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAccountAllocationGroupSingle($params = array()) {
+    public function webapiPostV1ApiIserverAccountAllocationGroupSingle($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group/single', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAccountAllocationPresets($params = array()) {
+    public function webapiPostV1ApiIserverAccountAllocationPresets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/presets', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaFaPresetGet($params = array()) {
+    public function webapiPostV1ApiFaFaPresetGet($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/fa-preset/get', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelAccountsDetails($params = array()) {
+    public function webapiPostV1ApiFaModelAccountsDetails($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/accounts-details', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelInvestDivest($params = array()) {
+    public function webapiPostV1ApiFaModelInvestDivest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/invest-divest', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaIsFullMaster($params = array()) {
+    public function webapiPostV1ApiFaIsFullMaster($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/is-full-master', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelCashAnalyzer($params = array()) {
+    public function webapiPostV1ApiFaModelCashAnalyzer($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/cash-analyzer', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelRebalanceToExistingTargets($params = array()) {
+    public function webapiPostV1ApiFaModelRebalanceToExistingTargets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/rebalance/to-existing-targets', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelRebalanceToNewTargets($params = array()) {
+    public function webapiPostV1ApiFaModelRebalanceToNewTargets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/rebalance/to-new-targets', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelRebalanceToSpecificTargets($params = array()) {
+    public function webapiPostV1ApiFaModelRebalanceToSpecificTargets($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/rebalance/to-specific-targets', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelList($params = array()) {
+    public function webapiPostV1ApiFaModelList($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/list', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelPositions($params = array()) {
+    public function webapiPostV1ApiFaModelPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/positions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelSummary($params = array()) {
+    public function webapiPostV1ApiFaModelSummary($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/summary', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelSave($params = array()) {
+    public function webapiPostV1ApiFaModelSave($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/save', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaFaPresetSave($params = array()) {
+    public function webapiPostV1ApiFaFaPresetSave($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/fa-preset/save', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAccountModelCodeOrders($params = array()) {
+    public function webapiPostV1ApiIserverAccountModelCodeOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:modelCode/orders', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelSubmitTransfers($params = array()) {
+    public function webapiPostV1ApiFaModelSubmitTransfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/submit-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelInvestDivestPositions($params = array()) {
+    public function webapiPostV1ApiFaModelInvestDivestPositions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/invest-divest-positions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFaModelTwsInvestDivest($params = array()) {
+    public function webapiPostV1ApiFaModelTwsInvestDivest($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fa/model/tws-invest-divest', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFyiSettingsTypecode($params = array()) {
+    public function webapiPostV1ApiFyiSettingsTypecode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/settings/:typecode', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiFyiDeliveryoptionsDevice($params = array()) {
+    public function webapiPostV1ApiFyiDeliveryoptionsDevice($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/deliveryoptions/device', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverMarketdataUnsubscribe($params = array()) {
+    public function webapiPostV1ApiIserverMarketdataUnsubscribe($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/marketdata/unsubscribe', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function webapiPostV1ApiIserverReplyReplyId($params = array()) {
+    public function webapiPostV1ApiIserverReplyReplyId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/reply/:replyId', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverNotification($params = array()) {
+    public function webapiPostV1ApiIserverNotification($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/notification', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function webapiPostV1ApiIserverAccountAccountIdOrderOrderId($params = array()) {
+    public function webapiPostV1ApiIserverAccountAccountIdOrderOrderId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/order/:orderId', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAccountAccountIdOrdersWhatif($params = array()) {
+    public function webapiPostV1ApiIserverAccountAccountIdOrdersWhatif($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/orders/whatif', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverQuestionsSuppressReset($params = array()) {
+    public function webapiPostV1ApiIserverQuestionsSuppressReset($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/questions/suppress/reset', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
      */
-    public function webapiPostV1ApiIserverAccountAccountIdOrders($params = array()) {
+    public function webapiPostV1ApiIserverAccountAccountIdOrders($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/orders', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverQuestionsSuppress($params = array()) {
+    public function webapiPostV1ApiIserverQuestionsSuppress($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/questions/suppress', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiPortfolioAccountIdPositionsInvalidate($params = array()) {
+    public function webapiPostV1ApiPortfolioAccountIdPositionsInvalidate($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/portfolio/:accountId/positions/invalidate', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiPaPerformance($params = array()) {
+    public function webapiPostV1ApiPaPerformance($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/pa/performance', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiPaAllperiods($params = array()) {
+    public function webapiPostV1ApiPaAllperiods($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/pa/allperiods', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiPaAllocation($params = array()) {
+    public function webapiPostV1ApiPaAllocation($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/pa/allocation', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiPaTransactions($params = array()) {
+    public function webapiPostV1ApiPaTransactions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/pa/transactions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverScannerRun($params = array()) {
+    public function webapiPostV1ApiIserverScannerRun($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/scanner/run', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiTickle($params = array()) {
+    public function webapiPostV1ApiTickle($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/tickle', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAuthStatus($params = array()) {
+    public function webapiPostV1ApiIserverAuthStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/auth/status', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverAuthSsodhInit($params = array()) {
+    public function webapiPostV1ApiIserverAuthSsodhInit($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/auth/ssodh/init', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiIserverWatchlist($params = array()) {
+    public function webapiPostV1ApiIserverWatchlist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/watchlist', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1AccountsAccountIdTasks($params = array()) {
+    public function webapiPostGwApiV1AccountsAccountIdTasks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/tasks', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1Accounts($params = array()) {
+    public function webapiPostGwApiV1Accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1AccountsDocuments($params = array()) {
+    public function webapiPostGwApiV1AccountsDocuments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/documents', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1InstructionsCancel($params = array()) {
+    public function webapiPostGwApiV1InstructionsCancel($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instructions/cancel', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1BankInstructionsBulk($params = array()) {
+    public function webapiPostGwApiV1BankInstructionsBulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/bank-instructions:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1InstructionsCancelBulk($params = array()) {
+    public function webapiPostGwApiV1InstructionsCancelBulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instructions/cancel:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1ExternalAssetTransfersBulk($params = array()) {
+    public function webapiPostGwApiV1ExternalAssetTransfersBulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-asset-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV2ExternalAssetTransfersBulk($params = array()) {
+    public function webapiPostGwApiV2ExternalAssetTransfersBulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v2/external-asset-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1ExternalCashTransfersBulk($params = array()) {
+    public function webapiPostGwApiV1ExternalCashTransfersBulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-cash-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1InternalAssetTransfersBulk($params = array()) {
+    public function webapiPostGwApiV1InternalAssetTransfersBulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/internal-asset-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1InternalCashTransfersBulk($params = array()) {
+    public function webapiPostGwApiV1InternalCashTransfersBulk($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/internal-cash-transfers:bulk', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1InstructionsQuery($params = array()) {
+    public function webapiPostGwApiV1InstructionsQuery($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/instructions/query', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1BankInstructions($params = array()) {
+    public function webapiPostGwApiV1BankInstructions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/bank-instructions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1ExternalCashTransfers($params = array()) {
+    public function webapiPostGwApiV1ExternalCashTransfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-cash-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1InternalCashTransfers($params = array()) {
+    public function webapiPostGwApiV1InternalCashTransfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/internal-cash-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1ExternalAssetTransfers($params = array()) {
+    public function webapiPostGwApiV1ExternalAssetTransfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-asset-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV2ExternalAssetTransfers($params = array()) {
+    public function webapiPostGwApiV2ExternalAssetTransfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v2/external-asset-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1InternalAssetTransfers($params = array()) {
+    public function webapiPostGwApiV1InternalAssetTransfers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/internal-asset-transfers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1BankInstructionsQuery($params = array()) {
+    public function webapiPostGwApiV1BankInstructionsQuery($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/bank-instructions/query', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1ExternalCashTransfersQuery($params = array()) {
+    public function webapiPostGwApiV1ExternalCashTransfersQuery($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/external-cash-transfers/query', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1TaxDocuments($params = array()) {
+    public function webapiPostGwApiV1TaxDocuments($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-documents', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1TradeConfirmations($params = array()) {
+    public function webapiPostGwApiV1TradeConfirmations($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/trade-confirmations', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1Statements($params = array()) {
+    public function webapiPostGwApiV1Statements($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/statements', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1Restrictions($params = array()) {
+    public function webapiPostGwApiV1Restrictions($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1RestrictionsVerify($params = array()) {
+    public function webapiPostGwApiV1RestrictionsVerify($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/restrictions/verify', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1BalancesQuery($params = array()) {
+    public function webapiPostGwApiV1BalancesQuery($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/balances/query', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1TaxVouchers($params = array()) {
+    public function webapiPostGwApiV1TaxVouchers($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/tax-vouchers', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostGwApiV1EchoSignedJwt($params = array()) {
+    public function webapiPostGwApiV1EchoSignedJwt($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/echo/signed-jwt', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPostV1ApiLogout($params = array()) {
+    public function webapiPostV1ApiLogout($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/logout', array('webapi'), 'POST', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPutV1ApiIserverAccountAllocationGroup($params = array()) {
+    public function webapiPutV1ApiIserverAccountAllocationGroup($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/allocation/group', array('webapi'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPutV1ApiFyiDisclaimerTypecode($params = array()) {
+    public function webapiPutV1ApiFyiDisclaimerTypecode($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/disclaimer/:typecode', array('webapi'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPutV1ApiFyiNotificationsNotificationId($params = array()) {
+    public function webapiPutV1ApiFyiNotificationsNotificationId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/notifications/:notificationId', array('webapi'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPutV1ApiFyiDeliveryoptionsEmail($params = array()) {
+    public function webapiPutV1ApiFyiDeliveryoptionsEmail($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/deliveryoptions/email', array('webapi'), 'PUT', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiDeleteV1ApiIserverAccountAccountIdAlertAlertId($params = array()) {
+    public function webapiDeleteV1ApiIserverAccountAccountIdAlertAlertId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/alert/:alertId', array('webapi'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiDeleteV1ApiFyiDeliveryoptionsDeviceId($params = array()) {
+    public function webapiDeleteV1ApiFyiDeliveryoptionsDeviceId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/fyi/deliveryoptions/:deviceId', array('webapi'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiDeleteV1ApiIserverAccountAccountIdOrderOrderId($params = array()) {
+    public function webapiDeleteV1ApiIserverAccountAccountIdOrderOrderId($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/account/:accountId/order/:orderId', array('webapi'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiDeleteV1ApiIserverWatchlist($params = array()) {
+    public function webapiDeleteV1ApiIserverWatchlist($params = array()): \React\Promise\PromiseInterface {
         return $this->request('v1/api/iserver/watchlist', array('webapi'), 'DELETE', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPatchGwApiV1Accounts($params = array()) {
+    public function webapiPatchGwApiV1Accounts($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts', array('webapi'), 'PATCH', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPatchGwApiV1AccountsAccountIdStatus($params = array()) {
+    public function webapiPatchGwApiV1AccountsAccountIdStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/status', array('webapi'), 'PATCH', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPatchGwApiV1AccountsAccountIdTasks($params = array()) {
+    public function webapiPatchGwApiV1AccountsAccountIdTasks($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/accounts/:accountId/tasks', array('webapi'), 'PATCH', $params, array("cost" => 1));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
-    public function webapiPatchGwApiV1RequestsRequestIdStatus($params = array()) {
+    public function webapiPatchGwApiV1RequestsRequestIdStatus($params = array()): \React\Promise\PromiseInterface {
         return $this->request('gw/api/v1/requests/:requestId/status', array('webapi'), 'PATCH', $params, array("cost" => 1));
     }
 }

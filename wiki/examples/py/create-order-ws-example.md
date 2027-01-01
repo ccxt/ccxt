@@ -28,9 +28,7 @@ async def example():
         price += i
         orders.append(response)
     print(orders)
-
     await exchange.close()
-
 
 asyncio.run(example())
 

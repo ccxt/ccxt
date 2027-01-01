@@ -1,0 +1,215 @@
+{
+    "exchange": "aster",
+    "skipKeys": [],
+    "options": {},
+    "methods": {
+        "unWatchTicker": [
+            {
+                "description": "swap ticker unsubscribe acknowledged",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "wss://fstream.asterdex.com/stream",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "UNSUBSCRIBE",
+                        "params": [
+                            "btcusdt@ticker"
+                        ],
+                        "id": 1
+                    }
+                ],
+                "parsedResponse": true
+            },
+            {
+                "description": "spot ticker unsubscribe keeps its internal acknowledgement id",
+                "input": [
+                    "BTC/USDT",
+                    {
+                        "id": 333
+                    }
+                ],
+                "url": "wss://sstream.asterdex.com/stream",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "UNSUBSCRIBE",
+                        "params": [
+                            "btcusdt@ticker"
+                        ],
+                        "id": 1
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "unWatchTickers": [
+            {
+                "description": "two swap tickers settle on one acknowledgement",
+                "input": [
+                    [
+                        "BTC/USDT:USDT",
+                        "ETH/USDT:USDT"
+                    ]
+                ],
+                "url": "wss://fstream.asterdex.com/stream",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "UNSUBSCRIBE",
+                        "params": [
+                            "btcusdt@ticker",
+                            "ethusdt@ticker"
+                        ],
+                        "id": 1
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "unWatchMarkPrice": [
+            {
+                "description": "swap mark price unsubscribe acknowledged",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "wss://fstream.asterdex.com/stream",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "UNSUBSCRIBE",
+                        "params": [
+                            "btcusdt@markPrice@1s"
+                        ],
+                        "id": 1
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "unWatchBidsAsks": [
+            {
+                "description": "swap bids/asks unsubscribe acknowledged",
+                "input": [
+                    [
+                        "BTC/USDT:USDT"
+                    ]
+                ],
+                "url": "wss://fstream.asterdex.com/stream",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "UNSUBSCRIBE",
+                        "params": [
+                            "btcusdt@bookTicker"
+                        ],
+                        "id": 1
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "unWatchTrades": [
+            {
+                "description": "swap trades unsubscribe acknowledged",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "wss://fstream.asterdex.com/stream",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "UNSUBSCRIBE",
+                        "params": [
+                            "btcusdt@aggTrade"
+                        ],
+                        "id": 1
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "unWatchOrderBook": [
+            {
+                "description": "swap order book unsubscribe acknowledged",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "wss://fstream.asterdex.com/stream",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "UNSUBSCRIBE",
+                        "params": [
+                            "btcusdt@depth20"
+                        ],
+                        "id": 1
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "unWatchOHLCV": [
+            {
+                "description": "swap ohlcv unsubscribe acknowledged",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m"
+                ],
+                "url": "wss://fstream.asterdex.com/stream",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "UNSUBSCRIBE",
+                        "params": [
+                            "btcusdt@kline_1m"
+                        ],
+                        "id": 1
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ]
+    }
+}

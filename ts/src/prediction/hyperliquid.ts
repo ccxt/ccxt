@@ -7,7 +7,7 @@ import type { OrderSide, OrderType, Int, int, Str, Num, Dict,
     Market, PredictionOrderBook, OHLCV,
     Balances, fetchEventsParams,
     Strings,
-    PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, NullableDict, List, Endpoint, Bool } from '../base/types.js';
+    PredictionEvent, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, NullableDict, List, Endpoint, Bool, BalanceAccount } from '../base/types.js';
 import { ArgumentsRequired, ExchangeError, OrderNotFound, InvalidOrder, InsufficientFunds, RateLimitExceeded } from '../base/errors.js';
 
 // ---------------------------------------------------------------------------
@@ -149,7 +149,7 @@ export default class hyperliquid extends Exchange {
         });
     }
 
-    override setSandboxMode (enabled: boolean) {
+    override setSandboxMode (enabled: boolean): void {
         super.setSandboxMode (enabled);
         this.options['sandboxMode'] = enabled;
     }
@@ -325,7 +325,7 @@ export default class hyperliquid extends Exchange {
                     const thresholdParts = thresholdsRaw.split (',');
                     const thresholds: string[] = [];
                     for (let i = 0; i < thresholdParts.length; i++) {
-                        const trimmed = thresholdParts[i].trim ();
+                        const trimmed: string = thresholdParts[i].trim ();
                         if (trimmed.length > 0) {
                             thresholds.push (trimmed);
                         }
@@ -338,9 +338,9 @@ export default class hyperliquid extends Exchange {
                             bucketLabel = 'BELOW_' + thresholds[0];
                         } else if (index >= thresholdsLength) {
                             const lastIdx = thresholdsLength - 1;
-                            bucketLabel = 'ABOVE_' + thresholds[lastIdx];
+                            bucketLabel = 'ABOVE_' + this.safeString (thresholds, lastIdx, '');
                         } else {
-                            bucketLabel = 'BETWEEN_' + thresholds[index - 1] + '_' + thresholds[index];
+                            bucketLabel = 'BETWEEN_' + this.safeString (thresholds, index - 1, '') + '_' + this.safeString (thresholds, index, '');
                         }
                         const upperUnderlying: string = questionUnderlying.toUpperCase ();
                         return upperUnderlying + '_' + bucketLabel + questionExpiryPart;
@@ -357,7 +357,7 @@ export default class hyperliquid extends Exchange {
             const questionSlug = this.shortenSlug (questionName);
             if ((questionSlug !== undefined) && (questionSlug !== '')) {
                 let outcomeSlug = this.shortenSlug (name);
-                const genericOutcomeNames = {
+                const genericOutcomeNames: Dict = {
                     'RECURRING': true,
                     'RECURRING_FALLBACK': true,
                     'RECURRING_NAMED_OUTCOME': true,
@@ -632,7 +632,7 @@ export default class hyperliquid extends Exchange {
         }
         const midStr = this.numberToString (midPx);
         const parts = midStr.split ('.');
-        const intPart = parts[0];
+        const intPart: string = parts[0];
         const intPartLength = intPart.length;
         const szDecimalsInt = this.parseToInt (szDecimals);
         const maxDecimals = this.parseToInt (8 - szDecimalsInt);
@@ -716,14 +716,14 @@ export default class hyperliquid extends Exchange {
         //
         const mids = this.safeDict (allMids, 'mids', allMids);
         const tickers: PredictionTickers = {};
-        const outcomesMap = (this.outcomes !== undefined) ? this.outcomes : {};
+        const outcomesMap: Dict = (this.outcomes !== undefined) ? this.outcomes : {};
         const outcomeHandles = Object.keys (outcomesMap);
         for (let i = 0; i < outcomeHandles.length; i++) {
             const outcomeHandle = outcomeHandles[i];
             if (outcomes !== undefined && !(outcomeHandle in requestedOutcomeSymbols)) {
                 continue;
             }
-            const outcomeObj = this.safeDict (outcomesMap, outcomeHandle, {});
+            const outcomeObj = this.safeOutcome (outcomeHandle);
             const info = this.safeDict (outcomeObj, 'info', {});
             const coin = this.safeString (info, 'coinName');
             const mid = this.safeNumber (mids, coin);
@@ -731,7 +731,7 @@ export default class hyperliquid extends Exchange {
                 continue;
             }
             // Build minimal ticker from mid price
-            const ticker = this.parsePredictionTicker ({ 'levels': [ [], [] ], 'mid': mid }, outcomeObj as any);
+            const ticker = this.parsePredictionTicker ({ 'levels': [ [], [] ], 'mid': mid }, outcomeObj);
             tickers[outcomeHandle] = ticker;
         }
         return tickers;
@@ -773,7 +773,8 @@ export default class hyperliquid extends Exchange {
         // Use synthetic mid if no l2Book
         let mid = this.safeNumber (raw, 'mid');
         if (mid === undefined && bid !== undefined && ask !== undefined) {
-            mid = this.sum (bid, ask) / 2;
+            const sum = Precise.stringAdd (this.numberToString (bid), this.numberToString (ask));
+            mid = this.parseNumber (Precise.stringDiv (sum, '2'));
         }
         // day volume lives on the parent market's ctx; resolve it from the outcome's parent market
         const parentSymbol = this.safeString (mkt, 'market');
@@ -882,7 +883,7 @@ export default class hyperliquid extends Exchange {
             const tf = this.parseTimeframe (timeframe);
             const candleCount = (limit !== undefined) ? limit : 100;
             const startOffset = tf * candleCount * -1000;
-            const shiftedStart = this.sum (until, startOffset);
+            const shiftedStart = this.parseToInt (this.sum (until, startOffset));
             startTime = shiftedStart;
             if (startTime === undefined) {
                 throw new ExchangeError (this.id + ' fetchOHLCV() missing startTime');
@@ -931,7 +932,7 @@ export default class hyperliquid extends Exchange {
      * @param {object} [market] the market the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: Dict, market: Market = undefined): OHLCV {
         //
         //     {
         //         "T": 1704287699999,   // close time
@@ -990,7 +991,7 @@ export default class hyperliquid extends Exchange {
             const coin = this.safeString (balance, 'coin');
             const total = this.safeString (balance, 'total');
             const used = this.safeString (balance, 'hold');
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             account['total'] = total;
             account['used'] = used;
             if (coin !== undefined) {
@@ -1038,7 +1039,7 @@ export default class hyperliquid extends Exchange {
             this.publicPostInfo (this.extend (request, paramsPublicAddress)),
             this.publicPostInfo ({ 'type': 'allMids' }),
         ];
-        const results = await Promise.all (promises);
+        const results: (Dict | List | string)[] = await Promise.all (promises);
         const response = this.safeDict (results, 0);
         const midsResponse = results[1];
         const balances = this.safeList (response, 'balances', []);
@@ -1190,7 +1191,7 @@ export default class hyperliquid extends Exchange {
             candidates.push ('#' + outcomeInput.slice (1));
         }
         const digitChars = '0123456789';
-        const inputChars = this.stringToCharsArray (outcomeInput);
+        const inputChars: string[] = this.stringToCharsArray (outcomeInput);
         const inputCharsLength = inputChars.length;
         let isNumericInput = inputCharsLength > 0;
         for (let di = 0; di < inputChars.length; di++) {
@@ -1220,7 +1221,7 @@ export default class hyperliquid extends Exchange {
             if (sideHint !== undefined) {
                 sideHintOrDefault = sideHint;
             }
-            const found = this.findOutcomeInMarket (market, sideHintOrDefault);
+            const found: Dict = this.findOutcomeInMarket (market, sideHintOrDefault);
             if (Object.keys (found).length > 0) {
                 return found;
             }
@@ -1415,7 +1416,7 @@ export default class hyperliquid extends Exchange {
         const outcomeInfo = this.safeDict (outcomeObj, 'info', {});
         const assetId = this.safeInteger (outcomeInfo, 'assetId');
         const nonce = this.incrementingNonce ();
-        const clientOrderIds = this.safeStringList (params, [ 'clientOrderId', 'client_id' ]);
+        const clientOrderIds: Strings = this.safeStringList (params, [ 'clientOrderId', 'client_id' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_id' ]);
         const cancelReq: Dict[] = [];
         const cancelAction: Dict = { 'type': 'cancel', 'cancels': [] };
@@ -1456,16 +1457,17 @@ export default class hyperliquid extends Exchange {
             const status = statuses[i];
             const error = this.safeString (status, 'error');
             if (error !== undefined) {
-                throw new OrderNotFound (this.id + ' cancelOrders() failed for ' + this.safeString (requestIds, i, this.safeString (requestIds, 0)) + ': ' + error);
+                throw new OrderNotFound (this.id + ' cancelOrders() failed for ' + this.safeString (requestIds, i, this.safeString (requestIds, 0, '')) + ': ' + error);
             }
             const success = (this.safeString (statuses, i) === 'success') || (this.safeString (status, 'status') === 'success');
             if (!success) {
                 throw new ExchangeError (this.id + ' cancelOrders() received an unexpected status: ' + this.json (status));
             }
             const requestId = this.safeString (requestIds, i, this.safeString (requestIds, 0));
+            const clientOrderId = (clientOrderIds !== undefined) ? requestId : undefined;
             const order = {
                 'id': requestId,
-                'clientOrderId': (clientOrderIds !== undefined) ? requestId : undefined,
+                'clientOrderId': clientOrderId,
                 'info': status,
                 'status': 'canceled',
                 'outcome': outcomeSymbol,
@@ -1596,7 +1598,8 @@ export default class hyperliquid extends Exchange {
             const outcomeObj = this.outcome (outcome);
             const expected = this.safeString (outcomeObj, 'outcome');
             if (this.safeString (parsed, 'outcome') !== expected) {
-                throw new OrderNotFound (this.id + ' fetchOrder() order ' + id + ' is not in outcome ' + expected);
+                const expectedDisplay = (expected !== undefined) ? expected : '';
+                throw new OrderNotFound (this.id + ' fetchOrder() order ' + id + ' is not in outcome ' + expectedDisplay);
             }
         }
         return parsed;
@@ -1887,7 +1890,7 @@ export default class hyperliquid extends Exchange {
      */
     override async fetchEvents (params: fetchEventsParams = {}): Promise<PredictionEvent[]> {
         this.requireEventQuery (params);
-        const queries = this.parseSearchQueries (params);
+        const queries: string[] = this.parseSearchQueries (params);
         // hyperliquid has no dedicated events endpoint - events are grouped from the outcome
         // markets. use the cached load so the handles advertised here always match the
         // outcome cache (hyperliquid re-assigns outcome ids over time; a fresh fetch could
@@ -1982,7 +1985,7 @@ export default class hyperliquid extends Exchange {
      */
     parseEvent (raw: Dict): PredictionEvent {
         const parentSymbol = this.safeString (raw, 'parentSymbol');
-        const markets = this.safeList (raw, 'markets', []) as any[];
+        const markets: List = this.safeList (raw, 'markets', []);
         // Extract info from first market
         const marketsLength = markets.length;
         const firstMarket = (marketsLength > 0) ? markets[0] : {};
@@ -2040,7 +2043,7 @@ export default class hyperliquid extends Exchange {
         });
     }
 
-    override amountToPrecision (outcome: Str, amount: any): string {
+    override amountToPrecision (outcome: Str, amount: Num | Str): string {
         const market = this.market (outcome);
         const prec = this.safeNumber (this.safeDict (market, 'precision', {}), 'amount', 0.0001);
         // Convert precision to decimal places
@@ -2054,7 +2057,7 @@ export default class hyperliquid extends Exchange {
         return this.decimalToPrecision (amount, 1, decimals, 2, this.paddingMode);
     }
 
-    override priceToPrecision (outcome: Str, price: any): string {
+    override priceToPrecision (outcome: Str, price: Num | Str): string {
         const market = this.market (outcome);
         const prec = this.safeNumber (this.safeDict (market, 'precision', {}), 'price', 0.00001);
         let decimals = 5;
@@ -2067,12 +2070,12 @@ export default class hyperliquid extends Exchange {
         return this.decimalToPrecision (price, 1, decimals, 2, this.paddingMode);
     }
 
-    hashMessage (message: any): string {
+    hashMessage (message: string | Uint8Array): string {
         return '0x' + this.hash (message, keccak, 'hex');
     }
 
     signHash (hash: string, privateKey: string): Dict {
-        const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
+        const signature: Dict = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
         // assign to a bare local before padStart — `expr['key'].padStart()` leaks an undefined
         // padStart() call in the PHP transpiler (it only rewrites padStart on a bare identifier)
         const rRaw = this.safeString (signature, 'r', '');
@@ -2086,11 +2089,11 @@ export default class hyperliquid extends Exchange {
         };
     }
 
-    signMessage (message: any, privateKey: string): Dict {
+    signMessage (message: string | Uint8Array, privateKey: string): Dict {
         return this.signHash (this.hashMessage (message), privateKey.slice (-64));
     }
 
-    constructPhantomAgent (hash: any, isTestnet: boolean = true): Dict {
+    constructPhantomAgent (hash: Uint8Array, isTestnet: boolean = true): Dict {
         let source: Str = 'a';
         if (isTestnet) {
             source = 'b';
@@ -2101,7 +2104,7 @@ export default class hyperliquid extends Exchange {
         };
     }
 
-    actionHash (action: Dict, vaultAddress: Str, nonce: number): any {
+    actionHash (action: Dict, vaultAddress: Str, nonce: number): Uint8Array {
         const dataBinary = this.packb (action);
         const dataHex = this.binaryToBase16 (dataBinary);
         let data: string = dataHex;
@@ -2173,11 +2176,12 @@ export default class hyperliquid extends Exchange {
      * @param {string} maxFeeRate the maximum builder fee rate to approve, e.g. '0%'
      * @returns {object} the raw exchange response
      */
-    async approveBuilderFee (builder: string, maxFeeRate: string): Promise<any> {
+    async approveBuilderFee (builder: string, maxFeeRate: string): Promise<Dict> {
         const nonce = this.incrementingNonce ();
         const isSandboxMode = this.safeBool (this.options, 'sandboxMode', false);
+        const hyperliquidChain = (isSandboxMode) ? 'Testnet' : 'Mainnet';
         const payload: Dict = {
-            'hyperliquidChain': (isSandboxMode) ? 'Testnet' : 'Mainnet',
+            'hyperliquidChain': hyperliquidChain,
             'maxFeeRate': maxFeeRate,
             'builder': builder,
             'nonce': nonce,
@@ -2200,7 +2204,7 @@ export default class hyperliquid extends Exchange {
         return await this.privatePostExchange (request);
     }
 
-    async initializeClient (): Promise<any> {
+    async initializeClient (): Promise<void> {
         // createOrder/createOrders call this before trading; load markets so the order builder can
         // resolve the outcome's market and precision. loading them also keeps this method genuinely
         // async for the PHP and typed transpilers, which mishandle an async body that never suspends
@@ -2247,16 +2251,15 @@ export default class hyperliquid extends Exchange {
         return address.toLowerCase ();
     }
 
-    override sign (path: string, api: string[] = [ 'public' ], method: string = 'POST', params: Dict = {}) {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'POST', params: Dict = {}): Dict {
         const apiGroup = api[0];
         const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         let baseUrl: string;
         if (sandboxMode) {
-            const testUrls = this.safeDict (this.urls, 'test', {});
-            baseUrl = this.safeString (testUrls, apiGroup, this.safeString (testUrls, 'public', ''));
+            const testUrls: Dict = this.urls['test'];
+            baseUrl = this.safeString (testUrls, apiGroup, testUrls['public']);
         } else {
-            const apiUrls = this.safeDict (this.urls, 'api', {});
-            baseUrl = this.safeString (apiUrls, apiGroup, this.safeString (apiUrls, 'public', ''));
+            baseUrl = this.safeString (this.urls['api'], apiGroup, this.urls['api']['public']);
         }
         const url = baseUrl + '/' + path;
         let headersValue: NullableDict = undefined;
@@ -2268,7 +2271,7 @@ export default class hyperliquid extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyValue, 'headers': headersValue };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -2296,7 +2299,7 @@ export default class hyperliquid extends Exchange {
         return undefined;
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}): Num {
         if ('byType' in config) {
             const type = this.safeString (params, 'type');
             const byType = this.safeDict (config, 'byType', {});
@@ -2306,7 +2309,7 @@ export default class hyperliquid extends Exchange {
                 }
             }
         }
-        return this.safeValue (config, 'cost', 1);
+        return this.safeNumber (config, 'cost', 1);
     }
 
     /**

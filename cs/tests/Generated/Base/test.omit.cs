@@ -7,26 +7,26 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        public void testOmit()
-        {
-            var exchange = new ccxt.Exchange(new Dictionary<string, object>() {
-                { "id", "sampleexchange" },
-            });
-            AssertDeepEqual(exchange, null, "testOmit", exchange.omit(new Dictionary<string, object>() {}, "foo"), new Dictionary<string, object>() {});
-            AssertDeepEqual(exchange, null, "testOmit", exchange.omit(new Dictionary<string, object>() {
-                { "foo", 2 },
-            }, "foo"), new Dictionary<string, object>() {});
-            AssertDeepEqual(exchange, null, "testOmit", exchange.omit(new Dictionary<string, object>() {
-                { "foo", 2 },
-                { "bar", 3 },
-            }, "foo"), new Dictionary<string, object>() {
-                { "bar", 3 },
-            });
-            AssertDeepEqual(exchange, null, "testOmit", exchange.omit(new Dictionary<string, object>() {
-                { "foo", 2 },
-                { "bar", 3 },
-            }, new List<object>() {"foo"}), new Dictionary<string, object>() {
-                { "bar", 3 },
-            });
-        }
+    public void testOmit()
+    {
+        ccxt.Exchange exchange = new ccxt.Exchange(new Dictionary<string, object> {
+            ["id"] = "sampleexchange",
+        });
+        AssertDeepEqual(exchange, null, "testOmit", exchange.omit(new Dictionary<string, object>(), "foo"), new Dictionary<string, object>());
+        AssertDeepEqual(exchange, null, "testOmit", exchange.omit(new Dictionary<string, object> {
+            ["foo"] = 2,
+        }, "foo"), new Dictionary<string, object>());
+        AssertDeepEqual(exchange, null, "testOmit", exchange.omit(new Dictionary<string, object> {
+            ["foo"] = 2,
+            ["bar"] = 3,
+        }, "foo"), new Dictionary<string, object> {
+            ["bar"] = 3,
+        });
+        AssertDeepEqual(exchange, null, "testOmit", exchange.omit(new Dictionary<string, object> {
+            ["foo"] = 2,
+            ["bar"] = 3,
+        }, new List<object> {"foo"}), new Dictionary<string, object> {
+            ["bar"] = 3,
+        });
+    }
 }

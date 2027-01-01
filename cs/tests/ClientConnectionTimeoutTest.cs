@@ -180,9 +180,14 @@ public partial class BaseTest
         var exchange = new ccxt.pro.binance();
         exchange.streaming["connectionTimeout"] = 200;
         var client = exchange.client(server.url);
-        var callbackError = new InvalidOperationException("error callback failed");
+        var callbacks = 0;
         var onError = client.onErrorCallback;
-        client.onErrorCallback = (c, e) => { onError(c, e); throw callbackError; };
+        client.onErrorCallback = (c, e) =>
+        {
+            onError(c, e);
+            callbacks++;
+            throw new InvalidOperationException("error callback failed");
+        };
         try
         {
             var connecting = client.connect();
@@ -191,13 +196,13 @@ public partial class BaseTest
             Assert(ReferenceEquals(timeout, client.error), "callback failure must not replace the connection timeout");
             Assert(!exchange.clients.ContainsKey(server.url), "callback must retire the failed client before the dial settles");
             await server.Disconnected.WaitAsync(TimeSpan.FromSeconds(5));
+            await client.Close().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert(callbacks == 1, "Close must not repeat the throwing error callback");
+            Assert(ReferenceEquals(timeout, client.error), "Close must preserve the original timeout");
         }
         finally
         {
-            // Close joins the dial task and propagates the callback failure.
-            var error = await ConnectionFailure<InvalidOperationException>(client.Close());
             client.webSocket.Dispose();
-            Assert(ReferenceEquals(error, callbackError), "Close must preserve the callback error");
         }
     }
 

@@ -1468,6 +1468,16 @@
                     }
                 ],
                 "output": {"action": {"type": "updateIsolatedMargin", "asset": 5, "isBuy": true, "ntli": 1000000}, "nonce": 1766345101913, "signature": {"r": "0x0", "s": "0x0", "v": 28}, "expiresAfter": 1766515399000}
+            },
+            {
+                "description": "fractional USDC amount on a market with szDecimals 0",
+                "method": "addMargin",
+                "url": "https://api.hyperliquid.xyz/exchange",
+                "input": [
+                    "ADA/USDC:USDC",
+                    10.5
+                ],
+                "output": { "action": { "type": "updateIsolatedMargin", "asset": 65, "isBuy": true, "ntli": 10500000 }, "nonce": 1782826288096, "signature": { "r": "0x0", "s": "0x0", "v": 27 } }
             }
         ],
         "reduceMargin": [
@@ -1483,6 +1493,16 @@
                     }
                 ],
                 "output": {"action": {"type": "updateIsolatedMargin", "asset": 5, "isBuy": true, "ntli": -1000000}, "nonce": 1766345101913, "signature": {"r": "0x0", "s": "0x0", "v": 28}, "expiresAfter": 1766515399000}
+            },
+            {
+                "description": "USDC amount below one on a market with szDecimals 0",
+                "method": "reduceMargin",
+                "url": "https://api.hyperliquid.xyz/exchange",
+                "input": [
+                    "ADA/USDC:USDC",
+                    0.4
+                ],
+                "output": { "action": { "type": "updateIsolatedMargin", "asset": 65, "isBuy": true, "ntli": -400000 }, "nonce": 1782826288096, "signature": { "r": "0x0", "s": "0x0", "v": 27 } }
             }
         ],
         "cancelTwapOrder": [
@@ -2372,6 +2392,49 @@
                     }
                 ],
                 "output": { "type": "userFills", "user": "0x15f43D1f2DeE81424aFd891943262aa90F22cc2A" }
+            },
+            {
+                "description": "fetchTrades the market's public trades (method in params)",
+                "method": "fetchTrades",
+                "url": "https://api.hyperliquid.xyz/info",
+                "input": [
+                    "ETH/USDC:USDC",
+                    null,
+                    null,
+                    {
+                        "method": "recentTrades"
+                    }
+                ],
+                "output": { "type": "recentTrades", "coin": "ETH" }
+            },
+            {
+                "description": "fetchTrades the market's public trades (option)",
+                "method": "fetchTrades",
+                "url": "https://api.hyperliquid.xyz/info",
+                "options": {
+                    "fetchTrades": {
+                        "method": "recentTrades"
+                    }
+                },
+                "input": [
+                    "BTC/USDC:USDC"
+                ],
+                "output": { "type": "recentTrades", "coin": "BTC" }
+            },
+            {
+                "description": "fetchTrades the public trades of a spot market, the user address is not sent",
+                "method": "fetchTrades",
+                "url": "https://api.hyperliquid.xyz/info",
+                "input": [
+                    "PURR/USDC",
+                    null,
+                    null,
+                    {
+                        "method": "recentTrades",
+                        "user": "0x15f43D1f2DeE81424aFd891943262aa90F22cc2A"
+                    }
+                ],
+                "output": { "type": "recentTrades", "coin": "PURR/USDC" }
             }
         ],
         "fetchMyTrades": [
@@ -2494,6 +2557,20 @@
                     }
                 ],
                 "output": { "type": "clearinghouseState", "user": "0x15f43D1f2DeE81424aFd891943262aa90F22cc2A" }
+            }
+        ],
+        "setFundingPremiumFormulas": [
+            {
+                "description": "set the funding premium formulas of hip3 assets, sorted by asset",
+                "method": "setFundingPremiumFormulas",
+                "url": "https://api.hyperliquid.xyz/exchange",
+                "input": [
+                    {
+                        "xyz:TSLA": "impactMid",
+                        "XYZ-AAPL/USDC:USDC": "impactSpread"
+                    }
+                ],
+                "output": {"nonce": 1772355531476, "action": {"type": "perpDeploy", "setFundingPremiumFormulas": [["xyz:AAPL", "s"], ["xyz:TSLA", "m"]]}, "signature": {"r": "0xc888fcbfda3a04b10ee438f9d18599ea9ab2b27675e24193a09bd09bc5fbf03", "s": "0x76de45abeab04df712ffca00f3d7b43a5ff4fda239e322f5be672e4e04e5e620", "v": 28}}
             }
         ],
         "setLeverage": [

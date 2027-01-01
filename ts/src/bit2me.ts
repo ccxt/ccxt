@@ -6,7 +6,7 @@ import Exchange from './abstract/bit2me.js';
 import { ExchangeError, AuthenticationError, ArgumentsRequired, BadRequest, BadSymbol, InsufficientFunds, InvalidOrder, NotSupported, OrderNotFound, PermissionDenied, RateLimitExceeded, ExchangeNotAvailable, OnMaintenance } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currencies, Currency, CurrencyInterface, Dict, Endpoint, Int, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int, Bool } from './base/types.js';
+import type { BalanceAccount, Balances, Currencies, Currency, CurrencyInterface, Dict, Endpoint, Fee, FeeString, Int, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int, Bool } from './base/types.js';
 
 // ----------------------------------------------------------------------------
 
@@ -429,8 +429,11 @@ export default class bit2me extends Exchange {
         const quoteId = this.safeString (parts, 1);
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const status = this.safeString (market, 'marketEnabled');
-        const tradingFees = this.safeValue (this.fees, 'trading');
+        const tradingFees: Dict = this.fees['trading'];
         return this.safeMarketStructure ({
             'id': id,
             'symbol': base + '/' + quote,
@@ -496,8 +499,9 @@ export default class bit2me extends Exchange {
      */
     override async fetchCurrencies (params: Dict = {}): Promise<Currencies> {
         const [ includeTestnet, query ] = this.handleOptionBoolAndParams (params, 'fetchCurrencies', 'includeTestnet', false);
+        const includeTestnetValue = (includeTestnet) ? 'true' : 'false';
         const request: Dict = {
-            'includeTestnet': (includeTestnet) ? 'true' : 'false',
+            'includeTestnet': includeTestnetValue,
         };
         const promises = [
             this.publicGetV2CurrencyAssets (this.extend (request, query)),
@@ -600,6 +604,7 @@ export default class bit2me extends Exchange {
                 },
             };
         }
+        const currencyType = (assetType === 'fiat') ? 'fiat' : 'crypto';
         return this.safeCurrencyStructure ({
             'info': rawCurrency,
             'id': id,
@@ -611,7 +616,7 @@ export default class bit2me extends Exchange {
             'networks': networks,
             'fee': undefined,
             'precision': precision,
-            'type': (assetType === 'fiat') ? 'fiat' : 'crypto',
+            'type': currencyType,
             'limits': {
                 'amount': {
                     'min': undefined,
@@ -792,7 +797,7 @@ export default class bit2me extends Exchange {
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 50);
         }
-        const response = await this.publicGetV1TradingTradeLast (this.extend (request, params));
+        const response: List = await this.publicGetV1TradingTradeLast (this.extend (request, params));
         //
         //     [
         //         [ "sell", 69085.4, 0.00284291, 1793711134413 ],
@@ -800,10 +805,10 @@ export default class bit2me extends Exchange {
         //     ]
         //
         // the exchange returns the newest trades first, reverse them so that trades sharing a timestamp keep their execution order
-        const reversed = [];
+        const reversed: List[] = [];
         const length = response.length;
         for (let i = 0; i < length; i++) {
-            reversed.push (response[length - 1 - i]);
+            reversed.push (this.safeList (response, length - 1 - i, []));
         }
         return this.parseTrades (reversed, market, since, limit);
     }
@@ -868,7 +873,7 @@ export default class bit2me extends Exchange {
         if (isMaker !== undefined) {
             takerOrMaker = (isMaker) ? 'maker' : 'taker';
         }
-        let fee = undefined;
+        let fee: FeeString = undefined;
         const feeCost = this.safeString (trade, 'feeAmount');
         if (feeCost !== undefined) {
             let feeRate: Str = undefined;
@@ -906,10 +911,10 @@ export default class bit2me extends Exchange {
      * @see https://api.bit2me.com/docs/pro/api-reference/marketdata/v1/trading/candle/get
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [since] inclusive lower timestamp in ms
      * @param {int} [limit] the maximum amount of candles to fetch, default 1000, max 1000
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.until] exclusive upper timestamp in ms
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -918,8 +923,14 @@ export default class bit2me extends Exchange {
         const market = this.market (symbol);
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         const maxLimit = 1000;
+        const duration = this.parseTimeframe (timeframe) * 1000;
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit) as OHLCV[];
+            let firstCandle = since;
+            if (since !== undefined) {
+                // Start the first page at a candle boundary so later pages do not overlap an unaligned first page.
+                firstCandle = this.parseToInt (Math.ceil (since / duration)) * duration;
+            }
+            return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, firstCandle, limit, timeframe, paramsPaginate, maxLimit) as OHLCV[];
         }
         const requestLimit = (limit === undefined) ? maxLimit : Math.min (limit, maxLimit);
         const [ until, paramsUntil ] = this.handleParamInteger (paramsPaginate, 'until');
@@ -928,19 +939,20 @@ export default class bit2me extends Exchange {
             'interval': this.safeString (this.timeframes, timeframe, timeframe),
             'limit': requestLimit,
         };
+        const window: Int = requestLimit * duration;
+        // Send both bounds because Bit2Me can return candles outside the requested window when endTime is omitted.
+        // Bit2Me excludes startTime, while CCXT includes the lower bound.
         if (since !== undefined) {
-            request['startTime'] = since;
+            request['startTime'] = Math.max (1, since - 1);
+            request['endTime'] = (until === undefined) ? this.sum (since, window) : until;
+        } else if (until !== undefined) {
+            const endTime = this.parseToInt (until);
+            request['startTime'] = endTime - window - 1;
+            request['endTime'] = endTime;
         } else {
-            // the endpoint returns the oldest candles first, so request a window that covers `limit` candles
-            const duration: Int = this.parseTimeframe (timeframe) * 1000;
-            if (until !== undefined) {
-                request['startTime'] = until - requestLimit * duration;
-            } else {
-                request['startTime'] = this.milliseconds () - requestLimit * duration;
-            }
-        }
-        if (until !== undefined) {
-            request['endTime'] = until;
+            const now = this.milliseconds ();
+            request['startTime'] = now - window - 1;
+            request['endTime'] = now;
         }
         const response = await this.publicGetV1TradingCandle (this.extend (request, paramsUntil));
         //
@@ -952,7 +964,7 @@ export default class bit2me extends Exchange {
         return this.parseOHLCVs (response, market, timeframe, since, limit);
     }
 
-    override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
+    override parseOHLCV (ohlcv: List, market: Market = undefined): OHLCV {
         //
         //     [ 1793628000000, 69397.5, 69549.9, 69200.1, 69334.1, 20.37762874 ]
         //
@@ -1003,7 +1015,7 @@ export default class bit2me extends Exchange {
             const wallet = response[i];
             const currencyId = this.safeString (wallet, 'currency');
             const code = this.safeCurrencyCode (currencyId);
-            const account = this.account ();
+            const account: BalanceAccount = this.account ();
             // balance is the amount available for trading, blockedBalance is reserved by open orders and bots
             account['free'] = this.safeString2 (wallet, 'rawBalance', 'balance');
             account['used'] = this.safeString2 (wallet, 'rawBlockedBalance', 'blockedBalance');
@@ -1040,6 +1052,10 @@ export default class bit2me extends Exchange {
         const market = this.market (symbol);
         const request = this.createOrderRequest (symbol, type, side, amount, price, params);
         const response = await this.privatePostV1TradingOrder (request);
+        return this.parseCreateOrderResponse (response, market);
+    }
+
+    parseCreateOrderResponse (response: Dict | List, market: Market): Order {
         //
         // oco, the take profit limit leg first and the stop loss stop-limit leg second, linked by orderGroupId
         //
@@ -1281,7 +1297,7 @@ export default class bit2me extends Exchange {
             const requestByClientId: Dict = {
                 'clientOrderId': clientOrderId,
             };
-            const orders = await this.privateGetV1TradingOrder (this.extend (requestByClientId, query));
+            const orders: List = await this.privateGetV1TradingOrder (this.extend (requestByClientId, query));
             const numOrders = orders.length;
             if (numOrders === 0) {
                 throw new OrderNotFound (this.id + ' fetchOrder() could not find an order with clientOrderId ' + clientOrderId);
@@ -1514,7 +1530,7 @@ export default class bit2me extends Exchange {
         const resolvedMarket = this.safeMarket (marketId, market);
         const timestamp = this.parse8601 (this.safeString (order, 'createdAt'));
         const rawType = this.safeString (order, 'orderType');
-        let fee = undefined;
+        let fee: Fee = undefined;
         const feeCost = this.safeNumber (order, 'feeAmount');
         if (feeCost !== undefined) {
             fee = {
@@ -1682,21 +1698,20 @@ export default class bit2me extends Exchange {
     override async transfer (code: string, amount: number, fromAccount: string, toAccount: string, params: Dict = {}): Promise<TransferEntry> {
         await this.loadMarkets ();
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const accountsByType: Dict = this.options['accountsByType'];
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
         const toId = this.safeString (accountsByType, toAccount, toAccount);
         const request: Dict = {
             'currency': currency['id'],
             'amount': this.currencyToPrecision (code, amount),
         };
-        let response = undefined;
-        if ((fromId === 'wallet') && (toId === 'trading')) {
-            response = await this.privatePostV1TradingWalletDeposit (this.extend (request, params));
-        } else if ((fromId === 'trading') && (toId === 'wallet')) {
-            response = await this.privatePostV1TradingWalletWithdraw (this.extend (request, params));
-        } else {
+        const deposit = (fromId === 'wallet') && (toId === 'trading');
+        const withdraw = (fromId === 'trading') && (toId === 'wallet');
+        if (!deposit && !withdraw) {
             throw new BadRequest (this.id + ' transfer() only supports transfers between the funding account (bit2me wallet) and the spot account (trading wallet)');
         }
+        const query: Dict = this.extend (request, params);
+        const response: Dict = deposit ? await this.privatePostV1TradingWalletDeposit (query) : await this.privatePostV1TradingWalletWithdraw (query);
         //
         //     {
         //         "balance": 1350.5,
@@ -1795,7 +1810,7 @@ export default class bit2me extends Exchange {
         //
         const currencyId = this.safeString (transfer, 'currency');
         const movementType = this.safeString (transfer, 'movementType');
-        const accountsById = this.safeDict (this.options, 'accountsById', {});
+        const accountsById: Dict = this.options['accountsById'];
         let fromAccount: Str = undefined;
         let toAccount: Str = undefined;
         let id: Str = undefined;
@@ -1889,7 +1904,7 @@ export default class bit2me extends Exchange {
         return { 'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
+    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

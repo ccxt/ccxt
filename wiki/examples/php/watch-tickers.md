@@ -20,15 +20,14 @@ use React\Promise;
 function example() {
     return Async\async(function () {
         $binance = new \ccxt\pro\binance(array());
-        $symbols = ['BTC/USDT', 'ETH/USDT', 'DOGE/USDT'];
+        $symbols = array('BTC/USDT', 'ETH/USDT', 'DOGE/USDT');
         while (true) {
-            $tickers = \React\Async\await($binance->watch_tickers($symbols));
+            $tickers = Async\await($binance->watch_tickers($symbols));
             var_dump($tickers['BTC/USDT'], $tickers['ETH/USDT'], $tickers['DOGE/USDT']);
         }
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());
 
 ```

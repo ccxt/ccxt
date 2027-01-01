@@ -17,9 +17,6 @@ use React\Async;
 use React\Promise;
 
 
-var_dump('CCXT Version:', $ccxt->version);
-
-
 // ------------------------------------------------------------------------------
 function example() {
     return Async\async(function () {
@@ -32,7 +29,7 @@ function example() {
         $order_type = 'market'; // set it to 'market' or 'limit'
         $amount = 1;
         $leverage = 2;
-        \React\Async\await($exchange->load_markets());
+        Async\await($exchange->load_markets());
         $market = $exchange->market($symbol);
         // if order_type is 'market', then price is not needed
         $price = null;
@@ -52,22 +49,24 @@ function example() {
         var_dump('Going to open a position', 'for', $amount, 'worth', $amount, $market['base'], '~', $market['settle'], 'using', $side, $order_type, 'order (', ($order_type === 'limit' ? $exchange->price_to_precision($symbol, $price) : ''), '), using the following params:');
         var_dump($params);
         var_dump('-----------------------------------------------------------------------');
+        // exchange.verbose = True  // uncomment for debugging purposes if necessary
         try {
-            $created_order = \React\Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
+            $created_order = Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
             var_dump('Created an order', $created_order);
             // Fetch all your closed orders for this symbol (because we used market order)
             // - use 'fetchClosedOrders' or 'fetchOrders' and filter with 'closed' status
-            $all_closed_orders = \React\Async\await($exchange->fetch_closed_orders($symbol));
+            $all_closed_orders = Async\await($exchange->fetch_closed_orders($symbol));
             var_dump('Fetched all your closed orders for this symbol', $all_closed_orders);
-            $all_open_positions = \React\Async\await($exchange->fetch_positions($symbol));
+            $all_open_positions = Async\await($exchange->fetch_positions($symbol));
             var_dump('Fetched all your positions for this symbol', $all_open_positions);
-        } catch(Exception $e) {
+        } catch (Exception $e) {
             var_dump(((string) $e));
         }
     }) ();
 }
 
+var_dump('CCXT Version:', \ccxt\Exchange::VERSION);
 
-\React\Async\await(example());
+Async\await(example());
 
 ```

@@ -13,7 +13,6 @@ function precise_equal_position_str($exchange, $result, $key, $expected) {
     return Precise::string_eq($exchange->safe_string($result, $key), $expected);
 }
 
-
 function test_safe_position() {
     $exchange = new \ccxt\async\Exchange(array(
         'id' => 'sampleexchange',

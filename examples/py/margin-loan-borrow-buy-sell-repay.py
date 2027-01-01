@@ -10,6 +10,8 @@ sys.path.append(root + '/python')
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 # ----------------------------------------------------------------------------
+import asyncio
+import ccxt.async_support as ccxt  # noqa: E402
 
 
 # Note, this is just an example and might not yet work on other exchanges, which are being still unified.
@@ -91,8 +93,6 @@ async def example():
             'marginMode': margin_mode,
         })
         print('finished.')
-
     await exchange.close()
-
 
 asyncio.run(example())

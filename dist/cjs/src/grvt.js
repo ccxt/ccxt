@@ -728,6 +728,8 @@ class grvt extends grvt$1["default"] {
         const isSwap = (type === 'swap');
         const isFuture = (type === 'future');
         const isContract = isSwap || isFuture;
+        const linear = isSwap ? true : undefined;
+        const inverse = isSwap ? false : undefined;
         return {
             'id': marketId,
             'symbol': symbol,
@@ -745,8 +747,8 @@ class grvt extends grvt$1["default"] {
             'option': false,
             'active': undefined, // todo: ask support to add
             'contract': isContract,
-            'linear': isSwap ? true : undefined,
-            'inverse': isSwap ? false : undefined,
+            'linear': linear,
+            'inverse': inverse,
             'contractSize': this.parseNumber('1'), // tbd, vague response from support
             'expiry': undefined,
             'expiryDatetime': undefined,
@@ -1820,17 +1822,7 @@ class grvt extends grvt$1["default"] {
         if ((toSubAccount !== undefined) && (this.safeString(paramsFundingAccountId, 'to_sub_account_id') === undefined)) {
             request['to_sub_account_id'] = toSubAccount;
         }
-        let response = undefined;
-        try {
-            response = await this.privateTradingPostFullV1Transfer(this.extend(this.createSignedRequest(request, 'EIP712_TRANSFER_TYPE', currency), paramsFundingAccountId));
-        }
-        catch (error) {
-            const msg = this.exceptionMessage(error);
-            if (isFromFundingAccount && (msg.indexOf('You are not authorized') >= 0)) {
-                throw new errors.PermissionDenied(this.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg);
-            }
-            throw error;
-        }
+        const response = await this.submitTransfer(request, currency, isFromFundingAccount, paramsFundingAccountId);
         //
         // {
         //     "result": {
@@ -1841,6 +1833,18 @@ class grvt extends grvt$1["default"] {
         //
         const result = this.safeDict(response, 'result', {});
         return this.parseTransfer(result, currency);
+    }
+    async submitTransfer(request, currency, isFromFundingAccount, params = {}) {
+        try {
+            return await this.privateTradingPostFullV1Transfer(this.extend(this.createSignedRequest(request, 'EIP712_TRANSFER_TYPE', currency), params));
+        }
+        catch (error) {
+            const msg = this.exceptionMessage(error);
+            if (isFromFundingAccount && (msg.indexOf('You are not authorized') >= 0)) {
+                throw new errors.PermissionDenied(this.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg);
+            }
+            throw error;
+        }
     }
     parseTransfer(transfer, currency = undefined) {
         //
@@ -2363,7 +2367,7 @@ class grvt extends grvt$1["default"] {
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const symbol = symbolsNormalized[i];
                 const market = this.market(symbol);
-                if (!this.safeBool(market, 'contract', false)) {
+                if (!market['contract']) {
                     throw new errors.BadRequest(this.id + ' fetchPositions() supports contract markets only');
                 }
                 baseIds.push(market['baseId']);
@@ -3182,10 +3186,11 @@ class grvt extends grvt$1["default"] {
         //     GrvtEnv.STAGING.value: 327,
         //     GrvtEnv.TESTNET.value: 326,
         //     GrvtEnv.PROD.value: 325,
+        const chainId = this.isSandboxModeEnabled ? 326 : 325;
         return {
             'name': 'GRVT Exchange',
             'version': '0',
-            'chainId': this.isSandboxModeEnabled ? 326 : 325,
+            'chainId': chainId,
         };
     }
     feeAmountMultiplier() {
@@ -3285,14 +3290,17 @@ class grvt extends grvt$1["default"] {
     defaultSignature() {
         const expirationSeconds = this.safeInteger(this.options, 'expirationSeconds', 30);
         const expiration = this.milliseconds() * 1000000 + 1000000 * expirationSeconds * 1000;
+        const expirationString = expiration.toString();
+        const nonce = this.nonce();
+        const chainId = this.isSandboxModeEnabled ? '326' : '325';
         return {
             'signer': '',
             'r': '',
             's': '',
             'v': 0,
-            'expiration': expiration.toString(),
-            'nonce': this.nonce(),
-            'chain_id': this.isSandboxModeEnabled ? '326' : '325',
+            'expiration': expirationString,
+            'nonce': nonce,
+            'chain_id': chainId,
         };
     }
     handleUntilOptionString(key, request, params = {}, multiplier = 1) {

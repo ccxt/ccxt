@@ -1,0 +1,438 @@
+{
+    "exchange": "kalshi",
+    "skipKeys": [],
+    "outputType": "json",
+    "apiKey": "a1b2c3d4-test-key",
+    "privateKey": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDl49pjg9qeiN8G\nldZ6GWLhoev5SM462+C/jtamg2zshnG1rThNePDanTMwP5Sup/Z0RbkvFcQTxVem\nslSwicxBu7m2SiW68Jj7BIH+2OMx2HMHKWZ8QLiaHbWa6S8CzkTGcISaxABkbviv\nWM4i+BNgLkQigKBfVOV7EHN9hAzmMEQVmZXlxTeNfBRCAUKvAtnVDM6DsMZNyBO4\n+Dtq0Bu/8L+PhI8zSC0Jbhsl0+XSZ3LyHEQGQZ9G0ppeG1D1BTdXCCoZcgw1fkd0\nRp10zr5uFdlh2VKPjHMtSrReZPMXIQlroD2kzuasnwiOtrOMiMerOszmwXS7gzuk\nNoviQ10/AgMBAAECggEATv18IB6Bo2CHNXWNtPV9FucytDySdAHyFw/m7F8TMbA+\naPzkcCZCp/NEz+rA1URsN+ZvK2EQtvRjWilDVUd70ghFVv/iN/oMro+NdToj0pA7\ncfYFO2NnqrjTmi9OUmn6kq69uYnoUpoYw/NBHR3dVnp/OdW1hRwgH6l27WVOo1bC\naRxnk0LxY/KUx7h/exiR6jJJTs8m9jL1iDI8yvEPs1I3DSKBzzACxuz7/gmjqWnZ\nN0/cxXcxGNnCzR6oCOLRQuHSJSC1D1dXk//CcrVEj6TMn0xS1Xh4geeMXUsckZzU\n0ZuzepErCxZW5DID1b2AWwqqJAIaTOuHQCiA4U5O6QKBgQD9HicazGBP/VwI18XP\nbptKv/xoeu6+DujljC+68YnEJ0iVYjAXM2t23k3UsogKnCfasoC5zN9c8yKZ7atm\nAOe/V0wZHC9XK93Z3pDm9BIPERV9yr/I8RFvHRqrjH14AxvcQOcT4qtjBKJzY+UJ\nLps57uOoevp1DvUjzFaxdSLbmQKBgQDogf2cfIPqeAe1N1I8ZdiLP4Lw7r9XKrvI\nOg2Dl6LFhlIRQOT02d1/FV0qWmGCyaPXDqYGwA3+3bxonAen+donk5AmWeXdYL/v\nxDnAjBjrckpVti6BUReX8IO5zL5EHuO7Nd6sGZyHrApz0UyjMMY/CBUUCAz6scT4\n6FsTQOhGlwKBgQDQ3lDmjD/tweRwZ52TznHW/RYMIWVg8Gy+/y9j1G0asE/09VE5\n0/SZ4lfXbHtWRgWdMi+HIsguq3OiEb2eLqEOA7uH/PoTtN8dKcvoyP8d77sMUoJw\nDn2Ucy/O39+paOdUmToV7rX+v5ROI+Cb8xmkdLzoCpMihXVEVRo01bQuAQKBgA23\nLVi/16BLOFkuTEGX2HBObND9pHfl43HqSsXKeiWgyNKPu3HeMDzA6+AFuN7YOjwD\ndzPKvIieV/Dr01/LU10mTUiV4QNwI6JnNuju2sF42n2344JpYDTsUTjypP6ru89d\nXCdW028FbRBr9lNiGy+4sFWgK/PV7MKqIkU+fPU9AoGADiUqsiNnF2kzathOuS7R\nk7Rjc8HeR/YsmbcjnvQHMTY5G+jYlwy9NkbXxQoiSLATXuSagzSiH9R4ouXdo+al\nfVlOlsxUNLNJ6Vvl1U/OBzKi6fuS7XxpoIT8UOskMzebndCVuVtJzoa8mFcYKo4i\nh0/Mpy/VtOdXG6JTgKF0/Tk=\n-----END PRIVATE KEY-----",
+    "methods": {
+        "fetchMarkets": [
+            {
+                "description": "perpetuals by asset class, excluding dated and finalized contracts",
+                "method": "fetchMarkets",
+                "input": [],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets"
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "USD per BTC and 24h volume in BTC",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXBTCPERP"
+            },
+            {
+                "description": "USD-settled FX pair level",
+                "method": "fetchTicker",
+                "input": [
+                    "USDJPY/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXUSDJPYPERP"
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "filter unrequested symbols and unknown tickers",
+                "method": "fetchTickers",
+                "input": [
+                    [
+                        "BTC/USD:USD"
+                    ]
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets"
+            },
+            {
+                "description": "all tickers",
+                "method": "fetchTickers",
+                "input": [],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets"
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "sort both sides and retain contract counts",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USD:USD",
+                    2
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXBTCPERP/orderbook?depth=2"
+            },
+            {
+                "description": "without a limit no depth is sent",
+                "method": "fetchOrderBook",
+                "input": [
+                    "SHIB/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/markets/KXKSHIBPERP/orderbook"
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "convert since to seconds and compute USD notional",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USD:USD",
+                    1797469200123,
+                    2
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/trades?ticker=KXBTCPERP&min_ts=1797469200&limit=2"
+            },
+            {
+                "description": "without since and limit only the ticker is sent",
+                "method": "fetchTrades",
+                "input": [
+                    "AAPL/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/trades?ticker=KXAAPLPERP"
+            },
+            {
+                "description": "a limit above 1000 is capped at the maximum of the endpoint",
+                "method": "fetchTrades",
+                "input": [
+                    "BTC/USD:USD",
+                    null,
+                    5000
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/trades?ticker=KXBTCPERP&limit=1000"
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "provisional funding and the next settlement time",
+                "method": "fetchFundingRate",
+                "input": [
+                    "BTC/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/estimate?ticker=KXBTCPERP"
+            },
+            {
+                "description": "daily funding for stock perpetuals",
+                "method": "fetchFundingRate",
+                "input": [
+                    "AAPL/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/estimate?ticker=KXAAPLPERP"
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "sort finalized funding periods",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USD:USD",
+                    1797382800000,
+                    2
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/historical?ticker=KXBTCPERP&start_ts=1797382800"
+            },
+            {
+                "description": "without since only the ticker is sent",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "AAPL/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/funding_rates/historical?ticker=KXAAPLPERP"
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "post-only limit buy, price sent in dollars per contract with the market version",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    1,
+                    44000.5,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "postOnly": true
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXBTCPERP\",\"side\":\"bid\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"1\",\"price\":\"4.4001\",\"time_in_force\":\"good_till_canceled\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":true,\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "reduce-only IOC sell on a bundled market, the exchange-specific post_only flag is not sent twice",
+                "method": "createOrder",
+                "input": [
+                    "SHIB/USD:USD",
+                    "limit",
+                    "sell",
+                    2,
+                    0.0000030886,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "timeInForce": "IOC",
+                        "reduceOnly": true
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXKSHIBPERP\",\"side\":\"ask\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"2\",\"price\":\"3.0886\",\"time_in_force\":\"immediate_or_cancel\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":false,\"reduce_only\":true,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "a round price is padded to the decimals of the tick, the API rejects a single decimal",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    1,
+                    32000,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "postOnly": true
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXBTCPERP\",\"side\":\"bid\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"1\",\"price\":\"3.2000\",\"time_in_force\":\"good_till_canceled\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":true,\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "FOK sell",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "sell",
+                    3,
+                    46000,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "timeInForce": "FOK"
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXBTCPERP\",\"side\":\"ask\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"3\",\"price\":\"4.6000\",\"time_in_force\":\"fill_or_kill\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":false,\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "timeInForce PO is sent as a post-only GTC order",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    1,
+                    44000,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "timeInForce": "PO"
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXBTCPERP\",\"side\":\"bid\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"1\",\"price\":\"4.4000\",\"time_in_force\":\"good_till_canceled\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":true,\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "exchange-specific post_only, time_in_force and client_order_id are honoured",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USD:USD",
+                    "limit",
+                    "buy",
+                    1,
+                    44000,
+                    {
+                        "client_order_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "post_only": true,
+                        "time_in_force": "good_till_canceled"
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"post_only\":true,\"time_in_force\":\"good_till_canceled\",\"ticker\":\"KXBTCPERP\",\"side\":\"bid\",\"count\":\"1\",\"price\":\"4.4000\",\"self_trade_prevention_type\":\"taker_at_cross\",\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "fractional amount on a stock, price rounded to the tick and sent per contract",
+                "method": "createOrder",
+                "input": [
+                    "AAPL/USD:USD",
+                    "limit",
+                    "buy",
+                    0.5,
+                    328.3349,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXAAPLPERP\",\"side\":\"bid\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"0.5\",\"price\":\"6.5667\",\"time_in_force\":\"good_till_canceled\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":false,\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "index market with extra exchange-specific params passed through",
+                "method": "createOrder",
+                "input": [
+                    "US500/USD:USD",
+                    "limit",
+                    "sell",
+                    2,
+                    13400.4,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "subaccount": 3,
+                        "self_trade_prevention_type": "maker",
+                        "cancel_order_on_pause": true
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"subaccount\":3,\"self_trade_prevention_type\":\"maker\",\"cancel_order_on_pause\":true,\"ticker\":\"KXUS500PERP\",\"side\":\"ask\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"2\",\"price\":\"13.4004\",\"time_in_force\":\"good_till_canceled\",\"post_only\":false,\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "metal market",
+                "method": "createOrder",
+                "input": [
+                    "COPPER/USD:USD",
+                    "limit",
+                    "buy",
+                    1,
+                    5.4578,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXCOPPERPERP1\",\"side\":\"bid\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"1\",\"price\":\"5.4578\",\"time_in_force\":\"good_till_canceled\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":false,\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "FX market quoted on the pair level",
+                "method": "createOrder",
+                "input": [
+                    "USDJPY/USD:USD",
+                    "limit",
+                    "buy",
+                    1,
+                    161.85,
+                    {
+                        "clientOrderId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                        "timeInForce": "IOC"
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders",
+                "output": "{\"ticker\":\"KXUSDJPYPERP\",\"side\":\"bid\",\"client_order_id\":\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\"count\":\"1\",\"price\":\"1.6185\",\"time_in_force\":\"immediate_or_cancel\",\"self_trade_prevention_type\":\"taker_at_cross\",\"post_only\":false,\"reduce_only\":false,\"market_version\":1}",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "order by id",
+                "method": "fetchOrder",
+                "input": [
+                    "7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                    "BTC/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders/7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "order by id without a symbol",
+                "method": "fetchOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders/01a283e2-2670-72fc-98c6-efc29b37684c",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancel by id",
+                "method": "cancelOrder",
+                "input": [
+                    "7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                    "BTC/USD:USD"
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders/7f3a2c1e-5b6d-4e8f-9a0b-1c2d3e4f5a6b",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "cancel by id without a symbol, on a subaccount",
+                "method": "cancelOrder",
+                "input": [
+                    "01a283e2-2670-72fc-98c6-efc29b37684c",
+                    null,
+                    {
+                        "subaccount": 3
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/orders/01a283e2-2670-72fc-98c6-efc29b37684c?subaccount=3",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "asks the exchange to compute the available balance",
+                "method": "fetchBalance",
+                "input": [],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/balance?compute_available_balance=true",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "positions of one subaccount",
+                "method": "fetchPositions",
+                "input": [
+                    null,
+                    {
+                        "subaccount": 0
+                    }
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/positions?subaccount=0",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            },
+            {
+                "description": "all subaccounts, filtered by symbol on the client",
+                "method": "fetchPositions",
+                "input": [
+                    [
+                        "BTC/USD:USD"
+                    ]
+                ],
+                "url": "https://external-api.kalshi.com/trade-api/v2/margin/positions",
+                "headers": {
+                    "KALSHI-ACCESS-KEY": "a1b2c3d4-test-key"
+                }
+            }
+        ]
+    }
+}

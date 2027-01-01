@@ -17,7 +17,6 @@ import ccxt.async_support as ccxt  # noqa: F402
 def helper_str_to_binary_5(exchange, str):
     return exchange.base64_to_binary(exchange.string_to_base64(str))
 
-
 def test_binary_to_base58():
     exchange = ccxt.Exchange({
         'id': 'sampleexchange',

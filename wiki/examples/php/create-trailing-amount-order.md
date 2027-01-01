@@ -25,7 +25,7 @@ function example() {
         ));
         // exchange.setSandboxMode (true);
         // exchange.verbose = true; // uncomment for debugging purposes if necessary
-        \React\Async\await($exchange->load_markets());
+        Async\await($exchange->load_markets());
         $symbol = 'BTC/USDT:USDT';
         $order_type = 'market';
         $side = 'sell';
@@ -39,19 +39,18 @@ function example() {
             'trailingAmount' => $trailing_amount,
         );
         try {
-            $create_order = \React\Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
+            $create_order = Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
             // Alternatively use the createTrailingAmountOrder method:
             // const create_order = await exchange.createTrailingAmountOrder (symbol, order_type, side, amount, price, trailingAmount, trailingTriggerPrice, {
             //     'reduceOnly': reduceOnly,
             // });
             var_dump($create_order);
-        } catch(Exception $e) {
+        } catch (Exception $e) {
             var_dump(((string) $e));
         }
     }) ();
 }
 
-
-\React\Async\await(example());
+Async\await(example());
 
 ```

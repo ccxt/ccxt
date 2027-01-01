@@ -55,7 +55,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 
 📚 **Official kucoin API documentation:** [docs.kucoin.com](https://docs.kucoin.com)
 
-> 362 implicit endpoints across 10 access groups.
+> 364 implicit endpoints across 10 access groups.
 
 ## public
 
@@ -430,8 +430,8 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `utaGetMarketFundingRateHistory` | GET | `market/funding-rate-history` | 10 |
 | `utaGetMarketCrossConfig` | GET | `market/cross-config` | 50 |
 | `utaGetMarketCollateralDiscountRatio` | GET | `market/collateral-discount-ratio` | 20 |
-| `utaGetMarketIndexPrice` | GET | `market/index-price` | 20 |
-| `utaGetMarketPositionTiers` | GET | `market/position-tiers` | 40 |
+| `utaGetMarketIndexPrice` | GET | `market/index-price` | 4 |
+| `utaGetMarketPositionTiers` | GET | `market/position-tiers` | 30 |
 | `utaGetMarketOpenInterest` | GET | `market/open-interest` | 20 |
 | `utaGetServerStatus` | GET | `server/status` | 6 |
 | `utaGetMarketBorrowableCurrency` | GET | `market/borrowable-currency` | 30 |
@@ -474,6 +474,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `utaPrivateGetSubAccountBalance` | GET | `sub-account/balance` | 10 |
 | `utaPrivateGetUserFeeRate` | GET | `user/fee-rate` | 6 |
 | `utaPrivateGetDcpQuery` | GET | `dcp/query` | 4 |
+| `utaPrivateGetAccountGetDcp` | GET | `account/get-dcp` | 4 |
 | `utaPrivateGetUnifiedAccountLeverage` | GET | `unified/account/leverage` | 20 |
 | `utaPrivateGetPositionFundingHistory` | GET | `position/funding-history` | 30 |
 | `utaPrivateGetAccountInterestLimits` | GET | `account/interest-limits` | 20 |
@@ -485,7 +486,8 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `utaPrivatePostAccountModeOrderCancel` | POST | `{accountMode}/order/cancel` | 2 |
 | `utaPrivatePostAccountModeOrderCancelBatch` | POST | `{accountMode}/order/cancel-batch` | 8 |
 | `utaPrivatePostAccountModeOrderCancelAll` | POST | `{accountMode}/order/cancel-all` | 40 |
-| `utaPrivatePostSubAccountCanTransferOut` | POST | `sub-account/canTransferOut` | 10 |
+| `utaPrivatePostSubAccountCanTransferOut` | POST | `sub-account/canTransferOut` | 30 |
 | `utaPrivatePostDcpSet` | POST | `dcp/set` | 4 |
+| `utaPrivatePostAccountSetDcp` | POST | `account/set-dcp` | 4 |
 | `utaPrivatePostAccountModeAccountModifyLeverageMarginCross` | POST | `{accountMode}/account/modify-leverage-margin-cross` | 40 |
 

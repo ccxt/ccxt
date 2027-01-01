@@ -1,5 +1,5 @@
 import Exchange from './abstract/htx.js';
-import type { TransferEntry, Int, OrderSide, OrderType, Order, OHLCV, Trade, FundingRateHistory, Balances, Str, Dict, NullableDict, List, Transaction, Ticker, OrderBook, Tickers, OrderRequest, Strings, Market, MarketInterface, Currency, Num, Account, TradingFeeInterface, Currencies, IsolatedBorrowRates, IsolatedBorrowRate, LeverageTiers, LeverageTier, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, BorrowInterest, OpenInterests, Position, ADL, OpenInterest, Bool, CurrencyInterface, DepositWithdrawFees, Status, MarginLoan, DepositAddresses, LastPrice, LastPrices, Liquidation, FundingHistory } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, OrderType, Order, OHLCV, Trade, FundingRateHistory, Balances, Str, Dict, NullableDict, List, Transaction, Ticker, OrderBook, Tickers, OrderRequest, Strings, Market, MarketInterface, Currency, Num, Account, TradingFeeInterface, Currencies, IsolatedBorrowRates, IsolatedBorrowRate, LeverageTiers, LeverageTier, int, LedgerEntry, FundingRate, FundingRates, DepositAddress, BorrowInterest, OpenInterests, Position, ADL, OpenInterest, Bool, SubType, CurrencyInterface, DepositWithdrawFees, Status, MarginLoan, DepositAddresses, LastPrice, LastPrices, Liquidation, FundingHistory } from './base/types.js';
 /**
  * @class htx
  * @augments Exchange
@@ -16,6 +16,7 @@ export default class htx extends Exchange {
      * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
     fetchStatus(params?: Dict): Promise<Status>;
+    parseMarketStatus(response: Dict, statusKey: string, etaKey: string): Status;
     /**
      * @method
      * @name htx#fetchTime
@@ -49,7 +50,7 @@ export default class htx extends Exchange {
      */
     fetchTradingLimitsById(id: Str, params?: Dict): Promise<Dict>;
     parseTradingLimits(limits: Dict, symbol?: Str, params?: Dict): Dict;
-    costToPrecision(symbol: Str, cost: any): string;
+    costToPrecision(symbol: Str, cost: string | number | undefined): string;
     /**
      * @method
      * @name htx#fetchMarkets
@@ -62,6 +63,7 @@ export default class htx extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     fetchMarkets(params?: Dict): Promise<Market[]>;
+    fetchMarketsResponse(type: Str, subType: Str, params?: Dict): Promise<NullableDict>;
     /**
      * @ignore
      * @method
@@ -92,6 +94,7 @@ export default class htx extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTicker(symbol: string, params?: Dict): Promise<Ticker>;
+    fetchTickerResponse(market: MarketInterface, params?: Dict): Promise<NullableDict>;
     /**
      * @method
      * @name htx#fetchTickers
@@ -105,6 +108,7 @@ export default class htx extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    fetchTickersResponse(type: string, subType: SubType, isSubTypeRequested: boolean, paramsSubType: Dict): Promise<Dict>;
     /**
      * @method
      * @name htx#fetchLastPrices
@@ -117,6 +121,7 @@ export default class htx extends Exchange {
      * @returns {object} a dictionary of lastprices structures
      */
     fetchLastPrices(symbols?: Strings, params?: Dict): Promise<LastPrices>;
+    fetchLastPricesResponse(type: string, subType: SubType, paramsMarketType: Dict): Promise<Dict>;
     parseLastPrice(entry: Dict, market?: Market): LastPrice;
     /**
      * @method
@@ -132,6 +137,7 @@ export default class htx extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
+    fetchOrderBookResponse(market: MarketInterface, limit: Int, params?: Dict): Promise<NullableDict>;
     parseTrade(trade: Dict, market?: Market): Trade;
     /**
      * @method
@@ -175,6 +181,7 @@ export default class htx extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     fetchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    fetchMyTradesResponse(market: Market, since: Int, limit: Int, params?: Dict): Promise<NullableDict>;
     /**
      * @method
      * @name htx#fetchTrades
@@ -190,7 +197,8 @@ export default class htx extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    parseOHLCV(ohlcv: any, market?: Market): OHLCV;
+    fetchTradesResponse(market: MarketInterface, limit: Int, params?: Dict): Promise<NullableDict>;
+    parseOHLCV(ohlcv: NullableDict, market?: Market): OHLCV;
     /**
      * @method
      * @name htx#fetchOHLCV
@@ -205,10 +213,12 @@ export default class htx extends Exchange {
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {int} [params.until] timestamp in ms of the latest candle to fetch on endpoints that support a time range
      * @param {string} [params.useHistoricalEndpointForSpot] true/false - whether use the historical candles endpoint for spot markets or default klines endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
+    fetchOHLCVResponse(market: MarketInterface, request: Dict, priceType: Str, since: Int, untilSeconds: Int, limit: Int, paramsUntil: Dict): Promise<NullableDict>;
     /**
      * @method
      * @name htx#fetchAccounts
@@ -243,6 +253,7 @@ export default class htx extends Exchange {
     parseCurrency(rawCurrency: Dict): CurrencyInterface;
     networkIdToCode(networkId?: Str, currencyCode?: Str): Str;
     networkCodeToId(networkCode: Str, currencyCode?: Str): Str;
+    fetchBalanceResponse(type: string, linearBalance: boolean, margin: boolean, isolated: boolean, inverse: boolean, params?: Dict): Promise<NullableDict>;
     /**
      * @method
      * @name htx#fetchBalance
@@ -279,11 +290,14 @@ export default class htx extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    fetchOrderResponse(id: string, market: Market, params?: Dict): Promise<NullableDict>;
     parseMarginBalanceHelper(balance: Dict, code: string, result: Dict): Dict;
     fetchSpotOrdersByStates(states: Str, symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     fetchSpotOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     fetchClosedSpotOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     fetchContractOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    parseOrdersResponse(response: NullableDict, market: Market, since: Int, limit: Int): Order[];
+    fetchContractOrdersResponse(market: MarketInterface, since: Int, limit: Int, params?: Dict): Promise<NullableDict>;
     fetchClosedContractOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     /**
      * @method
@@ -365,6 +379,7 @@ export default class htx extends Exchange {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     fetchOpenOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    fetchOpenOrdersResponse(market: Market, limit: Int, params?: Dict): Promise<NullableDict>;
     parseOrderStatus(status: Str): Str;
     parseOrder(order: Dict, market?: Market): Order;
     /**
@@ -455,6 +470,7 @@ export default class htx extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
+    createContractOrderResponse(market: MarketInterface, contractRequest: Dict, isTrigger: boolean, isTpsl: boolean, isTrailingPercentOrder: boolean, params?: Dict): Promise<NullableDict>;
     /**
      * @method
      * @name htx#createOrders
@@ -468,6 +484,7 @@ export default class htx extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
+    createOrdersResponse(market: Market, ordersRequests: List): Promise<NullableDict>;
     /**
      * @method
      * @name htx#cancelOrder
@@ -485,6 +502,7 @@ export default class htx extends Exchange {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrder(id: string, symbol?: Str, params?: Dict): Promise<Order>;
+    cancelOrderResponse(id: string, market: Market, marketType: string, isLinear: boolean, trigger: Bool, stopLossTakeProfit: Bool, trailing: boolean, paramsSubType: Dict): Promise<NullableDict>;
     /**
      * @method
      * @name htx#cancelOrders
@@ -498,7 +516,8 @@ export default class htx extends Exchange {
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelOrders(ids: string[], symbol?: Str, params?: Dict): Promise<Order[]>;
-    parseCancelOrders(orders: NullableDict): List;
+    cancelOrdersResponse(ids: string[], market: Market, marketType: string, trigger: Bool, stopLossTakeProfit: boolean, paramsMarketType: Dict): Promise<NullableDict>;
+    parseCancelOrders(orders: NullableDict): Order[];
     /**
      * @method
      * @name htx#cancelAllOrders
@@ -512,6 +531,7 @@ export default class htx extends Exchange {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     cancelAllOrders(symbol?: Str, params?: Dict): Promise<Order[]>;
+    cancelAllInverseOrdersResponse(market: Market, trigger: Bool, stopLossTakeProfit: boolean, trailing: boolean, query: Dict): Promise<NullableDict>;
     /**
      * @method
      * @name htx#cancelAllOrdersAfter
@@ -522,14 +542,7 @@ export default class htx extends Exchange {
      * @returns {object} the api result
      */
     cancelAllOrdersAfter(timeout: Int, params?: Dict): Promise<Dict>;
-    parseDepositAddress(depositAddress: Dict, currency?: Currency): {
-        currency: Str;
-        address: Str;
-        tag: Str;
-        network: Str;
-        note: Str;
-        info: Dict;
-    };
+    parseDepositAddress(depositAddress: Dict, currency?: Currency): DepositAddress;
     /**
      * @method
      * @see https://www.htx.com/en-us/opend/newApiPages/?id=7ec50029-7773-11ed-9966-0242ac110003
@@ -612,6 +625,7 @@ export default class htx extends Exchange {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     transfer(code: string, amount: number, fromAccount: string, toAccount: string, params?: Dict): Promise<TransferEntry>;
+    transferResponse(fromAccount: string, toAccount: string, request: Dict, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name htx#fetchTransfers
@@ -693,8 +707,9 @@ export default class htx extends Exchange {
     fetchBorrowInterest(code?: Str, symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<BorrowInterest[]>;
     parseBorrowInterest(info: Dict, market?: Market): BorrowInterest;
     nonce(): int;
+    resolveHostname(type: Str, levelOneNestedPath: Str, levelTwoNestedPath: Str): string;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: Dict | List | null | undefined, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @method
      * @name htx#fetchFundingHistory
@@ -710,6 +725,7 @@ export default class htx extends Exchange {
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
     fetchFundingHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingHistory[]>;
+    fetchFundingHistoryResponse(market: MarketInterface, since: Int, limit: Int, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name htx#setLeverage
@@ -724,6 +740,7 @@ export default class htx extends Exchange {
      * @returns {object} response from the exchange
      */
     setLeverage(leverage: int, symbol?: Str, params?: Dict): Promise<Dict>;
+    setLeverageResponse(market: MarketInterface, leverage: int, params?: Dict): Promise<Dict>;
     parseIncome(income: Dict, market?: Market): Dict;
     parsePosition(position: Dict, market?: Market): Position;
     /**
@@ -741,6 +758,7 @@ export default class htx extends Exchange {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     fetchPositions(symbols?: Strings, params?: Dict): Promise<Position[]>;
+    fetchPositionsResponse(methodName: string, symbolsNormalized: Strings, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name htx#fetchPosition
@@ -753,6 +771,7 @@ export default class htx extends Exchange {
      * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     fetchPosition(symbol: string, params?: Dict): Promise<Position>;
+    parseAccountPosition(response: Dict, market: MarketInterface, marginModeOption: Str): Position;
     parseLedgerEntryType(type: Str): Str;
     parseLedgerEntry(item: Dict, currency?: Currency): LedgerEntry;
     /**
@@ -778,7 +797,7 @@ export default class htx extends Exchange {
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
     fetchLeverageTiers(symbols?: Strings, params?: Dict): Promise<LeverageTiers>;
-    parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
+    parseMarketLeverageTiers(info: Dict, market?: Market): LeverageTier[];
     /**
      * @method
      * @name htx#fetchOpenInterestHistory
@@ -796,6 +815,7 @@ export default class htx extends Exchange {
      * @returns {object} an array of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     fetchOpenInterestHistory(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OpenInterest[]>;
+    fetchOpenInterestHistoryResponse(market: MarketInterface, request: Dict, params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name htx#fetchOpenInterests
@@ -819,6 +839,7 @@ export default class htx extends Exchange {
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     fetchOpenInterest(symbol: string, params?: Dict): Promise<OpenInterest>;
+    fetchOpenInterestResponse(market: MarketInterface, params?: Dict): Promise<Dict>;
     parseOpenInterest(interest: NullableDict, market?: Market): OpenInterest;
     /**
      * @method
@@ -886,6 +907,7 @@ export default class htx extends Exchange {
      * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
      */
     fetchSettlementHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Dict[]>;
+    fetchSettlementHistoryResponse(market: MarketInterface, request: Dict): Promise<Dict>;
     /**
      * @method
      * @name htx#fetchDepositWithdrawFees
@@ -896,7 +918,7 @@ export default class htx extends Exchange {
      * @returns {object[]} a list of [fees structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     fetchDepositWithdrawFees(codes?: Strings, params?: Dict): Promise<DepositWithdrawFees>;
-    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): any;
+    parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): Dict;
     parseSettlements(settlements: List, market: MarketInterface): List;
     parseSettlement(settlement: NullableDict, market: Market): Dict;
     /**
@@ -915,7 +937,8 @@ export default class htx extends Exchange {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     fetchLiquidations(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Liquidation[]>;
-    parseLiquidation(liquidation: any, market?: Market): Liquidation;
+    fetchLiquidationsResponse(market: MarketInterface, limit: Int, requestUntil: Dict, paramsUntil: Dict): Promise<Dict>;
+    parseLiquidation(liquidation: Dict | List, market?: Market): Liquidation;
     /**
      * @method
      * @name htx#closePosition

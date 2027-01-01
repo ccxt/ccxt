@@ -22,7 +22,6 @@ async def test_watch_tickers(exchange, skipped_properties, symbol):
     with_symbol = test_watch_tickers_helper(exchange, skipped_properties, [symbol])
     await asyncio.gather(*[with_symbol, without_symbol])
 
-
 async def test_watch_tickers_helper(exchange, skipped_properties, arg_symbols, arg_params={}):
     method = 'watchTickers'
     now = exchange.milliseconds()

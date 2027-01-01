@@ -1,0 +1,71 @@
+---
+title: "How to fetch tickers from multiple exchanges concurrently with a timeout in Go"
+description: "Use CCXT FetchTicker in Go on Binance, Bybit and OKX. A context deadline ends the wait and a buffered channel keeps late workers from blocking."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, bybit, okx, market-data]
+---
+
+A buffered result channel lets a late worker send its result without blocking. The context ends the caller’s wait while the exchange timeout bounds underlying I/O. The context does not cancel the CCXT request. This program exits at the deadline, so late results are discarded.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"time"
+)
+
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000})
+	a := ccxt.NewBybit(map[string]any{"timeout": 10000})
+	b := ccxt.NewOkx(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	ch := make(chan string, 3)
+	for id, read := range map[string]func(string, ...ccxt.FetchTickerOptions) (ccxt.Ticker, error){"binance": e.FetchTicker, "bybit": a.FetchTicker, "okx": b.FetchTicker} {
+		go func() { t, err := read(s); ch <- fmt.Sprint(id, " ", val(t.Last), " ", err == nil) }()
+	}
+	for n := 3; n > 0; n-- {
+		select {
+		case v := <-ch:
+			fmt.Println(v)
+		case <-ctx.Done():
+			fmt.Println("timed out waiting for", n, "venue(s)")
+			return
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

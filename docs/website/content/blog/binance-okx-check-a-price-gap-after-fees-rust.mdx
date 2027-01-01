@@ -1,0 +1,80 @@
+---
+title: "How to check a crypto arbitrage opportunity after fees in Rust"
+description: "Compare ETH/USDT on Binance and OKX with CCXT in Rust: buy at one ask, sell at the other bid, and subtract each exchange's taker fee."
+author: CCXT Team
+date: 2026-05-09T09:15:00Z
+tags: [tutorials, rust, binance, okx, arbitrage, order-books]
+---
+
+A price gap between two exchanges is only an opportunity if it survives fees. This program checks ETH/USDT on Binance and OKX in both directions.
+
+It buys at one exchange's ask and sells at the other's bid, the prices a taker really gets, and charges each side its own taker fee.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeBase, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+
+    let mut binance = Binance::new(None);
+    let mut okx = Okx::new(None);
+    binance.load_markets(false, ()).await?;
+    okx.load_markets(false, ()).await?;
+
+    let a = binance.fetch_order_book(symbol, Some(5), Params::none()).await?;
+    let b = okx.fetch_order_book(symbol, Some(5), Params::none()).await?;
+    let (Some(a_bid), Some(a_ask), Some(b_bid), Some(b_ask)) = (a.bids.first(), a.asks.first(), b.bids.first(), b.asks.first()) else {
+        return Err("a book is empty".into());
+    };
+    // Taker fee of each venue, from its market data.
+    let fee_a = binance.market(symbol)?.taker.unwrap_or(0.001);
+    let fee_b = okx.market(symbol)?.taker.unwrap_or(0.001);
+
+    // Buy at one venue's ask, sell at the other's bid, paying a taker fee on both.
+    let directions = [
+        ("buy binance, sell okx", a_ask[0], fee_a, b_bid[0], fee_b),
+        ("buy okx, sell binance", b_ask[0], fee_b, a_bid[0], fee_a),
+    ];
+    for (label, buy, buy_fee, sell, sell_fee) in directions {
+        let gross = (sell / buy - 1.0) * 100.0;
+        let net = (sell * (1.0 - sell_fee) / (buy * (1.0 + buy_fee)) - 1.0) * 100.0;
+        println!("{label}: buy {buy} sell {sell} gross {gross:+.4}% net {net:+.4}%");
+    }
+    println!("taker fees used: binance {:.3}%, okx {:.3}%", fee_a * 100.0, fee_b * 100.0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+buy binance, sell okx: buy 1638.73 sell 1638.63 gross -0.0061% net -0.2558%
+buy okx, sell binance: buy 1638.64 sell 1638.72 gross +0.0049% net -0.2448%
+taker fees used: binance 0.100%, okx 0.150%
+```
+
+One direction shows a small gross gain. After fees both are losses of about a quarter of a percent.
+
+That is the normal state of liquid pairs: gaps smaller than fees are not closed by anyone, because nobody can profit from them. The fee rates are CCXT's defaults for each market; lower rates from a VIP tier change the answer, so substitute your own. The calculation also ignores the cost of moving funds between the exchanges and the risk that one leg fills and the other does not.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

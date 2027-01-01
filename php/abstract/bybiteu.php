@@ -1192,6 +1192,18 @@ abstract class bybiteu extends \ccxt\bybit {
     /**
      * @return array<string, mixed>
      */
+    public function private_get_v5_compliance_appeal_list($params = array()) {
+        return $this->request('v5/compliance/appeal/list', array('private'), 'GET', $params, array("cost" => 5));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_get_v5_compliance_appeal_detail($params = array()) {
+        return $this->request('v5/compliance/appeal/detail', array('private'), 'GET', $params, array("cost" => 5));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function private_get_v5_user_query_sub_members($params = array()) {
         return $this->request('v5/user/query-sub-members', array('private'), 'GET', $params, array("cost" => 5));
     }
@@ -2274,6 +2286,24 @@ abstract class bybiteu extends \ccxt\bybit {
      */
     public function private_post_v5_fiat_trade_execute($params = array()) {
         return $this->request('v5/fiat/trade-execute', array('private'), 'POST', $params, array("cost" => 10));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_v5_compliance_appeal_commit($params = array()) {
+        return $this->request('v5/compliance/appeal/commit', array('private'), 'POST', $params, array("cost" => 5));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_v5_file_get_file_upload_sign($params = array()) {
+        return $this->request('v5/file/get-file-upload-sign', array('private'), 'POST', $params, array("cost" => 5));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function private_post_v5_file_report_file_upload($params = array()) {
+        return $this->request('v5/file/report-file-upload', array('private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return array<string, mixed>
@@ -3844,6 +3874,18 @@ abstract class bybiteu extends \ccxt\bybit {
     /**
      * @return array<string, mixed>
      */
+    public function privateGetV5ComplianceAppealList($params = array()) {
+        return $this->request('v5/compliance/appeal/list', array('private'), 'GET', $params, array("cost" => 5));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privateGetV5ComplianceAppealDetail($params = array()) {
+        return $this->request('v5/compliance/appeal/detail', array('private'), 'GET', $params, array("cost" => 5));
+    }
+    /**
+     * @return array<string, mixed>
+     */
     public function privateGetV5UserQuerySubMembers($params = array()) {
         return $this->request('v5/user/query-sub-members', array('private'), 'GET', $params, array("cost" => 5));
     }
@@ -4926,6 +4968,24 @@ abstract class bybiteu extends \ccxt\bybit {
      */
     public function privatePostV5FiatTradeExecute($params = array()) {
         return $this->request('v5/fiat/trade-execute', array('private'), 'POST', $params, array("cost" => 10));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostV5ComplianceAppealCommit($params = array()) {
+        return $this->request('v5/compliance/appeal/commit', array('private'), 'POST', $params, array("cost" => 5));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostV5FileGetFileUploadSign($params = array()) {
+        return $this->request('v5/file/get-file-upload-sign', array('private'), 'POST', $params, array("cost" => 5));
+    }
+    /**
+     * @return array<string, mixed>
+     */
+    public function privatePostV5FileReportFileUpload($params = array()) {
+        return $this->request('v5/file/report-file-upload', array('private'), 'POST', $params, array("cost" => 5));
     }
     /**
      * @return array<string, mixed>

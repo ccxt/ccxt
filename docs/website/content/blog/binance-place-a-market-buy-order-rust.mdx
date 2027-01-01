@@ -1,0 +1,95 @@
+---
+title: "How to place a market buy order on Binance in Rust"
+description: "Buy a fixed amount of ETH at market on Binance with CCXT in Rust, after estimating the cost from the best ask and checking the market minimums."
+author: CCXT Team
+date: 2026-09-08T17:48:00Z
+tags: [tutorials, rust, binance, orders]
+---
+
+A market order trades immediately at the best prices available. You choose the amount; the market chooses the price. This program buys a fixed amount of ETH on Binance.
+
+The call is `create_order` with the type `"market"` and `None` for the price.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the ETH amount; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BINANCE_API_KEY` and `BINANCE_SECRET`.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET"));
+    }
+    let mut exchange = Binance::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let ask = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .ask
+        .ok_or("ticker has no ask")?;
+    let estimate = amount * ask;
+    if market.limits.amount.min.is_some_and(|min| amount < min) {
+        return Err(format!("{amount} ETH is below the minimum amount").into());
+    }
+    if market.limits.cost.min.is_some_and(|min| estimate < min) {
+        return Err(format!("order value {estimate:.2} USDT is below the minimum").into());
+    }
+    println!("Market buy {amount} ETH, about {estimate:.2} USDT at the ask {ask}");
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    // A market order takes no price: pass None.
+    let order = exchange
+        .create_order(symbol, "market", "buy", amount, None, Params::none())
+        .await?;
+    println!(
+        "order {:?}: filled {:?} ETH at an average of {:?}, cost {:?} USDT",
+        order.id, order.filled, order.average, order.cost
+    );
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.01 cargo run
+```
+
+## Check the result
+
+A dry run prints the estimate and stops:
+
+```text
+Market buy 0.01 ETH, about 16.33 USDT at the ask 1632.57
+Dry run: set SUBMIT=yes to place the order
+```
+
+The estimate multiplies the amount by the best ask. A real fill can cost slightly more, because a market buy takes as many ask levels as it needs.
+
+With `SUBMIT=yes` read three fields on the result: `filled` is the ETH bought, `average` is the mean price paid, and `cost` is the USDT spent. Those are the facts; the estimate was only a guess. Use a market order when getting the trade done matters more than the exact price, and a limit order when the price matters more.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

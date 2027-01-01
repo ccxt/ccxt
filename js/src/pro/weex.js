@@ -137,7 +137,7 @@ export default class weex extends weexRest {
         const timestamp = this.nonce().toString();
         const payload = timestamp + '/v3/ws/private';
         const signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256, 'base64');
-        const wsOptions = this.safeDict(this.options, 'ws', {});
+        const wsOptions = this.options['ws'];
         const wsInnerOptions = this.safeDict(wsOptions, 'options', {});
         const originalHeaders = this.safeDict(wsInnerOptions, 'headers', {});
         const userAgent = this.safeString(originalHeaders, 'User-Agent', 'ccxt');
@@ -617,10 +617,10 @@ export default class weex extends weexRest {
             const data = this.safeList(symbolsAndTimeframes, i);
             let symbolString = this.safeString(data, 0, '');
             const market = this.market(symbolString);
-            if (this.safeString(market, 'type') !== this.safeString(firstMarket, 'type')) {
+            if (market['type'] !== firstMarket['type']) {
                 throw new BadRequest(this.id + ' ' + callerMethodName + ' market symbols must be of the same type');
             }
-            symbolString = this.safeString(market, 'symbol', '');
+            symbolString = market['symbol'];
             const unifiedTimeframe = this.safeString(data, 1, '1');
             const interval = this.safeString(this.timeframes, unifiedTimeframe, unifiedTimeframe);
             const marketId = this.safeString(market, 'id', '');
@@ -684,10 +684,10 @@ export default class weex extends weexRest {
             const data = this.safeList(symbolsAndTimeframes, i);
             let symbolString = this.safeString(data, 0, '');
             const market = this.market(symbolString);
-            if (this.safeString(market, 'type') !== this.safeString(firstMarket, 'type')) {
+            if (market['type'] !== firstMarket['type']) {
                 throw new BadRequest(this.id + ' ' + callerMethodName + ' market symbols must be of the same type');
             }
-            symbolString = this.safeString(market, 'symbol', '');
+            symbolString = market['symbol'];
             const unifiedTimeframe = this.safeString(data, 1, '1');
             const interval = this.safeString(this.timeframes, unifiedTimeframe, unifiedTimeframe);
             const marketId = this.safeString(market, 'id', '');
@@ -738,21 +738,20 @@ export default class weex extends weexRest {
             return;
         }
         const symbol = this.safeString(market, 'symbol', '');
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
         const data = this.safeList(message, 'd', []);
         const firstEntry = this.safeDict(data, 0, {});
         const interval = this.safeString(firstEntry, 'i');
         const timeframe = this.findTimeframe(interval);
-        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
-        if (stored === undefined) {
-            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-            stored = new ArrayCacheByTimestamp(limit);
-            if (symbol !== undefined && timeframe !== undefined) {
-                this.ohlcvs[symbol][timeframe] = stored;
-            }
+        if (timeframe === undefined) {
+            return;
         }
+        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
+        if (!(timeframe in symbolOhlcvs)) {
+            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp(limit);
+        }
+        const stored = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < data.length; i++) {
             const entry = this.safeDict(data, i, {});
             const parsed = this.parseWsOHLCV(entry);
@@ -1211,7 +1210,7 @@ export default class weex extends weexRest {
         for (let i = 0; i < data.length; i++) {
             const trade = this.safeDict(data, i, {});
             const parsed = this.parseWsMyTrade(trade);
-            const symbol = this.safeString(parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -1421,7 +1420,7 @@ export default class weex extends weexRest {
             const rawOrder = this.safeDict(data, i, {});
             const parsed = this.parseWsOrder(rawOrder);
             orders.append(parsed);
-            const symbol = this.safeString(parsed, 'symbol');
+            const symbol = parsed['symbol'];
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -1619,7 +1618,7 @@ export default class weex extends weexRest {
         this.authenticate(url);
         const client = this.client(url);
         this.setBalanceCache(client, type);
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         const awaitBalanceSnapshot = this.safeBool(options, 'awaitBalanceSnapshot', true);
         if ((fetchBalanceSnapshot) && (awaitBalanceSnapshot)) {
@@ -1631,7 +1630,7 @@ export default class weex extends weexRest {
         if ((type in client.subscriptions) && (type in this.balance)) {
             return;
         }
-        const options = this.safeDict(this.options, 'watchBalance');
+        const options = this.options['watchBalance'];
         const fetchBalanceSnapshot = this.safeBool(options, 'fetchBalanceSnapshot', false);
         if (fetchBalanceSnapshot) {
             const messageHash = type + ':fetchBalanceSnapshot';
@@ -1758,7 +1757,7 @@ export default class weex extends weexRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.safeString(this.urls['api']['ws'], 'contract', '') + '/private';
+        const url = this.urls['api']['ws']['contract'] + '/private';
         this.authenticate(url);
         const client = this.client(url);
         const symbolsNormalized = this.marketSymbols(symbols, 'swap', true);

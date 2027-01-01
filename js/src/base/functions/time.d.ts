@@ -1,7 +1,7 @@
-import type { Int } from '../types.js';
+import type { Int, int } from '../types.js';
 declare const now: () => number;
 declare const microseconds: () => number;
-declare const milliseconds: () => number;
+declare const milliseconds: () => int;
 declare const seconds: () => number;
 declare const uuidv1: () => string;
 declare const setTimeout_safe: (done: any, ms: any, setTimeout?: any, targetTime?: any) => () => void;

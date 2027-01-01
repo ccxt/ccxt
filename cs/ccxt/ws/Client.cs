@@ -18,7 +18,7 @@ public partial class BaseExchange
     {
         public string url; // Replace with your WebSocket server URL
         public ClientWebSocket webSocket = new ClientWebSocket();
-        
+
         // ---- single owner ----
         // futures / subscriptions / rejections / error / the connect latch are plain fields
         // touched by one owner loop only; settlements run on the caller, so the hand-off is it.
@@ -83,6 +83,10 @@ public partial class BaseExchange
 
         public int maxPingPongMisses = 3;
 
+        // true when the runtime itself sends PING frames and aborts the socket on a missing
+        // PONG (.NET 9+ KeepAliveTimeout); the ping loop then leaves stale detection to it
+        public bool runtimeDetectsStale = false;
+
         public Int64? connectionEstablished;
 
         public bool decompressBinary = true;
@@ -106,7 +110,26 @@ public partial class BaseExchange
             this.futures = new OwnedTable<Future>(this.futuresState);
             this.subscriptions = new OwnedTable<object>(this.subscriptionsState);
             this.rejections = new OwnedTable<object>(this.rejectionsState);
-            this.webSocket.Options.KeepAliveInterval = TimeSpan.Zero; // Disable unsolicited PONG. https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/websockets?#compression
+            if (this.ping == null)
+            {
+                // the exchange has no application-level ping, so let the runtime keep the
+                // connection alive. Options are only read at connect time, hence the constructor.
+                // before .NET 9 this sends unsolicited PONG frames; on .NET 9+ KeepAliveTimeout
+                // (not in netstandard, hence reflection) switches it to real PING frames and the
+                // runtime aborts the socket itself when the PONG does not arrive in time
+                var keepAliveSpan = TimeSpan.FromMilliseconds(Convert.ToInt64(this.keepAlive));
+                this.webSocket.Options.KeepAliveInterval = keepAliveSpan;
+                var keepAliveTimeoutProperty = this.webSocket.Options.GetType().GetProperty("KeepAliveTimeout");
+                if (keepAliveTimeoutProperty != null && keepAliveTimeoutProperty.CanWrite)
+                {
+                    keepAliveTimeoutProperty.SetValue(this.webSocket.Options, keepAliveSpan);
+                    this.runtimeDetectsStale = true;
+                }
+            }
+            else
+            {
+                this.webSocket.Options.KeepAliveInterval = TimeSpan.Zero; // Disable unsolicited PONG. https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/websockets?#compression
+            }
             if (proxy != null)
             {
                 var webProxy = new WebProxy(proxy);
@@ -645,12 +668,14 @@ public partial class BaseExchange
             try
             {
                 this.reset(error);
-                this.onErrorCallback?.Invoke(this, error);
+                // Contain callback throws so transport cleanup (e.g. PingLoop Close) still runs (#29412).
+                try { this.onErrorCallback?.Invoke(this, error); }
+                catch (Exception e) { if (this.verbose) Console.WriteLine($"onError callback error: {e}"); }
             }
             finally
             {
                 // A failed dial can resume watch inline. Retire its registry entry
-                // first, but still settle the dial if a user's callback throws.
+                // before settling the dial.
                 if (this.startedConnecting)
                 {
                     var connectionError = error as Exception ?? new Exception(error?.ToString() ?? "WebSocket connection failed");
@@ -666,10 +691,7 @@ public partial class BaseExchange
             this.isConnected = true;
             // Awaiters can resume inline in SetResult: publish the ready state first.
             this.connected.SetResult(true);
-            Task.Run(async () =>
-            {
-                PingLoop();
-            });
+            _ = Task.Run(this.PingLoop);
         }
 
         public Task connect(int backoffDelay = 0)
@@ -711,7 +733,7 @@ public partial class BaseExchange
             }
         }
 
-        public async void PingLoop()
+        public async Task PingLoop()
         {
             try
             {
@@ -741,7 +763,12 @@ public partial class BaseExchange
 
                     var lastPongConverted = Convert.ToInt64(this.lastPong);
                     var convertedKeepAlive = Convert.ToInt64(this.keepAlive);
-                    if (lastPongConverted + convertedKeepAlive * this.maxPingPongMisses < now)
+                    // without an application-level ping there is no observable pong to measure
+                    // against (ClientWebSocket never surfaces pong frames), so a quiet but healthy
+                    // connection would be killed here; when the runtime does its own PING/PONG
+                    // tracking (see the constructor) stale detection is left to it. older runtimes
+                    // cannot detect a dead peer, so there the inbound-frame window still applies
+                    if (!this.runtimeDetectsStale && lastPongConverted + convertedKeepAlive * this.maxPingPongMisses < now)
                     {
                         // sibling wording (ts/py/php/go) plus the actual numbers — the raw value
                         // is what surfaced this bug in the first place, so keep it, but print the
@@ -783,11 +810,6 @@ public partial class BaseExchange
 
                                 }
                             }
-                        }
-                        else
-                        {
-                            // this.webSocket.SendPing(); should we send ping here?
-
                         }
                     }
                     await Task.Delay(Convert.ToInt32(convertedKeepAlive));
@@ -994,7 +1016,10 @@ public partial class BaseExchange
 
         private async Task Receiving(ClientWebSocket webSocket)
         {
-            var buffer = new byte[10485760]; // 10MB, check best size later
+            // one frame chunk at a time: a message of any size is put together in `memory` below, so the
+            // buffer only needs to be big enough to keep the number of reads low (a 10MB one per connection
+            // cost 10MB of memory for every socket an instance keeps open)
+            var buffer = new byte[64 * 1024];
             try
             {
                 while (webSocket.State == WebSocketState.Open)
@@ -1023,7 +1048,6 @@ public partial class BaseExchange
                     else if (result.MessageType == WebSocketMessageType.Binary)
                     {
 
-                        var msgBinary = buffer.Take(result.Count).ToArray();
                         // Use memory.ToArray() to get the FULL message (all frames), not just the last chunk
                         var msgBinaryMemory = memory.ToArray();
                         // Handle binary message
@@ -1036,13 +1060,13 @@ public partial class BaseExchange
                         if (!this.decompressBinary)
                         {
                             this.markAlive(); // this arm bypasses TryHandleMessage, raw-binary frames are liveness too
-                            this.dispatchMessage(msgBinary);
+                            this.dispatchMessage(msgBinaryMemory);
                             continue;
                         }
 
-                        if (this.LooksLikeRawDeflate(msgBinary))
+                        if (this.LooksLikeRawDeflate(msgBinaryMemory))
                         {
-                            string decompressedString = System.Text.Encoding.UTF8.GetString(msgBinary);
+                            string decompressedString = System.Text.Encoding.UTF8.GetString(msgBinaryMemory);
                             if (this.verbose)
                             {
                                 Console.WriteLine($"On raw binary message decompressed {decompressedString}");
@@ -1071,20 +1095,20 @@ public partial class BaseExchange
                         }
 
                         // assume GZip (magic bytes: 0x1F 0x8B)
-                        // use msgBinaryMemory (full reassembled message) not msgBinary (last chunk only)
+                        // use msgBinaryMemory: the full reassembled message, not only its last chunk
                         bool isGZip = msgBinaryMemory.Length > 1 && msgBinaryMemory[0] == 0x1F && msgBinaryMemory[1] == 0x8B;
 
                         if (isGZip)
-                        using (var compressedStream = new MemoryStream(msgBinaryMemory))
-                        using (var decompressionStream = new GZipStream(compressedStream, CompressionMode.Decompress))
-                        using (var decompressedStream = new MemoryStream())
-                        {
-                            decompressionStream.CopyTo(decompressedStream);
-                            string decompressedString = Encoding.UTF8.GetString(decompressedStream.ToArray());
-                            if (this.verbose)
-                                Console.WriteLine($"On gzip binary message decompressed {decompressedString}");
-                            this.TryHandleMessage(decompressedString);
-                        }
+                            using (var compressedStream = new MemoryStream(msgBinaryMemory))
+                            using (var decompressionStream = new GZipStream(compressedStream, CompressionMode.Decompress))
+                            using (var decompressedStream = new MemoryStream())
+                            {
+                                decompressionStream.CopyTo(decompressedStream);
+                                string decompressedString = Encoding.UTF8.GetString(decompressedStream.ToArray());
+                                if (this.verbose)
+                                    Console.WriteLine($"On gzip binary message decompressed {decompressedString}");
+                                this.TryHandleMessage(decompressedString);
+                            }
                         // string json = System.Text.Encoding.UTF8.GetString(buffer, 0, result.Count);
                     }
                     else if (result.MessageType == WebSocketMessageType.Close)
@@ -1112,7 +1136,7 @@ public partial class BaseExchange
         }
 
 
-        private bool LooksLikeRawDeflate(ReadOnlySpan<byte> b)
+        private bool LooksLikeRawDeflate(byte[] b)
         {
             if (b.Length < 1) return false;
             byte first = b[0];

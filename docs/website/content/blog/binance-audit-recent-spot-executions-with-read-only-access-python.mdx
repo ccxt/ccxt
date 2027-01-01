@@ -1,0 +1,46 @@
+---
+title: "How to review your recent Binance trades with a read-only API key in Python"
+description: "Use CCXT fetch_my_trades in Python on Binance. Use a key restricted to account reads."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, orders, rest-api]
+---
+
+Use a key restricted to account reads. Report fees with their currency since the fee token can differ from the traded assets.
+
+In CCXT, `fetch_my_trades` returns individual fills associated with your account.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+symbol = "BTC/USDT"
+for t in exchange.fetch_my_trades(symbol, limit=50):
+    print(t["datetime"], t["id"], t["side"], t["price"], t["amount"], t["fee"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

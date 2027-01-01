@@ -1,10 +1,15 @@
 import assert from 'assert';
 import { Exchange } from "../../../ccxt.js";
+import { SIGNIFICANT_DIGITS, TICK_SIZE } from '../../base/functions/number.js';
 
 async function testAfterConstruct (exchange: Exchange, skippedProperties: object) {
     if (!('networks' in skippedProperties)) {
         testOptionsNetworks (exchange, skippedProperties);
     }
+    // inArray instead of ===: precisionMode is a nullable int, and comparing it leaves an equality helper
+    // call in java that the test package cannot resolve
+    const allowedModes = [ SIGNIFICANT_DIGITS, TICK_SIZE ];
+    assert (exchange.inArray (exchange.precisionMode, allowedModes), 'exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE');
     return true;
 }
 

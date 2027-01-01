@@ -12,18 +12,46 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-
+from ccxt.base.decimal_to_precision import SIGNIFICANT_DIGITS  # noqa E402
+from ccxt.base.decimal_to_precision import TICK_SIZE  # noqa E402
 
 def test_after_construct(exchange, skipped_properties):
     if not ('networks' in skipped_properties):
         test_options_networks(exchange, skipped_properties)
+    # inArray instead of ===: precisionMode is a nullable int, and comparing it leaves an equality helper
+    # call in java that the test package cannot resolve
+    allowed_modes = [SIGNIFICANT_DIGITS, TICK_SIZE]
+    assert exchange.in_array(exchange.precisionMode, allowed_modes), 'exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE'
     return True
-
 
 def test_options_networks(exchange, skipped_properties):
     if not ('networks' in skipped_properties):
         # only allow these whitelisted unified networkCodes to be repeated
-        allowed_unified_aliases = ['BTC', 'ERC20', 'ETH', 'TRX', 'TRC20', 'BRC20', 'CRONOS', 'CRC20', 'CRO', 'BEP20', 'BSC', 'HECO', 'HRC20', 'HT', 'OP', 'OPTIMISM', 'SOL', 'POLYGON', 'MATIC', 'CARDANO', 'ADA', 'ATOM', 'COSMOS']
+        allowed_unified_aliases = [
+            'BTC',
+            'ERC20',
+            'ETH',
+            'TRX',
+            'TRC20',
+            'BRC20',
+            'CRONOS',
+            'CRC20',
+            'CRO',
+            'BEP20',
+            'BSC',
+            'HECO',
+            'HRC20',
+            'HT',
+            'OP',
+            'OPTIMISM',
+            'SOL',
+            'POLYGON',
+            'MATIC',
+            'CARDANO',
+            'ADA',
+            'ATOM',
+            'COSMOS',
+        ]
         # safeDict, not exchange.options['networks']: a direct missing-key access throws
         # KeyError in Python (e.g. an exchange whose options has no 'networks', like the
         # hyperliquid prediction market)
@@ -32,7 +60,7 @@ def test_options_networks(exchange, skipped_properties):
             return
         # 1) ensure 'networks' dictionary exists in options
         assert exchange.is_dictionary(networks), 'exchange.options["networks"] is not a dict'
-        if len(list(networks.keys())) == 0:
+        if len(networks) == 0:
             return
         # 2) ensure 'networksById' dictionary exists in options
         assert 'networksById' in exchange.options, 'exchange.options["networksById"] is not set'

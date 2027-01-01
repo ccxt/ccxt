@@ -8,15 +8,15 @@ namespace ccxt\async;
 use Exception; // a common import
 use ccxt\async\abstract\digifinex as Exchange;
 use ccxt\ExchangeError;
+use ccxt\NotSupported;
 use ccxt\ArgumentsRequired;
+use ccxt\NullResponse;
 use ccxt\BadRequest;
-use ccxt\BadSymbol;
-use ccxt\InvalidAddress;
 use ccxt\InvalidOrder;
 use ccxt\OrderNotFound;
-use ccxt\NotSupported;
+use ccxt\InvalidAddress;
+use ccxt\BadSymbol;
 use ccxt\BadResponse;
-use ccxt\NullResponse;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
@@ -29,9 +29,9 @@ class digifinex extends Exchange {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'digifinex',
             'name' => 'DigiFinex',
-            'countries' => array( 'SG' ),
+            'countries' => array('SG'),
             'version' => 'v3',
-            'rateLimit' => 900, // 300 for posts
+            'rateLimit' => 900,
             'has' => array(
                 'CORS' => null,
                 'spot' => true,
@@ -127,9 +127,7 @@ class digifinex extends Exchange {
                     'rest' => 'https://openapi.digifinex.com',
                 ),
                 'www' => 'https://www.digifinex.com',
-                'doc' => array(
-                    'https://docs.digifinex.com',
-                ),
+                'doc' => array('https://docs.digifinex.com'),
                 'fees' => 'https://digifinex.zendesk.com/hc/en-us/articles/360000328422-Fee-Structure-on-DigiFinex',
                 'referral' => 'https://www.digifinex.com/en-ww/from/DhOzBg?channelCode=ljaUPp',
             ),
@@ -137,112 +135,288 @@ class digifinex extends Exchange {
                 'public' => array(
                     'spot' => array(
                         'get' => array(
-                            '{market}/symbols' => array( 'cost' => 1 ),
-                            'kline' => array( 'cost' => 1 ),
-                            'margin/currencies' => array( 'cost' => 1 ),
-                            'margin/symbols' => array( 'cost' => 1 ),
-                            'markets' => array( 'cost' => 1 ),
-                            'order_book' => array( 'cost' => 1 ),
-                            'ping' => array( 'cost' => 1 ),
-                            'spot/symbols' => array( 'cost' => 1 ),
-                            'time' => array( 'cost' => 1 ),
-                            'trades' => array( 'cost' => 1 ),
-                            'trades/symbols' => array( 'cost' => 1 ),
-                            'ticker' => array( 'cost' => 1 ),
-                            'currencies' => array( 'cost' => 1 ),
+                            '{market}/symbols' => array(
+                                'cost' => 1,
+                            ),
+                            'kline' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/currencies' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/symbols' => array(
+                                'cost' => 1,
+                            ),
+                            'markets' => array(
+                                'cost' => 1,
+                            ),
+                            'order_book' => array(
+                                'cost' => 1,
+                            ),
+                            'ping' => array(
+                                'cost' => 1,
+                            ),
+                            'spot/symbols' => array(
+                                'cost' => 1,
+                            ),
+                            'time' => array(
+                                'cost' => 1,
+                            ),
+                            'trades' => array(
+                                'cost' => 1,
+                            ),
+                            'trades/symbols' => array(
+                                'cost' => 1,
+                            ),
+                            'ticker' => array(
+                                'cost' => 1,
+                            ),
+                            'currencies' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'swap' => array(
                         'get' => array(
-                            'public/api_weight' => array( 'cost' => 1 ),
-                            'public/candles' => array( 'cost' => 1 ),
-                            'public/candles_history' => array( 'cost' => 1 ),
-                            'public/depth' => array( 'cost' => 1 ),
-                            'public/funding_rate' => array( 'cost' => 1 ),
-                            'public/funding_rate_history' => array( 'cost' => 1 ),
-                            'public/instrument' => array( 'cost' => 1 ),
-                            'public/instruments' => array( 'cost' => 1 ),
-                            'public/ticker' => array( 'cost' => 1 ),
-                            'public/tickers' => array( 'cost' => 1 ),
-                            'public/time' => array( 'cost' => 1 ),
-                            'public/trades' => array( 'cost' => 1 ),
+                            'public/api_weight' => array(
+                                'cost' => 1,
+                            ),
+                            'public/candles' => array(
+                                'cost' => 1,
+                            ),
+                            'public/candles_history' => array(
+                                'cost' => 1,
+                            ),
+                            'public/depth' => array(
+                                'cost' => 1,
+                            ),
+                            'public/funding_rate' => array(
+                                'cost' => 1,
+                            ),
+                            'public/funding_rate_history' => array(
+                                'cost' => 1,
+                            ),
+                            'public/instrument' => array(
+                                'cost' => 1,
+                            ),
+                            'public/instruments' => array(
+                                'cost' => 1,
+                            ),
+                            'public/ticker' => array(
+                                'cost' => 1,
+                            ),
+                            'public/tickers' => array(
+                                'cost' => 1,
+                            ),
+                            'public/time' => array(
+                                'cost' => 1,
+                            ),
+                            'public/trades' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
                 'private' => array(
                     'spot' => array(
                         'get' => array(
-                            '{market}/financelog' => array( 'cost' => 1 ),
-                            '{market}/mytrades' => array( 'cost' => 1 ),
-                            '{market}/order' => array( 'cost' => 1 ),
-                            '{market}/order/detail' => array( 'cost' => 1 ),
-                            '{market}/order/current' => array( 'cost' => 1 ),
-                            '{market}/order/history' => array( 'cost' => 1 ),
-                            'margin/assets' => array( 'cost' => 1 ),
-                            'margin/financelog' => array( 'cost' => 1 ),
-                            'margin/mytrades' => array( 'cost' => 1 ),
-                            'margin/order' => array( 'cost' => 1 ),
-                            'margin/order/current' => array( 'cost' => 1 ),
-                            'margin/order/history' => array( 'cost' => 1 ),
-                            'margin/positions' => array( 'cost' => 1 ),
-                            'otc/financelog' => array( 'cost' => 1 ),
-                            'spot/assets' => array( 'cost' => 1 ),
-                            'spot/financelog' => array( 'cost' => 1 ),
-                            'spot/mytrades' => array( 'cost' => 1 ),
-                            'spot/order' => array( 'cost' => 1 ),
-                            'spot/order/current' => array( 'cost' => 1 ),
-                            'spot/order/history' => array( 'cost' => 1 ),
-                            'deposit/address' => array( 'cost' => 1 ),
-                            'deposit/history' => array( 'cost' => 1 ),
-                            'withdraw/history' => array( 'cost' => 1 ),
+                            '{market}/financelog' => array(
+                                'cost' => 1,
+                            ),
+                            '{market}/mytrades' => array(
+                                'cost' => 1,
+                            ),
+                            '{market}/order' => array(
+                                'cost' => 1,
+                            ),
+                            '{market}/order/detail' => array(
+                                'cost' => 1,
+                            ),
+                            '{market}/order/current' => array(
+                                'cost' => 1,
+                            ),
+                            '{market}/order/history' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/assets' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/financelog' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/mytrades' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/order' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/order/current' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/order/history' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/positions' => array(
+                                'cost' => 1,
+                            ),
+                            'otc/financelog' => array(
+                                'cost' => 1,
+                            ),
+                            'spot/assets' => array(
+                                'cost' => 1,
+                            ),
+                            'spot/financelog' => array(
+                                'cost' => 1,
+                            ),
+                            'spot/mytrades' => array(
+                                'cost' => 1,
+                            ),
+                            'spot/order' => array(
+                                'cost' => 1,
+                            ),
+                            'spot/order/current' => array(
+                                'cost' => 1,
+                            ),
+                            'spot/order/history' => array(
+                                'cost' => 1,
+                            ),
+                            'deposit/address' => array(
+                                'cost' => 1,
+                            ),
+                            'deposit/history' => array(
+                                'cost' => 1,
+                            ),
+                            'withdraw/history' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            '{market}/order/cancel' => array( 'cost' => 1 ),
-                            '{market}/order/new' => array( 'cost' => 1 ),
-                            '{market}/order/batch_new' => array( 'cost' => 1 ),
-                            'margin/order/cancel' => array( 'cost' => 1 ),
-                            'margin/order/new' => array( 'cost' => 1 ),
-                            'margin/position/close' => array( 'cost' => 1 ),
-                            'spot/order/cancel' => array( 'cost' => 1 ),
-                            'spot/order/new' => array( 'cost' => 1 ),
-                            'transfer' => array( 'cost' => 1 ),
-                            'withdraw/new' => array( 'cost' => 1 ),
-                            'withdraw/cancel' => array( 'cost' => 1 ),
+                            '{market}/order/cancel' => array(
+                                'cost' => 1,
+                            ),
+                            '{market}/order/new' => array(
+                                'cost' => 1,
+                            ),
+                            '{market}/order/batch_new' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/order/cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/order/new' => array(
+                                'cost' => 1,
+                            ),
+                            'margin/position/close' => array(
+                                'cost' => 1,
+                            ),
+                            'spot/order/cancel' => array(
+                                'cost' => 1,
+                            ),
+                            'spot/order/new' => array(
+                                'cost' => 1,
+                            ),
+                            'transfer' => array(
+                                'cost' => 1,
+                            ),
+                            'withdraw/new' => array(
+                                'cost' => 1,
+                            ),
+                            'withdraw/cancel' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                     'swap' => array(
                         'get' => array(
-                            'account/balance' => array( 'cost' => 1 ),
-                            'account/positions' => array( 'cost' => 1 ),
-                            'account/finance_record' => array( 'cost' => 1 ),
-                            'account/trading_fee_rate' => array( 'cost' => 1 ),
-                            'account/transfer_record' => array( 'cost' => 1 ),
-                            'account/funding_fee' => array( 'cost' => 1 ),
-                            'trade/history_orders' => array( 'cost' => 1 ),
-                            'trade/history_trades' => array( 'cost' => 1 ),
-                            'trade/open_orders' => array( 'cost' => 1 ),
-                            'trade/order_info' => array( 'cost' => 1 ),
+                            'account/balance' => array(
+                                'cost' => 1,
+                            ),
+                            'account/positions' => array(
+                                'cost' => 1,
+                            ),
+                            'account/finance_record' => array(
+                                'cost' => 1,
+                            ),
+                            'account/trading_fee_rate' => array(
+                                'cost' => 1,
+                            ),
+                            'account/transfer_record' => array(
+                                'cost' => 1,
+                            ),
+                            'account/funding_fee' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/history_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/history_trades' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/open_orders' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/order_info' => array(
+                                'cost' => 1,
+                            ),
                         ),
                         'post' => array(
-                            'account/transfer' => array( 'cost' => 1 ),
-                            'account/leverage' => array( 'cost' => 1 ),
-                            'account/position_mode' => array( 'cost' => 1 ),
-                            'account/position_margin' => array( 'cost' => 1 ),
-                            'trade/batch_cancel_order' => array( 'cost' => 1 ),
-                            'trade/batch_order' => array( 'cost' => 1 ),
-                            'trade/cancel_order' => array( 'cost' => 1 ),
-                            'trade/order_place' => array( 'cost' => 1 ),
-                            'follow/sponsor_order' => array( 'cost' => 1 ),
-                            'follow/close_order' => array( 'cost' => 1 ),
-                            'follow/cancel_order' => array( 'cost' => 1 ),
-                            'follow/user_center_current' => array( 'cost' => 1 ),
-                            'follow/user_center_history' => array( 'cost' => 1 ),
-                            'follow/expert_current_open_order' => array( 'cost' => 1 ),
-                            'follow/add_algo' => array( 'cost' => 1 ),
-                            'follow/cancel_algo' => array( 'cost' => 1 ),
-                            'follow/account_available' => array( 'cost' => 1 ),
-                            'follow/plan_task' => array( 'cost' => 1 ),
-                            'follow/instrument_list' => array( 'cost' => 1 ),
+                            'account/transfer' => array(
+                                'cost' => 1,
+                            ),
+                            'account/leverage' => array(
+                                'cost' => 1,
+                            ),
+                            'account/position_mode' => array(
+                                'cost' => 1,
+                            ),
+                            'account/position_margin' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/batch_cancel_order' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/batch_order' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/cancel_order' => array(
+                                'cost' => 1,
+                            ),
+                            'trade/order_place' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/sponsor_order' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/close_order' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/cancel_order' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/user_center_current' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/user_center_history' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/expert_current_open_order' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/add_algo' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/cancel_algo' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/account_available' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/plan_task' => array(
+                                'cost' => 1,
+                            ),
+                            'follow/instrument_list' => array(
+                                'cost' => 1,
+                            ),
                         ),
                     ),
                 ),
@@ -278,7 +452,7 @@ class digifinex extends Exchange {
                     'fetchMyTrades' => array(
                         'marginMode' => true,
                         'limit' => 500,
-                        'daysBack' => 100000, // todo
+                        'daysBack' => 100000,
                         'untilDays' => 30,
                         'symbolRequired' => false,
                     ),
@@ -299,7 +473,7 @@ class digifinex extends Exchange {
                     'fetchOrders' => array(
                         'marginMode' => true,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
+                        'daysBack' => 100000,
                         'untilDays' => 30,
                         'trigger' => false,
                         'trailing' => false,
@@ -322,8 +496,8 @@ class digifinex extends Exchange {
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
-                        'untilDays' => 100000, // todo
+                        'daysBack' => 100000,
+                        'untilDays' => 100000,
                     ),
                     'fetchOrder' => array(
                         'marginMode' => false,
@@ -334,7 +508,7 @@ class digifinex extends Exchange {
                     ),
                     'fetchOrders' => array(
                         'marginMode' => false,
-                        'daysBack' => 100000, // todo
+                        'daysBack' => 100000,
                     ),
                     'fetchOHLCV' => array(
                         'limit' => 100,
@@ -414,7 +588,7 @@ class digifinex extends Exchange {
             ),
             'options' => array(
                 'defaultType' => 'spot',
-                'types' => array( 'spot', 'margin', 'otc' ),
+                'types' => array('spot', 'margin', 'otc'),
                 'createMarketBuyOrderRequiresPrice' => true,
                 'accountsByType' => array(
                     'spot' => '1',
@@ -443,13 +617,13 @@ class digifinex extends Exchange {
                     'POLYGON' => 'Polygon',
                     'MATIC' => 'Polygon',
                     'RIPPLE' => 'XRP',
-                    'SOL' => 'SOL', // SOL & SPL
-                    'XLM' => 'Stella', // STELLAR
+                    'SOL' => 'SOL',
+                    'XLM' => 'Stella',
                     'TERRACLASSIC' => 'TerraClassic',
                     'TERRA' => 'Terra',
                     'TON' => 'Ton',
                     'TRC20' => 'TRC20',
-                    'VECHAIN' => 'Vechain', // VET
+                    'VECHAIN' => 'Vechain',
                 ),
                 'networksById' => array(
                     'TRC20' => 'TRC20',
@@ -528,7 +702,7 @@ class digifinex extends Exchange {
         //
         $data = $this->safe_list($response, 'data', array());
         $groupedById = $this->group_by($data, 'currency');
-        $keys = is_array($groupedById) ? array_keys($groupedById) : array();
+        $keys = (is_array($groupedById) ? array_keys($groupedById) : array());
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
@@ -672,7 +846,7 @@ class digifinex extends Exchange {
         //
         $spotData = $this->safe_list($spotMarkets, 'symbol_list', array());
         $swapData = $this->safe_list($swapMarkets, 'data', array());
-        $response = $this->array_concat($spotData, $swapData);
+        $response = array_merge($spotData, $swapData);
         $result = array();
         for ($i = 0; $i < count($response); $i++) {
             $market = $response[$i];
@@ -715,7 +889,7 @@ class digifinex extends Exchange {
                     $isTradingSwap = true;
                 }
             }
-            $isActive = $isTradingSwap || ($isAllowedRaw !== 0);
+            $isActive = $isTradingSwap || (!in_array($isAllowedRaw, array(0, 0.0), true));
             $result[] = array(
                 'id' => $id,
                 'symbol' => $symbol,
@@ -883,7 +1057,9 @@ class digifinex extends Exchange {
         //         "time_stamp": 1661487402396
         //     }
         //
-        $result = array( 'info' => $response );
+        $result = array(
+            'info' => $response,
+        );
         $rows = $this->to_array($response);
         for ($i = 0; $i < count($rows); $i++) {
             $balance = $this->safe_dict($rows, $i);
@@ -907,33 +1083,22 @@ class digifinex extends Exchange {
 
     private function do_fetch_balance($params = array()) {
         /**
-         * $query for balance and get the amount of funds available for trading or funds locked in orders
+         * query for balance and get the amount of funds available for trading or funds locked in orders
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#spot-account-assets
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#margin-assets
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#accountbalance
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $marketType = null;
-        $paramsMarketType = null;
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchBalance', $paramsMarketType);
-        $response = null;
         $isMargin = ($marginMode !== null) || ($marketType === 'margin');
-        if ($isMargin) {
-            $response = Async\await($this->privateSpotGetMarginAssets($query));
-        } elseif ($marketType === 'spot') {
-            $response = Async\await($this->privateSpotGetSpotAssets($query));
-        } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateSwapGetAccountBalance($query));
-        } else {
-            throw new NotSupported($this->id . ' fetchBalance() not support this market type');
-        }
+        $response = Async\await($this->fetch_balance_response($isMargin, $marketType, $query));
         //
         // spot and margin
         //
@@ -978,6 +1143,22 @@ class digifinex extends Exchange {
         return $this->parse_balance_list($balances);
     }
 
+    public function fetch_balance_response(bool $isMargin, string $marketType, array $query): PromiseInterface {
+        return Async\async(self::do_fetch_balance_response(...))($isMargin, $marketType, $query);
+    }
+
+    private function do_fetch_balance_response(bool $isMargin, string $marketType, array $query) {
+        if ($isMargin) {
+            return Async\await($this->privateSpotGetMarginAssets($query));
+        } elseif ($marketType === 'spot') {
+            return Async\await($this->privateSpotGetSpotAssets($query));
+        } elseif ($marketType === 'swap') {
+            return Async\await($this->privateSwapGetAccountBalance($query));
+        } else {
+            throw new NotSupported($this->id . ' fetchBalance() not support this market type');
+        }
+    }
+
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_order_book(...))($symbol, $limit, $params);
     }
@@ -989,10 +1170,10 @@ class digifinex extends Exchange {
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#get-orderbook
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#orderbook
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1003,14 +1184,13 @@ class digifinex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = null;
         if ($marketType === 'swap') {
             $request['instrument_id'] = $market['id'];
-            $response = Async\await($this->publicSwapGetPublicDepth($this->extend($request, $query)));
         } else {
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->publicSpotGetOrderBook($this->extend($request, $query)));
         }
+        $requestParams = $this->extend($request, $query);
+        $response = ($marketType === 'swap') ? Async\await($this->publicSwapGetPublicDepth($requestParams)) : Async\await($this->publicSpotGetOrderBook($requestParams));
         //
         // spot
         //
@@ -1067,14 +1247,14 @@ class digifinex extends Exchange {
 
     private function do_fetch_tickers(?array $symbols = null, $params = array()) {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#$ticker-price
-         * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#$tickers
+         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#ticker-price
+         * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#tickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]|undefined} $symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1087,12 +1267,8 @@ class digifinex extends Exchange {
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
         $request = array();
-        $response = null;
-        if ($type === 'swap') {
-            $response = Async\await($this->publicSwapGetPublicTickers($this->extend($request, $paramsMarketType)));
-        } else {
-            $response = Async\await($this->publicSpotGetTicker($this->extend($request, $paramsMarketType)));
-        }
+        $requestParams = $this->extend($request, $paramsMarketType);
+        $response = ($type === 'swap') ? Async\await($this->publicSwapGetPublicTickers($requestParams)) : Async\await($this->publicSpotGetTicker($requestParams));
         //
         // spot
         //
@@ -1149,7 +1325,7 @@ class digifinex extends Exchange {
                 'date' => $date,
             ), $this->safe_dict($tickers, $i));
             $ticker = $this->parse_ticker($rawTicker);
-            $symbol = $this->safe_string($ticker, 'symbol');
+            $symbol = $ticker['symbol'];
             if ($symbol !== null) {
                 $result[$symbol] = $ticker;
             }
@@ -1163,28 +1339,28 @@ class digifinex extends Exchange {
 
     private function do_fetch_ticker(string $symbol, $params = array()) {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#ticker-price
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#ticker
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
+         * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ticker-structure ticker structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $request = array();
-        $response = null;
-        if ($this->safe_bool($market, 'swap', false)) {
+        $isSwap = $market['swap'];
+        if ($isSwap) {
             $request['instrument_id'] = $market['id'];
-            $response = Async\await($this->publicSwapGetPublicTicker($this->extend($request, $params)));
         } else {
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->publicSpotGetTicker($this->extend($request, $params)));
         }
+        $requestParams = $this->extend($request, $params);
+        $response = ($isSwap) ? Async\await($this->publicSwapGetPublicTicker($requestParams)) : Async\await($this->publicSpotGetTicker($requestParams));
         //
         // spot
         //
@@ -1233,8 +1409,10 @@ class digifinex extends Exchange {
         $date = $this->safe_integer($response, 'date');
         $tickers = $this->safe_list($response, 'ticker', array());
         $firstTicker = $this->safe_dict($tickers, 0, array());
-        if (!$this->safe_bool($market, 'swap', false)) {
-            return $this->parse_ticker($this->extend(array( 'date' => $date ), $firstTicker), $market);
+        if (!$isSwap) {
+            return $this->parse_ticker($this->extend(array(
+                'date' => $date,
+            ), $firstTicker), $market);
         }
         return $this->parse_ticker($this->safe_dict($response, 'data', array()), $market);
     }
@@ -1288,12 +1466,12 @@ class digifinex extends Exchange {
         $symbol = $this->safe_symbol($marketId, $market, null, $marketType);
         $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
         $timestamp = $this->safe_timestamp($ticker, 'date');
-        if ($this->safe_bool($marketResolved, 'swap', false)) {
+        if ($marketResolved['swap']) {
             $timestamp = $this->safe_integer($ticker, 'timestamp');
         }
         $last = $this->safe_string($ticker, 'last');
         $percentage = $this->safe_string_2($ticker, 'change', 'price_change_percent');
-        if ($this->safe_bool($marketResolved, 'swap', false)) {
+        if ($marketResolved['swap']) {
             // swap endpoints return a raw ratio, spot already returns a percent
             $percentage = Precise::string_mul($percentage, '100');
         }
@@ -1382,7 +1560,7 @@ class digifinex extends Exchange {
         $id = $this->safe_string_2($trade, 'id', 'trade_id');
         $orderId = $this->safe_string($trade, 'order_id');
         $priceString = $this->safe_string($trade, 'price');
-        $amountString = $this->safe_string_n($trade, array( 'amount', 'volume', 'size' ));
+        $amountString = $this->safe_string_n($trade, array('amount', 'volume', 'size'));
         $marketId = $this->safe_string_upper_2($trade, 'symbol', 'instrument_id');
         $symbol = $this->safe_symbol($marketId, $market);
         $marketIdResolved = null;
@@ -1501,7 +1679,7 @@ class digifinex extends Exchange {
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#server-ping
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=exchange-status-structure status structure}
          */
         $response = Async\await($this->publicSpotGetPing($params));
         //
@@ -1530,16 +1708,16 @@ class digifinex extends Exchange {
 
     private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * get the list of most recent trades for a particular $symbol
+         * get the list of most recent trades for a particular symbol
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#get-recent-trades
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#recenttrades
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch trades for
+         * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=public-trades trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1547,20 +1725,20 @@ class digifinex extends Exchange {
         $market = $this->market($symbol);
         $request = array();
         if ($limit !== null) {
-            if ($this->safe_bool($market, 'swap', false)) {
+            if ($market['swap']) {
                 $request['limit'] = min($limit, 100);
             } else {
                 $request['limit'] = $limit;
             }
         }
-        $response = null;
-        if ($this->safe_bool($market, 'swap', false)) {
+        $isSwap = $market['swap'];
+        if ($isSwap) {
             $request['instrument_id'] = $market['id'];
-            $response = Async\await($this->publicSwapGetPublicTrades($this->extend($request, $params)));
         } else {
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->publicSpotGetTrades($this->extend($request, $params)));
         }
+        $requestParams = $this->extend($request, $params);
+        $response = ($isSwap) ? Async\await($this->publicSwapGetPublicTrades($requestParams)) : Async\await($this->publicSpotGetTrades($requestParams));
         //
         // spot
         //
@@ -1620,20 +1798,20 @@ class digifinex extends Exchange {
         if ($this->safe_bool($market, 'swap', false)) {
             return array(
                 $this->safe_integer($ohlcv, 0),
-                $this->safe_number($ohlcv, 1), // open
-                $this->safe_number($ohlcv, 2), // high
-                $this->safe_number($ohlcv, 3), // low
-                $this->safe_number($ohlcv, 4), // close
-                $this->safe_number($ohlcv, 5), // volume
+                $this->safe_number($ohlcv, 1),
+                $this->safe_number($ohlcv, 2),
+                $this->safe_number($ohlcv, 3),
+                $this->safe_number($ohlcv, 4),
+                $this->safe_number($ohlcv, 5),
             );
         } else {
             return array(
                 $this->safe_timestamp($ohlcv, 0),
-                $this->safe_number($ohlcv, 5), // open
-                $this->safe_number($ohlcv, 3), // high
-                $this->safe_number($ohlcv, 4), // low
-                $this->safe_number($ohlcv, 2), // close
-                $this->safe_number($ohlcv, 1), // volume
+                $this->safe_number($ohlcv, 5),
+                $this->safe_number($ohlcv, 3),
+                $this->safe_number($ohlcv, 4),
+                $this->safe_number($ohlcv, 2),
+                $this->safe_number($ohlcv, 1),
             );
         }
     }
@@ -1644,32 +1822,34 @@ class digifinex extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick $data containing the open, high, low, and close price, and the volume of a $market
+         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#get-$candles-$data
+         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#get-candles-data
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#recentcandle
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $request = array();
-        $response = null;
-        if ($this->safe_bool($market, 'swap', false)) {
+        $candles = null;
+        if ($market['swap']) {
             $request['instrument_id'] = $market['id'];
             $request['granularity'] = $timeframe;
             if ($limit !== null) {
                 $request['limit'] = min($limit, 100);
             }
             $response = Async\await($this->publicSwapGetPublicCandles($this->extend($request, $params)));
+            $data = $this->safe_dict($response, 'data', array());
+            $candles = $this->safe_list($data, 'candles', array());
         } else {
             $until = $this->safe_integer($params, 'until');
             $request['symbol'] = $market['id'];
@@ -1684,7 +1864,7 @@ class digifinex extends Exchange {
                     if ($until !== null) {
                         $endByUntil = $this->parse_to_int($until / 1000);
                         if ($limit !== null) {
-                            $endByLimit = $this->parse_to_int($this->sum($startTime, $limit * $duration));
+                            $endByLimit = $this->parse_to_int(($startTime + ($limit * $duration)));
                             $request['end_time'] = ($endByLimit < $endByUntil) ? $endByLimit : $endByUntil;
                         } else {
                             $request['end_time'] = $endByUntil;
@@ -1693,12 +1873,13 @@ class digifinex extends Exchange {
                         if ($limit === null) {
                             throw new ArgumentsRequired($this->id . ' fetchOHLCV() requires a limit argument');
                         }
-                        $request['end_time'] = $this->sum($startTime, $limit * $duration);
+                        $request['end_time'] = ($startTime + ($limit * $duration));
                     }
                 }
             }
             $paramsOmitted = $this->omit($params, 'until');
             $response = Async\await($this->publicSpotGetKline($this->extend($request, $paramsOmitted)));
+            $candles = $this->safe_list($response, 'data', array());
         }
         //
         // spot
@@ -1727,13 +1908,6 @@ class digifinex extends Exchange {
         //         }
         //     }
         //
-        $candles = null;
-        if ($this->safe_bool($market, 'swap', false)) {
-            $data = $this->safe_dict($response, 'data', array());
-            $candles = $this->safe_list($data, 'candles', array());
-        } else {
-            $candles = $this->safe_list($response, 'data', array());
-        }
         return $this->parse_ohlcvs($candles, $market, $timeframe, $since, $limit);
     }
 
@@ -1743,23 +1917,23 @@ class digifinex extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * create a trade $order
+         * create a trade order
          *
-         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#create-new-$order
+         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#create-new-order
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#orderplace
          *
-         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency, spot $market orders use the quote currency, swap requires the number of contracts
-         * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} $amount how much you want to trade in units of the base currency, spot market orders use the quote currency, swap requires the number of contracts
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->timeInForce] "GTC", "IOC", "FOK", or "PO"
-         * @param {bool} [$params->postOnly] true or false
-         * @param {bool} [$params->reduceOnly] true or false
-         * @param {string} [$params->marginMode] 'cross' or 'isolated', for spot margin trading
-         * @param {float} [$params->cost] *spot $market buy only* the quote quantity that can be used as an alternative for the $amount
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         * @param {string} [$params.timeInForce] "GTC", "IOC", "FOK", or "PO"
+         * @param {bool} [$params.postOnly] true or false
+         * @param {bool} [$params.reduceOnly] true or false
+         * @param {string} [$params.marginMode] 'cross' or 'isolated', for spot margin trading
+         * @param {float} [$params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1768,16 +1942,7 @@ class digifinex extends Exchange {
         $marginResult = $this->handle_margin_mode_and_params('createOrder', $params);
         $marginMode = $marginResult[0];
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
-        $response = null;
-        if ($this->safe_bool($market, 'swap', false)) {
-            $response = Async\await($this->privateSwapPostTradeOrderPlace($request));
-        } else {
-            if ($marginMode !== null) {
-                $response = Async\await($this->privateSpotPostMarginOrderNew($request));
-            } else {
-                $response = Async\await($this->privateSpotPostSpotOrderNew($request));
-            }
-        }
+        $response = Async\await($this->submit_order($request, $market['swap'], $marginMode !== null));
         //
         // spot and margin
         //
@@ -1805,20 +1970,34 @@ class digifinex extends Exchange {
         return $order;
     }
 
+    public function submit_order(array $request, bool $isSwap, bool $isMargin): PromiseInterface {
+        return Async\async(self::do_submit_order(...))($request, $isSwap, $isMargin);
+    }
+
+    private function do_submit_order(array $request, bool $isSwap, bool $isMargin) {
+        if ($isSwap) {
+            return Async\await($this->privateSwapPostTradeOrderPlace($request));
+        }
+        if ($isMargin) {
+            return Async\await($this->privateSpotPostMarginOrderNew($request));
+        }
+        return Async\await($this->privateSpotPostSpotOrderNew($request));
+    }
+
     public function create_orders(array $orders, $params = array()): PromiseInterface {
         return Async\async(self::do_create_orders(...))($orders, $params);
     }
 
     private function do_create_orders(array $orders, $params = array()) {
         /**
-         * create a list of trade $orders (all $orders should be of the same $symbol)
+         * create a list of trade orders (all orders should be of the same symbol)
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#create-multiple-order
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#batchorder
          *
-         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
+         * @param {Array} $orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1831,10 +2010,8 @@ class digifinex extends Exchange {
             $marketId = $this->safe_string($rawOrder, 'symbol');
             if ($symbol === null) {
                 $symbol = $marketId;
-            } else {
-                if ($symbol !== $marketId) {
-                    throw new BadRequest($this->id . ' createOrders() requires all orders to have the same symbol');
-                }
+            } elseif ($symbol !== $marketId) {
+                throw new BadRequest($this->id . ' createOrders() requires all orders to have the same symbol');
             }
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
@@ -1846,10 +2023,8 @@ class digifinex extends Exchange {
             if ($currentMarginMode !== null) {
                 if ($marginMode === null) {
                     $marginMode = $currentMarginMode;
-                } else {
-                    if ($marginMode !== $currentMarginMode) {
-                        throw new BadRequest($this->id . ' createOrders() requires all orders to have the same margin mode (isolated or cross)');
-                    }
+                } elseif ($marginMode !== $currentMarginMode) {
+                    throw new BadRequest($this->id . ' createOrders() requires all orders to have the same margin mode (isolated or cross)');
                 }
             }
             $orderRequest = $this->create_order_request($marketId, $type, $side, $amount, $price, $orderParams);
@@ -1857,14 +2032,16 @@ class digifinex extends Exchange {
         }
         $market = $this->market($symbol);
         $request = array();
-        $response = null;
-        if ($this->safe_bool($market, 'swap', false)) {
+        $data = null;
+        if ($market['swap']) {
             $response = Async\await($this->privateSwapPostTradeBatchOrder($ordersRequests));
+            $data = $this->safe_list($response, 'data', array());
         } else {
             $request['market'] = ($marginMode !== null) ? 'margin' : 'spot';
             $request['symbol'] = $market['id'];
             $request['list'] = $this->json($ordersRequests);
             $response = Async\await($this->privateSpotPostMarketOrderBatchNew($request));
+            $data = $this->safe_list($response, 'order_ids', array());
         }
         //
         // spot
@@ -1887,12 +2064,6 @@ class digifinex extends Exchange {
         //         ]
         //     }
         //
-        $data = array();
-        if ($this->safe_bool($market, 'swap', false)) {
-            $data = $this->safe_list($response, 'data', array());
-        } else {
-            $data = $this->safe_list($response, 'order_ids', array());
-        }
         $result = array();
         for ($i = 0; $i < count($orders); $i++) {
             $rawOrder = $this->safe_dict($orders, $i);
@@ -1914,15 +2085,17 @@ class digifinex extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         /**
+         * @method
          * @ignore
-         * helper function to build $request
-         * @param {string} $symbol unified $symbol of the $market to create an order in
-         * @param {string} $type 'market' or 'limit'
-         * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount how much you want to trade in units of the base currency, spot $market orders use the quote currency, $swap requires the number of contracts
-         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} $request to be sent to the exchange
+         * @name digifinex#createOrderRequest
+         * @description helper function to build request
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency, spot market orders use the quote currency, swap requires the number of contracts
+         * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} request to be sent to the exchange
          */
         $market = $this->market($symbol);
         list($marketTypeRaw, $paramsMarketType) = $this->handle_market_type_and_params('createOrderRequest', $market, $params);
@@ -1966,8 +2139,8 @@ class digifinex extends Exchange {
                 $request['price'] = $this->price_to_precision($symbol, $price);
             }
             $request['order_type'] = $orderType;
-            $request['size'] = $amount;  // swap orders require the amount to be the number of contracts
-            $paramsRequest = $this->omit($paramsMarginMode, array( 'reduceOnly', 'timeInForce', 'postOnly' ));
+            $request['size'] = $amount; // swap orders require the amount to be the number of contracts
+            $paramsRequest = $this->omit($paramsMarginMode, array('reduceOnly', 'timeInForce', 'postOnly'));
         } else {
             $postOnlyParsed = ($postOnly) ? 1 : 2;
             $request['market'] = ($marginMode !== null) ? 'margin' : $marketTypeRaw;
@@ -1982,7 +2155,7 @@ class digifinex extends Exchange {
             $quantity = null;
             list($createMarketBuyOrderRequiresPrice, $paramsRequiresPrice) = $this->handle_option_bool_and_params($paramsMarginMode, 'createOrderRequest', 'createMarketBuyOrderRequiresPrice', true);
             $isMarketBuy = $isMarketOrder && ($side === 'buy');
-            $keysToOmit = array( 'postOnly' );
+            $keysToOmit = array('postOnly');
             if ($isMarketBuy) {
                 $keysToOmit[] = 'cost';
             }
@@ -2024,20 +2197,20 @@ class digifinex extends Exchange {
 
     private function do_create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()) {
         /**
-         * create a $market buy order by providing the $symbol and $cost
+         * create a market buy order by providing the symbol and cost
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#create-new-order
          *
-         * @param {string} $symbol unified $symbol of the $market to create an order in
+         * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'spot', false)) {
+        if (!$market['spot']) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         $params['createMarketBuyOrderRequiresPrice'] = false;
@@ -2055,10 +2228,10 @@ class digifinex extends Exchange {
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#cancel-order
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#cancelorder
          *
-         * @param {string} $id order $id
+         * @param {string} $id order id
          * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2068,8 +2241,6 @@ class digifinex extends Exchange {
             $market = $this->market($symbol);
         }
         $idValue = $this->number_to_string($id);
-        $marketType = null;
-        $paramsMarketType = null;
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrder', $market, $params);
         $request = array(
             'order_id' => $idValue,
@@ -2083,17 +2254,8 @@ class digifinex extends Exchange {
             $request['market'] = $marketType;
         }
         list($marginMode, $query) = $this->handle_margin_mode_and_params('cancelOrder', $paramsMarketType);
-        $response = null;
         $isMargin = ($marginMode !== null) || ($marketType === 'margin');
-        if ($isMargin) {
-            $response = Async\await($this->privateSpotPostMarginOrderCancel($this->extend($request, $query)));
-        } elseif ($marketType === 'spot') {
-            $response = Async\await($this->privateSpotPostSpotOrderCancel($this->extend($request, $query)));
-        } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateSwapPostTradeCancelOrder($this->extend($request, $query)));
-        } else {
-            throw new NotSupported($this->id . ' cancelOrder() not support this market type');
-        }
+        $response = Async\await($this->cancel_order_response($isMargin, $marketType, $this->extend($request, $query)));
         //
         // spot and margin
         //
@@ -2132,6 +2294,22 @@ class digifinex extends Exchange {
         }
     }
 
+    public function cancel_order_response(bool $isMargin, string $marketType, array $query): PromiseInterface {
+        return Async\async(self::do_cancel_order_response(...))($isMargin, $marketType, $query);
+    }
+
+    private function do_cancel_order_response(bool $isMargin, string $marketType, array $query) {
+        if ($isMargin) {
+            return Async\await($this->privateSpotPostMarginOrderCancel($query));
+        } elseif ($marketType === 'spot') {
+            return Async\await($this->privateSpotPostSpotOrderCancel($query));
+        } elseif ($marketType === 'swap') {
+            return Async\await($this->privateSwapPostTradeCancelOrder($query));
+        } else {
+            throw new NotSupported($this->id . ' cancelOrder() not support this market type');
+        }
+    }
+
     public function parse_cancel_orders(array $response, array $symbolsById = array()): array {
         $success = $this->safe_list($response, 'success', array());
         $error = $this->safe_list($response, 'error', array());
@@ -2163,16 +2341,16 @@ class digifinex extends Exchange {
 
     private function do_cancel_orders(array $ids, ?string $symbol = null, $params = array()) {
         /**
-         * cancel multiple $orders
+         * cancel multiple orders
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#cancel-order
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#batchcancel
          *
-         * @param {string[]} $ids order $ids
-         * @param {string} [$symbol] unified $market $symbol, required for swap markets
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint, not forwarded for swap markets (the $request body is an array)
-         * @param {string} [$params->type] 'spot', 'margin' or 'swap', defaults to the type of the symbol's $market or options.defaultType
-         * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @param {string[]} $ids order ids
+         * @param {string} [$symbol] unified market symbol, required for swap markets
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint, not forwarded for swap markets (the request body is an array)
+         * @param {string} [$params.type] 'spot', 'margin' or 'swap', defaults to the type of the symbol's market or options.defaultType
+         * @return {array} an list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2186,7 +2364,7 @@ class digifinex extends Exchange {
             if ($market === null) {
                 throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument for swap markets');
             }
-            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $marketSymbol = $market['symbol'];
             $orders = array();
             for ($i = 0; $i < count($ids); $i++) {
                 $orderItem = array(
@@ -2223,15 +2401,15 @@ class digifinex extends Exchange {
 
     private function do_cancel_orders_for_symbols(array $orders, $params = array()) {
         /**
-         * cancel multiple $orders for multiple $symbols
+         * cancel multiple orders for multiple symbols
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#cancel-order
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#batchcancel
          *
-         * @param {CancellationRequest[]} $orders each order should contain the parameters required by cancelOrder namely $id and $symbol, all $orders must be of the same $market type (spot or swap), example [array("id" => "a", "symbol" => "BTC/USDT"), array("id" => "b", "symbol" => "ETH/USDT")]
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint, not forwarded for swap markets (the $request body is an array)
-         * @param {string} [$params->type] 'spot' or 'margin' for spot markets, defaults to 'spot'
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
+         * @param {CancellationRequest[]} $orders each order should contain the parameters required by cancelOrder namely id and symbol, all orders must be of the same market type (spot or swap), example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint, not forwarded for swap markets (the request body is an array)
+         * @param {string} [$params.type] 'spot' or 'margin' for spot markets, defaults to 'spot'
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2250,7 +2428,7 @@ class digifinex extends Exchange {
                 throw new ArgumentsRequired($this->id . ' cancelOrdersForSymbols() requires a symbol for each order');
             }
             $market = $this->market($symbol);
-            $orderMarketType = $this->safe_string($market, 'type');
+            $orderMarketType = $market['type'];
             if ($marketType === null) {
                 $marketType = $orderMarketType;
             } elseif ($marketType !== $orderMarketType) {
@@ -2268,7 +2446,7 @@ class digifinex extends Exchange {
             $ordersRequests = array();
             for ($i = 0; $i < count($ids); $i++) {
                 $market = $this->market($this->safe_string($symbols, $i));
-                $marketId = $this->safe_string($market, 'id');
+                $marketId = $market['id'];
                 $orderId = $ids[$i];
                 $ordersRequests[] = array(
                     'instrument_id' => $marketId,
@@ -2290,7 +2468,7 @@ class digifinex extends Exchange {
             $result = array();
             for ($i = 0; $i < count($ids); $i++) {
                 $orderId = $ids[$i];
-                $isCanceled = $this->in_array($orderId, $data);
+                $isCanceled = in_array($orderId, $data, true);
                 $status = ($isCanceled) ? 'canceled' : 'failed';
                 $result[] = $this->safe_order(array(
                     'info' => $orderId,
@@ -2324,12 +2502,12 @@ class digifinex extends Exchange {
 
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
-            '-1' => 'canceled', // swap
+            '-1' => 'canceled',
             '0' => 'open',
-            '1' => 'open', // partially filled
+            '1' => 'open',
             '2' => 'closed',
             '3' => 'canceled',
-            '4' => 'canceled', // partially filled and canceled
+            '4' => 'canceled',
         );
         return $this->safe_string($statuses, $status, $status);
     }
@@ -2493,11 +2671,11 @@ class digifinex extends Exchange {
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#current-active-orders
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#openorder
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2506,8 +2684,6 @@ class digifinex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        $paramsMarketType = null;
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params);
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOpenOrders', $paramsMarketType);
         $request = array();
@@ -2529,17 +2705,8 @@ class digifinex extends Exchange {
             }
             $request[$marketIdRequest] = $market['id'];
         }
-        $response = null;
         $isMargin = ($marginMode !== null) || ($marketType === 'margin');
-        if ($isMargin) {
-            $response = Async\await($this->privateSpotGetMarginOrderCurrent($this->extend($request, $query)));
-        } elseif ($marketType === 'spot') {
-            $response = Async\await($this->privateSpotGetSpotOrderCurrent($this->extend($request, $query)));
-        } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateSwapGetTradeOpenOrders($this->extend($request, $query)));
-        } else {
-            throw new NotSupported($this->id . ' fetchOpenOrders() not support this market type');
-        }
+        $response = Async\await($this->fetch_open_orders_response($isMargin, $marketType, $this->extend($request, $query)));
         //
         // spot and margin
         //
@@ -2595,6 +2762,22 @@ class digifinex extends Exchange {
         return $this->parse_orders($data, $market, $since, $limit);
     }
 
+    public function fetch_open_orders_response(bool $isMargin, string $marketType, array $query): PromiseInterface {
+        return Async\async(self::do_fetch_open_orders_response(...))($isMargin, $marketType, $query);
+    }
+
+    private function do_fetch_open_orders_response(bool $isMargin, string $marketType, array $query) {
+        if ($isMargin) {
+            return Async\await($this->privateSpotGetMarginOrderCurrent($query));
+        } elseif ($marketType === 'spot') {
+            return Async\await($this->privateSpotGetSpotOrderCurrent($query));
+        } elseif ($marketType === 'swap') {
+            return Async\await($this->privateSwapGetTradeOpenOrders($query));
+        } else {
+            throw new NotSupported($this->id . ' fetchOpenOrders() not support this market type');
+        }
+    }
+
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_orders(...))($symbol, $since, $limit, $params);
     }
@@ -2606,11 +2789,11 @@ class digifinex extends Exchange {
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#get-all-orders-including-history-orders
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#historyorder
          *
-         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2619,8 +2802,6 @@ class digifinex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        $paramsMarketType = null;
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrders', $market, $params);
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOrders', $paramsMarketType);
         $request = array();
@@ -2644,17 +2825,8 @@ class digifinex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = null;
         $isMargin = ($marginMode !== null) || ($marketType === 'margin');
-        if ($isMargin) {
-            $response = Async\await($this->privateSpotGetMarginOrderHistory($this->extend($request, $query)));
-        } elseif ($marketType === 'spot') {
-            $response = Async\await($this->privateSpotGetSpotOrderHistory($this->extend($request, $query)));
-        } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateSwapGetTradeHistoryOrders($this->extend($request, $query)));
-        } else {
-            throw new NotSupported($this->id . ' fetchOrders() not support this market type');
-        }
+        $response = Async\await($this->fetch_orders_response($isMargin, $marketType, $this->extend($request, $query)));
         //
         // spot and margin
         //
@@ -2710,21 +2882,37 @@ class digifinex extends Exchange {
         return $this->parse_orders($data, $market, $since, $limit);
     }
 
+    public function fetch_orders_response(bool $isMargin, string $marketType, array $query): PromiseInterface {
+        return Async\async(self::do_fetch_orders_response(...))($isMargin, $marketType, $query);
+    }
+
+    private function do_fetch_orders_response(bool $isMargin, string $marketType, array $query) {
+        if ($isMargin) {
+            return Async\await($this->privateSpotGetMarginOrderHistory($query));
+        } elseif ($marketType === 'spot') {
+            return Async\await($this->privateSpotGetSpotOrderHistory($query));
+        } elseif ($marketType === 'swap') {
+            return Async\await($this->privateSwapGetTradeHistoryOrders($query));
+        } else {
+            throw new NotSupported($this->id . ' fetchOrders() not support this market type');
+        }
+    }
+
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_order(...))($id, $symbol, $params);
     }
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
-         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#get-$order-status
+         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#get-order-status
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#orderinfo
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id order id
+         * @param {string} $symbol unified symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @return {array} An {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2733,8 +2921,6 @@ class digifinex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        $paramsMarketType = null;
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrder', $market, $params);
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOrder', $paramsMarketType);
         $idValue = $this->number_to_string($id);
@@ -2748,17 +2934,8 @@ class digifinex extends Exchange {
         } else {
             $request['market'] = $marketType;
         }
-        $response = null;
         $isMargin = ($marginMode !== null) || ($marketType === 'margin');
-        if ($isMargin) {
-            $response = Async\await($this->privateSpotGetMarginOrder($this->extend($request, $query)));
-        } elseif ($marketType === 'spot') {
-            $response = Async\await($this->privateSpotGetSpotOrder($this->extend($request, $query)));
-        } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateSwapGetTradeOrderInfo($this->extend($request, $query)));
-        } else {
-            throw new NotSupported($this->id . ' fetchOrder() not support this market type');
-        }
+        $response = Async\await($this->fetch_order_response($isMargin, $marketType, $this->extend($request, $query)));
         //
         // spot and margin
         //
@@ -2807,12 +2984,27 @@ class digifinex extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_value($response, 'data');
-        $order = (!$isMargin && ($marketType === 'swap')) ? $data : $this->safe_value($data, 0);
+        $order = (!$isMargin && ($marketType === 'swap')) ? $this->safe_dict($response, 'data') : $this->safe_dict($this->safe_list($response, 'data'), 0);
         if ($order === null) {
             throw new OrderNotFound($this->id . ' fetchOrder() order ' . $idValue . ' not found');
         }
         return $this->parse_order($this->extend(array(), $order), $market);
+    }
+
+    public function fetch_order_response(bool $isMargin, string $marketType, array $query): PromiseInterface {
+        return Async\async(self::do_fetch_order_response(...))($isMargin, $marketType, $query);
+    }
+
+    private function do_fetch_order_response(bool $isMargin, string $marketType, array $query) {
+        if ($isMargin) {
+            return Async\await($this->privateSpotGetMarginOrder($query));
+        } elseif ($marketType === 'spot') {
+            return Async\await($this->privateSpotGetSpotOrder($query));
+        } elseif ($marketType === 'swap') {
+            return Async\await($this->privateSwapGetTradeOrderInfo($query));
+        } else {
+            throw new NotSupported($this->id . ' fetchOrder() not support this market type');
+        }
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2826,11 +3018,11 @@ class digifinex extends Exchange {
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#customer-39-s-trades
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#historytrade
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2840,8 +3032,6 @@ class digifinex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        $paramsMarketType = null;
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchMyTrades', $paramsMarketType);
         if ($marketType === 'swap') {
@@ -2864,17 +3054,8 @@ class digifinex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = null;
         $isMargin = ($marginMode !== null) || ($marketType === 'margin');
-        if ($isMargin) {
-            $response = Async\await($this->privateSpotGetMarginMytrades($this->extend($request, $query)));
-        } elseif ($marketType === 'spot') {
-            $response = Async\await($this->privateSpotGetSpotMytrades($this->extend($request, $query)));
-        } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateSwapGetTradeHistoryTrades($this->extend($request, $query)));
-        } else {
-            throw new NotSupported($this->id . ' fetchMyTrades() not support this market type');
-        }
+        $response = Async\await($this->fetch_my_trades_response($isMargin, $marketType, $this->extend($request, $query)));
         //
         // spot and margin
         //
@@ -2928,9 +3109,25 @@ class digifinex extends Exchange {
         return $this->parse_trades($data, $market, $since, $limit);
     }
 
+    public function fetch_my_trades_response(bool $isMargin, string $marketType, array $query): PromiseInterface {
+        return Async\async(self::do_fetch_my_trades_response(...))($isMargin, $marketType, $query);
+    }
+
+    private function do_fetch_my_trades_response(bool $isMargin, string $marketType, array $query) {
+        if ($isMargin) {
+            return Async\await($this->privateSpotGetMarginMytrades($query));
+        } elseif ($marketType === 'spot') {
+            return Async\await($this->privateSpotGetSpotMytrades($query));
+        } elseif ($marketType === 'swap') {
+            return Async\await($this->privateSwapGetTradeHistoryTrades($query));
+        } else {
+            throw new NotSupported($this->id . ' fetchMyTrades() not support this market type');
+        }
+    }
+
     public function parse_ledger_entry_type(?string $type): ?string {
         $types = array();
-        return $this->safe_string($types, $type, $type);
+        return $this->safe_string($types, ($type), $type);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -2994,18 +3191,16 @@ class digifinex extends Exchange {
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#spot-margin-otc-financial-logs
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#bills
          *
-         * @param {string} [$code] unified $currency $code, default is null
-         * @param {int} [$since] timestamp in ms of the earliest $ledger entry, default is null
-         * @param {int} [$limit] max number of $ledger entries to return, default is null
+         * @param {string} [$code] unified currency code, default is undefined
+         * @param {int} [$since] timestamp in ms of the earliest ledger entry, default is undefined
+         * @param {int} [$limit] max number of ledger entries to return, default is undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ledger-entry-structure $ledger structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $request = array();
-        $marketType = null;
-        $paramsMarketType = null;
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchLedger', null, $params);
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchLedger', $paramsMarketType);
         if ($marketType === 'swap') {
@@ -3030,17 +3225,8 @@ class digifinex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = null;
         $isMargin = ($marginMode !== null) || ($marketType === 'margin');
-        if ($isMargin) {
-            $response = Async\await($this->privateSpotGetMarginFinancelog($this->extend($request, $query)));
-        } elseif ($marketType === 'spot') {
-            $response = Async\await($this->privateSpotGetSpotFinancelog($this->extend($request, $query)));
-        } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateSwapGetAccountFinanceRecord($this->extend($request, $query)));
-        } else {
-            throw new NotSupported($this->id . ' fetchLedger() not support this market type');
-        }
+        $response = Async\await($this->fetch_ledger_response($isMargin, $marketType, $this->extend($request, $query)));
         //
         // spot and margin
         //
@@ -3084,6 +3270,22 @@ class digifinex extends Exchange {
         return $this->parse_ledger($ledger, $currency, $since, $limit);
     }
 
+    public function fetch_ledger_response(bool $isMargin, string $marketType, array $query): PromiseInterface {
+        return Async\async(self::do_fetch_ledger_response(...))($isMargin, $marketType, $query);
+    }
+
+    private function do_fetch_ledger_response(bool $isMargin, string $marketType, array $query) {
+        if ($isMargin) {
+            return Async\await($this->privateSpotGetMarginFinancelog($query));
+        } elseif ($marketType === 'spot') {
+            return Async\await($this->privateSpotGetSpotFinancelog($query));
+        } elseif ($marketType === 'swap') {
+            return Async\await($this->privateSwapGetAccountFinanceRecord($query));
+        } else {
+            throw new NotSupported($this->id . ' fetchLedger() not support this market type');
+        }
+    }
+
     public function parse_deposit_address(array $depositAddress, ?array $currency = null): array {
         //
         //     {
@@ -3112,13 +3314,13 @@ class digifinex extends Exchange {
 
     private function do_fetch_deposit_address(string $code, $params = array()) {
         /**
-         * fetch the deposit $address for a $currency associated with this account
+         * fetch the deposit address for a currency associated with this account
          *
-         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#deposit-$address-inquiry
+         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#deposit-address-inquiry
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=$address-structure $address structure~
+         * @return {array} an {@link https://docs.ccxt.com/?id=address-structure address structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3142,7 +3344,7 @@ class digifinex extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $addresses = $this->index_by($this->parse_deposit_addresses($data, array( $this->safe_string($currency, 'code', '') ), false), 'currency');
+        $addresses = $this->index_by($this->parse_deposit_addresses($data, array($currency['code']), false), 'currency');
         $address = $this->safe_dict($addresses, $code);
         if ($address === null) {
             throw new InvalidAddress($this->id . ' fetchDepositAddress() did not return an address for ' . $code . ' - create the deposit address in the user settings on the exchange website first.');
@@ -3159,12 +3361,7 @@ class digifinex extends Exchange {
             Async\await($this->load_markets());
         }
         $currency = null;
-        $request = array(
-            // 'currency': currency['id'],
-            // 'from': 'fromId', // When direct is' prev ', from is 1, returning from old to new ascending, when direct is' next ', from is the ID of the most recent record, returned from the old descending order
-            // 'size': 100, // default 100, max 500
-            // 'direct': 'prev', // "prev" ascending, "next" descending
-        );
+        $request = array();
         if ($code !== null) {
             $currency = $this->currency($code);
             $request['currency'] = $currency['id'];
@@ -3172,12 +3369,8 @@ class digifinex extends Exchange {
         if ($limit !== null) {
             $request['size'] = min(500, $limit);
         }
-        $response = null;
-        if ($type === 'deposit') {
-            $response = Async\await($this->privateSpotGetDepositHistory($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->privateSpotGetWithdrawHistory($this->extend($request, $params)));
-        }
+        $requestParams = $this->extend($request, $params);
+        $response = ($type === 'deposit') ? Async\await($this->privateSpotGetDepositHistory($requestParams)) : Async\await($this->privateSpotGetWithdrawHistory($requestParams));
         //
         //     {
         //         "code": 200,
@@ -3199,7 +3392,9 @@ class digifinex extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_transactions($data, $currency, $since, $limit, array( 'type' => $type ));
+        return $this->parse_transactions($data, $currency, $since, $limit, array(
+            'type' => $type,
+        ));
     }
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3212,11 +3407,11 @@ class digifinex extends Exchange {
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#deposit-history
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
          * @param {int} [$limit] the maximum number of deposits structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         return Async\await($this->fetch_transactions_by_type('deposit', $code, $since, $limit, $params));
     }
@@ -3231,11 +3426,11 @@ class digifinex extends Exchange {
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#withdrawal-history
          *
-         * @param {string} $code unified currency $code
+         * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
          * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transaction-structure transaction structures}
          */
         return Async\await($this->fetch_transactions_by_type('withdrawal', $code, $since, $limit, $params));
     }
@@ -3244,10 +3439,10 @@ class digifinex extends Exchange {
         // deposit state includes: 1 (in deposit), 2 (to be confirmed), 3 (successfully deposited), 4 (stopped)
         // withdrawal state includes: 1 (application in progress), 2 (to be confirmed), 3 (completed), 4 (rejected)
         $statuses = array(
-            '1' => 'pending', // in Progress
-            '2' => 'pending', // to be confirmed
-            '3' => 'ok', // Completed
-            '4' => 'failed', // Rejected
+            '1' => 'pending',
+            '2' => 'pending',
+            '3' => 'ok',
+            '4' => 'failed',
         );
         return $this->safe_string($statuses, $status, $status);
     }
@@ -3290,7 +3485,10 @@ class digifinex extends Exchange {
         $feeCost = $this->safe_number($transaction, 'fee');
         $fee = null;
         if ($feeCost !== null) {
-            $fee = array( 'currency' => $code, 'cost' => $feeCost );
+            $fee = array(
+                'currency' => $code,
+                'cost' => $feeCost,
+            );
         }
         $network = $this->network_id_to_code($this->safe_string($transaction, 'chain'), $code);
         return array(
@@ -3384,30 +3582,29 @@ class digifinex extends Exchange {
 
     private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
         /**
-         * transfer $currency internally between wallets on the same account
+         * transfer currency internally between wallets on the same account
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#transfer-assets-among-accounts
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#accounttransfer
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
          * @param {string} $fromAccount 'spot', 'swap', 'margin', 'OTC' - account to transfer from
          * @param {string} $toAccount 'spot', 'swap', 'margin', 'OTC' - account to transfer to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transfer-structure transfer structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=transfer-structure transfer structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $currency = $this->currency($code);
         $currencyId = $this->safe_string($currency, 'id');
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
+        $accountsByType = $this->options['accountsByType'];
         $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
         $request = array();
         $fromSwap = ($fromAccount === 'swap');
         $toSwap = ($toAccount === 'swap');
-        $response = null;
         $amountString = $this->currency_to_precision($code, $amount);
         if ($fromSwap || $toSwap) {
             if (($fromId !== '1') && ($toId !== '1')) {
@@ -3416,29 +3613,14 @@ class digifinex extends Exchange {
             $request['type'] = $toSwap ? 1 : 2; // 1 = spot to swap, 2 = swap to spot
             $request['currency'] = $currencyId;
             $request['transfer_amount'] = $amountString;
-            //
-            //     {
-            //         "code": 0,
-            //         "data": {
-            //             "type": 2,
-            //             "currency": "USDT",
-            //             "transfer_amount": "5"
-            //         }
-            //     }
-            //
-            $response = Async\await($this->privateSwapPostAccountTransfer($this->extend($request, $params)));
         } else {
             $request['currency_mark'] = $currencyId;
             $request['num'] = $amountString;
             $request['from'] = $fromId; // 1 = SPOT, 2 = MARGIN, 3 = OTC
             $request['to'] = $toId; // 1 = SPOT, 2 = MARGIN, 3 = OTC
-            //
-            //     {
-            //         "code": 0
-            //     }
-            //
-            $response = Async\await($this->privateSpotPostTransfer($this->extend($request, $params)));
         }
+        $requestParams = $this->extend($request, $params);
+        $response = ($fromSwap || $toSwap) ? Async\await($this->privateSwapPostAccountTransfer($requestParams)) : Async\await($this->privateSpotPostTransfer($requestParams));
         if ($response === null) {
             throw new NullResponse($this->id . ' transfer() returned empty response');
         }
@@ -3452,12 +3634,12 @@ class digifinex extends Exchange {
     private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
-         * @param {string} $code unified $currency $code
-         * @param {float} $amount the $amount to withdraw
-         * @param {string} $address the $address to withdraw to
+         * @param {string} $code unified currency code
+         * @param {float} $amount the amount to withdraw
+         * @param {string} $address the address to withdraw to
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a {@link https://docs.ccxt.com/?id=transaction-structure transaction structure}
          */
         list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
@@ -3551,7 +3733,7 @@ class digifinex extends Exchange {
             'symbol' => $symbol,
             'currency' => $currency,
             'interest' => null,
-            'interestRate' => 0.001, // all interest rates on digifinex are 0.1%
+            'interestRate' => 0.001,
             'amountBorrowed' => $this->parse_number($amountBorrowed),
             'marginMode' => null,
             'timestamp' => null,
@@ -3565,11 +3747,11 @@ class digifinex extends Exchange {
 
     private function do_fetch_cross_borrow_rate(string $code, $params = array()) {
         /**
-         * fetch the rate of interest to borrow a $currency for margin trading
+         * fetch the rate of interest to borrow a currency for margin trading
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#margin-assets
          *
-         * @param {string} $code unified $currency $code
+         * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a {@link https://github.com/ccxt/ccxt/wiki/Manual#borrow-rate-structure borrow rate structure}
          */
@@ -3618,7 +3800,7 @@ class digifinex extends Exchange {
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#margin-assets
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3645,7 +3827,7 @@ class digifinex extends Exchange {
         return $this->parse_borrow_rates($result, 'currency');
     }
 
-    public function parse_borrow_rate(mixed $info, ?array $currency = null) {
+    public function parse_borrow_rate(mixed $info, ?array $currency = null): array {
         //
         //     {
         //         "valuation_rate": 1,
@@ -3657,7 +3839,7 @@ class digifinex extends Exchange {
         $currencyId = $this->safe_string($info, 'currency');
         return array(
             'currency' => $this->safe_currency_code($currencyId, $currency),
-            'rate' => 0.001, // all interest rates on digifinex are 0.1%
+            'rate' => 0.001,
             'period' => 86400000,
             'timestamp' => null,
             'datetime' => null,
@@ -3697,15 +3879,15 @@ class digifinex extends Exchange {
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#currentfundingrate
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $request = array(
@@ -3738,9 +3920,9 @@ class digifinex extends Exchange {
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#currentfundingrate
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure}
          */
         return Async\await($this->fetch_funding_rate($symbol, $params));
     }
@@ -3804,11 +3986,11 @@ class digifinex extends Exchange {
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#fundingratehistory
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate history for
-         * @param {int} [$since] $timestamp in ms of the earliest funding rate to fetch
-         * @param {int} [$limit] the maximum amount of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~ to fetch
+         * @param {string} $symbol unified symbol of the market to fetch the funding rate history for
+         * @param {int} [$since] timestamp in ms of the earliest funding rate to fetch
+         * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -3817,7 +3999,7 @@ class digifinex extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadSymbol($this->id . ' fetchFundingRateHistory() supports swap contracts only');
         }
         $request = array(
@@ -3871,19 +4053,19 @@ class digifinex extends Exchange {
 
     private function do_fetch_trading_fee(string $symbol, $params = array()) {
         /**
-         * fetch the trading fees for a $market
+         * fetch the trading fees for a market
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#tradingfee
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=fee-structure fee structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadRequest($this->id . ' fetchTradingFee() supports swap markets only');
         }
         $request = array(
@@ -3930,14 +4112,14 @@ class digifinex extends Exchange {
 
     private function do_fetch_positions(?array $symbols = null, $params = array()) {
         /**
-         * fetch all open $positions
+         * fetch all open positions
          *
-         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#margin-$positions
-         * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#$positions
+         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#margin-positions
+         * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#positions
          *
-         * @param {string[]|null} $symbols list of unified $market $symbols
+         * @param {string[]|undefined} $symbols list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=position-structure position structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3945,7 +4127,6 @@ class digifinex extends Exchange {
         $symbolsNormalized = $this->market_symbols($symbols);
         $request = array();
         $market = null;
-        $marketType = null;
         if ($symbolsNormalized !== null) {
             $symbolsLength = count($symbolsNormalized);
             if ($symbolsLength > 1) {
@@ -3954,12 +4135,9 @@ class digifinex extends Exchange {
             $symbol = $this->safe_string($symbolsNormalized, 0);
             $market = $this->market($symbol);
         }
-        $paramsMarketType = null;
-        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchPositions', $market, $params);
+        list($marketTypeRaw, $paramsMarketType) = $this->handle_market_type_and_params('fetchPositions', $market, $params);
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchPositions', $paramsMarketType);
-        if ($marginMode !== null) {
-            $marketType = 'margin';
-        }
+        $marketType = ($marginMode !== null) ? 'margin' : $marketTypeRaw;
         if ($market !== null) {
             $marketIdRequest = 'symbol';
             if ($marketType === 'swap') {
@@ -3967,14 +4145,11 @@ class digifinex extends Exchange {
             }
             $request[$marketIdRequest] = $market['id'];
         }
-        $response = null;
-        if ($marketType === 'spot' || $marketType === 'margin') {
-            $response = Async\await($this->privateSpotGetMarginPositions($this->extend($request, $query)));
-        } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateSwapGetAccountPositions($this->extend($request, $query)));
-        } else {
+        if (($marketType !== 'spot') && ($marketType !== 'margin') && ($marketType !== 'swap')) {
             throw new NotSupported($this->id . ' fetchPositions() not support this market type');
         }
+        $requestParams = $this->extend($request, $query);
+        $response = ($marketType === 'swap') ? Async\await($this->privateSwapGetAccountPositions($requestParams)) : Async\await($this->privateSpotGetMarginPositions($requestParams));
         //
         // swap
         //
@@ -4047,40 +4222,32 @@ class digifinex extends Exchange {
 
     private function do_fetch_position(string $symbol, $params = array()) {
         /**
-         *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#margin-positions
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#positions
          *
-         * fetch $data on a single open contract trade $position
-         * @param {string} $symbol unified $market $symbol of the $market the $position is held in
+         * fetch data on a single open contract trade position
+         * @param {string} $symbol unified market symbol of the market the position is held in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$position-structure $position structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=position-structure position structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $request = array();
-        $marketType = null;
-        $paramsMarketType = null;
-        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchPosition', $market, $params);
+        list($marketTypeRaw, $paramsMarketType) = $this->handle_market_type_and_params('fetchPosition', $market, $params);
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchPosition', $paramsMarketType);
-        if ($marginMode !== null) {
-            $marketType = 'margin';
-        }
+        $marketType = ($marginMode !== null) ? 'margin' : $marketTypeRaw;
         $marketIdRequest = 'symbol';
         if ($marketType === 'swap') {
             $marketIdRequest = 'instrument_id';
         }
         $request[$marketIdRequest] = $market['id'];
-        $response = null;
-        if ($marketType === 'spot' || $marketType === 'margin') {
-            $response = Async\await($this->privateSpotGetMarginPositions($this->extend($request, $query)));
-        } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateSwapGetAccountPositions($this->extend($request, $query)));
-        } else {
+        if (($marketType !== 'spot') && ($marketType !== 'margin') && ($marketType !== 'swap')) {
             throw new NotSupported($this->id . ' fetchPosition() not support this market type');
         }
+        $requestParams = $this->extend($request, $query);
+        $response = ($marketType === 'swap') ? Async\await($this->privateSwapGetAccountPositions($requestParams)) : Async\await($this->privateSpotGetMarginPositions($requestParams));
         //
         // swap
         //
@@ -4248,21 +4415,21 @@ class digifinex extends Exchange {
         ));
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_leverage(...))($leverage, $symbol, $params);
     }
 
     private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
         /**
-         * set the level of $leverage for a $market
+         * set the level of leverage for a market
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#setleverage
          *
-         * @param {float} $leverage the rate of $leverage
-         * @param {string} $symbol unified $market $symbol
+         * @param {float} $leverage the rate of leverage
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->marginMode] either 'cross' or 'isolated', default is cross
-         * @param {string} [$params->side] either 'long' or 'short', required for isolated markets only
+         * @param {string} [$params.marginMode] either 'cross' or 'isolated', default is cross
+         * @param {string} [$params.side] either 'long' or 'short', required for isolated markets only
          * @return {array} response from the exchange
          */
         if ($symbol === null) {
@@ -4299,7 +4466,7 @@ class digifinex extends Exchange {
             if ($side !== null) {
                 $request['side'] = $side;
             } else {
-                $this->check_required_argument('setLeverage', $side, 'side', array( 'long', 'short' ));
+                $this->check_required_argument('setLeverage', $side, 'side', array('long', 'short'));
             }
         }
         if ($isIsolated && ($side !== null)) {
@@ -4307,17 +4474,6 @@ class digifinex extends Exchange {
         }
         $paramsRequest = $this->omit($params, $omitKeys);
         return Async\await($this->privateSwapPostAccountLeverage($this->extend($request, $paramsRequest)));
-        //
-        //     {
-        //         "code": 0,
-        //         "data": {
-        //             "instrument_id": "BTCUSDTPERP",
-        //             "leverage": 30,
-        //             "margin_mode": "crossed",
-        //             "side": "both"
-        //         }
-        //     }
-        //
     }
 
     public function fetch_transfers(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -4326,15 +4482,15 @@ class digifinex extends Exchange {
 
     private function do_fetch_transfers(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetch the transfer history, only $transfers between spot and swap accounts are supported
+         * fetch the transfer history, only transfers between spot and swap accounts are supported
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#transferrecord
          *
-         * @param {string} $code unified $currency $code of the $currency transferred
-         * @param {int} [$since] the earliest time in ms to fetch $transfers for
-         * @param {int} [$limit] the maximum number of  $transfers to retrieve
+         * @param {string} $code unified currency code of the currency transferred
+         * @param {int} [$since] the earliest time in ms to fetch transfers for
+         * @param {int} [$limit] the maximum number of  transfers to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         * @return {array[]} a list of {@link https://docs.ccxt.com/?id=transfer-structure transfer structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4380,13 +4536,12 @@ class digifinex extends Exchange {
 
     private function do_fetch_leverage_tiers(?array $symbols = null, $params = array()) {
         /**
-         *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#instruments
          *
          * retrieve information on the maximum leverage, for different trade sizes
-         * @param {string[]|null} $symbols a list of unified market $symbols
+         * @param {string[]|undefined} $symbols a list of unified market symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures~, indexed by market $symbols
+         * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structures}, indexed by market symbols
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4432,19 +4587,19 @@ class digifinex extends Exchange {
 
     private function do_fetch_market_leverage_tiers(string $symbol, $params = array()) {
         /**
-         * retrieve information on the maximum leverage, for different trade sizes for a single $market
+         * retrieve information on the maximum leverage, for different trade sizes for a single market
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#instrument
          *
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure~
+         * @return {array} a {@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if (!$this->safe_bool($market, 'swap', false)) {
+        if (!$market['swap']) {
             throw new BadRequest($this->id . ' fetchMarketLeverageTiers() supports swap markets only');
         }
         $request = array(
@@ -4514,7 +4669,7 @@ class digifinex extends Exchange {
         for ($i = 0; $i < count($brackets); $i++) {
             $tier = $this->safe_dict($brackets, $i, array());
             $tiers[] = array(
-                'tier' => $this->sum($i, 1),
+                'tier' => ($i + 1),
                 'symbol' => $this->safe_symbol($marketId, $marketResolved, null, 'swap'),
                 'currency' => $marketResolved['settle'],
                 'minNotional' => null,
@@ -4530,9 +4685,10 @@ class digifinex extends Exchange {
     public function handle_margin_mode_and_params(string $methodName, $params = array(), ?string $defaultValue = null): array {
         /**
          * @ignore
-         * $marginMode specified by $params["marginMode"], $this->options["marginMode"], $this->options["defaultMarginMode"], $params["margin"] = true or $this->options["defaultType"] = 'margin'
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Array} the $marginMode in lowercase
+         * @method
+         * @description marginMode specified by params["marginMode"], this.options["marginMode"], this.options["defaultMarginMode"], params["margin"] = true or this.options["defaultType"] = 'margin'
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {Array} the marginMode in lowercase
          */
         $defaultType = $this->safe_string($this->options, 'defaultType');
         $isMargin = $this->safe_bool($params, 'margin', false);
@@ -4542,9 +4698,9 @@ class digifinex extends Exchange {
                 throw new NotSupported($this->id . ' only cross margin is supported');
             }
         } elseif (($defaultType === 'margin') || ($isMargin)) {
-            return array( 'cross', $paramsMarginMode );
+            return array('cross', $paramsMarginMode);
         }
-        return array( $marginMode, $paramsMarginMode );
+        return array($marginMode, $paramsMarginMode);
     }
 
     public function fetch_deposit_withdraw_fees(?array $codes = null, $params = array()): PromiseInterface {
@@ -4557,9 +4713,9 @@ class digifinex extends Exchange {
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#get-currency-deposit-and-withdrawal-information
          *
-         * @param {string[]|null} $codes not used by fetchDepositWithdrawFees ()
+         * @param {string[]|undefined} $codes not used by fetchDepositWithdrawFees ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
+         * @return {array} a list of {@link https://docs.ccxt.com/?id=fee-structure fee structures}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4598,7 +4754,7 @@ class digifinex extends Exchange {
         return $this->parse_deposit_withdraw_fees($data, $codes);
     }
 
-    public function parse_deposit_withdraw_fees(mixed $response, ?array $codes = null, ?string $currencyIdKey = null): mixed {
+    public function parse_deposit_withdraw_fees(mixed $response, ?array $codes = null, ?string $currencyIdKey = null): array {
         //
         //     [
         //         {
@@ -4631,7 +4787,7 @@ class digifinex extends Exchange {
         for ($i = 0; $i < count($rows); $i++) {
             $entry = $this->safe_dict($rows, $i, array());
             $code = $this->safe_currency_code($this->safe_string($entry, 'currency'));
-            if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {
+            if (($code !== null) && (($codesValue === null) || (in_array($code, $codesValue, true)))) {
                 if (!(is_array($depositWithdrawFees) && array_key_exists($code ?? '', $depositWithdrawFees))) {
                     $feeStructure = $this->deposit_withdraw_fee(array());
                     $feeStructure['info'] = array();
@@ -4642,9 +4798,10 @@ class digifinex extends Exchange {
                 $depositWithdrawInfo[] = $entry;
                 $networkId = $this->safe_string($entry, 'chain');
                 $withdrawFee = $this->safe_number($entry, 'min_withdraw_fee');
+                $withdrawPercentage = ($withdrawFee !== null) ? false : null;
                 $withdrawResult = array(
                     'fee' => $withdrawFee,
-                    'percentage' => ($withdrawFee !== null) ? false : null,
+                    'percentage' => $withdrawPercentage,
                 );
                 $depositResult = array(
                     'fee' => null,
@@ -4670,7 +4827,7 @@ class digifinex extends Exchange {
                 }
             }
         }
-        $depositWithdrawCodes = is_array($depositWithdrawFees) ? array_keys($depositWithdrawFees) : array();
+        $depositWithdrawCodes = (is_array($depositWithdrawFees) ? array_keys($depositWithdrawFees) : array());
         for ($i = 0; $i < count($depositWithdrawCodes); $i++) {
             $code = $depositWithdrawCodes[$i];
             $currency = $this->currency($code);
@@ -4689,14 +4846,14 @@ class digifinex extends Exchange {
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#positionmargin
          *
-         * @param {string} $symbol unified market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {float} $amount amount of margin to add
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->side the position $side => 'long' or 'short'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} $params.side the position side: 'long' or 'short'
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         $side = $this->safe_string($params, 'side');
-        $this->check_required_argument('addMargin', $side, 'side', array( 'long', 'short' ));
+        $this->check_required_argument('addMargin', $side, 'side', array('long', 'short'));
         return Async\await($this->modify_margin_helper($symbol, $amount, 1, $params));
     }
 
@@ -4710,14 +4867,14 @@ class digifinex extends Exchange {
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#positionmargin
          *
-         * @param {string} $symbol unified market $symbol
-         * @param {float} $amount the $amount of margin to remove
+         * @param {string} $symbol unified market symbol
+         * @param {float} $amount the amount of margin to remove
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} $params->side the position $side => 'long' or 'short'
-         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
+         * @param {string} $params.side the position side: 'long' or 'short'
+         * @return {array} a {@link https://docs.ccxt.com/?id=margin-structure margin structure}
          */
         $side = $this->safe_string($params, 'side');
-        $this->check_required_argument('reduceMargin', $side, 'side', array( 'long', 'short' ));
+        $this->check_required_argument('reduceMargin', $side, 'side', array('long', 'short'));
         return Async\await($this->modify_margin_helper($symbol, $amount, 2, $params));
     }
 
@@ -4771,10 +4928,11 @@ class digifinex extends Exchange {
         //
         $marketId = $this->safe_string($data, 'instrument_id');
         $rawType = $this->safe_integer($data, 'type');
+        $changeType = ($rawType === 1) ? 'add' : 'reduce';
         return array(
             'info' => $data,
             'symbol' => $this->safe_symbol($marketId, $market, null, 'swap'),
-            'type' => ($rawType === 1) ? 'add' : 'reduce',
+            'type' => $changeType,
             'marginMode' => 'isolated',
             'amount' => $this->safe_number($data, 'amount'),
             'total' => null,
@@ -4795,12 +4953,12 @@ class digifinex extends Exchange {
          *
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#funding-fee
          *
-         * @param {string} [$symbol] unified $market $symbol
+         * @param {string} [$symbol] unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch funding history for
          * @param {int} [$limit] the maximum number of funding history structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->until] timestamp in ms of the latest funding payment
-         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
+         * @param {int} [$params.until] timestamp in ms of the latest funding payment
+         * @return {array} a {@link https://docs.ccxt.com/?id=funding-history-structure funding history structure}
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4859,7 +5017,7 @@ class digifinex extends Exchange {
         );
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_margin_mode(...))($marginMode, $symbol, $params);
     }
 
@@ -4870,7 +5028,7 @@ class digifinex extends Exchange {
          * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#positionmode
          *
          * @param {string} $marginMode 'cross' or 'isolated'
-         * @param {string} $symbol unified $market $symbol
+         * @param {string} $symbol unified market symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
@@ -4899,7 +5057,7 @@ class digifinex extends Exchange {
         }
         $request = '/' . $this->implode_params($path, $params);
         $payload = $pathPart . $request;
-        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        $apiUrl = $this->urls['api']['rest'];
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -4915,22 +5073,22 @@ class digifinex extends Exchange {
             $auth = '';
             $nonce = '';
             if ($pathPart === '/swap/v2') {
-                $nonce = (string) $this->milliseconds();
+                $nonce = ((string) $this->milliseconds());
                 $auth = $nonce . $method . $payload;
                 if ($method === 'GET') {
-                    if (($urlencoded !== '')) {
+                    if ($urlencoded !== '') {
                         $auth .= '?' . $urlencoded;
                     }
                 } elseif ($method === 'POST') {
                     $auth .= $urlencoded;
                 }
             } else {
-                $nonce = (string) $this->seconds();
+                $nonce = ((string) $this->seconds());
                 $auth = $urlencoded;
             }
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
             if ($method === 'GET') {
-                if (($urlencoded !== '')) {
+                if ($urlencoded !== '') {
                     $url .= '?' . $urlencoded;
                 }
             }
@@ -4944,13 +5102,21 @@ class digifinex extends Exchange {
                 'ACCESS-SIGN' => $signature,
                 'ACCESS-TIMESTAMP' => $nonce,
             );
-            return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $privateHeaders );
-        } else {
-            if (($urlencoded !== '')) {
-                $url .= '?' . $urlencoded;
-            }
+            return array(
+                'url' => $url,
+                'method' => $method,
+                'body' => $requestBody,
+                'headers' => $privateHeaders,
+            );
+        } elseif ($urlencoded !== '') {
+            $url .= '?' . $urlencoded;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
+        return array(
+            'url' => $url,
+            'method' => $method,
+            'body' => null,
+            'headers' => null,
+        );
     }
 
     public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
@@ -4966,9 +5132,9 @@ class digifinex extends Exchange {
             throw new BadResponse($feedback);
         }
         $message = $this->safe_string(array(
-            '10001' => "Wrong request method, please check it's a GET ot POST request",
+            '10001' => 'Wrong request method, please check it\'s a GET ot POST request',
             '10002' => 'Invalid ApiKey',
-            '10003' => "Sign doesn't match",
+            '10003' => 'Sign doesn\'t match',
             '10004' => 'Illegal request parameters',
             '10005' => 'Request frequency exceeds the limit',
             '10006' => 'Unauthorized to execute this request',
@@ -4984,13 +5150,13 @@ class digifinex extends Exchange {
             '20009' => 'Amount is less than the minimum requirement',
             '20010' => 'Cash Amount is less than the minimum requirement',
             '20011' => 'Insufficient balance',
-            '20012' => 'Invalid trade type, valid value => buy/sell)',
+            '20012' => 'Invalid trade type, valid value: buy/sell)',
             '20013' => 'No order info found',
-            '20014' => 'Invalid date, Valid format => 2018-07-25)',
+            '20014' => 'Invalid date, Valid format: 2018-07-25)',
             '20015' => 'Date exceeds the limit',
             '20018' => 'Your trading rights have been banned by the system',
             '20019' => 'Wrong trading pair symbol. Correct format:"usdt_btc". Quote asset is in the front',
-            '20020' => "You have violated the API operation trading rules and temporarily forbid trading. At present, we have certain restrictions on the user's transaction rate and withdrawal rate.",
+            '20020' => 'You have violated the API operation trading rules and temporarily forbid trading. At present, we have certain restrictions on the user\'s transaction rate and withdrawal rate.',
             '50000' => 'Exception error',
             '20021' => 'Invalid currency',
             '20022' => 'The ending timestamp must be larger than the starting timestamp',
@@ -5009,8 +5175,8 @@ class digifinex extends Exchange {
             '20036' => 'Withdrawal cancellation failed',
             '20037' => 'The withdrawal address, Tag or chain type is not included in the withdrawal management list',
             '20038' => 'The withdrawal address is not on the white list',
-            '20039' => "Can't be canceled in current status",
-            '20040' => 'Withdraw too frequently; limitation => 3 times a minute, 100 times a day',
+            '20039' => 'Can\'t be canceled in current status',
+            '20040' => 'Withdraw too frequently; limitation: 3 times a minute, 100 times a day',
             '20041' => 'Beyond the daily withdrawal limit',
             '20042' => 'Current trading pair does not support API trading',
             '400002' => 'Invalid Parameter',

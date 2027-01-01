@@ -107,6 +107,10 @@ public partial class BaseExchange
                 var tickScaled = Math.Round(numPrecisionDigits * scale);
                 var ticks = Math.Truncate(xScaled / tickScaled);
                 parsedX = (ticks * tickScaled) / scale;
+                if (parsedX == 0)
+                {
+                    parsedX = 0; // a negative value that truncates to zero gives -0.0, which prints as "-0"
+                }
                 if ((int)paddingMode == NO_PADDING)
                 {
                     // Fixed: avoid the Convert.ToDouble() that loses precision
@@ -138,7 +142,8 @@ public partial class BaseExchange
                     }
                     else
                     {
-                        if (missing >= numPrecisionDigits / 2)
+                        // missing has the sign of parsedX here
+                        if (missing > -numPrecisionDigits / 2)
                         {
                             parsedX = parsedX - missing;
                         }

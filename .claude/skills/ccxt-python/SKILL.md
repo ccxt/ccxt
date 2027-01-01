@@ -21,9 +21,11 @@ pip install ccxt
 
 ### Optional Performance Enhancements
 ```bash
-pip install orjson      # Faster JSON parsing
+pip install "ccxt[orjson]"  # Faster JSON parsing (opt-in, not installed by default)
 pip install coincurve   # Faster ECDSA signing (45ms → 0.05ms)
 ```
+
+> **Security note on `orjson`:** orjson currently has known security vulnerabilities, which is why ccxt no longer installs it by default. It is opt-in: check the open advisories for the version you would get (for example with `pip-audit`, or on https://osv.dev/list?ecosystem=PyPI&q=orjson) and install it only if the speed-up is worth that risk for your deployment. Without it ccxt uses the standard library `json`, with no change in behaviour.
 
 Both REST and WebSocket APIs are included in the same package.
 
@@ -774,18 +776,16 @@ if (exchange.has['createOrderWs']) {
 ### Setting API Keys
 
 ```python
-import os
-
 # During instantiation (recommended)
 exchange = ccxt.binance({
-    'apiKey': os.environ.get('BINANCE_API_KEY'),
-    'secret': os.environ.get('BINANCE_SECRET'),
+    'apiKey': 'YOUR_API_KEY',
+    'secret': 'YOUR_SECRET',
     'enableRateLimit': True
 })
 
 # After instantiation
-exchange.apiKey = os.environ.get('BINANCE_API_KEY')
-exchange.secret = os.environ.get('BINANCE_SECRET')
+exchange.apiKey = 'YOUR_API_KEY'
+exchange.secret = 'YOUR_SECRET'
 ```
 
 ### Testing Authentication
@@ -1057,7 +1057,7 @@ async def correct():
 
 **8. Slow performance**
 - Solution: Install performance enhancements:
-  - `pip install orjson` (faster JSON)
+  - `pip install "ccxt[orjson]"` (faster JSON, opt-in; orjson currently has known security vulnerabilities, see the security note under Installation before installing it)
   - `pip install coincurve` (faster signing)
 
 ### Debugging
@@ -1123,7 +1123,7 @@ service and no API key. It is **not** an exchange: it does not subclass `Exchang
 methods, and is constructed directly.
 
 ```python
-import os, ccxt
+import ccxt
 
 router = ccxt.OrderRouter()
 
@@ -1154,7 +1154,7 @@ deployment that fronts the service with its own authentication keeps working. Wi
 header is omitted entirely rather than sent empty.
 
 **The full contract is published as OpenAPI 3.1 at `https://docs.ccxt.com/router/openapi.yaml`.**
-`curl -O https://docs.ccxt.com/router/openapi.yaml` and point codegen at it, import it into
+Download it and point codegen at it, import it into
 Postman/Insomnia, or diff it between deploys. It is the authority on every field this client
 reads; where the two disagree, the spec is right. Rendered prose version:
 [/router/docs](https://docs.ccxt.com/router/docs) and

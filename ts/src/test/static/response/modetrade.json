@@ -2264,6 +2264,100 @@
         ],
         "createOrder": [
             {
+                "description": "limit order with attached stop loss and take profit",
+                "method": "createOrder",
+                "input": [
+                    "BTC/USDC:USDC",
+                    "limit",
+                    "buy",
+                    0.00025,
+                    45000,
+                    {
+                        "stopLoss": {
+                            "triggerPrice": 44000
+                        },
+                        "takeProfit": {
+                            "triggerPrice": 60000
+                        }
+                    }
+                ],
+                "httpResponse": {
+                    "success": true,
+                    "data": {
+                        "rows": [
+                            {
+                                "order_id": 92801549,
+                                "client_order_id": null,
+                                "algo_type": "BRACKET",
+                                "order_quantity": 0.00025
+                            },
+                            {
+                                "order_id": 92801550,
+                                "client_order_id": null,
+                                "algo_type": "POSITIONAL_TP_SL",
+                                "order_quantity": 0
+                            },
+                            {
+                                "order_id": 92801551,
+                                "client_order_id": null,
+                                "algo_type": "TAKE_PROFIT",
+                                "order_quantity": 0.00025
+                            },
+                            {
+                                "order_id": 92801552,
+                                "client_order_id": null,
+                                "algo_type": "STOP_LOSS",
+                                "order_quantity": 0.00025
+                            }
+                        ]
+                    },
+                    "timestamp": 1796849614284
+                },
+                "parsedResponse": {
+                    "id": "92801549",
+                    "clientOrderId": null,
+                    "timestamp": 1796849614284,
+                    "datetime": "2026-12-09T20:53:34.284Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "status": null,
+                    "symbol": "BTC/USDC:USDC",
+                    "type": "limit",
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "reduceOnly": null,
+                    "side": null,
+                    "price": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "average": null,
+                    "amount": 0.00025,
+                    "filled": null,
+                    "remaining": null,
+                    "cost": null,
+                    "trades": [],
+                    "fee": {
+                        "cost": null,
+                        "currency": null
+                    },
+                    "info": {
+                        "order_id": 92801549,
+                        "client_order_id": null,
+                        "algo_type": "BRACKET",
+                        "order_quantity": 0.00025,
+                        "timestamp": 1796849614284
+                    },
+                    "fees": [
+                        {
+                            "cost": null,
+                            "currency": null
+                        }
+                    ],
+                    "stopPrice": null
+                }
+            },
+            {
                 "description": "create swap order",
                 "method": "createOrder",
                 "input": [

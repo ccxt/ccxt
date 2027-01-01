@@ -1,0 +1,100 @@
+---
+title: "How to open a long with a stop-loss and take-profit on Bybit in Rust"
+description: "Open a BTC/USDT perpetual long on Bybit with CCXT in Rust and attach a stop-loss and a take-profit to the same order."
+author: CCXT Team
+date: 2026-12-14T09:03:00Z
+tags: [tutorials, rust, bybit, orders, derivatives]
+---
+
+Opening a position and adding its exits later leaves a gap in which the position is unprotected. Bybit lets one order carry both exits. This program opens a BTC/USDT perpetual long with a stop-loss and a take-profit attached.
+
+The exits go in the `params` as `stopLoss` and `takeProfit`, each with a `triggerPrice`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the BTC amount; it is required. `STOP_PCT` defaults to 2 and `TARGET_PCT` to 4. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BYBIT_API_KEY` and `BYBIT_SECRET`.
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let stop_pct: f64 = env::var("STOP_PCT").unwrap_or("2".into()).parse()?;
+    let target_pct: f64 = env::var("TARGET_PCT").unwrap_or("4".into()).parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET"));
+    }
+    let mut exchange = Bybit::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let last = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+    let round = |price: f64| -> Result<f64, Box<dyn std::error::Error>> {
+        Ok(exchange.price_to_precision(Some(symbol), price).ok_or("cannot round the price")?.parse()?)
+    };
+    let stop = round(last * (1.0 - stop_pct / 100.0))?;
+    let target = round(last * (1.0 + target_pct / 100.0))?;
+    let risk = amount * (last - stop);
+    let reward = amount * (target - last);
+    println!("Long {amount} BTC at about {last}");
+    println!("stop loss {stop} (-{risk:.2} USDT), take profit {target} (+{reward:.2} USDT)");
+    println!("reward to risk {:.2}", reward / risk);
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    // The exit orders travel with the entry, so the position is never unprotected.
+    let params = Params::new()
+        .with_params("stopLoss", Params::new().with_float("triggerPrice", stop))
+        .with_params("takeProfit", Params::new().with_float("triggerPrice", target));
+    let order = exchange
+        .create_order(symbol, "market", "buy", amount, None, params)
+        .await?;
+    println!("order {:?} status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.001 cargo run
+```
+
+## Check the result
+
+A dry run prints the plan and stops:
+
+```text
+Long 0.001 BTC at about 50918.7
+stop loss 49900.3 (-1.02 USDT), take profit 52955.4 (+2.04 USDT)
+reward to risk 2.00
+Dry run: set SUBMIT=yes to place the order
+```
+
+The numbers show the trade before you take it: what you lose at the stop, what you gain at the target, and the ratio between them.
+
+Both trigger prices are rounded to the tick size, which is why they are not exactly 2% and 4% away. Because the exits travel with the entry, they exist from the moment the position does. When one of them triggers, the exchange closes the position at market, so in a fast move the fill can be beyond the trigger price.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

@@ -12,13 +12,15 @@ namespace ccxt;
 function test_open_interest($exchange, $skipped_properties, $method, $entry) {
     $format = array(
         'symbol' => 'BTC/USDT',
+        // 'baseVolume': exchange.parseNumber ('81094.084'), // deprecated
+        // 'quoteVolume': exchange.parseNumber ('3544581864.598'), //deprecated
         'openInterestAmount' => $exchange->parse_number('3544581864.598'),
         'openInterestValue' => $exchange->parse_number('3544581864.598'),
         'timestamp' => 1649373600000,
         'datetime' => '2022-04-07T23:20:00.000Z',
         'info' => array(),
     );
-    $empty_allowed_for = ['symbol', 'timestamp', 'openInterestAmount', 'openInterestValue', 'datetime'];
+    $empty_allowed_for = array('symbol', 'timestamp', 'openInterestAmount', 'openInterestValue', 'datetime');
     assert_structure($exchange, $skipped_properties, $method, $entry, $format, $empty_allowed_for);
     assert_symbol($exchange, $skipped_properties, $method, $entry, 'symbol');
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $entry);

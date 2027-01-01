@@ -2,51 +2,46 @@
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use futures::FutureExt;
+use indexmap::IndexMap;
 use ccxt::Value;
+use ccxt::error::CaughtError;
+use ccxt::exchange::Exchange;
+use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};
+use ccxt::pro::order_book::{Book, Side};
 use ccxt::runtime::*;
+use ccxt::types::{FromRaw, IntoRaw, Market};
+use ccxt::value::{Bytes, Dict, List, NULL, ScalarArg};
+use crate::live_dispatch;
+use crate::tests_support::{make_exchange, shared};
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
-pub fn testLiquidation(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value) {
-    let format: Value = Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("info".to_string(), Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
-            m.insert("symbol".to_string(), Value::Str("ETH/BTC".into()));
-            m.insert("contracts".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("contractSize".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("price".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("baseValue".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("quoteValue".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
-            m.insert("timestamp".to_string(), Value::Int(1502962946216));
-            m.insert("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into()));
-        m
-    });
-    // todo: atm, many exchanges fail, so temporarily decrease stict mode
-    let emptyAllowedFor: Value = Value::from(vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("quoteValue".into()), Value::Str("baseValue".into()), Value::Str("previousClose".into()), Value::Str("price".into()), Value::Str("contractSize".into()), Value::Str("contracts".into())]);
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
-    crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone()]);
-    let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), entry.clone());
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("contracts".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("contractSize".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("price".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("baseValue".into()), Value::Str("0".into())]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("quoteValue".into()), Value::Str("0".into())]);
-    let contracts: Value = exchange.safe_string(&entry, Value::Str("contracts".into()), &[]);
-    let contractSize: Value = exchange.safe_string(&entry, Value::Str("contractSize".into()), &[]);
-    let price: Value = exchange.safe_string(&entry, Value::Str("price".into()), &[]);
-    let baseValue: Value = exchange.safe_string(&entry, Value::Str("baseValue".into()), &[]);
-    if (contracts != Value::Null) && (contracts.as_str() != Some("")) && (contractSize != Value::Null) && (contractSize.as_str() != Some("")) {
-        assert!(ccxt::precise::Precise::stringEq(&baseValue, &ccxt::precise::Precise::stringMul(&contracts, &contractSize)).as_bool() == Some(true));
-        if (price != Value::Null) && (price.as_str() != Some("")) {
-            assert!(ccxt::precise::Precise::stringEq(&baseValue, &ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringMul(&contracts, &contractSize), &price)).as_bool() == Some(true));
+pub fn testLiquidation(exchange: &Value, skippedProperties: Option<&Dict>, method: &str, entry: Option<&Dict>, symbol: Option<&str>) {
+    let format = Arc::new(IndexMap::from([("info".to_string(), Value::Map(IndexMap::new())), ("symbol".to_string(), Value::Str("ETH/BTC".into())), ("contracts".to_string(), exchange.parse_number("1.234", &[])), ("contractSize".to_string(), exchange.parse_number("1.234", &[])), ("price".to_string(), exchange.parse_number("1.234", &[])), ("baseValue".to_string(), exchange.parse_number("1.234", &[])), ("quoteValue".to_string(), exchange.parse_number("1.234", &[])), ("timestamp".to_string(), Value::Int(1502962946216i64)), ("datetime".to_string(), Value::Str("2017-09-01T00:00:00".into()))]));
+    let emptyAllowedFor = Arc::new(vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("quoteValue".into()), Value::Str("baseValue".into()), Value::Str("previousClose".into()), Value::Str("price".into()), Value::Str("contractSize".into()), Value::Str("contracts".into())]);
+    shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Dict(format), Value::Arr(emptyAllowedFor)]);
+    shared::assert_timestamp_and_datetime(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry)]);
+    let logText = shared::log_template(exchange, Value::from(method), Value::from(entry));
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("contracts".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("contractSize".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("price".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("baseValue".into()), Value::Str("0".into())]);
+    shared::assert_greater(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("quoteValue".into()), Value::Str("0".into())]);
+    let contracts = exchange.safe_string_opt(entry, "contracts", &[]);
+    let contractSize = exchange.safe_string_opt(entry, "contractSize", &[]);
+    let price = exchange.safe_string_opt(entry, "price", &[]);
+    let baseValue = exchange.safe_string_opt(entry, "baseValue", &[]);
+    if (((contracts.is_some() && (contracts.as_deref() != Some(""))) && contractSize.is_some()) && (contractSize.as_deref() != Some(""))) {
+        assert!(Truthy::truthy(&Precise::stringEq(&baseValue, &Precise::stringMul(&contracts, &contractSize))));
+        if (price.is_some() && (price.as_deref() != Some(""))) {
+            assert!(Truthy::truthy(&Precise::stringEq(&baseValue, &Precise::stringMul(&Precise::stringMul(&contracts, &contractSize), &price))));
         }
     }
-    // if singular was called, then symbol needs to be asserted
-    if (method.as_str() == Some("watchLiquidations")) || (method.as_str() == Some("fetchLiquidations")) {
-        crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol.clone()]);
+    if ((method == "watchLiquidations") || (method == "fetchLiquidations")) {
+        shared::assert_symbol(exchange, &[Value::from(skippedProperties), Value::from(method), Value::from(entry), Value::Str("symbol".into()), Value::from(symbol)]);
     }
 }

@@ -22,136 +22,16 @@ public class BtcboxApi extends Exchange
         super(options);
     }
 
-    /**
-     * Calls the publicGetDepth endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGetDepth (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetDepth", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGetOrders endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  publicGetOrders (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetOrders", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGetTicker endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGetTicker (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetTicker", optionalArgs);
-    }
-
-    /**
-     * Calls the publicGetTickers endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  publicGetTickers (Object... optionalArgs)
-    {
-        return this.callAsync ("publicGetTickers", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePostBalance endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privatePostBalance (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePostBalance", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePostOrderHistory endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  privatePostOrderHistory (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePostOrderHistory", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePostTradeAdd endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privatePostTradeAdd (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePostTradeAdd", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePostTradeCancel endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privatePostTradeCancel (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePostTradeCancel", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePostTradeList endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON array
-     */
-    public CompletableFuture<List<Object>>  privatePostTradeList (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePostTradeList", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePostTradeView endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privatePostTradeView (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePostTradeView", optionalArgs);
-    }
-
-    /**
-     * Calls the privatePostWallet endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  privatePostWallet (Object... optionalArgs)
-    {
-        return this.callAsync ("privatePostWallet", optionalArgs);
-    }
-
-    /**
-     * Calls the webApiGetAjaxCoinCoinInfo endpoint.
-     *
-     * @param optionalArgs the request parameters
-     * @return a JSON object
-     */
-    public CompletableFuture<Map<String, Object>>  webApiGetAjaxCoinCoinInfo (Object... optionalArgs)
-    {
-        return this.callAsync ("webApiGetAjaxCoinCoinInfo", optionalArgs);
-    }
-
+    public CompletableFuture<Map<String, Object>> publicGetDepth (Object... optionalArgs) { return this.callAsync ("publicGetDepth", optionalArgs); }
+    public CompletableFuture<List<Object>> publicGetOrders (Object... optionalArgs) { return this.callAsync ("publicGetOrders", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetTicker (Object... optionalArgs) { return this.callAsync ("publicGetTicker", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> publicGetTickers (Object... optionalArgs) { return this.callAsync ("publicGetTickers", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privatePostBalance (Object... optionalArgs) { return this.callAsync ("privatePostBalance", optionalArgs); }
+    public CompletableFuture<List<Object>> privatePostOrderHistory (Object... optionalArgs) { return this.callAsync ("privatePostOrderHistory", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privatePostTradeAdd (Object... optionalArgs) { return this.callAsync ("privatePostTradeAdd", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privatePostTradeCancel (Object... optionalArgs) { return this.callAsync ("privatePostTradeCancel", optionalArgs); }
+    public CompletableFuture<List<Object>> privatePostTradeList (Object... optionalArgs) { return this.callAsync ("privatePostTradeList", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privatePostTradeView (Object... optionalArgs) { return this.callAsync ("privatePostTradeView", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> privatePostWallet (Object... optionalArgs) { return this.callAsync ("privatePostWallet", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> webApiGetAjaxCoinCoinInfo (Object... optionalArgs) { return this.callAsync ("webApiGetAjaxCoinCoinInfo", optionalArgs); }
 }

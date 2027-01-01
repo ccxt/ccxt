@@ -8,6 +8,8 @@ import testWsKeepAliveTimeout from "./test.keepAliveTimeout.js";
 import testWsClientThrottleWiring from "./test.clientThrottleWiring.js";
 import testBingxOrderFreshness from "./test.bingxOrderFreshness.js";
 import testHyperliquidPendingUnsubscribe from "./test.pendingUnsubscribe.hyperliquid.js";
+import testHyperliquidUncorrelatedError from "./test.uncorrelatedError.hyperliquid.js";
+import testWatchPositionsNewUpdatesBinance from "./test.watchPositionsNewUpdates.binance.js";
 
 async function testBaseWs () {
     testWsOrderBook ();
@@ -20,6 +22,8 @@ async function testBaseWs () {
     await testWsKeepAliveTimeout ();
     await testWsClientThrottleWiring ();
     await testHyperliquidPendingUnsubscribe ();
+    await testHyperliquidUncorrelatedError ();
+    await testWatchPositionsNewUpdatesBinance (); // js-only: native handler/cache regression test
 }
 
 export default testBaseWs;

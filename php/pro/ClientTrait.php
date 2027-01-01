@@ -223,6 +223,19 @@ trait ClientTrait {
         return $future;
     }
 
+    public function send_ws_message($url, $message) {
+        return Async\async(function () use ($url, $message) {
+            $client = $this->client($url);
+            Async\await($client->connect(0));
+            if ($this->enableRateLimit) {
+                $options = $this->safe_value($this->options, 'ws');
+                $cost = $this->safe_value($options, 'cost', 1);
+                Async\await(\call_user_func($client->throttle, $cost));
+            }
+            Async\await($client->send($message));
+        }) ();
+    }
+
     public function on_connected($client, $message = null) {
         // for user hooks
         // echo "Connected to " . $client->url . "\n";
