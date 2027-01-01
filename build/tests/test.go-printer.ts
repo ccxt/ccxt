@@ -10,6 +10,26 @@ function printGo(methods: string): string {
     return new GoPrinter().printModule(mod);
 }
 
+test('Go uses native operations only for proven base-helper operands', () => {
+    const code = printGo(`
+        demo(s: string, opt: string | undefined, names: string[], x: any, rows: any[], data: Uint8Array, y: number, z: number) {
+            const seed = this.arraySlice(data, 0, 32);
+            const sig = this.eddsa(s, seed);
+            const total = this.sum(y, z);
+            let joined: any[] = [];
+            joined = this.arrayConcat(joined, this.safeList(x, 'data', []));
+            return [this.inArray(s, names), this.inArray(opt, ['a', 'b']), this.inArray(x, names), this.inArray(s, rows), this.inArray(s, []), joined,
+                this.arrayConcat([x], []), this.arrayConcat([], []), this.arrayConcat(rows, []), this.arraySlice(rows, -2), this.arraySlice(x, 0),
+                this.binaryConcat(data, data), this.binaryConcat(data, x), this.binaryLength(data), this.binaryLength(x),
+                this.strip(s), this.strip(x), this.sum(x, 2), this.sum(2, 7), total, sig];
+        }`);
+    for (const fragment of ['slices.Contains(names, s)', 'opt != nil && slices.Contains([]string{"a", "b"}, *opt)', 'this.InArray(x, names)', 'this.InArray(s, rows)',
+        'slices.Contains([]string{}, s)', 'joined = append(slices.Clone(joined),', 'slices.Concat([]any{x}, []any{})', 'append(slices.Clone([]any{}), []any{}...)', 'this.ArrayConcat(rows, []any{})',
+        'append([]any{}, rows[max(0, int64(len(rows))-2):]...)', 'this.ArraySlice(x, 0)', 'append([]byte{}, data[:min(32, int64(len(data)))]...)',
+        'slices.Concat(data, data)', 'this.BinaryConcat(data, x)', 'len(data)', 'this.BinaryLength(x)', 'strings.TrimSpace(s)', 'this.Strip(x)',
+        'this.Sum(x, 2)', '(2 + 7)', '(y + z)']) assert.ok(code.includes(fragment), `${fragment} missing in ${code}`);
+});
+
 test('Go folds only adjacent pure duplicates in the same logical chain', () => {
     const code = printGo(`
         check(): boolean { return true; }
