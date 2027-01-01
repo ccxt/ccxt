@@ -5119,15 +5119,14 @@ export default class okx extends Exchange {
         const methodString = this.safeString (paramsPaginate, 'method', this.safeString (this.options['fetchClosedOrders'], 'method'));
         const ordType = this.safeString (paramsPaginate, 'ordType');
         const trigger = this.safeBool2 (paramsPaginate, 'stop', 'trigger');
-        let isAlgoEndpoint = false;
         const trailing = this.safeBool (paramsPaginate, 'trailing', false);
-        if ((trailing) || (trigger === true) || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
-            isAlgoEndpoint = true;
-            request['state'] = 'effective';
-        }
-        if (methodString !== undefined && !isAlgoEndpoint && methodString === 'privateGetTradeOrdersAlgoHistory') {
+        const isAlgoType = ((ordType !== undefined) && (ordType in algoOrderTypes)) || (ordType === 'chase') || (ordType === 'smart_iceberg');
+        const isCombinedType = (ordType === 'conditional,oco') || (ordType === 'oco,conditional');
+        const isAlgoEndpoint = trailing || (trigger === true) || isAlgoType || isCombinedType;
+        if (!isAlgoEndpoint && (methodString === 'privateGetTradeOrdersAlgoHistory')) {
             throw new BadRequest (this.id + ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true');
         }
+        request['state'] = isAlgoEndpoint ? 'effective' : 'filled';
         if (trailing) {
             request['ordType'] = 'move_order_stop';
         } else if (trigger === true) {
@@ -5143,7 +5142,6 @@ export default class okx extends Exchange {
                 request['end'] = until;
                 query = this.omit (query, [ 'until' ]);
             }
-            request['state'] = 'filled';
         }
         const send = this.omit (query, [ 'method', 'stop', 'trigger', 'trailing' ]);
         let responseData: Dict = {};
