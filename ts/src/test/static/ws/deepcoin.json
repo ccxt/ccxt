@@ -1,0 +1,174 @@
+{
+    "exchange": "deepcoin",
+    "skipKeys": [],
+    "options": {},
+    "methods": {
+        "watchOrderBook": [
+            {
+                "description": "a snapshot replaces the book, an update changes it",
+                "url": "wss://stream.deepcoin.com/streamlet/trade/public/spot?platform=api",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "messages": [
+                    {
+                        "a": "PMO",
+                        "t": "f",
+                        "r": [
+                            {
+                                "d": {
+                                    "I": "BTC/USDT",
+                                    "D": "0",
+                                    "P": 100,
+                                    "V": 1
+                                }
+                            },
+                            {
+                                "d": {
+                                    "I": "BTC/USDT",
+                                    "D": "0",
+                                    "P": 99,
+                                    "V": 2
+                                }
+                            },
+                            {
+                                "d": {
+                                    "I": "BTC/USDT",
+                                    "D": "1",
+                                    "P": 101,
+                                    "V": 3
+                                }
+                            },
+                            {
+                                "d": {
+                                    "I": "BTC/USDT",
+                                    "D": "1",
+                                    "P": 102,
+                                    "V": 4
+                                }
+                            }
+                        ],
+                        "tt": 1760975816000,
+                        "mt": 1760975816000
+                    },
+                    {
+                        "a": "PMO",
+                        "t": "i",
+                        "r": [
+                            {
+                                "d": {
+                                    "I": "BTC/USDT",
+                                    "D": "0",
+                                    "P": 99,
+                                    "V": 0
+                                }
+                            },
+                            {
+                                "d": {
+                                    "I": "BTC/USDT",
+                                    "D": "1",
+                                    "P": 101,
+                                    "V": 5
+                                }
+                            }
+                        ],
+                        "tt": 1760975816100,
+                        "mt": 1760975816100
+                    },
+                    {
+                        "a": "PMO",
+                        "t": "f",
+                        "r": [
+                            {
+                                "d": {
+                                    "I": "BTC/USDT",
+                                    "D": "0",
+                                    "P": 98,
+                                    "V": 6
+                                }
+                            },
+                            {
+                                "d": {
+                                    "I": "BTC/USDT",
+                                    "D": "1",
+                                    "P": 103,
+                                    "V": 7
+                                }
+                            }
+                        ],
+                        "tt": 1760975820000,
+                        "mt": 1760975820000
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ],
+                            [
+                                99,
+                                2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                3
+                            ],
+                            [
+                                102,
+                                4
+                            ]
+                        ],
+                        "timestamp": 1760975816000,
+                        "datetime": "2025-10-20T15:56:56.000Z",
+                        "nonce": null,
+                        "symbol": "BTC/USDT"
+                    },
+                    {
+                        "bids": [
+                            [
+                                100,
+                                1
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                101,
+                                5
+                            ],
+                            [
+                                102,
+                                4
+                            ]
+                        ],
+                        "timestamp": 1760975816100,
+                        "datetime": "2025-10-20T15:56:56.100Z",
+                        "nonce": null,
+                        "symbol": "BTC/USDT"
+                    },
+                    {
+                        "bids": [
+                            [
+                                98,
+                                6
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                103,
+                                7
+                            ]
+                        ],
+                        "timestamp": 1760975820000,
+                        "datetime": "2025-10-20T15:57:00.000Z",
+                        "nonce": null,
+                        "symbol": "BTC/USDT"
+                    }
+                ]
+            }
+        ]
+    }
+}
