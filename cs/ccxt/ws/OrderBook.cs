@@ -389,6 +389,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         var askSide = this.asks as OrderBookSide;
         askSide._index.Clear();
         askSide.Clear();
+        (askSide as IndexedOrderBookSide)?.hashmap.Clear();
         askSide._dirty = true;
 
         var snapshotAsks = Exchange.SafeValue(snapshot as dict, "asks") as List<object>;
@@ -403,6 +404,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         var bidSide = this.bids as OrderBookSide;
         bidSide._index.Clear();
         bidSide.Clear();
+        (bidSide as IndexedOrderBookSide)?.hashmap.Clear();
         bidSide._dirty = true;
         var snapshotBids = Exchange.SafeValue(snapshot as dict, "bids") as List<object>;
         if (snapshotBids != null)
@@ -442,6 +444,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         var askSide = this.asks as OrderBookSide;
         askSide._index.Clear();
         askSide.Clear();
+        (askSide as IndexedOrderBookSide)?.hashmap.Clear();
         askSide._dirty = true;
         if (snapshot.asks != null)
         {
@@ -460,6 +463,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         var bidSide = this.bids as OrderBookSide;
         bidSide._index.Clear();
         bidSide.Clear();
+        (bidSide as IndexedOrderBookSide)?.hashmap.Clear();
         bidSide._dirty = true;
         if (snapshot.bids != null)
         {

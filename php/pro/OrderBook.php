@@ -44,6 +44,9 @@ class OrderBook extends \ArrayObject implements \JsonSerializable {
         // producing {"1": size} rows and stale levels, see https://github.com/ccxt/ccxt/issues/26967
         $this['asks']->index = array();
         $this['asks']->exchangeArray(array());
+        if ($this['asks'] instanceof IndexedOrderBookSide) {
+            $this['asks']->hashmap = array();
+        }
         if (array_key_exists('asks', $snapshot) && is_array($snapshot['asks'])) {
             foreach ($snapshot['asks'] as $delta) {
                 $this['asks']->storeArray ($delta);
@@ -51,6 +54,9 @@ class OrderBook extends \ArrayObject implements \JsonSerializable {
         }
         $this['bids']->index = array();
         $this['bids']->exchangeArray(array());
+        if ($this['bids'] instanceof IndexedOrderBookSide) {
+            $this['bids']->hashmap = array();
+        }
         if (array_key_exists('bids', $snapshot) && is_array($snapshot['bids'])) {
             foreach ($snapshot['bids'] as $delta) {
                 $this['bids']->storeArray ($delta);

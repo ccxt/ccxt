@@ -160,6 +160,11 @@ class IndexedOrderBookSide(OrderBookSide):
         if order_id in self._hashmap:
             del self._hashmap[order_id]
 
+    def clear(self):
+        # the ids go with the rows, a leftover id sends storeArray past the end
+        super(IndexedOrderBookSide, self).clear()
+        self._hashmap.clear()
+
     def store(self, price, size, order_id):
         self.storeArray([price, size, order_id])
 
