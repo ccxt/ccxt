@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import v8 from 'node:v8';
 import vm from 'node:vm';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { startHarness, rpc } from './helpers/harness.js';
+import { createTransport } from '../src/telemetry/transport.js';
 
 // The SDK's 2025-era stateless path adds an abort listener to the request's signal and
 // never removes it; given the raw node-server Request, that listener kept every per-request
@@ -40,4 +42,31 @@ test ('memory: legacy-era requests do not retain their per-request servers', asy
     } finally {
         await harness.close ();
     }
+});
+
+// A flush runs in the async context of the request that filled the batch. Racing it against one
+// shutdown promise kept that context, the whole request included, until the process ended
+test ('memory: a telemetry flush does not retain the request that triggered it', async () => {
+    const storage = new AsyncLocalStorage<object> ();
+    const transport = createTransport ({ 'token': 'phc_test', 'fetch': async () => new Response ('{}'), 'observe': () => undefined });
+    const flushed: WeakRef<object>[] = [];
+    for (let i = 0; i < 20; i++) {
+        const request = { 'body': 'x'.repeat (100) + i };
+        flushed.push (new WeakRef (request));
+        await storage.run (request, () => transport.fetch ('https://posthog.example.com/batch/', {}));
+    }
+    await settledHeap ();
+    const kept = flushed.filter ((ref) => ref.deref () !== undefined).length;
+    // V8 can keep the loop's last request live in this async frame until the test returns.
+    assert.ok (kept <= 1, kept + ' of 20 requests are still in memory');
+});
+
+test ('shutdown still ends a hung telemetry request at once, and refuses later ones', async () => {
+    const transport = createTransport ({ 'token': 'phc_test', 'fetch': () => new Promise (() => undefined), 'observe': () => undefined });
+    const hung = transport.fetch ('https://posthog.example.com/batch/', {});
+    assert.equal (transport.inFlight (), 1);
+    transport.abortAll ();
+    assert.equal ((await hung).status, 499);
+    assert.equal (transport.inFlight (), 0);
+    assert.equal ((await transport.fetch ('https://posthog.example.com/batch/', {})).status, 499);
 });
