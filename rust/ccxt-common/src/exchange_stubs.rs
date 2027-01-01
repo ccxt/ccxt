@@ -84,6 +84,11 @@ impl<T: InArrayNeedle + ?Sized> InArrayNeedle for &T {
     fn needle_eq(&self, x: &Value) -> bool { (**self).needle_eq(x) }
 }
 
+/// Shared by the exchange method and tests that only hold an exchange snapshot.
+pub fn in_array(needle: impl InArrayNeedle, haystack: impl ContainerArg) -> bool {
+    haystack.any_item(&mut |x| needle.needle_eq(x))
+}
+
 /// The container `in_array` / `is_empty` only read: a `Value` or a typed list/map, by value or lent.
 /// `any_item` tests list items (anything else holds none); `container_empty` is Null or an empty list/map.
 pub trait ContainerArg {
@@ -2194,7 +2199,7 @@ impl Exchange {
     }
 
     pub fn in_array(&self, needle: impl InArrayNeedle, haystack: impl ContainerArg) -> bool {
-        haystack.any_item(&mut |x| needle.needle_eq(x))
+        in_array(needle, haystack)
     }
 
     pub fn unique(&self, v: Value) -> Value {
@@ -2567,21 +2572,19 @@ impl Exchange {
         v
     }
 
-    /// `sum(...)` — variadic numeric sum. Pure variadic (0 fixed
-    /// args) so single-arg `sum(x)` (e.g. from test.sum) also works.
+    /// JS sum keeps only finite numbers and returns undefined for an empty sum.
     pub fn sum(&self, optional_args: &[&Value]) -> Value {
-        let mut acc: Option<Value> = None;
+        let mut acc = Value::Null;
         for &x in optional_args {
-            acc = Some(match (acc, x) {
-                (None, v) => v.clone(),
-                (Some(Value::Int(a)), Value::Int(b)) => Value::Int(a + b),
-                (Some(a), b) => match (a.as_f64(), b.as_f64()) {
-                    (Some(x), Some(y)) => Value::Float(x + y),
-                    _ => Value::Null,
-                },
-            });
+            let Some(n) = x.as_f64() else { continue };
+            if !n.is_finite() { continue; }
+            acc = match (acc, x) {
+                (Value::Null, Value::Int(b)) => Value::Int(*b),
+                (Value::Int(a), Value::Int(b)) => Value::Int(a + b),
+                (a, _) => Value::Float(a.as_f64().unwrap_or_default() + n),
+            };
         }
-        acc.unwrap_or(Value::Null)
+        acc
     }
 
     /// `parse_json(text)` — JSON parse. Mirrors CCXT `parseJson`, which
@@ -4374,6 +4377,16 @@ mod random_tests {
         }
         assert!(seen.len() > 1, "two calls differ");
         assert_eq!(ex.rand_number(Value::Int(0)), 0);
+    }
+
+    #[test]
+    fn sum_skips_non_numbers_without_defaulting_to_zero() {
+        let ex = Exchange::default();
+        let text = Value::from("3");
+        assert_eq!(ex.sum(&[]), Value::Null);
+        assert_eq!(ex.sum(&[&text, &Value::Bool(true), &Value::Float(f64::NAN)]), Value::Null);
+        assert_eq!(ex.sum(&[&Value::Null, &Value::Int(2), &text, &Value::Int(4)]).as_i64(), Some(6));
+        assert_eq!(ex.sum(&[&Value::Int(2), &Value::Float(0.5), &Value::Null]), Value::Float(2.5));
     }
 
     #[test]

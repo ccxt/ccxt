@@ -1760,12 +1760,74 @@ function printMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
 // Typed `this.safe*` / `this.extend` / `this.deepExtend` / `this.omit` calls
 // ---------------------------------------------------------------------------
 
-// The runtime accepts static fallback keys without allocating a Value list.
-function lookupKeys(ctx: RustMethodContext, keys: IRExpr): string {
-    if (keys.kind === 'arrayLit' && keys.elements.every(e => !e.spread && e.expr.kind === 'strLit')) {
-        return '[' + keys.elements.map(e => printExpr(ctx, e.expr).code).join(', ') + ']';
+function literalStrings(keys: IRExpr): string[] | undefined {
+    if (keys.kind !== 'arrayLit') return;
+    const values: string[] = [];
+    for (const { expr, spread } of keys.elements) {
+        if (spread || expr.kind !== 'strLit') return;
+        values.push(escapeRustString(expr.value));
     }
-    return coerce(printExpr(ctx, keys), 'Value', ctx);
+    return values;
+}
+
+function sliceBound(index: IRExpr, src: string): string | undefined {
+    if (index.kind === 'intLit' && index.value >= 0) return index.value ? `${src}.len().min(${index.value})` : '0';
+    if (index.kind === 'arith' && index.op === 'neg' && index.left.kind === 'intLit') return `${src}.len().saturating_sub(${index.left.value})`;
+}
+
+// Both printers can borrow the same concrete sequences without boxing their elements.
+export function nativeSequenceCall(m: string, nodes: readonly IRExpr[], args: readonly { code: string; ty: string }[]):
+    { code: string; ty: 'List' | 'Bytes' | 'i64' | 'String' | 'bool' } | undefined {
+    const [a, b] = args;
+    const list = (arg: typeof a) => ['List', 'ListRef', 'VecValue', 'Vec<Value>'].includes(arg.ty);
+    if (m === 'binaryLength' && args.length === 1 && (a.ty === 'Bytes' || list(a))) {
+        return { code: `${a.code}${a.ty === 'Bytes' ? '.0' : ''}.len() as i64`, ty: 'i64' };
+    }
+    if (m === 'strip' && args.length === 1 && ['String', 'StrRef', '&str'].includes(a.ty)) {
+        return { code: `${a.code}.trim().to_string()`, ty: 'String' };
+    }
+    if (m === 'arrayConcat' && args.length === 2 && args.every(list)) {
+        return { code: `Arc::new([${a.code}.as_slice(), ${b.code}.as_slice()].concat())`, ty: 'List' };
+    }
+    if (m === 'binaryConcat' && args.every(arg => arg.ty === 'Bytes')) {
+        const parts = args.map(arg => `${arg.code}.0.as_slice()`).join(', ');
+        return { code: parts ? `Bytes(Arc::new([${parts}].concat()))` : 'Bytes::default()', ty: 'Bytes' };
+    }
+    if (m === 'arraySlice' && (args.length === 2 || args.length === 3) && nodes[0].kind === 'varRef' && (list(a) || a.ty === 'Bytes')) {
+        const [, start, end] = nodes;
+        const src = a.code + (a.ty === 'Bytes' ? '.0' : '');
+        const from = start.kind === 'intLit' && start.value >= 0 ? String(start.value) : sliceBound(start, src);
+        const stop = end ? sliceBound(end, src) : '';
+        if (from === undefined || stop === undefined) return;
+        if (stop === '0') return { code: 'List::default()', ty: 'List' };
+        const slice = from === '0' ? `${src}[..${stop}]` : `${src}.get(${from}..${stop}).unwrap_or_default()`;
+        return { code: `Arc::new(${slice}.to_vec())`, ty: 'List' };
+    }
+    if (m === 'inArray' && args.length === 2) {
+        const literals = literalStrings(nodes[1]);
+        if (literals?.length && ['String', 'StrRef', '&str', 'OptString', 'OptStrRef'].includes(a.ty)) {
+            const pattern = [...new Set(literals)].join(' | ');
+            const needle = a.ty === 'String' ? `${a.code}.as_str()` : a.ty === 'OptString' ? `${a.code}.as_deref()` : a.code;
+            return { code: `matches!(${needle}, ${a.ty.startsWith('Opt') ? `Some(${pattern})` : pattern})`, ty: 'bool' };
+        }
+        if (b.ty === 'VecString' && a.ty === 'String') return { code: `${b.code}.contains(&${a.code})`, ty: 'bool' };
+        if (nodes[1].kind === 'arrayLit' && (a.ty === 'i64' || a.ty === 'OptI64')) {
+            const ints = [];
+            for (const { expr, spread } of nodes[1].elements) {
+                if (spread || expr.kind !== 'intLit') return;
+                ints.push(a.ty === 'OptI64' ? `Some(${expr.value})` : expr.value);
+            }
+            return { code: `[${ints.join(', ')}].contains(&${a.code})`, ty: 'bool' };
+        }
+        if (list(b) && (a.ty === 'i64' || a.ty === 'f64') && nodes[1].kind === 'varRef') {
+            return { code: `${b.code}.contains(&Value::${a.ty === 'i64' ? 'Int' : 'Float'}(${a.code}))`, ty: 'bool' };
+        }
+    }
+}
+
+function lookupKeys(ctx: RustMethodContext, keys: IRExpr): string {
+    const literals = literalStrings(keys);
+    return literals ? `[${literals.join(', ')}]` : coerce(printExpr(ctx, keys), 'Value', ctx);
 }
 
 function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'methodCall' }>): TypedExpr | null {
@@ -1812,10 +1874,8 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
         if (rawIrArgs[1].kind === 'strLit') {
             return typed(`self.omit_t(${src}, &[${escapeRustString(rawIrArgs[1].value)}], &[${rest}])`, 'Dict');
         }
-        if (rawIrArgs[1].kind === 'arrayLit' && rawIrArgs[1].elements.every((el) => !el.spread && el.expr.kind === 'strLit')) {
-            const ks = rawIrArgs[1].elements.map((el) => escapeRustString((el.expr as Extract<IRExpr, { kind: 'strLit' }>).value)).join(', ');
-            return typed(`self.omit_t(${src}, &[${ks}], &[${rest}])`, 'Dict');
-        }
+        const keys = literalStrings(rawIrArgs[1]);
+        if (keys) return typed(`self.omit_t(${src}, &[${keys.join(', ')}], &[${rest}])`, 'Dict');
         return typed(`self.omit_t(${src}, ${coerce(args[1], 'Value', ctx)}, &[${rest}])`, 'Dict');
     }
 
@@ -2724,9 +2784,8 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
             return typed(`(${args.map(a => `(${coerce(a, scalar, ctx)})`).join(' + ')})`, scalar);
         }
         const optional = integral ? 'OptI64' : 'OptF64';
-        const names = args.map((_, i) => `__n${i}`);
         const operands = args.map(a => coerce(a, optional, ctx)).join(', ');
-        return typed(`(if let (${names.map(n => `Some(${n})`).join(', ')},) = (${operands},) { Some(${names.join(' + ')}) } else { None })`, optional);
+        return typed(`[${operands}].into_iter().flatten().reduce(std::ops::Add::add)`, optional);
     }
     // filterByArray is indexed by default. A literal flag selects the runtime's
     // corresponding native container overload; a dynamic flag stays polymorphic.
@@ -2965,6 +3024,11 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
     const spec: BaseCallSpec | undefined = m === 'hash' && expr.args[2]?.kind === 'strLit' && expr.args[2].value === 'binary'
         ? { rustName: 'hash_binary', fixedArgs: ['into_val', 'str'], retTy: 'Bytes' } : ctx.base?.calls.get(m) ?? BASE_CALL_SPECS[m];
     if (spec) {
+        // Bytes parameters may wrap unchecked Values from dynamic dispatch.
+        if (m !== 'binaryConcat' || !expr.args.some(arg => arg.kind === 'varRef' && ctx.params.has(arg.name))) {
+            const native = nativeSequenceCall(m, expr.args, args);
+            if (native) return native;
+        }
         const tryHelper = (ctx.inTrySync || ctx.fallible) && spec.tryHelper;
         const rustFn = (tryHelper ? 'try_' : '') + (spec.rustName ?? snake);
         const isAsync = Boolean(spec.isAsync) || awaited;

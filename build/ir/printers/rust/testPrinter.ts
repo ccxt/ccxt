@@ -3,6 +3,7 @@
 // snapshot (Value) to ExchangeOps and dispatch live calls through the registry.
 import { assertNever, isArrayIRType, isDictIRType, isStringIRType, type IRClass, type IRExpr, type IRMethod, type IRModule, type IRStmt } from '../../types.js';
 import { forEachIRChild } from '../../walk.js';
+import { nativeSequenceCall } from './expr.js';
 import { escapeRustString as quote, rustIdent, rustMethodIdent, rustSnakeCase, rustTypeName } from './types.js';
 
 type Mode = 'base' | 'baseWs' | 'exchange' | 'main' | 'init';
@@ -3439,6 +3440,18 @@ export class RustTestPrinter {
             return expr(call, method === 'limit' ? 'Book' : '()');
         }
         const base = ty === 'Exchange' || ty === '&Exchange';
+        if (base && method === 'strip' && e.args.length === 1 && a.kind === 'strLit') return expr(`${quote(a.value)}.trim()`, '&str');
+        if (base && method === 'sum' && e.args.length && e.args.every(arg => arg.kind === 'intLit' || this.localTy(arg) === 'i64')) {
+            return expr(e.args.map(arg => this.int(arg)).join(' + '), 'i64');
+        }
+        if (method === 'in_array' || (base && ['array_concat', 'array_slice', 'binary_length', 'binary_concat', 'strip'].includes(method))) {
+            const operands = e.args.map(arg => {
+                const local = this.localTy(arg);
+                return local ? expr(this.place(arg), local) : this.render(arg);
+            });
+            const native = nativeSequenceCall(e.method, e.args, operands);
+            if (native) return native;
+        }
         if (method === 'is_dictionary') {
             const u = unwrapped(a);
             const aty = this.localTy(u);
@@ -3506,8 +3519,8 @@ export class RustTestPrinter {
             return expr(`${recv}.deep_extend(${this.intoValueArg(a)}, ${this.mergeOperands(e.args.slice(1))})`);
         }
         if (method === 'in_array') {
-            if (base) return expr(`${recv}.in_array(${this.needleArg(a)}, ${this.containerArg(b)})`, 'bool');
-            return expr(`{ let __n = ${this.needleArg(a)}; ContainerArg::any_item(&(${this.containerArg(b)}), &mut |__x| InArrayNeedle::needle_eq(&__n, __x)) }`, 'bool');
+            const fn = base ? `${recv}.in_array` : 'ccxt::exchange_stubs::in_array';
+            return expr(`${fn}(${this.needleArg(a)}, ${this.containerArg(b)})`, 'bool');
         }
         if (base && method === 'omit') {
             const tail = e.args.slice(2).map(arg => this.value(arg)).join(', ');
