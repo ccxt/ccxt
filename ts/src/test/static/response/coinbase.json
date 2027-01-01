@@ -1090,10 +1090,10 @@
           "method": "fetchBalance",
           "input": [ { "limit": 2 } ],
           "httpResponseByUrl": {
-            "starting_after=usd-1": {
+            "starting_after=constructor": {
               "pagination": { "next_uri": "/v2/accounts?starting_after=eur-1&limit=2" },
               "data": [
-                { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } },
+                { "id": "constructor", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } },
                 { "id": "eur-1", "type": "fiat", "balance": { "currency": "EUR", "amount": "5" } }
               ]
             },
@@ -1102,15 +1102,15 @@
               "data": [ { "id": "usd-2", "type": "fiat", "balance": { "currency": "USD", "amount": "2" } } ]
             },
             "v2/accounts": {
-              "pagination": { "next_starting_after": "usd-1" },
-              "data": [ { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } } ]
+              "pagination": { "next_starting_after": "constructor" },
+              "data": [ { "id": "constructor", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } } ]
             }
           },
           "parsedResponse": {
             "info": {
               "pagination": { "next_uri": null },
               "data": [
-                { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } },
+                { "id": "constructor", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } },
                 { "id": "eur-1", "type": "fiat", "balance": { "currency": "EUR", "amount": "5" } },
                 { "id": "usd-2", "type": "fiat", "balance": { "currency": "USD", "amount": "2" } }
               ]
@@ -1127,19 +1127,19 @@
           "method": "fetchBalance",
           "input": [ { "ending_before": "eur-1" } ],
           "httpResponseByUrl": {
-            "starting_after=usd-1": {
+            "starting_after=constructor": {
               "pagination": { "next_starting_after": null },
               "data": [ { "id": "eur-1", "type": "fiat", "balance": { "currency": "EUR", "amount": "5" } } ]
             },
             "v2/accounts": {
-              "pagination": { "next_starting_after": "usd-1" },
-              "data": [ { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } } ]
+              "pagination": { "next_starting_after": "constructor" },
+              "data": [ { "id": "constructor", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } } ]
             }
           },
           "parsedResponse": {
             "info": {
-              "pagination": { "next_starting_after": "usd-1" },
-              "data": [ { "id": "usd-1", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } } ]
+              "pagination": { "next_starting_after": "constructor" },
+              "data": [ { "id": "constructor", "type": "fiat", "balance": { "currency": "USD", "amount": "1" } } ]
             },
             "USD": { "free": 1, "used": 0, "total": 1 },
             "free": { "USD": 1 },

@@ -2675,8 +2675,7 @@ export default class coinbase extends Exchange {
             return this.parseCustomBalance (accountsV2, balanceParams);
         }
         const accountsList: Dict[] = [];
-        const seenAccountIds: Dict = {};
-        const seenCursorsV2: Dict = {};
+        const seenV2: Dict = {};
         let pageV2: Dict = accountsV2;
         while (true) {
             const pagination = this.safeDict (pageV2, 'pagination', {});
@@ -2689,22 +2688,24 @@ export default class coinbase extends Exchange {
                 const values = after.split ('&');
                 cursorV2 = this.safeString (values, 0, '');
             }
-            if (cursorV2 in seenCursorsV2) {
+            const cursorKeyV2 = 'cursor:' + cursorV2;
+            if (cursorKeyV2 in seenV2) {
                 break;
             }
             const pageAccountsV2 = this.safeList (pageV2, 'data', []);
             for (let i = 0; i < pageAccountsV2.length; i++) {
                 const account = this.safeDict (pageAccountsV2, i, {});
                 const accountId = this.safeString (account, 'id', '');
-                if ((accountId === '') || !(accountId in seenAccountIds)) {
-                    seenAccountIds[accountId] = true;
+                const accountKey = 'id:' + accountId;
+                if ((accountId === '') || !(accountKey in seenV2)) {
+                    seenV2[accountKey] = true;
                     accountsList.push (account);
                 }
             }
             if (cursorV2 === '') {
                 break;
             }
-            seenCursorsV2[cursorV2] = true;
+            seenV2[cursorKeyV2] = true;
             request['starting_after'] = cursorV2;
             pageV2 = await this.v2PrivateGetAccounts (this.extend (request, paramsMarketType));
         }
