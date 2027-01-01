@@ -4,7 +4,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/bybit.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import { AuthenticationError, ExchangeError, ArgumentsRequired, PermissionDenied, AccountSuspended, InvalidOrder, OrderNotFound, InsufficientFunds, BadRequest, RateLimitExceeded, InvalidNonce, NotSupported, RequestTimeout, MarginModeAlreadySet, NoChange, ManualInteractionNeeded, BadSymbol, RestrictedLocation } from './base/errors.js';
+import { AuthenticationError, ExchangeError, ArgumentsRequired, PermissionDenied, AccountSuspended, InvalidOrder, OrderNotFound, InsufficientFunds, BadRequest, RateLimitExceeded, InvalidNonce, NotSupported, RequestTimeout, MarginModeAlreadySet, NoChange, ManualInteractionNeeded, BadSymbol, RestrictedLocation, OrderImmediatelyFillable } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { rsa } from './base/functions/rsa.js';
 import type { Dictionary, Int, OrderSide, OrderType, Trade, Order, OHLCV, FundingRateHistory, OpenInterest, OrderRequest, Balances, Str, Transaction, Ticker, OrderBook, Tickers, Greeks, Strings, Market, Currency, CurrencyInterface, MarketInterface, TransferEntry, Liquidation, Leverage, List, Num, FundingHistory, Option, OptionChain, TradingFeeInterface, Currencies, TradingFees, CancellationRequest, Position, CrossBorrowRate, Dict, NullableDict, LeverageTier, LeverageTiers, int, LedgerEntry, Conversion, FundingRate, FundingRates, DepositAddress, LongShortRatio, BorrowInterest, MarginMode, ADL, Bool, Fee, FeeString, DepositWithdrawFees, Status, MarginLoan, Endpoint, AllGreeks, DepositAddresses, BalanceAccount, DepositWithdrawFee } from './base/types.js';
@@ -1005,7 +1005,7 @@ export default class bybit extends Exchange {
                     '170210': InvalidOrder, // New order rejected.
                     '170213': OrderNotFound, // Order does not exist.
                     '170217': InvalidOrder, // Only LIMIT-MAKER order is supported for the current pair.
-                    '170218': InvalidOrder, // The LIMIT-MAKER order is rejected due to invalid price.
+                    '170218': OrderImmediatelyFillable, // The LIMIT-MAKER order is rejected due to invalid price.
                     '170221': BadRequest, // This coin does not exist.
                     '170222': RateLimitExceeded, // Too many requests in this time frame.
                     '170223': InsufficientFunds, // Your Spot Account with Institutional Lending triggers an alert or liquidation.
