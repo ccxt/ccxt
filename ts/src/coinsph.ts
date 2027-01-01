@@ -857,8 +857,8 @@ export default class coinsph extends Exchange {
                 'strike': undefined,
                 'optionType': undefined,
                 'precision': {
-                    'amount': this.parseNumber (this.safeString (amountLimits, 'stepSize')),
-                    'price': this.parseNumber (this.safeString (priceLimits, 'tickSize')),
+                    'amount': this.safeNumber (amountLimits, 'stepSize'),
+                    'price': this.safeNumber (priceLimits, 'tickSize'),
                 },
                 'limits': {
                     'leverage': {
@@ -866,15 +866,15 @@ export default class coinsph extends Exchange {
                         'max': undefined,
                     },
                     'amount': {
-                        'min': this.parseNumber (this.safeString (amountLimits, 'minQty')),
-                        'max': this.parseNumber (this.safeString (amountLimits, 'maxQty')),
+                        'min': this.safeNumber (amountLimits, 'minQty'),
+                        'max': this.safeNumber (amountLimits, 'maxQty'),
                     },
                     'price': {
-                        'min': this.parseNumber (this.safeString (priceLimits, 'minPrice')),
-                        'max': this.parseNumber (this.safeString (priceLimits, 'maxPrice')),
+                        'min': this.safeNumber (priceLimits, 'minPrice'),
+                        'max': this.safeNumber (priceLimits, 'maxPrice'),
                     },
                     'cost': {
-                        'min': this.parseNumber (this.safeString (costLimits, 'minNotional')),
+                        'min': this.safeNumber (costLimits, 'minNotional'),
                         'max': undefined,
                     },
                 },

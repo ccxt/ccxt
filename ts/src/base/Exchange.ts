@@ -4539,9 +4539,9 @@ export class BaseExchange {
         if (datetime === undefined) {
             datetime = this.iso8601 (timestamp);
         }
-        const triggerPrice = this.parseNumber (this.safeString2 (orderDict, 'triggerPrice', 'stopPrice'));
-        const takeProfitPrice = this.parseNumber (this.safeString (orderDict, 'takeProfitPrice'));
-        const stopLossPrice = this.parseNumber (this.safeString (orderDict, 'stopLossPrice'));
+        const triggerPrice = this.safeNumber2 (orderDict, 'triggerPrice', 'stopPrice');
+        const takeProfitPrice = this.safeNumber (orderDict, 'takeProfitPrice');
+        const stopLossPrice = this.safeNumber (orderDict, 'stopLossPrice');
         return this.extend (orderDict, {
             'id': this.safeString (orderDict, 'id'),
             'clientOrderId': this.safeString (orderDict, 'clientOrderId'),

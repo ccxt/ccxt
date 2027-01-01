@@ -1315,14 +1315,14 @@ export default class predictfun extends Exchange {
             for (let i = 0; i < bids.length; i++) {
                 const bid = this.safeList (bids, i);
                 const bidPrice = this.safeString (bid, 0);
-                const bidSize = this.parseNumber (this.safeString (bid, 1));
+                const bidSize = this.safeNumber (bid, 1);
                 const complementPrice = this.parseNumber (Precise.stringSub ('1', bidPrice));
                 noAsks.push ([ complementPrice, bidSize ]);
             }
             for (let i = 0; i < asks.length; i++) {
                 const ask = this.safeList (asks, i);
                 const askPrice = this.safeString (ask, 0);
-                const askSize = this.parseNumber (this.safeString (ask, 1));
+                const askSize = this.safeNumber (ask, 1);
                 const complementPrice = this.parseNumber (Precise.stringSub ('1', askPrice));
                 noBids.push ([ complementPrice, askSize ]);
             }
@@ -3477,7 +3477,7 @@ export default class predictfun extends Exchange {
         for (let i = 0; i < bidsLength; i++) {
             const bid = this.safeList (rawBids, i);
             const bidPrice = this.safeString (bid, 0);
-            const bidSize = this.parseNumber (this.safeString (bid, 1));
+            const bidSize = this.safeNumber (bid, 1);
             yesBids.push ([ this.parseNumber (bidPrice), bidSize ]);
             // a bid for yes at p is an offer of no at 1 - p
             noAsks.push ([ this.parseNumber (Precise.stringSub ('1', bidPrice)), bidSize ]);
@@ -3486,7 +3486,7 @@ export default class predictfun extends Exchange {
         for (let i = 0; i < asksLength; i++) {
             const ask = this.safeList (rawAsks, i);
             const askPrice = this.safeString (ask, 0);
-            const askSize = this.parseNumber (this.safeString (ask, 1));
+            const askSize = this.safeNumber (ask, 1);
             yesAsks.push ([ this.parseNumber (askPrice), askSize ]);
             noBids.push ([ this.parseNumber (Precise.stringSub ('1', askPrice)), askSize ]);
         }

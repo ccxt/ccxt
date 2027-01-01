@@ -801,7 +801,7 @@ export default class phemex extends Exchange {
                 },
                 'cost': {
                     'min': undefined,
-                    'max': this.parseNumber (this.safeString (market, 'maxOrderQty')),
+                    'max': this.safeNumber (market, 'maxOrderQty'),
                 },
             },
             'created': undefined,
