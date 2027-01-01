@@ -59,7 +59,8 @@
                             444.52849
                         ]
                     ]
-                ]
+                ],
+                "disabledJava": "java: pro.Binanceus extends the rest Binanceus instead of pro.Binance so it has no ws methods - needs a generator fix"
             }
         ]
     }
