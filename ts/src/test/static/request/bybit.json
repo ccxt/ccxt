@@ -1655,7 +1655,7 @@
                     "defaultType": "spot"
                 },
                 "method": "fetchClosedOrder",
-                "url": "https://api-testnet.bybit.com/v5/order/history?category=spot&orderStatus=Filled&orderId=1620280083321455360",
+                "url": "https://api-testnet.bybit.com/v5/order/history?category=spot&orderId=1620280083321455360",
                 "input": [
                     "1620280083321455360"
                 ]
@@ -1663,7 +1663,7 @@
             {
                 "description": "Swap fetch closed order",
                 "method": "fetchClosedOrder",
-                "url": "https://api-testnet.bybit.com/v5/order/history?symbol=BTCUSDT&category=linear&orderStatus=Filled&orderId=1e471313-dd08-4335-a66a-398937d92a51",
+                "url": "https://api-testnet.bybit.com/v5/order/history?symbol=BTCUSDT&category=linear&orderId=1e471313-dd08-4335-a66a-398937d92a51",
                 "input": [
                     "1e471313-dd08-4335-a66a-398937d92a51",
                     "BTC/USDT:USDT"
@@ -1672,7 +1672,7 @@
             {
                 "description": "fetch closed order spot with symbol",
                 "method": "fetchClosedOrder",
-                "url": "https://api-testnet.bybit.com/v5/order/history?symbol=LTCUSDT&category=spot&orderStatus=Filled&orderId=1620421267343808000",
+                "url": "https://api-testnet.bybit.com/v5/order/history?symbol=LTCUSDT&category=spot&orderId=1620421267343808000",
                 "input": [
                     "1620421267343808000",
                     "LTC/USDT"
