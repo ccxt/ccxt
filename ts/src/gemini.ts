@@ -1205,7 +1205,7 @@ export default class gemini extends Exchange {
         //
         const result = this.parseTickers (response, symbols);
         const brokenPairs = this.safeList (this.options, 'brokenPairs', []);
-        return this.removeKeysFromDict (result, brokenPairs);
+        return this.omit (result, brokenPairs);
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {

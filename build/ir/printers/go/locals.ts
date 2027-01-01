@@ -46,13 +46,14 @@ const lighterSigners = new Set([
     'lighterSignUpdateLeverage', 'lighterSignUpdateMargin', 'lighterSignApproveIntegrator', 'lighterSignChangePubkey',
 ]);
 
-// exchange_eth.go builds these heterogeneous slices from TxInfo.GetTxType(),
-// GetTxInfo() and, for the L1 methods, GetL1SignatureBody(). The TS library's
-// declarations are not Go types. REST forwards the first two slots unchanged.
+// lighter_exchange.go builds these heterogeneous slices from TxInfo.GetTxType(),
+// GetTxInfo() and, for the L1 methods, GetL1SignatureBody(). The IR normalizes
+// exchange-specific base declarations to Exchange.
 function signerSlot(e: IRExpr, slot: number): string | undefined {
     const call = e.kind === 'awaitExpr' ? e.expr : e;
     if (call.kind !== 'methodCall' || call.receiver.kind !== 'thisRef') return undefined;
-    if (call.calleeSig?.declaringClass === 'BaseExchange' && lighterSigners.has(call.method)) {
+    const owner = call.calleeSig?.declaringClass;
+    if ((owner === 'Exchange' || owner === 'LighterExchange') && lighterSigners.has(call.method)) {
         if (slot === 2 && (call.method === 'lighterSignApproveIntegrator' || call.method === 'lighterSignChangePubkey')) return 'string';
     } else if (!call.calleeSig || !['signAndCreateOrder', 'signAndCancelOrder', 'signAndCancelAllOrders'].includes(call.method)) {
         return undefined;
@@ -1203,7 +1204,7 @@ export class GoLocals {
         if (slot === undefined && isThisCall(expr, 'handleOption')) {
             const fallback = expr.args[2];
             if (fallback?.kind === 'arrayLit' && reads.every(({ parent: p, ref }) => p.kind === 'arrayLit'
-                || (p.kind === 'methodCall' && ((p.method === 'inArray' && p.args[1] === ref) || (p.method === 'filterOutByArray' && p.args[2] === ref))))) return list;
+                || (p.kind === 'methodCall' && ((p.method === 'inArray' && p.args[1] === ref) || (p.method === 'omit' && p.args[1] === ref))))) return list;
             if (fallback?.kind === 'dictLit' && reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && safeReaders.has(p.method) && p.args[0] === ref)) return dict;
             if (fallback?.kind === 'intLit' && reads.every(({ parent: p, ref }) => p.kind === 'newExpr' && p.args[0] === ref
                 && p.type.kind === 'class' && p.type.name.startsWith('ArrayCache'))) return 'int64';

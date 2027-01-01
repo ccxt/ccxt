@@ -29,7 +29,7 @@ dynamic([0],
     'fetchOrderWithClientOrderId', 'fetchUnifiedOrder', 'cancelOrderWithClientOrderId',
     'filterEventsByStatus', 'normalizeTagKey', 'setEvents', 'getEvent', 'outcomeSearchQuery',
     'parsePredictionTrades', 'parsePredictionOrders', 'parsePredictionPositions', 'filterByOutcomeSinceLimit', 'rlpEncodeList');
-dynamic([1], 'safeStringList', 'handleDeltasWithKeys', 'findTimeframe', 'fetchBorrowRate', 'removeKeysFromDict',
+dynamic([1], 'safeStringList', 'handleDeltasWithKeys', 'findTimeframe', 'fetchBorrowRate',
     'safePredictionTrade', 'safePredictionTicker', 'safePredictionOrderBook', 'sendEvmTransaction');
 dynamic([2], 'safeDict', 'safeList', 'isLeveragedCurrency', 'createMarketOrderWithCostWs');
 dynamic([3], 'filterByLimit', 'fetch2');
@@ -108,7 +108,6 @@ class BaseContext extends JavaPrintContext {
         if (method === 'cleanCache' && name === 'client' && init?.kind === 'arrGet') return 'Client';
         // Both annotated string[] accumulators accept map values (market copies and raw info).
         if (this.isPrediction && method === 'setMarkets' && name === 'aliased') return LIST;
-        if (method === 'getListFromObjectValues' && name === 'results') return LIST;
         // The sandbox entry is a boolean, filtered only after the lookup.
         if (method === 'featuresMapper' && name === 'featureBlock') return 'Object';
         // Only the increment branch interprets an opaque cursor as a number.

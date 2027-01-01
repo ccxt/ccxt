@@ -297,13 +297,4 @@ export function emitReadStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): stri
         ctx.declareVar(stmt.name, dict);
         return ctx.drainPending(indent);
     }
-    // An object-values column is heterogeneous even though the TS local
-    // is annotated string[]. Project the original fields, not string copies.
-    if (stmt.init.kind === 'arrayLit' && !stmt.init.elements.length && ctx.currentRetGoType === '[]any' && stmt.isMutated) {
-        const body = ctx.ownMethods.get('getListFromObjectValues')?.body;
-        const ret = body?.at(-1);
-        if (body?.includes(stmt) && ret?.kind === 'returnStmt' && ref(ret.value, stmt.name)) {
-            return [`${indent}${ctx.declareVar(stmt.name, '[]any')} := []any{}`];
-        }
-    }
 }

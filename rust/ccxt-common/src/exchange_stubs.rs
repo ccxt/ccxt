@@ -1679,14 +1679,6 @@ impl Exchange {
         Value::Null
     }
 
-    // ── exchange-specific signing helpers (above-the-marker base methods) ──
-    // These wrap heavy crypto (lighter zk-proofs; StarkNet, dYdX, and zkLink
-    // live in `crate::base::exchanges::*`) that has not yet been ported to Rust.
-    // The terminal signature-producing methods fail loudly with NotSupported
-    // rather than returning a null/empty signature — an unsigned request silently
-    // sent to an exchange is worse than an explicit error (review #4). The static
-    // request fixtures mark the affected private cases `disabledRS`, as Go/Java do.
-
     /// Fail loudly for an unported crypto/signing primitive. Diverges (`-> !`),
     /// so it satisfies any `-> Value` stub body.
     pub(crate) fn crypto_not_supported(&self, what: &str) -> ! {
@@ -1702,36 +1694,6 @@ impl Exchange {
         );
     }
 
-    /// `loadLighterLibrary(libraryPath, chainId, privateKey, apiKeyIndex, accountIndex, createClient?)`.
-    pub async fn load_lighter_library(
-        &self,
-        _library_path: Value,
-        _chain_id: Value,
-        _private_key: Value,
-        _api_key_index: Value,
-        _account_index: Value,
-        _optional_args: &[Value],
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `lighterCreateClient(signer, chainId, privateKey, apiKeyIndex, accountIndex)`.
-    pub fn lighter_create_client(
-        &self,
-        _signer: Value,
-        _chain_id: Value,
-        _private_key: Value,
-        _api_key_index: Value,
-        _account_index: Value,
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `lighterGenerateApiKey(signer)`.
-    pub fn lighter_generate_api_key(&self, _signer: Value) -> Value {
-        self.crypto_not_supported("lighterGenerateApiKey")
-    }
-
     /// `futuresTransfer(code, amount, type, params?)` — binance futures
     /// wallet transfer; inherited by binancecoinm / binanceusdm.
     pub async fn futures_transfer(
@@ -1742,47 +1704,6 @@ impl Exchange {
         _optional_args: &[Value],
     ) -> Value {
         Value::Null
-    }
-
-    /// `lighterSign*(signer, request)` — lighter zk-proof signing helpers.
-    pub fn lighter_sign_create_order(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCreateOrder")
-    }
-    pub fn lighter_sign_create_grouped_orders(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCreateGroupedOrders")
-    }
-    pub fn lighter_sign_cancel_order(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCancelOrder")
-    }
-    pub fn lighter_sign_cancel_all_orders(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCancelAllOrders")
-    }
-    pub fn lighter_sign_withdraw(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignWithdraw")
-    }
-    pub fn lighter_sign_create_sub_account(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCreateSubAccount")
-    }
-    pub fn lighter_sign_modify_order(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignModifyOrder")
-    }
-    pub fn lighter_sign_transfer(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignTransfer")
-    }
-    pub fn lighter_sign_update_leverage(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignUpdateLeverage")
-    }
-    pub fn lighter_sign_update_margin(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignUpdateMargin")
-    }
-    pub fn lighter_sign_approve_integrator(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignApproveIntegrator")
-    }
-    pub fn lighter_sign_change_pubkey(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignChangePubkey")
-    }
-    pub fn lighter_create_auth_token(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterCreateAuthToken")
     }
 
     /// `urlencodeWithArrayRepeat(params)` — `qs.stringify(object, { arrayFormat: 'repeat' })`:

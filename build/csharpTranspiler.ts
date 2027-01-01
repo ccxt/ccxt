@@ -592,7 +592,7 @@ const CSHARP_COLLECTION_RETURN_METHODS: Record<string, string> = {
         'parseWsMyLiquidation', 'parseWsMyTrade', 'parseWsOldTrade', 'parseWsOptionsPosition', 'parseWsOrder',
         'parseWsOrderTrade', 'parseWsOrderUpdate', 'parseWsPosition', 'parseWsTicker', 'parseWsTrade',
         'parseWsUpdatedTicker', 'parseWsUtaOrder', 'parseWsUtaPosition', 'parseWsUtaTicker', 'parseWsUtaTrade',
-        'polymarketOrderRawAmounts', 'prepareAccountRequest', 'removeKeysFromDict', 'retrieveDydxCredentials',
+        'polymarketOrderRawAmounts', 'prepareAccountRequest', 'retrieveDydxCredentials',
         'safeBalance', 'safeLedgerEntry', 'safeLiquidation', 'safeNetwork', 'safeOpenInterest', 'safeOrder',
         'safePosition', 'safePredictionOrderBook', 'safePredictionPosition', 'safeTicker', 'safeTrade',
         'sendSubscription', 'setApiCredentials', 'setTakeProfitAndStopLossParams', 'sign', 'signL1Action',

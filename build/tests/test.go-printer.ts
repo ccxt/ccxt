@@ -65,6 +65,7 @@ test('Go forwards optional arguments only to goroutines that extract them', () =
 test('Go embeds exchange-specific base structs for exchanges backed by base/exchanges', () => {
     const cases: Array<[string, string]> = [
         ['dydx', 'DydxExchange'],
+        ['lighter', 'LighterExchange'],
         ['mexc', 'MexcExchange'],
         ['paradex', 'StarknetExchange'],
         ['extended', 'StarknetExchange'],
@@ -81,4 +82,22 @@ test('Go embeds exchange-specific base structs for exchanges backed by base/exch
         const goClass = id[0].toUpperCase() + id.slice(1);
         assert.ok(code.includes(`type ${goClass} struct {\n\t${expectedBase}\n}`), `${id}: expected ${expectedBase}`);
     }
+});
+
+test('Go preserves typed transaction slots inherited from LighterExchange', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        export default class lighter extends LighterExchange {
+            sample(signer: any, request: any) {
+                const [txType, txInfo, message] = this.lighterSignApproveIntegrator(signer, request);
+                return [txType, txInfo, message];
+            }
+        }
+        declare class LighterExchange {
+            lighterSignApproveIntegrator(signer: any, request: any): any[];
+        }`, 'ts/src/lighter.ts');
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    const code = new GoPrinter().printModule(mod);
+    assert.ok(code.includes('var txType uint8 ='));
+    assert.ok(code.includes('var txInfo string ='));
+    assert.ok(code.includes('var message string ='));
 });

@@ -157,6 +157,7 @@ function parseCSharpParam(rawParam: string): CSharpParamContract {
 
 const EXCHANGE_SUBCLASS_BASES: Record<string, string> = {
     dydx: 'DydxExchange',
+    lighter: 'LighterExchange',
     mexc: 'MexcExchange',
     paradex: 'StarknetExchange',
     extended: 'StarknetExchange',
@@ -202,7 +203,6 @@ export function getBaseContracts(cwd: string, handWrittenOnly = false): LoadedBa
         'cs/ccxt/base/Exchange.Functions.cs',
         'cs/ccxt/base/Exchange.SafeMethods.cs',
         'cs/ccxt/base/Exchange.Generic.cs',
-        'cs/ccxt/base/Exchange.Lighter.cs',
         'cs/ccxt/ws/Exchange.WsBridge.cs',
         ...exchangeSubclassFiles,
         ...handWrittenOnly ? [] : ['cs/ccxt/base/PredictionExchange.cs'],
@@ -399,7 +399,6 @@ const BASE_METHOD_CS_RETURN: Record<string, string> = {
     parseOpenInterestsHistory: 'List<ccxt.OpenInterest>',
     parseBorrowInterests: 'List<ccxt.BorrowInterest>',
     parseLongShortRatioHistory: 'List<ccxt.LongShortRatio>',
-    filterByArrayADLRanks: 'List<ccxt.ADL>',
     orderBook: 'ccxt.pro.IOrderBook',
     indexedOrderBook: 'ccxt.pro.IOrderBook',
     countedOrderBook: 'ccxt.pro.IOrderBook',
@@ -2651,8 +2650,6 @@ export class CSharpPrinter implements IRPrinter {
                         || (parent.kind === 'returnStmt' && parent.value === ref)
                         || (parent.kind === 'methodCall' && parent.method === 'filterBySinceLimit' && parent.args[0] === ref))) declType = rows;
             }
-            if (stmt.init.kind === 'arrayLit' && !stmt.init.elements.length && this.localFlow(stmt.name)?.reads.some(({ parent, ref }) =>
-                parent.kind === 'methodCall' && parent.method === 'filterByArrayADLRanks' && parent.args[0] === ref)) declType = 'List<ccxt.ADL>';
             // A mutable TS any may replace a grouping string with a priority-fee
             // object. Stringifying the later dictionary loses the wire shape.
             if (!stmt.isConst && declType === 'string' && this.localFlow(stmt.name)?.writes.some(w => w.kind === 'dictLit' || w.kind === 'arrayLit')) declType = 'object';
@@ -4851,8 +4848,6 @@ export class CSharpPrinter implements IRPrinter {
                     }
                 } else if (m === 'selectNetworkKeyFromNetworks' && i === 2 && this.inferExprCsType(arg) === 'ccxt.DepositAddresses') {
                     printedArgs.push(`(${this.printExpr(arg)}).depositAddresses`);
-                } else if (m === 'getListFromObjectValues' && i === 0 && this.inferExprCsType(arg) === 'List<ccxt.TransferEntry>') {
-                    printedArgs.push(this.printExpr(arg));
                 } else if (collection && i === 0) {
                     printedArgs.push(this.printCollectionInput(arg, collection.input));
                 } else if (expectedParamT === 'object' && ownSig && BASE_FROM_HELPERS[this.inferExprCsType(arg)]) {
@@ -5034,10 +5029,6 @@ export class CSharpPrinter implements IRPrinter {
         // throwExactlyMatchedException / throwBroadlyMatchedException expect IDictionary<string, object> as arg 0
         if ((methodName === 'throwExactlyMatchedException' || methodName === 'throwBroadlyMatchedException') && argIdx === 0) {
             return this.coerceExpr(arg, 'IDictionary<string, object>');
-        }
-        // filterByArrayADLRanks expects IList<ccxt.ADL> as arg 0
-        if (methodName === 'filterByArrayADLRanks' && argIdx === 0) {
-            return this.coerceExpr(arg, 'List<ccxt.ADL>');
         }
         // Methods taking concrete Dictionary<string, object> (not IDictionary)
         if ((methodName === 'safeCurrencyStructure' && argIdx === 0)
@@ -5501,7 +5492,6 @@ export class CSharpPrinter implements IRPrinter {
                 if (expr.method === 'convertToBigInt' || expr.method === 'modPow') return 'System.Numerics.BigInteger';
                 if (expr.method === 'microseconds') return 'Int64';
                 if (expr.method === 'sort') return 'List<string>';
-                if (expr.method === 'filterOutByArray' && expr.args.length === 3) return 'Dictionary<string, object>';
                 if (expr.method === 'arrayConcat' && expr.args.length === 2) {
                     const [left, right] = expr.args.map(a => this.inferExprCsType(a));
                     if (left === right && isStructListCsType(left)) return left;

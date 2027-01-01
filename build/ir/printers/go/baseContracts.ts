@@ -29,7 +29,7 @@ const slots: Record<string, Record<number, string>> = {
     fetchPaginatedCallDeterministic: { 4: 'any' }, safeDeterministicCall: { 1: 'any', 4: 'any' },
     fetchPaginatedCallIncremental: { 1: 'any' },
     borrowMargin: { 1: 'any' }, fetchBorrowRate: { 1: 'any' }, parseOHLCVs: { 1: 'any' }, parseTradesHelper: { 1: 'any' },
-    removeKeysFromDict: { 1: 'any' }, convertOHLCVToTradingView: { 0: '[][]any' },
+    convertOHLCVToTradingView: { 0: '[][]any' },
     cleanUnsubscription: { 0: '*Client' }, findMessageHashes: { 0: '*Client' }, checkRequiredArgument: { 1: '*string' },
     commonCurrencyCode: { 0: '*string' }, parsePrecision: { 0: '*string' }, parseTradingViewOHLCV: { 0: 'map[string]any' },
     featureValueByType: { 0: 'string' }, buildOHLCVC: { 1: 'string', 2: 'int64', 3: 'int64' },
@@ -53,7 +53,7 @@ slots.editLimitOrder = { 3: 'any' };
 const fixed = new Set(['buildOHLCVC', 'parsePrecision', 'fetchPaginatedCallDynamic']);
 const projected = new Set([
     'removeRepeatedTradesFromArray', 'findNearestCeiling', 'currencyId', 'safeSymbol', 'safeTicker', 'safeOrder',
-    'safeTrade', 'safePosition', 'safeLedgerEntry', 'safeOpenInterest', 'safeBalance', 'getListFromObjectValues',
+    'safeTrade', 'safePosition', 'safeLedgerEntry', 'safeOpenInterest', 'safeBalance',
     'safeDict', 'safeDict2', 'safeDictN', 'commonCurrencyCode', 'buildOHLCVC', 'parseToNumeric',
     'costToPredictionPrecision', 'amountToPredictionPrecision', 'priceToPredictionPrecision',
 ]);

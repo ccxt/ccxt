@@ -160,7 +160,7 @@ function paramType(m: IRMethod, p: IRParam, i: number): string {
             if ((name.endsWith('Ws') || name === 'createTrailingAmountOrder') && !['price', 'amount', 'cost'].includes(p.name)) return 'object';
             return p.rawTypeName === 'Num' ? 'double?' : 'double';
         case 'union':
-            if (p.name === 'objects') return name === 'filterByArrayADLRanks' ? 'IList<ccxt.ADL>' : ILIST;
+            if (p.name === 'objects') return ILIST;
             return 'object';
         case 'any':
             if (p.name === 'bookside') return 'ccxt.pro.IOrderBookSide';
@@ -169,7 +169,7 @@ function paramType(m: IRMethod, p: IRParam, i: number): string {
             if (name === 'parseTradingViewOHLCV') return DICT;
             if (name === 'amountToPredictionPrecision' || name === 'priceToPredictionPrecision') return 'double?';
             if (i === 0 && ['setMarkets', 'reduceFeesByCurrency', 'parseOrderBookBidsAsks', 'parseOrderBookBidsAsksL3',
-                'getListFromObjectValues', 'filterOutByArray', 'parseAllGreeks'].includes(name)) return ILIST;
+                'parseAllGreeks'].includes(name)) return ILIST;
             return 'object';
         default: return 'object';
     }
