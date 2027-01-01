@@ -5698,7 +5698,7 @@ export default class bybit extends Exchange {
             request['endTime'] = until;
         }
         if (needCanceledOrders) {
-            request['orderStatus'] = 'Cancelled,Deactivated,Rejected';
+            request['orderStatus'] = 'Cancelled,Rejected,Deactivated';
         }
         const paramsOmitted: Dict = this.omit (paramsValue, [ 'until', 'trigger', 'stop' ]);
         const response = await this.privateGetV5OrderHistory (this.extend (request, paramsOmitted));
