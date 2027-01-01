@@ -5636,7 +5636,10 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        return await this.fetchHelperOrdersList (symbol, since, limit, params, 'fetchClosedOrders');
+        const request = {
+            'orderStatus': 'Filled,PartiallyFilled',
+        };
+        return await this.fetchHelperOrdersHistory (symbol, since, limit, this.extend (request, params), 'fetchClosedOrders');
     }
 
     /**
@@ -5661,11 +5664,14 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        return await this.fetchHelperOrdersList (symbol, since, limit, params, 'fetchCanceledOrders');
+        const request = {
+            'orderStatus': 'Cancelled,Rejected,Deactivated',
+        }
+        return await this.fetchHelperOrdersHistory (symbol, since, limit, this.extend (request, params), 'fetchCanceledOrders');
     }
 
     
-    async fetchHelperOrdersList (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, callerMethod = 'fetchClosedOrders|fetchCanceledOrders'): Promise<Order[]> {
+    async fetchHelperOrdersHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, callerMethod = 'fetchClosedOrders|fetchCanceledOrders'): Promise<Order[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -5673,7 +5679,6 @@ export default class bybit extends Exchange {
         if (paginate) {
             return await this.fetchPaginatedCallCursor (callerMethod, symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 50) as Order[];
         }
-        const needCanceledOrders = (callerMethod === 'fetchCanceledOrders');
         const request: Dict = {};
         let market: Market = undefined;
         if (symbol !== undefined) {
@@ -5696,9 +5701,6 @@ export default class bybit extends Exchange {
         const until = this.safeInteger (paramsValue, 'until');
         if (until !== undefined) {
             request['endTime'] = until;
-        }
-        if (needCanceledOrders) {
-            request['orderStatus'] = 'Cancelled,Rejected,Deactivated';
         }
         const paramsOmitted: Dict = this.omit (paramsValue, [ 'until', 'trigger', 'stop' ]);
         const response = await this.privateGetV5OrderHistory (this.extend (request, paramsOmitted));
