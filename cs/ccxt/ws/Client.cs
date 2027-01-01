@@ -669,22 +669,9 @@ public partial class BaseExchange
                 this.connected.TrySetException(connectionError);
             }
             this.reset(error);
-            // the callback is the exchange's virtual onError (and any override of
-            // it). the futures already carry the error, so a throw here must not
-            // reach the transport loops: PingLoop's keepalive timeout would skip
-            // its Close(), and nothing awaits the loops to observe it anyway.
-            // see https://github.com/ccxt/ccxt/issues/29412
-            try
-            {
-                this.onErrorCallback?.Invoke(this, error);
-            }
-            catch (Exception callbackError)
-            {
-                if (this.verbose)
-                {
-                    Console.WriteLine($"onError callback error: {callbackError}");
-                }
-            }
+            // Contain callback throws so transport cleanup (e.g. PingLoop Close) still runs (#29412).
+            try { this.onErrorCallback?.Invoke(this, error); }
+            catch (Exception e) { if (this.verbose) Console.WriteLine($"onError callback error: {e}"); }
         }
 
         public void onOpen()
@@ -737,9 +724,6 @@ public partial class BaseExchange
             }
         }
 
-        // a Task, not async void: an exception that still got past the catch
-        // below would fault this task instead of being rethrown on the thread
-        // pool, where it terminates the host process (ccxt/ccxt#29412)
         public async Task PingLoop()
         {
             try
