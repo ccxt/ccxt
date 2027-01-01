@@ -68,13 +68,18 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         }
     }
 
-    // Every mutator runs its body under the book lock and freezes the asks+bids pair into
-    // `published`, which a reader loads with a single atomic read.
+    // Every mutator runs its body under the book lock and marks `published` as stale. The
+    // first read after that freezes the asks+bids pair, under the same lock; until the next
+    // mutation readers load it with a single atomic read. A message of many deltas thus
+    // copies the rows once, and not once per delta.
     private readonly object bookLock = new object();
 
     // Owner-written, reader-loaded: the frozen pair plus the scalar slots as of the same
     // mutation step. Immutable, so a copy can be built from it on any thread.
     private BookRows published = BookRows.Empty;
+
+    // Set by a mutation, cleared once `published` holds the state after it.
+    private volatile bool stale = false;
 
     private object RunOwned(Func<object> work)
     {
@@ -101,13 +106,41 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
     // same publication and never from a half-applied delta.
     internal BookRows PublishedRows
     {
-        get { return System.Threading.Volatile.Read(ref this.published); }
+        get
+        {
+            this.FreezeRows();
+            return System.Threading.Volatile.Read(ref this.published);
+        }
     }
 
-    // Owner publication point, after every mutation: freezes the pair into the field.
+    // Owner publication point, after every mutation: the next reader gets the state as of here.
+    internal void PublishRows()
+    {
+        this.stale = true;
+    }
+
+    // Brings `published` up to date. Waits for a delta in progress, so the pair is never taken
+    // from a half-applied one. A reset freezes once between its sides, see ResetCore.
+    internal void FreezeRows()
+    {
+        if (!this.stale)
+        {
+            return;
+        }
+        lock (this.bookLock)
+        {
+            if (this.stale)
+            {
+                this.FreezeRowsOwned();
+                this.stale = false; // last: whoever sees it cleared skips the lock and loads `published`
+            }
+        }
+    }
+
+    // Freezes the pair into the field, under the lock.
     // The pair's row arrays are depth-bounded slices; the live sides keep every row, so a
     // delta past the trimmed tail still lands when the next message arrives.
-    internal void PublishRows()
+    private void FreezeRowsOwned()
     {
         var askSide = this.asks as OrderBookSide;
         var bidSide = this.bids as OrderBookSide;
@@ -117,12 +150,12 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         }
         // refresh a side's frozen rows only when it changed, so a scalar-only republish
         // costs no row copy; reset clears the sides directly and marks them dirty
-        if (askSide._dirty)
+        if (askSide._dirty && askSide.owner == this)
         {
             askSide.Publish();
             askSide._dirty = false;
         }
-        if (bidSide._dirty)
+        if (bidSide._dirty && bidSide.owner == this)
         {
             bidSide.Publish();
             bidSide._dirty = false;
@@ -130,9 +163,9 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         object outcome;
         var hasOutcome = this.TryGetValue("outcome", out outcome) && outcome != null;
         var posted = new BookRows(
-            SliceRows(askSide.Published, askSide._depth),
+            SliceRows(askSide.FrozenRows, askSide._depth),
             SlicePrices(askSide.PublishedPrices, askSide._depth),
-            SliceRows(bidSide.Published, bidSide._depth),
+            SliceRows(bidSide.FrozenRows, bidSide._depth),
             SlicePrices(bidSide.PublishedPrices, bidSide._depth),
             askSide._depth,
             Exchange.SafeValue(this as dict, "nonce"),
@@ -205,6 +238,11 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
 
     private void SetSlotOwned(string key, object value)
     {
+        if (value is OrderBookSide side && (key == "asks" || key == "bids"))
+        {
+            this.FreezeRows(); // the side that leaves keeps its last deltas
+            side.Join(this);
+        }
         base[key] = value;
         this.PublishRows();
     }
@@ -236,10 +274,6 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         {
             this.RunOwnedVoid(() =>
             {
-                if (value is OrderBookSide askOwner)
-                {
-                    askOwner.owner = this;
-                }
                 this.SetSlotOwned("asks", value);
             });
         }
@@ -260,10 +294,6 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         {
             this.RunOwnedVoid(() =>
             {
-                if (value is OrderBookSide bidOwner)
-                {
-                    bidOwner.owner = this;
-                }
                 this.SetSlotOwned("bids", value);
             });
         }
@@ -370,6 +400,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
 
     private object UpdateOwned(object snapshot)
     {
+        this.FreezeRows(); // the slots written below are not to be published if the first ask turns out malformed
         var snapshotNonce = Exchange.SafeValue(snapshot as dict, "nonce");
         if (snapshotNonce != null && this.nonce != null && (long)snapshotNonce <= this.nonce)
         {
@@ -387,9 +418,10 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
     private void ResetCore(object snapshot = null)
     {
         var askSide = this.asks as OrderBookSide;
+        this.FreezeRows(); // a cleared side is not to be read if the first row turns out malformed
         askSide._index.Clear();
         askSide.Clear();
-        askSide._dirty = true;
+        askSide.MarkDirty();
 
         var snapshotAsks = Exchange.SafeValue(snapshot as dict, "asks") as List<object>;
         if (snapshotAsks != null)
@@ -401,9 +433,10 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         }
 
         var bidSide = this.bids as OrderBookSide;
+        this.FreezeRows(); // likewise: until the first bid is stored, the new asks are read next to the old bids
         bidSide._index.Clear();
         bidSide.Clear();
-        bidSide._dirty = true;
+        bidSide.MarkDirty();
         var snapshotBids = Exchange.SafeValue(snapshot as dict, "bids") as List<object>;
         if (snapshotBids != null)
         {
@@ -440,9 +473,10 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
     private void ResetCore(ccxt.PredictionOrderBook snapshot)
     {
         var askSide = this.asks as OrderBookSide;
+        this.FreezeRows(); // a cleared side is not to be read if the first row turns out malformed
         askSide._index.Clear();
         askSide.Clear();
-        askSide._dirty = true;
+        askSide.MarkDirty();
         if (snapshot.asks != null)
         {
             for (var i = 0; i < snapshot.asks.Count; i++)
@@ -458,9 +492,10 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
             }
         }
         var bidSide = this.bids as OrderBookSide;
+        this.FreezeRows(); // likewise: until the first bid is stored, the new asks are read next to the old bids
         bidSide._index.Clear();
         bidSide.Clear();
-        bidSide._dirty = true;
+        bidSide.MarkDirty();
         if (snapshot.bids != null)
         {
             for (var i = 0; i < snapshot.bids.Count; i++)
