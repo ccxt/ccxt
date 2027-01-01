@@ -10,8 +10,8 @@
       "url": "https://docs.trade.mudrex.com/docs/changelogs.md",
       "link": "https://docs.trade.mudrex.com/docs/changelogs",
       "scope": "futures API (REST + websocket)",
-      "split": { "heading": "^##\\s+Changelog\\s+-\\s+v\\d" },
-      "date": { "from": "body", "pattern": "\\*\\*Release Date:\\*\\*\\s*([^\\n*]+)" },
+      "split": { "heading": "^##\\s+v\\d+\\.\\d+" },
+      "date": { "from": "body", "pattern": "Release date:\\s*([^\\n]+)" },
       "minEntries": 5
     },
     {

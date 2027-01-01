@@ -579,10 +579,13 @@ export function buildEntries (raws: ParsedEntry[], ctx: BuildContext): Changelog
 }
 
 // ccxt ids an entry affects: the venue, its subclasses, and every sharedWith venue (+ subclasses).
+// Ids of the other kind are written "kind/id": prediction/kalshi shared with exchange/kalshi gives
+// [ 'kalshi', 'exchange/kalshi' ], so a reader can tell the two venues apart.
 export function affectsFor (venue: VenueConfig, source: SourceConfig, registry: Registry): string[] {
     const ids = [ venue.id, ...(venue.subclasses ?? []) ];
     for (const other of sharedTargets (registry, venue, source)) {
-        ids.push (other.id, ...(other.subclasses ?? []));
+        const prefix = other.kind === venue.kind ? '' : `${other.kind}/`;
+        ids.push (...[ other.id, ...(other.subclasses ?? []) ].map ((id) => prefix + id));
     }
     return [ ...new Set (ids) ];
 }

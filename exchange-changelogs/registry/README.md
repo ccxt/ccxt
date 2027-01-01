@@ -42,7 +42,7 @@ npm run collect -- --venue bybit --data /tmp/changelog-scratch   # validates the
 | `role` | all | `primary` (default) or `secondary` (testnet changelogs, help-center announcements, blogs). |
 | `scope` | all | Free text shown in the UI: `spot`, `derivatives`, `websocket`, `all` ... |
 | `headers` | all | Extra request headers, e.g. `{ "Accept-Language": "en-US" }`. |
-| `sharedWith` | all | Other venues this changelog also covers (`kraken` source with `["krakenfutures"]`): `"id"` (resolved in the source's own kind first, then the other kind) or `"kind/id"` (`"exchange/hyperliquid"`). They and their subclasses go into `affects`, the entries also appear in their per-venue feed files, and the source counts in their `sources`/`healthy` summary. Must exist in the registry and not be the venue itself. |
+| `sharedWith` | all | Other venues this changelog also covers (`kraken` source with `["krakenfutures"]`): `"id"` (resolved in the source's own kind first, then the other kind) or `"kind/id"` (`"exchange/hyperliquid"`). They and their subclasses go into `affects` (as `"kind/id"` when they are of the other kind), the entries also appear in their per-venue feed files, and the source counts in their `sources`/`healthy` summary. Must exist in the registry and not be the venue itself. |
 | `expectBlocked` | all | Known reason the source cannot be fetched from a datacenter (Cloudflare, geo-block). Still attempted once (no retries); shown as degraded, not alerted. |
 | `slice.from` / `slice.to` | md | Regexes matched against whole lines: content starts at the first `from` line (inclusive) and ends before the first `to` line after it. `from` not found = parse failure. |
 | `slice` | md, html, hash | Not allowed on `rss`, `json`, `spec` and `gh-commits` sources. |

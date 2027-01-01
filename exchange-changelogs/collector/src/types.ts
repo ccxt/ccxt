@@ -101,7 +101,7 @@ export interface ChangelogEntry {
                                 // the bottom-most one (see entries.ts assignKeys)
     kind: VenueKind;
     exchange: string;           // venue id
-    affects: string[];          // exchange + subclasses + sharedWith venues (+ their subclasses)
+    affects: string[];          // exchange + subclasses + sharedWith venues (+ their subclasses); "kind/id" when of the other kind
     source: string;             // SourceConfig.id
     sourceType: SourceType;
     sourceLink: string;         // SourceConfig.link ?? url

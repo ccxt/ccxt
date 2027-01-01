@@ -59,7 +59,8 @@ test ('venue refs: "id" means every kind, "kind/id" one venue; sharedWith prefer
     assert.equal (resolveShared (registry, venues[1], 'krakenfutures')?.kind, 'exchange');
     assert.equal (resolveShared (registry, venues[1], 'binance')?.kind, 'prediction', 'same kind first');
     assert.deepEqual (affectsFor (kraken, kraken.sources[0], registry), [ 'kraken', 'krakenfutures' ]);
-    assert.deepEqual (affectsFor (venues[4], venues[4].sources[0], registry), [ 'hyperliquid', 'hl' ]);
+    // the other kind is spelled out: a bare "hyperliquid" would only repeat the owner
+    assert.deepEqual (affectsFor (venues[4], venues[4].sources[0], registry), [ 'hyperliquid', 'exchange/hyperliquid', 'exchange/hl' ]);
 });
 
 test ('--venue selection by id or kind/id', () => {

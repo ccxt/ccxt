@@ -1,0 +1,7 @@
+{
+  "id": "kalshi",
+  "kind": "exchange",
+  "name": "Kalshi Perps",
+  "domains": ["kalshi.com"],
+  "sources": []
+}

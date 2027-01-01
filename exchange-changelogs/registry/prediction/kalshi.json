@@ -10,6 +10,7 @@
       "url": "https://docs.kalshi.com/changelog/rss.xml",
       "link": "https://docs.kalshi.com/changelog",
       "scope": "all (REST, WebSocket, FIX; Predictions + Margin)",
+      "sharedWith": ["exchange/kalshi"],
       "minEntries": 5
     }
   ]

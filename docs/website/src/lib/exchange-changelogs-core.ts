@@ -140,13 +140,16 @@ export function parseVenueToken(token: string): { kind?: VenueKind; id: string }
 }
 
 // Does an entry belong to the venue a filter token names? A bare id matches every kind (and
-// entries shared with that id via `affects`); "kind/id" only that kind. Callers that know the
+// entries shared with that id via `affects`); "kind/id" only that kind. `affects` holds bare ids of
+// the entry's own kind, and "kind/id" for a venue of the other kind. Callers that know the
 // venue list resolve bare ids first (resolveVenueToken), so this bare-id fallback only applies
 // when no venue list is available.
 export function matchesVenue(e: Pick<FeedEntry, 'kind' | 'exchange' | 'affects'>, token: string): boolean {
   const { kind, id } = parseVenueToken(token);
-  if (kind && e.kind !== kind) return false;
-  return e.exchange === id || e.affects.includes(id);
+  const own = e.exchange === id || e.affects.includes(id);
+  const other = (k: VenueKind) => e.affects.includes(venueKey(k, id));
+  if (kind) return (e.kind === kind && own) || other(kind);
+  return own || other('exchange') || other('prediction');
 }
 
 export interface VenueRef {

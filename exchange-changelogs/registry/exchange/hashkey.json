@@ -5,20 +5,39 @@
   "domains": ["hashkey.com", "hashkeyglobal-apidoc.readme.io"],
   "sources": [
     {
-      "id": "hashkey-announcements",
-      "type": "html",
-      "url": "https://docs.hashkey.com/glb/en/",
-      "scope": "all (Announcement section of the current docs)",
-      "slice": { "selector": ".content" },
-      "split": { "heading": "#announcement ~ h3:not(#announcement ~ h1 ~ *)" }
+      "id": "hashkey-overview",
+      "type": "hash",
+      "url": "https://docs.hashkey.com/glb/en/overview.md",
+      "link": "https://docs.hashkey.com/glb/en/overview",
+      "scope": "docs overview"
     },
     {
-      "id": "hashkey-docs",
+      "id": "hashkey-rest-start",
       "type": "hash",
-      "url": "https://docs.hashkey.com/glb/en/",
-      "role": "secondary",
-      "scope": "all (whole docs page; no changelog is kept)",
-      "slice": { "selector": ".content" }
+      "url": "https://docs.hashkey.com/glb/en/restapi/get-started.md",
+      "link": "https://docs.hashkey.com/glb/en/restapi/get-started",
+      "scope": "REST API basics (hosts, signing, limits)"
+    },
+    {
+      "id": "hashkey-error-codes",
+      "type": "hash",
+      "url": "https://docs.hashkey.com/glb/en/restapi/error-codes.md",
+      "link": "https://docs.hashkey.com/glb/en/restapi/error-codes",
+      "scope": "REST error codes"
+    },
+    {
+      "id": "hashkey-websocket",
+      "type": "hash",
+      "url": "https://docs.hashkey.com/glb/en/websocket.md",
+      "link": "https://docs.hashkey.com/glb/en/websocket",
+      "scope": "websocket market data"
+    },
+    {
+      "id": "hashkey-ws-user-data",
+      "type": "hash",
+      "url": "https://docs.hashkey.com/glb/en/websocket/user-data-stream.md",
+      "link": "https://docs.hashkey.com/glb/en/websocket/user-data-stream",
+      "scope": "websocket user data stream"
     },
     {
       "id": "hashkey-readme",

@@ -5,12 +5,40 @@
   "domains": ["hibachi.xyz"],
   "sources": [
     {
-      "id": "hibachi-postman",
-      "type": "spec",
-      "url": "https://api-doc.hibachi.xyz/api/collections/38930884/2sAXxQfD4P?environment=38930884-e5245e24-69ae-4eb4-bb10-aaa4447be197&segregateAuth=true&versionTag=latest",
+      "id": "hibachi-account-api",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/accountapi.md",
+      "link": "https://api-doc.hibachi.xyz/accountapi",
+      "scope": "REST API v1 (account and trading)"
+    },
+    {
+      "id": "hibachi-market-api",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/marketapi.md",
+      "link": "https://api-doc.hibachi.xyz/marketapi",
+      "scope": "REST API v1 (market data)"
+    },
+    {
+      "id": "hibachi-migration",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/migration.md",
+      "link": "https://api-doc.hibachi.xyz/migration",
+      "scope": "v1 to v2 migration guide"
+    },
+    {
+      "id": "hibachi-v2-openapi",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/api/v2/openapi.md",
+      "link": "https://api-doc.hibachi.xyz/api/v2/openapi",
+      "scope": "REST API v2"
+    },
+    {
+      "id": "hibachi-docs-index",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/llms.txt",
       "link": "https://api-doc.hibachi.xyz/",
-      "scope": "REST API surface (Postman collection behind the API docs; no changelog exists)",
-      "specFormat": "postman"
+      "role": "secondary",
+      "scope": "docs page index (new or renamed pages)"
     },
     {
       "id": "hibachi-limits",
