@@ -10,7 +10,7 @@ use ccxt_common::pro::ws_client::{drop_client, ensure_client};
 use ccxt_common::value::Value;
 use futures::{SinkExt, StreamExt};
 use std::net::SocketAddr;
-use std::os::fd::BorrowedFd;
+use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
@@ -18,14 +18,22 @@ use tokio_tungstenite::tungstenite::Message;
 /// TCP_NODELAY of this process's open socket whose local address is `local`; panics
 /// when there is none. The client keeps its socket private, hence the descriptor scan.
 fn nodelay_of(local: SocketAddr) -> bool {
-    let fds: Vec<i32> = std::fs::read_dir("/dev/fd")
+    unsafe extern "C" {
+        fn dup(fd: RawFd) -> RawFd;
+    }
+
+    std::fs::read_dir("/dev/fd")
         .unwrap()
-        .filter_map(|entry| entry.ok()?.file_name().to_str()?.parse().ok())
-        .collect();
-    fds.into_iter()
-        .find_map(|fd| {
-            // SAFETY: the borrow only lasts for the dup call, which fails on a closed descriptor
-            let owned = unsafe { BorrowedFd::borrow_raw(fd) }.try_clone_to_owned().ok()?;
+        .find_map(|entry| {
+            let fd = entry.ok()?.file_name().to_str()?.parse().ok()?;
+            // Another test can close the descriptor after we list it, so we cannot borrow it.
+            // SAFETY: POSIX dup accepts any descriptor number and fails if it is closed.
+            let copy = unsafe { dup(fd) };
+            if copy < 0 {
+                return None;
+            }
+            // SAFETY: dup returned a new open descriptor owned only by this call.
+            let owned = unsafe { OwnedFd::from_raw_fd(copy) };
             let socket = std::net::TcpStream::from(owned);
             // connected sockets only: a non-socket or a listener has no peer address
             (socket.peer_addr().is_ok() && socket.local_addr().ok()? == local).then(|| socket.nodelay().unwrap())
