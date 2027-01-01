@@ -315,6 +315,55 @@
                     2
                 ],
                 "output": { "instrument": "BTC_USDT_Perp", "interval": "CI_1_M", "type": "TRADE", "limit": 2 }
+            },
+            {
+                "description": "fetchOHLCV with since and limit ends the range after limit candles",
+                "method": "fetchOHLCV",
+                "url": "https://market-data.grvt.io/full/v1/kline",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h",
+                    1766707200000,
+                    10
+                ],
+                "output": { "instrument": "BTC_USDT_Perp", "interval": "CI_1_H", "type": "TRADE", "limit": 10, "start_time": "1766707200000000000", "end_time": "1766743199999000000" }
+            },
+            {
+                "description": "fetchOHLCV with since and no limit requests the max limit",
+                "method": "fetchOHLCV",
+                "url": "https://market-data.grvt.io/full/v1/kline",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h",
+                    1766707200000
+                ],
+                "output": { "instrument": "BTC_USDT_Perp", "interval": "CI_1_H", "type": "TRADE", "limit": 1000, "start_time": "1766707200000000000", "end_time": "1770307199999000000" }
+            },
+            {
+                "description": "fetchOHLCV with since, limit and a later until",
+                "method": "fetchOHLCV",
+                "url": "https://market-data.grvt.io/full/v1/kline",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h",
+                    1766707200000,
+                    10,
+                    {"until": 1766880000000}
+                ],
+                "output": { "instrument": "BTC_USDT_Perp", "interval": "CI_1_H", "type": "TRADE", "limit": 10, "start_time": "1766707200000000000", "end_time": "1766743199999000000" }
+            },
+            {
+                "description": "fetchOHLCV with since, limit and an earlier until",
+                "method": "fetchOHLCV",
+                "url": "https://market-data.grvt.io/full/v1/kline",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h",
+                    1766707200000,
+                    10,
+                    {"until": 1766725200000}
+                ],
+                "output": { "instrument": "BTC_USDT_Perp", "interval": "CI_1_H", "type": "TRADE", "limit": 10, "start_time": "1766707200000000000", "end_time": "1766725200000000000" }
             }
         ],
         "fetchFundingRateHistory": [
