@@ -81,7 +81,7 @@ export class GoLocals {
     private readonly refs = new Map<Ref, Binding>();
     private readonly scopes: Map<string, Binding | undefined>[] = [];
     private readonly guards = new Set<IRExpr>();
-    private readonly standaloneCalls = new Set<IRExpr>();
+    readonly standaloneCalls = new Set<IRExpr>();
     private readonly initializers = new Map<IRExpr, Binding>();
     private readonly indexedUses = new WeakMap<IRExpr, IRExpr | IRStmt>();
     private readonly shapeTargets: IRExpr[] = [];
@@ -305,7 +305,7 @@ export class GoLocals {
                 break;
             }
             case 'exprStmt':
-                if (s.expr.kind === 'dynamicCall') this.standaloneCalls.add(s.expr);
+                if (s.expr.kind === 'dynamicCall' || s.expr.kind === 'methodCall') this.standaloneCalls.add(s.expr);
                 this.expr(s.expr, s);
                 break;
             case 'switchStmt':

@@ -2096,6 +2096,7 @@ interface GoExprResult {
     orderBookCacheOwner?: string;
     // Last normalized operand of a logical chain, without re-emitting its effects.
     logicalTail?: string;
+    negatedCode?: string;
     // Alternate layout if a numeric conversion breaks a left-associative chain.
     compactCode?: string;
 }
@@ -2512,10 +2513,7 @@ function emitBoolCond(ctx: GoEmitCtx, expr: IRExpr, nonNilLocal?: string): strin
             return `*${safeGoName(test.name)}`;
         }
     }
-    if (expr.kind === 'logical' && expr.op === 'not') {
-        const inner = emitBoolCond(ctx, expr.left);
-        return `!(${stripOuterParens(inner)})`;
-    }
+    if (expr.kind === 'logical' && expr.op === 'not') return emitLogical(ctx, expr).code;
     if (expr.kind === 'truthy') {
         return emitTruthiness(ctx, expr.expr);
     }
@@ -4398,6 +4396,17 @@ function emitCompare(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'compare' }>,
     return { code: `${lv} ${opStr} ${rv}`, goType: 'bool' };
 }
 
+// Go rejects int64(fractionalConstant), including quotients of typed constants.
+function runtimeNumber(ctx: GoEmitCtx, expr: IRExpr): boolean {
+    if (expr.kind === 'paren' || expr.kind === 'cast') return runtimeNumber(ctx, expr.expr);
+    if (expr.kind === 'arith' || expr.kind === 'numAdd' || expr.kind === 'mathBinary') {
+        return runtimeNumber(ctx, expr.left) || (!!expr.right && runtimeNumber(ctx, expr.right));
+    }
+    if (expr.kind === 'varRef') return !expr.isClassOrConst && !!ctx.lookupVarType(expr.name);
+    return expr.kind === 'mathUnary' || (expr.kind === 'methodCall' && expr.receiver.kind === 'thisRef'
+        && (ctx.ownSigs.has(expr.method) || expr.method === 'milliseconds' || expr.method === 'seconds'));
+}
+
 function emitArith(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'arith' }>, mode?: 'truncate' | 'floatProduct'): GoExprResult {
     if (expr.op === 'neg' || expr.op === 'pos' || expr.op === 'bitNot') {
         const l = emitExpr(ctx, expr.left);
@@ -4472,6 +4481,12 @@ function stringFieldGuard(test: IRExpr): string | undefined {
 
 function emitLogical(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'logical' }>): GoExprResult {
     if (expr.op === 'not') {
+        const test = expr.left;
+        if (test.kind === 'methodCall' && test.receiver.kind === 'thisRef' && test.method === 'isEmpty'
+            && test.args.length === 1 && !test.isImplicitApi && !ctx.ownSigs.has(test.method)) {
+            const result = emitExpr(ctx, test);
+            return { code: result.negatedCode ?? `!(${result.code})`, goType: 'bool' };
+        }
         const cond = emitBoolCond(ctx, expr.left);
         return { code: `!(${stripOuterParens(cond)})`, goType: 'bool' };
     }
@@ -5324,7 +5339,9 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
 
         // 1b. Own method on current class
         const ownSig = ctx.ownSigs.get(mName);
-        if (ownSig) {
+        // Calls inside BaseExchange itself pass a floating quotient, unlike already-truncating exchange calls.
+        const baseQuotient = ownSig && ctx.baseExpr && mName === 'parseToInt' && expr.args[0]?.kind === 'arith' && expr.args[0].op === 'div';
+        if (ownSig && !baseQuotient) {
             const args = emitArgsForSig(ctx, expr.args, ownSig);
             const callCode = `this.${ownSig.goName}(${args.join(', ')})`;
             if (ownSig.isAsync) {
@@ -5675,15 +5692,35 @@ function emitMethodCall(ctx: GoEmitCtx, expr: Extract<IRExpr, { kind: 'methodCal
             const type = ctx.lookupVarType(expr.args[0].name);
             if (type === 'string' || type === '*string') return emitExpr(ctx, expr.args[0]);
         }
-        if (mName === 'parseToInt' && expr.args.length === 1) {
+        if (mName === 'isEmpty' && expr.args.length === 1 && !ctx.locals?.standaloneCalls.has(expr)) {
+            const value = emitExpr(ctx, expr.args[0]);
+            if ((value.goType.startsWith('[]') || value.goType.startsWith('map[')) && !ctx.lookupVarType('len')) {
+                return { code: `len(${value.code}) == 0`, negatedCode: `len(${value.code}) != 0`, goType: 'bool' };
+            }
+            return { code: `this.IsEmpty(${value.code})`, goType: 'bool' };
+        }
+        if (mName === 'encode' && expr.args.length === 1 && !ctx.locals?.standaloneCalls.has(expr)) {
             const arg = expr.args[0];
-            const value = arg.kind === 'arith' && arg.op === 'div' ? emitArith(ctx, arg, 'truncate') : emitExpr(ctx, arg);
+            const value = emitExpr(ctx, arg);
+            if (value.goType === 'string') return { code: value.code, goType: 'string' };
+            if (value.goType === '*string' && ctx.locals?.narrowedScalar(arg)) return { code: `*${value.code}`, goType: 'string' };
+            return { code: `this.Encode(${value.code})`, goType: 'string' };
+        }
+        if (mName === 'parseToInt' && expr.args.length === 1 && !ctx.locals?.standaloneCalls.has(expr)) {
+            const arg = expr.args[0];
+            const value = !baseQuotient && arg.kind === 'arith' && arg.op === 'div' ? emitArith(ctx, arg, 'truncate') : emitExpr(ctx, arg);
             // Preserve full-width integers; keep literal expressions typed
             // even when a caller stores the result directly into an interface.
             if (value.goType === 'int64' && (arg.kind === 'varRef' || arg.kind === 'methodCall' || arg.kind === 'mathUnary'
                 || arg.kind === 'arrLen' || arg.kind === 'dictLen' || arg.kind === 'strLen')) return value;
-            if (value.goType === 'int64' || value.goType === 'int') {
+            if (value.goType === 'int64' || value.goType === 'int' || (value.goType === 'float64' && runtimeNumber(ctx, arg))) {
                 return { code: `int64(${value.code})`, goType: 'int64' };
+            }
+            // ParseToInt rounds through float64 even for integers above 2^53. Nil must keep the sentinel, not panic.
+            if ((value.goType === '*int64' || value.goType === '*float64') && (ctx.locals?.narrowedScalar(arg)
+                || (arg.kind === 'methodCall' && !ctx.ownSigs.has(arg.method) && ctx.locals?.hasIntegerDefault(arg)))) {
+                const number = coerceGoExpr(ctx, value.code, value.goType, 'float64');
+                return { code: `int64(${number})`, goType: 'int64' };
             }
             return { code: `this.ParseToInt(${value.code})`, goType: 'int64' };
         }
