@@ -1388,6 +1388,8 @@ export default class bybit extends Exchange {
                         'trigger': true,
                         'trailing': false,
                         'symbolRequired': false,
+                        'includeCanceled': true,
+                        'includesCanceled': false,
                     },
                     'fetchOHLCV': {
                         'limit': 1000,
@@ -5757,10 +5759,15 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const orderStatusArray = [ 'Filled' ];
+        const [ includeCanceled, params2 ] = this.handleParamBool (params, 'includeCanceled', false);
+        if (includeCanceled) {
+            orderStatusArray.push ('Canceled,Deactivated,Rejected');
+        }
         const request: Dict = {
-            'orderStatus': 'Filled',
+            'orderStatus': orderStatusArray.join (','),
         };
-        return await this.fetchCanceledAndClosedOrders (symbol, since, limit, this.extend (request, params));
+        return await this.fetchCanceledAndClosedOrders (symbol, since, limit, this.extend (request, params2));
     }
 
     /**
