@@ -20,18 +20,21 @@ test('Go parseToInt truncates runtime floats, not fractional constants or inner 
             const seconds = this.parseToInt(value / 1000);
             const ratio = this.parseToInt(this.milliseconds() / divisor);
             const fraction = this.parseToInt(0.5);
+            this.parseToInt(value);
             return [whole, seconds, ratio, fraction, this.parseToInt(x), this.parseToInt(text)];
         }`);
     assert.ok(code.includes('var whole int64 = int64(value)'));
     assert.ok(code.includes('var seconds int64 = int64(value / float64(1000))'));
     assert.ok(code.includes('var ratio int64 = int64(float64(this.Milliseconds()) / float64(divisor))'));
     assert.ok(code.includes('this.ParseToInt(0.5)'));
+    assert.ok(code.includes('\n\tthis.ParseToInt(value)\n'));
     assert.ok(code.includes('this.ParseToInt(x), this.ParseToInt(text)'));
 });
 
 test('Go parseToInt preserves float64 rounding on guarded pointers and the nil sentinel otherwise', () => {
     const code = printGo(`
-        demo(since: Int, x: any) {
+        demo(since: Int, x: any, amount: number | undefined) {
+            if (amount !== undefined) return this.parseToInt(amount);
             const before = this.parseToInt(since);
             const missing = this.parseToInt(this.safeInteger(x, 'id'));
             const present = this.parseToInt(this.safeInteger(x, 'id', 0));
@@ -41,6 +44,7 @@ test('Go parseToInt preserves float64 rounding on guarded pointers and the nil s
             }
             return [before, missing, present];
         }`);
+    assert.ok(code.includes('return int64(*amount)'));
     assert.ok(code.includes('var after int64 = int64(float64(*since))'));
     assert.ok(code.includes('int64(*since / 1000)'));
     assert.ok(code.includes('var present int64 = int64(float64(*this.SafeInteger(x, "id", 0)))'));
