@@ -99,14 +99,8 @@ function testCalculateFee () {
     equal (inverseFee['currency'], 'BTC');
     equal (inverseFee['cost'], 0.0000005);
 
-    // a missing price must not silently return an undefined cost
-    let caught = false;
-    try {
-        contractExchange.calculateFee ('BTC/USDT:USDT', 'market', 'buy', 10, 0, 'taker', {});
-    } catch (error) {
-        caught = true;
-    }
-    equal (caught, true);
+    // a zero price must not silently return an undefined cost
+    assert.throws (() => contractExchange.calculateFee ('BTC/USDT:USDT', 'market', 'buy', 10, 0, 'taker', {}), ccxt.ArgumentsRequired);
 }
 
 export default testCalculateFee;
