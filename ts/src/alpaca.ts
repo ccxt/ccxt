@@ -2007,7 +2007,7 @@ export default class alpaca extends Exchange {
             addressTo = this.safeString (transaction, 'to_address');
             addressFrom = this.safeString (transaction, 'from_address');
             type = this.parseTransactionType (this.safeString (transaction, 'direction'));
-            amount = this.parseNumber (this.safeString (transaction, 'amount'));
+            amount = this.safeNumber (transaction, 'amount');
             const currencyId = this.safeString (transaction, 'asset');
             code = this.safeCurrencyCode (currencyId, currency);
             network = this.networkIdToCode (this.safeString (transaction, 'chain'), code);
