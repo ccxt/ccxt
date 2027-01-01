@@ -7,7 +7,40 @@ public partial class blofin : Exchange
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "blofin" }, { "name", "BloFin" }, { "countries", new List<object>() { "MH" } }, { "version", "v1" }, { "rateLimit", 200 }, { "pro", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", false }, { "margin", false }, { "swap", true }, { "future", false }, { "option", false }, { "addMargin", false }, { "borrowMargin", false }, { "cancelAllOrders", false }, { "cancelOrder", true }, { "cancelOrders", true }, { "closeAllPositions", false }, { "closePosition", true }, { "createDepositAddress", false }, { "createMarketBuyOrderWithCost", false }, { "createMarketSellOrderWithCost", false }, { "createOrder", true }, { "createOrders", true }, { "createOrderWithTakeProfitAndStopLoss", true }, { "createPostOnlyOrder", false }, { "createReduceOnlyOrder", false }, { "createStopLimitOrder", false }, { "createStopLossOrder", true }, { "createStopMarketOrder", false }, { "createStopOrder", false }, { "createTakeProfitOrder", true }, { "createTriggerOrder", true }, { "editOrder", true }, { "fetchAccounts", false }, { "fetchBalance", true }, { "fetchBidsAsks", null }, { "fetchBorrowInterest", false }, { "fetchBorrowRateHistories", false }, { "fetchBorrowRateHistory", false }, { "fetchCanceledOrders", false }, { "fetchClosedOrder", false }, { "fetchClosedOrders", true }, { "fetchCrossBorrowRate", false }, { "fetchCrossBorrowRates", false }, { "fetchCurrencies", true }, { "fetchDeposit", true }, { "fetchDepositAddress", true }, { "fetchDepositAddresses", false }, { "fetchDepositAddressesByNetwork", false }, { "fetchDeposits", true }, { "fetchDepositsWithdrawals", false }, { "fetchDepositWithdrawFee", "emulated" }, { "fetchDepositWithdrawFees", true }, { "fetchFundingHistory", true }, { "fetchFundingRate", true }, { "fetchFundingRateHistory", true }, { "fetchFundingRates", false }, { "fetchGreeks", false }, { "fetchIndexOHLCV", true }, { "fetchIsolatedBorrowRate", false }, { "fetchIsolatedBorrowRates", false }, { "fetchL3OrderBook", false }, { "fetchLedger", true }, { "fetchLedgerEntry", null }, { "fetchLeverage", true }, { "fetchLeverages", true }, { "fetchLeverageTiers", false }, { "fetchMarginMode", true }, { "fetchMarginModes", false }, { "fetchMarketLeverageTiers", true }, { "fetchMarkets", true }, { "fetchMarkOHLCV", true }, { "fetchMySettlementHistory", false }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", false }, { "fetchOpenInterestHistory", false }, { "fetchOpenOrder", null }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrderBooks", false }, { "fetchOrders", false }, { "fetchOrderTrades", true }, { "fetchPosition", true }, { "fetchPositionADLRank", true }, { "fetchPositionMode", true }, { "fetchPositions", true }, { "fetchPositionsADLRank", true }, { "fetchPositionsForSymbol", false }, { "fetchPositionsHistory", true }, { "fetchPositionsRisk", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchSettlementHistory", false }, { "fetchStatus", false }, { "fetchTicker", true }, { "fetchTickers", true }, { "fetchTime", false }, { "fetchTrades", true }, { "fetchTradingFee", false }, { "fetchTradingFees", false }, { "fetchTradingLimits", false }, { "fetchTransactionFee", false }, { "fetchTransactionFees", false }, { "fetchTransactions", false }, { "fetchTransfer", false }, { "fetchTransfers", false }, { "fetchUnderlyingAssets", false }, { "fetchVolatilityHistory", false }, { "fetchWithdrawal", true }, { "fetchWithdrawals", true }, { "fetchWithdrawalWhitelist", false }, { "reduceMargin", false }, { "repayCrossMargin", false }, { "setLeverage", true }, { "setMargin", false }, { "setMarginMode", true }, { "setPositionMode", true }, { "signIn", false }, { "transfer", true }, { "withdraw", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "3m", "3m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1H" }, { "2h", "2H" }, { "4h", "4H" }, { "6h", "6H" }, { "8h", "8H" }, { "12h", "12H" }, { "1d", "1D" }, { "3d", "3D" }, { "1w", "1W" }, { "1M", "1M" } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/67edf117-6217-4cb8-95e7-9b03f314b1b1" }, { "api", new Dictionary<string, object>() { { "rest", "https://openapi.blofin.com" } } }, { "test", new Dictionary<string, object>() { { "rest", "https://demo-trading-openapi.blofin.com" } } }, { "referral", new Dictionary<string, object>() { { "url", "https://blofin.com/register?referral_code=f79EsS" }, { "discount", 0.05 } } }, { "www", "https://www.blofin.com" }, { "doc", "https://blofin.com/docs" } } }, { "api", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "market/instruments", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/instruments-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/tickers", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/books", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/mark-price", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/funding-rate", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/funding-rate-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/index-candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/mark-price-candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/position-tiers", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/instruments", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/tickers", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/books", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/candles", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "asset/balances", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/bills", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/withdrawal-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/deposit-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/deposit-address", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/config", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/currencies", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/balance", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/positions-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/funding-fees", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/margin-mode", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/position-mode", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/leverage-info", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/batch-leverage-info", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/orders-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order-detail", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-tpsl-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order-tpsl-detail", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-algo-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-tpsl-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-algo-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/fills-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order/price-range", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "affiliate/basic", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/referral-code", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/invitees", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/sub-invitees", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/sub-affiliates", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/invitees/daily/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/instruments", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/config", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/balance", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/positions-by-order", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/positions-details-by-order", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/positions-by-contract", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/position-mode", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/leverage-info", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/trade/orders-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/pending-tpsl-by-contract", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/position-history-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/orders-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/pending-tpsl-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "user/query-apikey", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/trade/fills-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/trade/orders-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/order-detail", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/orders-algo-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/orders-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/orders-algo-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/order/price-range", new Dictionary<string, object>() { { "cost", 1.67 } } } } }, { "post", new Dictionary<string, object>() { { "asset/transfer", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/demo-apply-money", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/withdrawal-apply", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/set-margin-mode", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "account/set-position-mode", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "account/set-leverage", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order-tpsl", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/cancel-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/cancel-batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/cancel-tpsl", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/cancel-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/amend-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/amend-batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/amend-tpsl", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/amend-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/close-position", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/order-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/cancel-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/cancel-batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/cancel-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/account/set-position-mode", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/account/set-leverage", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/place-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/cancel-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/place-tpsl-by-contract", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/cancel-tpsl-by-contract", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/place-tpsl-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/cancel-tpsl-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/close-position-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/close-position-by-contract", new Dictionary<string, object>() { { "cost", 1.67 } } } } } } } } }, { "fees", new Dictionary<string, object>() { { "swap", new Dictionary<string, object>() { { "taker", this.parseNumber("0.00060") }, { "maker", this.parseNumber("0.00020") } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", true }, { "secret", true }, { "password", true } } }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", false }, { "createOrder", new Dictionary<string, object>() { { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", true }, { "PO", true }, { "GTD", false } } }, { "leverage", false }, { "marketBuyRequiresPrice", false }, { "marketBuyByCost", false }, { "selfTradePrevention", false }, { "trailing", false }, { "iceberg", false } } }, { "createOrders", new Dictionary<string, object>() { { "max", 10 } } }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", 100000 }, { "untilDays", 100000 }, { "symbolRequired", false } } }, { "fetchOrder", new Dictionary<string, object>() { { "marginMode", false }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "trigger", true }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOrders", null }, { "fetchClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 1000 }, { "daysBack", 100000 }, { "daysBackCanceled", 1 }, { "untilDays", 100000 }, { "trigger", true }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", 1440 } } } } }, { "spot", new Dictionary<string, object>() { { "extends", "default" }, { "fetchCurrencies", new Dictionary<string, object>() { { "private", true } } }, { "createOrder", new Dictionary<string, object>() { { "marginMode", false }, { "triggerPrice", false }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", false }, { "takeProfitPrice", false }, { "attachedStopLossTakeProfit", null }, { "hedged", false } } } } }, { "forDerivatives", new Dictionary<string, object>() { { "extends", "default" }, { "createOrder", new Dictionary<string, object>() { { "marginMode", true }, { "triggerPrice", false }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", true }, { "takeProfitPrice", true }, { "attachedStopLossTakeProfit", new Dictionary<string, object>() { { "triggerPriceType", null }, { "price", true } } }, { "hedged", true } } } } }, { "swap", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "forDerivatives" } } }, { "inverse", new Dictionary<string, object>() { { "extends", "forDerivatives" } } } } }, { "future", new Dictionary<string, object>() { { "linear", null }, { "inverse", null } } } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "400", typeof(BadRequest) }, { "401", typeof(AuthenticationError) }, { "500", typeof(ExchangeError) }, { "404", typeof(BadRequest) }, { "405", typeof(BadRequest) }, { "406", typeof(BadRequest) }, { "429", typeof(RateLimitExceeded) }, { "152001", typeof(BadRequest) }, { "152002", typeof(BadRequest) }, { "152003", typeof(BadRequest) }, { "152004", typeof(BadRequest) }, { "152005", typeof(BadRequest) }, { "152006", typeof(InvalidOrder) }, { "152007", typeof(InvalidOrder) }, { "152008", typeof(InvalidOrder) }, { "152009", typeof(InvalidOrder) }, { "150003", typeof(InvalidOrder) }, { "150004", typeof(InvalidOrder) }, { "542", typeof(InvalidOrder) }, { "102002", typeof(InvalidOrder) }, { "102005", typeof(InvalidOrder) }, { "102014", typeof(InvalidOrder) }, { "102015", typeof(InvalidOrder) }, { "102022", typeof(InvalidOrder) }, { "102037", typeof(InvalidOrder) }, { "102038", typeof(InvalidOrder) }, { "102039", typeof(InvalidOrder) }, { "102040", typeof(InvalidOrder) }, { "102047", typeof(InvalidOrder) }, { "102048", typeof(InvalidOrder) }, { "102049", typeof(InvalidOrder) }, { "102050", typeof(InvalidOrder) }, { "102051", typeof(InvalidOrder) }, { "102052", typeof(InvalidOrder) }, { "102053", typeof(InvalidOrder) }, { "102054", typeof(InvalidOrder) }, { "102055", typeof(InvalidOrder) }, { "102064", typeof(BadRequest) }, { "102065", typeof(BadRequest) }, { "102068", typeof(BadRequest) }, { "103013", typeof(ExchangeError) }, { "102067", typeof(OrderNotFound) }, { "102089", typeof(BadRequest) }, { "102148", typeof(DuplicateOrderId) }, { "103003", typeof(InsufficientFunds) }, { "110006", typeof(InvalidOrder) }, { "110019", typeof(InvalidOrder) }, { "148082", typeof(BadRequest) }, { "148083", typeof(BadRequest) }, { "152011", typeof(PermissionDenied) }, { "152012", typeof(BadRequest) }, { "152013", typeof(PermissionDenied) }, { "152014", typeof(BadRequest) }, { "152015", typeof(BadRequest) }, { "152020", typeof(InvalidAddress) }, { "152022", typeof(BadRequest) }, { "152023", typeof(PermissionDenied) }, { "152024", typeof(PermissionDenied) }, { "152025", typeof(PermissionDenied) }, { "152026", typeof(BadRequest) }, { "152027", typeof(BadRequest) }, { "152028", typeof(InsufficientFunds) }, { "152029", typeof(PermissionDenied) }, { "152030", typeof(DuplicateOrderId) }, { "152031", typeof(InvalidAddress) }, { "152032", typeof(PermissionDenied) }, { "152401", typeof(AuthenticationError) }, { "152402", typeof(AuthenticationError) }, { "152404", typeof(PermissionDenied) }, { "152405", typeof(InvalidNonce) }, { "152406", typeof(PermissionDenied) }, { "152407", typeof(InvalidNonce) }, { "152408", typeof(AuthenticationError) }, { "152409", typeof(AuthenticationError) }, { "152410", typeof(InvalidNonce) }, { "152420", typeof(DuplicateOrderId) }, { "152421", typeof(DuplicateOrderId) }, { "152422", typeof(BadRequest) }, { "152423", typeof(InvalidOrder) }, { "152428", typeof(BadRequest) }, { "152429", typeof(BadRequest) }, { "Order failed. Insufficient USDT margin in account", typeof(InsufficientFunds) } } }, { "broad", new Dictionary<string, object>() { { "Internal Server Error", typeof(ExchangeNotAvailable) }, { "server error", typeof(ExchangeNotAvailable) } } } } }, { "httpExceptions", new Dictionary<string, object>() { { "429", typeof(ExchangeNotAvailable) } } }, { "precisionMode", TICK_SIZE }, { "options", new Dictionary<string, object>() { { "accountsByType", new Dictionary<string, object>() { { "swap", "futures" }, { "funding", "funding" }, { "future", "futures" }, { "copy_trading", "copy_trading" }, { "earn", "earn" }, { "spot", "spot" } } }, { "accountsById", new Dictionary<string, object>() { { "funding", "funding" }, { "futures", "swap" }, { "copy_trading", "copy_trading" }, { "earn", "earn" }, { "spot", "spot" } } }, { "defaultNetwork", "ERC20" }, { "defaultNetworks", new Dictionary<string, object>() { { "ETH", "ERC20" }, { "BTC", "BTC" }, { "USDT", "TRC20" } } }, { "networks", new Dictionary<string, object>() { { "BTC", "Bitcoin" }, { "SOL", "Solana" }, { "MATIC", "Polygon POS" }, { "AVAXC", "AVAX C-Chain" }, { "ARBITRUM", "Arbitrum One" }, { "OPTIMISM", "Optimism" }, { "KAIA", "KAIA" }, { "PLASMA", "Plasma" } } }, { "networkCodeAliases", new Dictionary<string, object>() { { "OP", "OPTIMISM" } } }, { "networkPrefixes", new Dictionary<string, object>() { { "TRC20", "Tron" }, { "ERC20", "Ethereum" }, { "BEP20", "BNB Smart Chain" }, { "APT", "APT" }, { "TON", "TON" } } }, { "networkSuffixes", new Dictionary<string, object>() { { "TON", "Toncoin" } } }, { "networkCodesBySuffix", new Dictionary<string, object>() { { "Toncoin", "TON" } } }, { "networksById", new Dictionary<string, object>() { { "Bitcoin", "BTC" }, { "Solana", "SOL" }, { "Polygon POS", "MATIC" }, { "AVAX C-Chain", "AVAXC" }, { "Arbitrum One", "ARBITRUM" }, { "Optimism", "OPTIMISM" }, { "BSC", "BEP20" }, { "Plasma", "PLASMA" } } }, { "fetchOpenInterestHistory", new Dictionary<string, object>() { { "timeframes", new Dictionary<string, object>() { { "5m", "5m" }, { "1h", "1H" }, { "8h", "8H" }, { "1d", "1D" }, { "5M", "5m" }, { "1H", "1H" }, { "8H", "8H" }, { "1D", "1D" } } } } }, { "defaultType", "swap" }, { "brokerId", "ec6dd3a7dd982d0b" }, { "fetchOpenOrders", new Dictionary<string, object>() { { "method", "privateGetTradeOrdersPending" } } }, { "cancelOrders", new Dictionary<string, object>() { { "method", "privatePostTradeCancelBatchOrders" } } }, { "fetchClosedOrders", new Dictionary<string, object>() { { "method", "privateGetTradeOrdersHistory" } } }, { "withdraw", new Dictionary<string, object>() { { "password", null }, { "pwd", null } } }, { "exchangeType", new Dictionary<string, object>() { { "spot", "SPOT" }, { "swap", "SWAP" }, { "SPOT", "SPOT" }, { "SWAP", "SWAP" } } } } } });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "id", "blofin" }, { "name", "BloFin" }, { "countries", new List<object>() { "MH" } }, { "version", "v1" }, { "rateLimit", 200 }, { "pro", true }, { "has", new Dictionary<string, object>() { { "CORS", null }, { "spot", true }, { "margin", false }, { "swap", true }, { "future", false }, { "option", false }, { "addMargin", false }, { "borrowMargin", false }, { "cancelAllOrders", false }, { "cancelOrder", true }, { "cancelOrders", true }, { "closeAllPositions", false }, { "closePosition", true }, { "createDepositAddress", false }, { "createMarketBuyOrderWithCost", false }, { "createMarketSellOrderWithCost", false }, { "createOrder", true }, { "createOrders", true }, { "createOrderWithTakeProfitAndStopLoss", true }, { "createPostOnlyOrder", false }, { "createReduceOnlyOrder", false }, { "createStopLimitOrder", false }, { "createStopLossOrder", true }, { "createStopMarketOrder", false }, { "createStopOrder", false }, { "createTakeProfitOrder", true }, { "createTriggerOrder", true }, { "editOrder", true }, { "fetchAccounts", false }, { "fetchBalance", true }, { "fetchBidsAsks", null }, { "fetchBorrowInterest", false }, { "fetchBorrowRateHistories", false }, { "fetchBorrowRateHistory", false }, { "fetchCanceledOrders", false }, { "fetchClosedOrder", false }, { "fetchClosedOrders", true }, { "fetchCrossBorrowRate", false }, { "fetchCrossBorrowRates", false }, { "fetchCurrencies", true }, { "fetchDeposit", true }, { "fetchDepositAddress", true }, { "fetchDepositAddresses", false }, { "fetchDepositAddressesByNetwork", false }, { "fetchDeposits", true }, { "fetchDepositsWithdrawals", false }, { "fetchDepositWithdrawFee", "emulated" }, { "fetchDepositWithdrawFees", true }, { "fetchFundingHistory", true }, { "fetchFundingRate", true }, { "fetchFundingRateHistory", true }, { "fetchFundingRates", false }, { "fetchGreeks", false }, { "fetchIndexOHLCV", true }, { "fetchIsolatedBorrowRate", false }, { "fetchIsolatedBorrowRates", false }, { "fetchL3OrderBook", false }, { "fetchLedger", true }, { "fetchLedgerEntry", null }, { "fetchLeverage", true }, { "fetchLeverages", true }, { "fetchLeverageTiers", false }, { "fetchMarginMode", true }, { "fetchMarginModes", false }, { "fetchMarketLeverageTiers", true }, { "fetchMarkets", true }, { "fetchMarkOHLCV", true }, { "fetchMySettlementHistory", false }, { "fetchMyTrades", true }, { "fetchOHLCV", true }, { "fetchOpenInterest", false }, { "fetchOpenInterestHistory", false }, { "fetchOpenOrder", null }, { "fetchOpenOrders", true }, { "fetchOrder", true }, { "fetchOrderBook", true }, { "fetchOrderBooks", false }, { "fetchOrders", false }, { "fetchOrderTrades", true }, { "fetchPosition", true }, { "fetchPositionADLRank", true }, { "fetchPositionMode", true }, { "fetchPositions", true }, { "fetchPositionsADLRank", true }, { "fetchPositionsForSymbol", false }, { "fetchPositionsHistory", true }, { "fetchPositionsRisk", false }, { "fetchPremiumIndexOHLCV", false }, { "fetchSettlementHistory", false }, { "fetchStatus", false }, { "fetchTicker", true }, { "fetchTickers", true }, { "fetchTime", false }, { "fetchTrades", true }, { "fetchTradingFee", false }, { "fetchTradingFees", false }, { "fetchTradingLimits", false }, { "fetchTransactionFee", false }, { "fetchTransactionFees", false }, { "fetchTransactions", false }, { "fetchTransfer", false }, { "fetchTransfers", false }, { "fetchUnderlyingAssets", false }, { "fetchVolatilityHistory", false }, { "fetchWithdrawal", true }, { "fetchWithdrawals", true }, { "fetchWithdrawalWhitelist", false }, { "reduceMargin", false }, { "repayCrossMargin", false }, { "setLeverage", true }, { "setMargin", false }, { "setMarginMode", true }, { "setPositionMode", true }, { "signIn", false }, { "transfer", true }, { "withdraw", true } } }, { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "3m", "3m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1H" }, { "2h", "2H" }, { "4h", "4H" }, { "6h", "6H" }, { "8h", "8H" }, { "12h", "12H" }, { "1d", "1D" }, { "3d", "3D" }, { "1w", "1W" }, { "1M", "1M" } } }, { "urls", new Dictionary<string, object>() { { "logo", "https://github.com/user-attachments/assets/67edf117-6217-4cb8-95e7-9b03f314b1b1" }, { "api", new Dictionary<string, object>() { { "rest", "https://openapi.blofin.com" } } }, { "test", new Dictionary<string, object>() { { "rest", "https://demo-trading-openapi.blofin.com" } } }, { "referral", new Dictionary<string, object>() { { "url", "https://blofin.com/register?referral_code=f79EsS" }, { "discount", 0.05 } } }, { "www", "https://www.blofin.com" }, { "doc", "https://blofin.com/docs" } } }, { "api", new Dictionary<string, object>() { { "public", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "market/instruments", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/instruments-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/tickers", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/books", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/mark-price", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/funding-rate", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/funding-rate-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/index-candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/mark-price-candles", new Dictionary<string, object>() { { "cost", 1 } } }, { "market/position-tiers", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/instruments", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/tickers", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/books", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/trades", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/market/candles", new Dictionary<string, object>() { { "cost", 1 } } } } } } }, { "private", new Dictionary<string, object>() { { "get", new Dictionary<string, object>() { { "asset/balances", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/bills", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/withdrawal-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/deposit-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/deposit-address", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/config", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/currencies", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/balance", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/positions", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/positions-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/funding-fees", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/margin-mode", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/position-mode", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/leverage-info", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/batch-leverage-info", new Dictionary<string, object>() { { "cost", 1 } } }, { "trade/orders-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order-detail", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-tpsl-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order-tpsl-detail", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-algo-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-tpsl-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/orders-algo-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/fills-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order/price-range", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "affiliate/basic", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/referral-code", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/invitees", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/sub-invitees", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/sub-affiliates", new Dictionary<string, object>() { { "cost", 1 } } }, { "affiliate/invitees/daily/info", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/instruments", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/config", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/balance", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/positions-by-order", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/positions-details-by-order", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/positions-by-contract", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/position-mode", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/account/leverage-info", new Dictionary<string, object>() { { "cost", 1 } } }, { "copytrading/trade/orders-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/pending-tpsl-by-contract", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/position-history-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/orders-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/pending-tpsl-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "user/query-apikey", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/trade/fills-history", new Dictionary<string, object>() { { "cost", 1 } } }, { "spot/trade/orders-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/order-detail", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/orders-algo-pending", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/orders-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/orders-algo-history", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/order/price-range", new Dictionary<string, object>() { { "cost", 1.67 } } } } }, { "post", new Dictionary<string, object>() { { "asset/transfer", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/demo-apply-money", new Dictionary<string, object>() { { "cost", 1 } } }, { "asset/withdrawal-apply", new Dictionary<string, object>() { { "cost", 1 } } }, { "account/set-margin-mode", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "account/set-position-mode", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "account/set-leverage", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order-tpsl", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/order-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/cancel-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/cancel-batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/cancel-tpsl", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/cancel-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/amend-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/amend-batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/amend-tpsl", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/amend-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "trade/close-position", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/order-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/cancel-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/cancel-batch-orders", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "spot/trade/cancel-algo", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/account/set-position-mode", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/account/set-leverage", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/place-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/cancel-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/place-tpsl-by-contract", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/cancel-tpsl-by-contract", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/place-tpsl-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/cancel-tpsl-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/close-position-by-order", new Dictionary<string, object>() { { "cost", 1.67 } } }, { "copytrading/trade/close-position-by-contract", new Dictionary<string, object>() { { "cost", 1.67 } } } } } } } } }, { "fees", new Dictionary<string, object>() { { "spot", new Dictionary<string, object>() { { "taker", this.parseNumber("0.00100") }, { "maker", this.parseNumber("0.00100") } } }, { "swap", new Dictionary<string, object>() { { "taker", this.parseNumber("0.00060") }, { "maker", this.parseNumber("0.00020") } } } } }, { "requiredCredentials", new Dictionary<string, object>() { { "apiKey", true }, { "secret", true }, { "password", true } } }, { "features", new Dictionary<string, object>() { { "default", new Dictionary<string, object>() { { "sandbox", false }, { "createOrder", new Dictionary<string, object>() { { "timeInForce", new Dictionary<string, object>() { { "IOC", true }, { "FOK", true }, { "PO", true }, { "GTD", false } } }, { "leverage", false }, { "marketBuyRequiresPrice", false }, { "marketBuyByCost", false }, { "selfTradePrevention", false }, { "trailing", false }, { "iceberg", false } } }, { "createOrders", new Dictionary<string, object>() { { "max", 10 } } }, { "fetchMyTrades", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "daysBack", 100000 }, { "untilDays", 100000 }, { "symbolRequired", false } } }, { "fetchOrder", new Dictionary<string, object>() { { "marginMode", false }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 100 }, { "trigger", true }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOrders", null }, { "fetchClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 1000 }, { "daysBack", 100000 }, { "daysBackCanceled", 1 }, { "untilDays", 100000 }, { "trigger", true }, { "trailing", false }, { "symbolRequired", false } } }, { "fetchOHLCV", new Dictionary<string, object>() { { "limit", 1440 } } } } }, { "spot", new Dictionary<string, object>() { { "extends", "default" }, { "fetchCurrencies", new Dictionary<string, object>() { { "private", true } } }, { "createOrder", new Dictionary<string, object>() { { "marginMode", false }, { "triggerPrice", false }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", false }, { "takeProfitPrice", false }, { "attachedStopLossTakeProfit", null }, { "hedged", false } } }, { "createOrders", new Dictionary<string, object>() { { "max", 0 } } }, { "fetchOrder", new Dictionary<string, object>() { { "marginMode", false }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchOpenOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 0 }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } }, { "fetchClosedOrders", new Dictionary<string, object>() { { "marginMode", false }, { "limit", 0 }, { "daysBack", 0 }, { "daysBackCanceled", 0 }, { "untilDays", 0 }, { "trigger", false }, { "trailing", false }, { "symbolRequired", true } } } } }, { "forDerivatives", new Dictionary<string, object>() { { "extends", "default" }, { "createOrder", new Dictionary<string, object>() { { "marginMode", true }, { "triggerPrice", false }, { "triggerPriceType", null }, { "triggerDirection", false }, { "stopLossPrice", true }, { "takeProfitPrice", true }, { "attachedStopLossTakeProfit", new Dictionary<string, object>() { { "triggerPriceType", null }, { "price", true } } }, { "hedged", true } } } } }, { "swap", new Dictionary<string, object>() { { "linear", new Dictionary<string, object>() { { "extends", "forDerivatives" } } }, { "inverse", new Dictionary<string, object>() { { "extends", "forDerivatives" } } } } }, { "future", new Dictionary<string, object>() { { "linear", null }, { "inverse", null } } } } }, { "exceptions", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() { { "400", typeof(BadRequest) }, { "401", typeof(AuthenticationError) }, { "500", typeof(ExchangeError) }, { "404", typeof(BadRequest) }, { "405", typeof(BadRequest) }, { "406", typeof(BadRequest) }, { "429", typeof(RateLimitExceeded) }, { "152001", typeof(BadRequest) }, { "152002", typeof(BadRequest) }, { "152003", typeof(BadRequest) }, { "152004", typeof(BadRequest) }, { "152005", typeof(BadRequest) }, { "152006", typeof(InvalidOrder) }, { "152007", typeof(InvalidOrder) }, { "152008", typeof(InvalidOrder) }, { "152009", typeof(InvalidOrder) }, { "150003", typeof(InvalidOrder) }, { "150004", typeof(InvalidOrder) }, { "542", typeof(InvalidOrder) }, { "102002", typeof(InvalidOrder) }, { "102005", typeof(InvalidOrder) }, { "102014", typeof(InvalidOrder) }, { "102015", typeof(InvalidOrder) }, { "102022", typeof(InvalidOrder) }, { "102037", typeof(InvalidOrder) }, { "102038", typeof(InvalidOrder) }, { "102039", typeof(InvalidOrder) }, { "102040", typeof(InvalidOrder) }, { "102047", typeof(InvalidOrder) }, { "102048", typeof(InvalidOrder) }, { "102049", typeof(InvalidOrder) }, { "102050", typeof(InvalidOrder) }, { "102051", typeof(InvalidOrder) }, { "102052", typeof(InvalidOrder) }, { "102053", typeof(InvalidOrder) }, { "102054", typeof(InvalidOrder) }, { "102055", typeof(InvalidOrder) }, { "102064", typeof(BadRequest) }, { "102065", typeof(BadRequest) }, { "102068", typeof(BadRequest) }, { "103013", typeof(ExchangeError) }, { "102067", typeof(OrderNotFound) }, { "102089", typeof(BadRequest) }, { "102148", typeof(DuplicateOrderId) }, { "103003", typeof(InsufficientFunds) }, { "110006", typeof(InvalidOrder) }, { "110019", typeof(InvalidOrder) }, { "148082", typeof(BadRequest) }, { "148083", typeof(BadRequest) }, { "152011", typeof(PermissionDenied) }, { "152012", typeof(BadRequest) }, { "152013", typeof(PermissionDenied) }, { "152014", typeof(BadRequest) }, { "152015", typeof(BadRequest) }, { "152020", typeof(InvalidAddress) }, { "152022", typeof(BadRequest) }, { "152023", typeof(PermissionDenied) }, { "152024", typeof(PermissionDenied) }, { "152025", typeof(PermissionDenied) }, { "152026", typeof(BadRequest) }, { "152027", typeof(BadRequest) }, { "152028", typeof(InsufficientFunds) }, { "152029", typeof(PermissionDenied) }, { "152030", typeof(DuplicateOrderId) }, { "152031", typeof(InvalidAddress) }, { "152032", typeof(PermissionDenied) }, { "152401", typeof(AuthenticationError) }, { "152402", typeof(AuthenticationError) }, { "152404", typeof(PermissionDenied) }, { "152405", typeof(InvalidNonce) }, { "152406", typeof(PermissionDenied) }, { "152407", typeof(InvalidNonce) }, { "152408", typeof(AuthenticationError) }, { "152409", typeof(AuthenticationError) }, { "152410", typeof(InvalidNonce) }, { "152420", typeof(DuplicateOrderId) }, { "152421", typeof(DuplicateOrderId) }, { "152422", typeof(BadRequest) }, { "152423", typeof(InvalidOrder) }, { "152428", typeof(BadRequest) }, { "152429", typeof(BadRequest) }, { "Order failed. Insufficient USDT margin in account", typeof(InsufficientFunds) } } }, { "broad", new Dictionary<string, object>() { { "Internal Server Error", typeof(ExchangeNotAvailable) }, { "server error", typeof(ExchangeNotAvailable) } } } } }, { "httpExceptions", new Dictionary<string, object>() { { "429", typeof(ExchangeNotAvailable) } } }, { "precisionMode", TICK_SIZE }, { "options", new Dictionary<string, object>() { { "accountsByType", new Dictionary<string, object>() { { "swap", "futures" }, { "funding", "funding" }, { "future", "futures" }, { "copy_trading", "copy_trading" }, { "earn", "earn" }, { "spot", "spot" } } }, { "accountsById", new Dictionary<string, object>() { { "funding", "funding" }, { "futures", "swap" }, { "copy_trading", "copy_trading" }, { "earn", "earn" }, { "spot", "spot" } } }, { "defaultNetwork", "ERC20" }, { "defaultNetworks", new Dictionary<string, object>() { { "ETH", "ERC20" }, { "BTC", "BTC" }, { "USDT", "TRC20" } } }, { "networks", new Dictionary<string, object>() { { "BTC", "Bitcoin" }, { "SOL", "Solana" }, { "MATIC", "Polygon POS" }, { "AVAXC", "AVAX C-Chain" }, { "ARBITRUM", "Arbitrum One" }, { "OPTIMISM", "Optimism" }, { "KAIA", "KAIA" }, { "PLASMA", "Plasma" } } }, { "networkCodeAliases", new Dictionary<string, object>() { { "OP", "OPTIMISM" } } }, { "networkPrefixes", new Dictionary<string, object>() { { "TRC20", "Tron" }, { "ERC20", "Ethereum" }, { "BEP20", "BNB Smart Chain" }, { "APT", "APT" }, { "TON", "TON" } } }, { "networkSuffixes", new Dictionary<string, object>() { { "TON", "Toncoin" } } }, { "networkCodesBySuffix", new Dictionary<string, object>() { { "Toncoin", "TON" } } }, { "networksById", new Dictionary<string, object>() { { "Bitcoin", "BTC" }, { "Solana", "SOL" }, { "Polygon POS", "MATIC" }, { "AVAX C-Chain", "AVAXC" }, { "Arbitrum One", "ARBITRUM" }, { "Optimism", "OPTIMISM" }, { "BSC", "BEP20" }, { "Plasma", "PLASMA" } } }, { "fetchOpenInterestHistory", new Dictionary<string, object>() { { "timeframes", new Dictionary<string, object>() { { "5m", "5m" }, { "1h", "1H" }, { "8h", "8H" }, { "1d", "1D" }, { "5M", "5m" }, { "1H", "1H" }, { "8H", "8H" }, { "1D", "1D" } } } } }, { "defaultType", "swap" }, { "brokerId", "ec6dd3a7dd982d0b" }, { "fetchOpenOrders", new Dictionary<string, object>() { { "method", "privateGetTradeOrdersPending" } } }, { "cancelOrders", new Dictionary<string, object>() { { "method", "privatePostTradeCancelBatchOrders" } } }, { "fetchClosedOrders", new Dictionary<string, object>() { { "method", "privateGetTradeOrdersHistory" } } }, { "withdraw", new Dictionary<string, object>() { { "password", null }, { "pwd", null } } }, { "exchangeType", new Dictionary<string, object>() { { "spot", "SPOT" }, { "swap", "SWAP" }, { "SPOT", "SPOT" }, { "SWAP", "SWAP" } } } } } });
+    }
+
+    /**
+    * @ignore
+    * @method
+    * @name blofin#checkSpotMarket
+    * @description throws if the market is a spot market, for methods that only support swap markets
+    * @param {object} market market structure
+    * @param {string} methodName name of the calling method
+    */
+    public virtual void checkSpotMarket(IDictionary<string, object> market, string methodName)
+    {
+        if ((((market != null)) && (this.safeBool(market, "spot", false) == true)))
+        {
+            throw new NotSupported((((this.id + " ") + methodName) + "() is not supported for spot markets yet"));
+        }
+    }
+
+    /**
+    * @ignore
+    * @method
+    * @name blofin#checkSpotParams
+    * @description throws if params request the spot market type, for methods that only support swap markets
+    * @param {object} params extra parameters specific to the exchange API endpoint
+    * @param {string} methodName name of the calling method
+    */
+    public virtual void checkSpotParams(IDictionary<string, object> parameters, string methodName)
+    {
+        string type = this.safeString2(parameters, "type", "defaultType");
+        if ((type == "spot"))
+        {
+            throw new NotSupported((((this.id + " ") + methodName) + "() is not supported for spot markets yet"));
+        }
     }
 
     /**
@@ -21,8 +54,16 @@ public partial class blofin : Exchange
     public async override Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> response = await this.publicGetMarketInstruments(parameters);
-        List<object> data = this.safeList(response, "data", new List<object>() {});
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "type", "defaultType" });
+        Dictionary<string, object> swapResponse = await this.publicGetMarketInstruments(paramsOmitted);
+        List<object> swapData = this.safeList(swapResponse, "data", new List<object>() {});
+        // spot instruments live under a separate endpoint family and require instType,
+        // spot and swap share instIds (e.g. BTC-USDT is both BTC/USDT and BTC/USDT:USDT),
+        // so every parse path below passes the market explicitly instead of resolving by raw id
+        Dictionary<string, object> spotRequest = new Dictionary<string, object>() { { "instType", "SPOT" } };
+        Dictionary<string, object> spotResponse = await this.publicGetSpotMarketInstruments(this.extend(paramsOmitted, spotRequest));
+        List<object> spotData = this.safeList(spotResponse, "data", new List<object>() {});
+        List<object> data = this.arrayConcat(swapData, spotData);
         return ccxt.BaseExchange.ToMarketInterfaceList(this.parseMarkets(data));
     }
 
@@ -38,6 +79,10 @@ public partial class blofin : Exchange
         string baseId = this.safeString(market, "baseCurrency");
         string quoteId = this.safeString(market, "quoteCurrency");
         string settleId = this.safeString(market, "settleCurrency", quoteId);
+        if (spot)
+        {
+            settleId = null;
+        }
         string settle = this.safeCurrencyCode(settleId);
         string baseVar = this.safeCurrencyCode(baseId);
         string quote = this.safeCurrencyCode(quoteId);
@@ -54,7 +99,12 @@ public partial class blofin : Exchange
         IDictionary<string, object> fees = this.safeDict2(this.fees, type, "trading", new Dictionary<string, object>() {});
         double? taker = this.safeNumber(fees, "taker");
         double? maker = this.safeNumber(fees, "maker");
-        string maxLeverage = this.safeString(market, "maxLeverage", "100");
+        string defaultMaxLeverage = "100";
+        if (spot)
+        {
+            defaultMaxLeverage = "1";
+        }
+        string maxLeverage = this.safeString(market, "maxLeverage", defaultMaxLeverage);
         maxLeverage = Precise.stringMax(maxLeverage, "1");
         bool isActive = ((this.safeString(market, "state") == "live"));
         string contractType = this.safeString(market, "contractType");
@@ -91,9 +141,14 @@ public partial class blofin : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
+        bool? isSpot = this.safeBool(market, "spot", false);
+        if ((isSpot == true))
+        {
+            request["instType"] = "SPOT";
+        }
         Int64? limitValue = ((((limit == null))) ? 50L : limit);
         request["size"] = limitValue;
-        Dictionary<string, object> response = await this.publicGetMarketBooks(this.extend(request, parameters));
+        Dictionary<string, object> response = ((((isSpot == true))) ? await this.publicGetSpotMarketBooks(this.extend(request, parameters)) : await this.publicGetMarketBooks(this.extend(request, parameters)));
         //
         //     {
         //         "code": "0",
@@ -144,18 +199,19 @@ public partial class blofin : Exchange
         //
         Int64? timestamp = this.safeInteger(ticker, "ts");
         string marketId = this.safeString(ticker, "instId");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-");
+        // spot and swap share instIds, so without an explicit market this resolves as swap (the historical default)
+        string marketType = ((((market != null))) ? this.safeString(market, "type") : "swap");
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-", marketType);
         string symbol = this.safeString(marketResolved, "symbol");
         string last = this.safeString(ticker, "last");
         string open = this.safeString(ticker, "open24h");
         bool spot = (((bool?)(marketResolved != null && marketResolved.ContainsKey("spot") ? marketResolved["spot"] : null)) == true);
         bool? linear = this.safeBool(marketResolved, "linear", false);
-        string quoteVolume = (((spot)) ? this.safeString(ticker, "volCurrency24h") : null);
-        // vol24h is in contracts for swaps, volCurrency24h is in base currency
-        string baseVolume = ((((linear == true))) ? this.safeString(ticker, "volCurrency24h") : this.safeString(ticker, "vol24h"));
+        // vol24h is in contracts for swaps (null for spot), volCurrency24h is in base currency for both spot and linear swaps
+        string baseVolume = ((((spot || (linear == true)))) ? this.safeString(ticker, "volCurrency24h") : this.safeString(ticker, "vol24h"));
         string high = this.safeString(ticker, "high24h");
         string low = this.safeString(ticker, "low24h");
-        return this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", high }, { "low", low }, { "bid", this.safeString(ticker, "bidPrice") }, { "bidVolume", this.safeString(ticker, "bidSize") }, { "ask", this.safeString(ticker, "askPrice") }, { "askVolume", this.safeString(ticker, "askSize") }, { "vwap", null }, { "open", open }, { "close", last }, { "last", last }, { "previousClose", null }, { "change", null }, { "percentage", null }, { "average", null }, { "baseVolume", baseVolume }, { "quoteVolume", quoteVolume }, { "indexPrice", this.safeString(ticker, "indexPrice") }, { "markPrice", this.safeString(ticker, "markPrice") }, { "info", ticker } }, marketResolved);
+        return this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", high }, { "low", low }, { "bid", this.safeString(ticker, "bidPrice") }, { "bidVolume", this.safeString(ticker, "bidSize") }, { "ask", this.safeString(ticker, "askPrice") }, { "askVolume", this.safeString(ticker, "askSize") }, { "vwap", null }, { "open", open }, { "close", last }, { "last", last }, { "previousClose", null }, { "change", null }, { "percentage", null }, { "average", null }, { "baseVolume", baseVolume }, { "quoteVolume", null }, { "indexPrice", this.safeString(ticker, "indexPrice") }, { "markPrice", this.safeString(ticker, "markPrice") }, { "info", ticker } }, marketResolved);
     }
 
     /**
@@ -176,7 +232,12 @@ public partial class blofin : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
-        Dictionary<string, object> response = await this.publicGetMarketTickers(this.extend(request, parameters));
+        bool? isSpot = this.safeBool(market, "spot", false);
+        if ((isSpot == true))
+        {
+            request["instType"] = "SPOT";
+        }
+        Dictionary<string, object> response = ((((isSpot == true))) ? await this.publicGetSpotMarketTickers(this.extend(request, parameters)) : await this.publicGetMarketTickers(this.extend(request, parameters)));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         IDictionary<string, object> first = this.safeDict(data, 0, new Dictionary<string, object>() {});
         return this.parseTicker(first, market);
@@ -200,6 +261,11 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        if ((this.safeBool(market, "spot", false) == true))
+        {
+            // there is no spot mark price endpoint, the spot ticker last price is the closest equivalent
+            return await this.FetchTicker(symbol, parameters);
+        }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.publicGetMarketMarkPrice(this.extend(request, parameters));
         List<object> data = this.safeList(response, "data", new List<object>() {});
@@ -214,6 +280,7 @@ public partial class blofin : Exchange
     * @see https://blofin.com/docs#get-tickers
     * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
     * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.type] 'spot' or 'swap', defaults to the type of the first symbol, spot and swap tickers are merged when no symbols and no type are assigned
     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
     */
     public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
@@ -224,9 +291,71 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        Dictionary<string, object> response = await this.publicGetMarketTickers(parameters);
+        string typeParam = this.safeString(parameters, "type");
+        string defaultTypeParam = this.safeString(parameters, "defaultType");
+        if (((((symbolsNormalized == null)) && ((typeParam == null))) && ((defaultTypeParam == null))))
+        {
+            // no symbols and no explicit type, return tickers for all markets, spot and swap combined
+            Dictionary<string, object> spotParams = this.extend(parameters, new Dictionary<string, object>() { { "type", "spot" } });
+            Dictionary<string, object> swapParams = this.extend(parameters, new Dictionary<string, object>() { { "type", "swap" } });
+            ccxt.Tickers spotTickers = await this.FetchTickers(null, spotParams);
+            ccxt.Tickers swapTickers = await this.FetchTickers(null, swapParams);
+            return ccxt.BaseExchange.ToTickers(this.extend(ccxt.BaseExchange.FromTickers(spotTickers), ccxt.BaseExchange.FromTickers(swapTickers)));
+        }
+        Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
+        (string type, IDictionary<string, object> query) = this.handleMarketTypeAndParams("fetchTickers", firstMarket, parameters);
+        if ((((type != "spot")) && ((type != "swap"))))
+        {
+            throw new NotSupported((((this.id + " fetchTickers() does not support ") + type) + " markets"));
+        }
+        if ((symbolsNormalized != null))
+        {
+            for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+            {
+                Dictionary<string, object> symbolMarket = this.market(((string)symbolsNormalized[i]));
+                if ((this.safeString(symbolMarket, "type") != type))
+                {
+                    throw new NotSupported((this.id + " fetchTickers() requires symbols of a single market type, fetch spot and swap tickers separately"));
+                }
+            }
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {};
+        if ((type == "spot"))
+        {
+            request["instType"] = "SPOT";
+        }
+        Dictionary<string, object> response = ((((type == "spot"))) ? await this.publicGetSpotMarketTickers(this.extend(request, query)) : await this.publicGetMarketTickers(query));
         List<object> tickers = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToTickers(this.parseTickers(tickers, symbolsNormalized));
+        // spot and swap share instIds and the spot tickers endpoint returns more rows than there are spot instruments,
+        // so resolve each row against markets of the requested type only and skip unknown ids
+        Dictionary<string, object> marketsById = new Dictionary<string, object>() {};
+        IDictionary<string, object> markets = this.markets;
+        List<object> marketSymbolsList = new List<object>(markets.Keys);
+        for (int i = 0; i < (marketSymbolsList).Count; i++)
+        {
+            IDictionary<string, object> currentMarket = this.safeDict(markets, marketSymbolsList[i], new Dictionary<string, object>() {});
+            if ((this.safeString(currentMarket, "type") == type))
+            {
+                marketsById[this.safeString(currentMarket, "id", "")] = currentMarket;
+            }
+        }
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        for (int i = 0; i < (tickers).Count; i++)
+        {
+            IDictionary<string, object> ticker = this.safeDict(tickers, i, new Dictionary<string, object>() {});
+            string marketId = this.safeString(ticker, "instId");
+            IDictionary<string, object> tickerMarket = this.safeDict(marketsById, marketId);
+            if ((tickerMarket == null))
+            {
+                continue;
+            }
+            string tickerSymbol = this.safeString(tickerMarket, "symbol", "");
+            if ((((symbolsNormalized == null)) || this.inArray(tickerSymbol, symbolsNormalized)))
+            {
+                result[tickerSymbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(ticker, tickerMarket));
+            }
+        }
+        return ccxt.BaseExchange.ToTickers(result);
     }
 
     public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
@@ -275,7 +404,18 @@ public partial class blofin : Exchange
         //
         string id = this.safeString(trade, "tradeId");
         string marketId = this.safeString(trade, "instId");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-");
+        // spot and swap share instIds: an explicit market wins, spot my-trades are marked by feeCurrency, otherwise swap
+        string feeCurrencyRaw = this.safeString(trade, "feeCurrency");
+        string marketType = "swap";
+        if ((market != null))
+        {
+            marketType = this.safeString(market, "type");
+        }
+        else if ((feeCurrencyRaw != null))
+        {
+            marketType = "spot";
+        }
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-", marketType);
         string symbol = this.safeString(marketResolved, "symbol");
         Int64? timestamp = this.safeInteger(trade, "ts");
         string price = this.safeString2(trade, "price", "fillPrice");
@@ -344,11 +484,16 @@ public partial class blofin : Exchange
             request["limit"] = limit;
         }
         (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsNoPaginate, "fetchTrades", "method", "publicGetMarketTrades");
-        if ((method != "publicGetMarketTrades"))
+        bool? isSpot = this.safeBool(market, "spot", false);
+        if ((isSpot == true))
+        {
+            request["instType"] = "SPOT";
+        }
+        else if ((method != "publicGetMarketTrades"))
         {
             return this.parseTrades(new List<object>() {}, market, since, limit);
         }
-        Dictionary<string, object> response = await this.publicGetMarketTrades(this.extend(request, paramsMethod));
+        Dictionary<string, object> response = ((((isSpot == true))) ? await this.publicGetSpotMarketTrades(this.extend(request, paramsMethod)) : await this.publicGetMarketTrades(this.extend(request, paramsMethod)));
         List<object> data = this.safeList(response, "data", new List<object>() {});
         return this.parseTrades(data, market, since, limit);
     }
@@ -398,6 +543,12 @@ public partial class blofin : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         (bool? paginate, IDictionary<string, object> query) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        bool? isSpot = this.safeBool(market, "spot", false);
+        string price = this.safeString(query, "price");
+        if (((isSpot == true) && ((price != null))))
+        {
+            throw new NotSupported((this.id + " fetchOHLCV() does not support mark or index candles for spot markets"));
+        }
         if ((paginate == true))
         {
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, query, 100);
@@ -415,10 +566,18 @@ public partial class blofin : Exchange
         {
             request["after"] = until;
         }
-        string price = this.safeString(query, "price");
+        if ((isSpot == true))
+        {
+            request["instType"] = "SPOT";
+        }
         Dictionary<string, object> requestParams = this.extend(request, this.omit(query, new List<object>() { "until", "price" }));
         List<object> data = new List<object>();
-        if ((price == "mark"))
+        if ((isSpot == true))
+        {
+            Dictionary<string, object> spotResponse = await this.publicGetSpotMarketCandles(requestParams);
+            data = this.safeList(spotResponse, "data", new List<object>() {});
+        }
+        else if ((price == "mark"))
         {
             Dictionary<string, object> markResponse = await this.publicGetMarketMarkPriceCandles(requestParams);
             data = this.safeList(markResponse, "data", new List<object>() {});
@@ -460,6 +619,8 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
+        Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "fetchFundingRateHistory");
         bool? paginate = false;
         IDictionary<string, object> query = new Dictionary<string, object>() {};
         (paginate, query) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
@@ -467,7 +628,6 @@ public partial class blofin : Exchange
         {
             return await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, query, 100);
         }
-        Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((since != null))
         {
@@ -506,7 +666,7 @@ public partial class blofin : Exchange
         //    }
         //
         string marketId = this.safeString(contract, "instId");
-        string symbol = this.safeSymbol(marketId, market);
+        string symbol = this.safeSymbol(marketId, market, null, "swap");
         Int64? fundingTime = this.safeInteger(contract, "fundingTime");
         string fundingInterval = this.safeString(contract, "fundingInterval");
         Dictionary<string, object> intervalUnits = new Dictionary<string, object>() { { "hour", "h" }, { "minute", "m" } };
@@ -537,6 +697,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "fetchFundingRate");
         if (!(((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true)))
         {
             throw new ExchangeError((this.id + " fetchFundingRate() is only valid for swap markets"));
@@ -731,6 +892,7 @@ public partial class blofin : Exchange
         bool isMarketOrder = (type == "market");
         query = this.omit(query, new List<object>() { "timeInForce" });
         bool ioc = (((timeInForce == "IOC")) || ((type == "ioc")));
+        bool fok = (((timeInForce == "FOK")) || ((type == "fok")));
         bool marketIOC = ((isMarketOrder && ioc));
         if ((isMarketOrder || marketIOC))
         {
@@ -749,7 +911,15 @@ public partial class blofin : Exchange
         (postOnly, query) = this.handlePostOnly(isMarketOrder, (type == "post_only"), query);
         if ((postOnly == true))
         {
-            request["type"] = "post_only";
+            request["orderType"] = "post_only";
+        }
+        else if ((ioc && !(marketIOC)))
+        {
+            request["orderType"] = "ioc";
+        }
+        else if ((fok && !(isMarketOrder)))
+        {
+            request["orderType"] = "fok";
         }
         IDictionary<string, object> stopLoss = this.safeDict(query, "stopLoss");
         IDictionary<string, object> takeProfit = this.safeDict(query, "takeProfit");
@@ -861,7 +1031,17 @@ public partial class blofin : Exchange
             type = "trigger";
         }
         string marketId = this.safeString(order, "instId");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        // spot and swap share instIds: an explicit market wins, then the instType field when present, otherwise swap
+        string marketType = this.safeStringLower(order, "instType");
+        if ((market != null))
+        {
+            marketType = this.safeString(market, "type");
+        }
+        else if ((marketType == null))
+        {
+            marketType = "swap";
+        }
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, null, marketType);
         string symbol = this.safeSymbol(marketId, marketResolved, "-");
         string filled = this.safeString(order, "filledSize");
         string price = this.safeStringN(order, new List<object>() { "px", "price", "orderPrice" });
@@ -942,6 +1122,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "createOrder");
         bool isStopLossPriceDefined = (this.safeString(parameters, "stopLossPrice") != null);
         bool isTakeProfitPriceDefined = (this.safeString(parameters, "takeProfitPrice") != null);
         bool isTriggerOrder = (this.safeString(parameters, "triggerPrice") != null);
@@ -1071,6 +1252,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "cancelOrder");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         bool? isTrigger = this.safeBool(parameters, "trigger", false);
         bool? isTpsl = this.safeBool2(parameters, "tpsl", "TPSL", false);
@@ -1135,6 +1317,7 @@ public partial class blofin : Exchange
             string side = this.safeString(rawOrder, "side");
             double? amount = this.safeNumber(rawOrder, "amount");
             double? price = this.safeNumber(rawOrder, "price");
+            this.checkSpotMarket(this.market(marketId), "createOrders");
             IDictionary<string, object> orderParams = this.safeDict(rawOrder, "params", new Dictionary<string, object>() {});
             Dictionary<string, object> extendedParams = this.extend(orderParams, parameters);
             Dictionary<string, object> orderRequest = this.createOrderRequest(marketId, type, side, amount, price, extendedParams);
@@ -1177,6 +1360,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "editOrder");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         bool? isTrigger = this.safeBool(parameters, "trigger", false);
         bool? isTpsl = this.safeBool2(parameters, "tpsl", "TPSL", false);
@@ -1303,6 +1487,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "fetchOrder");
         Dictionary<string, object> response = await this.requestOrderDetail(id, ((string)(market != null && market.ContainsKey("id") ? market["id"] : null)), parameters);
         IDictionary<string, object> data = this.safeDict(response, "data");
         if ((data == null))
@@ -1359,6 +1544,11 @@ public partial class blofin : Exchange
         if ((this.markets == null))
         {
             await this.loadMarkets();
+        }
+        this.checkSpotParams(parameters, "fetchOpenOrders");
+        if ((symbol != null))
+        {
+            this.checkSpotMarket(this.market(symbol), "fetchOpenOrders");
         }
         (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOpenOrders", "paginate", false);
         if ((paginate == true))
@@ -2237,6 +2427,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "cancelOrders");
         List<object> request = new List<object>();
         string method = this.handleOptionString("cancelOrders", "method", "privatePostTradeCancelBatchOrders");
         string clientOrderId = this.safeString(parameters, "clientOrderId");
@@ -2338,6 +2529,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "fetchPosition");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         Dictionary<string, object> response = await this.privateGetAccountPositions(this.extend(request, parameters));
         List<object> data = this.safeList(response, "data", new List<object>() {});
@@ -2367,6 +2559,14 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
+        this.checkSpotParams(parameters, "fetchPositions");
+        if ((symbols != null))
+        {
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
+            {
+                this.checkSpotMarket(this.market(((string)symbols[i])), "fetchPositions");
+            }
+        }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> response = await this.privateGetAccountPositions(parameters);
         List<object> data = this.safeList(response, "data", new List<object>() {});
@@ -2395,10 +2595,15 @@ public partial class blofin : Exchange
         {
             await this.loadMarkets();
         }
+        this.checkSpotParams(parameters, "fetchPositionsHistory");
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> market = null;
         if ((symbols != null))
         {
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
+            {
+                this.checkSpotMarket(this.market(((string)symbols[i])), "fetchPositionsHistory");
+            }
             Int64 symbolsLength = ((symbols)?.Count ?? 0);
             if ((symbolsLength > 0L))
             {
@@ -2500,7 +2705,16 @@ public partial class blofin : Exchange
         //            },
         //
         string marketId = this.safeString(position, "instId");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        string marketType = this.safeStringLower(position, "instType");
+        if ((market != null))
+        {
+            marketType = this.safeString(market, "type");
+        }
+        else if ((marketType == null))
+        {
+            marketType = "swap";
+        }
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, null, marketType);
         string symbol = this.safeString(marketResolved, "symbol", "");
         string pos = this.safeString(position, "positions");
         string contractsAbs = Precise.stringAbs(pos);
@@ -2615,6 +2829,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "fetchMarketLeverageTiers");
         (string marginMode, IDictionary<string, object> query) = this.handleMarginModeAndParams("fetchMarketLeverageTiers", parameters, "cross");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "marginMode", marginMode } };
         Dictionary<string, object> response = await this.publicGetMarketPositionTiers(this.extend(request, query));
@@ -2645,7 +2860,7 @@ public partial class blofin : Exchange
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string marketId = this.safeString(tier, "symbol");
-            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() { { "tier", this.sum(i, 1) }, { "symbol", this.safeSymbol(marketId, market) }, { "currency", this.safeString(market, "quote") }, { "minNotional", this.safeNumber(tier, "minSize") }, { "maxNotional", this.safeNumber(tier, "maxSize") }, { "maintenanceMarginRate", this.safeNumber(tier, "maintenanceMarginRate") }, { "maxLeverage", this.safeNumber(tier, "maxLeverage") }, { "info", tier } }));
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() { { "tier", this.sum(i, 1) }, { "symbol", this.safeSymbol(marketId, market, null, "swap") }, { "currency", this.safeString(market, "quote") }, { "minNotional", this.safeNumber(tier, "minSize") }, { "maxNotional", this.safeNumber(tier, "maxSize") }, { "maintenanceMarginRate", this.safeNumber(tier, "maintenanceMarginRate") }, { "maxLeverage", this.safeNumber(tier, "maxLeverage") }, { "info", tier } }));
         }
         return tiers;
     }
@@ -2675,6 +2890,10 @@ public partial class blofin : Exchange
         if ((((marginMode != "cross")) && ((marginMode != "isolated"))))
         {
             throw new BadRequest((this.id + " fetchLeverages() requires a marginMode parameter that must be either cross or isolated"));
+        }
+        for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
+        {
+            this.checkSpotMarket(this.market(((string)symbols[i])), "fetchLeverages");
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         IList<object> marketIds = this.marketIds(symbolsNormalized);
@@ -2720,6 +2939,7 @@ public partial class blofin : Exchange
             throw new BadRequest((this.id + " fetchLeverage() requires a marginMode parameter that must be either cross or isolated"));
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "fetchLeverage");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "marginMode", marginMode } };
         Dictionary<string, object> response = await this.privateGetAccountLeverageInfo(this.extend(request, query));
         //
@@ -2741,7 +2961,7 @@ public partial class blofin : Exchange
     {
         string marketId = this.safeString(leverage, "instId");
         Int64? leverageValue = this.safeInteger(leverage, "leverage");
-        return new Dictionary<string, object>() { { "info", leverage }, { "symbol", this.safeSymbol(marketId, market) }, { "marginMode", this.safeStringLower(leverage, "marginMode") }, { "longLeverage", leverageValue }, { "shortLeverage", leverageValue } };
+        return new Dictionary<string, object>() { { "info", leverage }, { "symbol", this.safeSymbol(marketId, market, null, "swap") }, { "marginMode", this.safeStringLower(leverage, "marginMode") }, { "longLeverage", leverageValue }, { "shortLeverage", leverageValue } };
     }
 
     /**
@@ -2774,6 +2994,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "setLeverage");
         (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("setLeverage", parameters, "cross");
         if ((((marginMode != "cross")) && ((marginMode != "isolated"))))
         {
@@ -2809,6 +3030,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "closePosition");
         string clientOrderId = this.safeString(parameters, "clientOrderId");
         (string marginMode, IDictionary<string, object> paramsMarginMode) = this.handleMarginModeAndParams("closePosition", parameters, "cross");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "marginMode", marginMode }, { "brokerId", this.safeString(this.options, "brokerId", "ec6dd3a7dd982d0b") } };
@@ -2841,6 +3063,11 @@ public partial class blofin : Exchange
         if ((this.markets == null))
         {
             await this.loadMarkets();
+        }
+        this.checkSpotParams(parameters, "fetchClosedOrders");
+        if ((symbol != null))
+        {
+            this.checkSpotMarket(this.market(symbol), "fetchClosedOrders");
         }
         (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchClosedOrders", "paginate", false);
         if ((paginate == true))
@@ -2891,6 +3118,7 @@ public partial class blofin : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
+        this.checkSpotMarket(market, "fetchMarginMode");
         Dictionary<string, object> response = await this.privateGetAccountMarginMode(parameters);
         //
         //     {
@@ -2932,6 +3160,7 @@ public partial class blofin : Exchange
         if ((symbol != null))
         {
             market = this.market(symbol);
+            this.checkSpotMarket(market, "setMarginMode");
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "marginMode", marginMode } };
         Dictionary<string, object> response = await this.privatePostAccountSetMarginMode(this.extend(request, parameters));
@@ -2960,6 +3189,14 @@ public partial class blofin : Exchange
     public async override Task<ccxt.PositionModeInfo> FetchPositionMode(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
+        if ((symbol != null))
+        {
+            if ((this.markets == null))
+            {
+                await this.loadMarkets();
+            }
+            this.checkSpotMarket(this.market(symbol), "fetchPositionMode");
+        }
         Dictionary<string, object> response = await this.privateGetAccountPositionMode(parameters);
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         string positionMode = this.safeString(data, "positionMode");
@@ -2988,6 +3225,14 @@ public partial class blofin : Exchange
     public async override Task<Dictionary<string, object>> SetPositionMode(bool hedged, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
+        if ((symbol != null))
+        {
+            if ((this.markets == null))
+            {
+                await this.loadMarkets();
+            }
+            this.checkSpotMarket(this.market(symbol), "setPositionMode");
+        }
         string positionMode = ((hedged) ? "long_short_mode" : "net_mode");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "positionMode", positionMode } };
         //
@@ -3017,6 +3262,14 @@ public partial class blofin : Exchange
         if ((this.markets == null))
         {
             await this.loadMarkets();
+        }
+        this.checkSpotParams(parameters, "fetchPositionsADLRank");
+        if ((symbols != null))
+        {
+            for (int i = 0; i < ((symbols)?.Count ?? 0); i++)
+            {
+                this.checkSpotMarket(this.market(((string)symbols[i])), "fetchPositionsADLRank");
+            }
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, true, true, true);
         Dictionary<string, object> response = await this.privateGetAccountPositions(parameters);
@@ -3151,7 +3404,8 @@ public partial class blofin : Exchange
         {
             this.checkRequiredCredentials();
             string timestamp = this.milliseconds().ToString();
-            Dictionary<string, object> signedHeaders = new Dictionary<string, object>() { { "ACCESS-KEY", this.apiKey }, { "ACCESS-PASSPHRASE", this.password }, { "ACCESS-TIMESTAMP", timestamp }, { "ACCESS-NONCE", timestamp } };
+            string nonce = this.uuid();
+            Dictionary<string, object> signedHeaders = new Dictionary<string, object>() { { "ACCESS-KEY", this.apiKey }, { "ACCESS-PASSPHRASE", this.password }, { "ACCESS-TIMESTAMP", timestamp }, { "ACCESS-NONCE", nonce } };
             string sign_body = "";
             string signedBody = null;
             if ((method == "GET"))
@@ -3172,7 +3426,7 @@ public partial class blofin : Exchange
                 }
                 signedHeaders["Content-Type"] = "application/json";
             }
-            string auth = ((((request + method) + timestamp) + timestamp) + sign_body);
+            string auth = ((((request + method) + timestamp) + nonce) + sign_body);
             string signature = this.stringToBase64(this.hmac(System.Text.Encoding.UTF8.GetBytes((auth) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256));
             signedHeaders["ACCESS-SIGN"] = signature;
             string bodyResolved = signedBody;

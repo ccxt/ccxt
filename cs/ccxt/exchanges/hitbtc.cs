@@ -1068,7 +1068,7 @@ public partial class hitbtc : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 1000L);
         }
-        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("until", request, paramsPaginate);
+        (IDictionary<string, object> requestUntil, IDictionary<string, object> paramsUntil) = this.handleUntilOption("till", request, paramsPaginate);
         string price = this.safeString(paramsUntil, "price");
         Dictionary<string, object> paramsOmitted = this.omit(paramsUntil, "price");
         List<object> response = await this.fetchCandlesByPrice(price, this.extend(requestUntil, paramsOmitted));

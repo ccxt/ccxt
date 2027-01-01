@@ -2306,7 +2306,9 @@ public partial class htx : ccxt.htx
         {
             if ((subscription != null && subscription.ContainsKey("method")))
             {
-                this.handleOrderBookSubscription(client, message, subscription);
+                // handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                Delegate method = ((Delegate)(subscription != null && subscription.ContainsKey("method") ? subscription["method"] : null));
+                DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription });
             }
             // clean up
             if ((client.subscriptions != null && id != null && client.subscriptions.ContainsKey(id)))

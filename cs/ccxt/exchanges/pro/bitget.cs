@@ -1430,7 +1430,8 @@ public partial class bitget : ccxt.bitget
             instType = "UTA";
         }
         Dictionary<string, object> args = new Dictionary<string, object>() { { "instType", instType } };
-        messageHash = ((this.safeString(args, "instType", "") + ":positions") + messageHash);
+        string instTypeValue = this.safeString(args, "instType", "");
+        messageHash = ((instTypeValue + ":positions") + messageHash);
         string topicOrChannel = "channel";
         if ((uta == true))
         {
@@ -1451,12 +1452,19 @@ public partial class bitget : ccxt.bitget
         {
             args["instId"] = "default";
         }
-        List<ccxt.Position> newPositions = ccxt.BaseExchange.ToPositionList(await this.watchPrivate<object>((uta == true), messageHash, subscriptionHash, args, paramsRequest));
+        await this.watchPrivate<object>((uta == true), messageHash, subscriptionHash, args, paramsRequest);
+        // Only the first push in a socket read resolves the future. Read the cache
+        // after waking so we also see later pushes, including replacement snapshots.
+        ccxt.pro.ArrayCache positionsCache = (this.positionsByType != null && instTypeValue != null && this.positionsByType.ContainsKey(instTypeValue) ? this.positionsByType[instTypeValue] : null);
         if (this.newUpdates)
         {
-            return newPositions;
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            Int64? newRowsCount = positionsCache.getLimit(null, null);
+            List<object> newRows = this.filterBySinceLimit(positionsCache, null, newRowsCount, "timestamp", true);
+            IList<object> symbolRows = ((IList<object>)this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true));
         }
-        return this.filterBySymbolsSinceLimit(newPositions, symbolsNormalized, since, limit, true);
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true));
     }
 
     public virtual void handlePositions(WebSocketClient client, IDictionary<string, object> message)
@@ -1546,6 +1554,11 @@ public partial class bitget : ccxt.bitget
         }
         ccxt.pro.ArrayCache cache = (this.positionsByType != null && instType != null && this.positionsByType.ContainsKey(instType) ? this.positionsByType[instType] : null);
         List<object> rawPositions = this.safeList(message, "data", new List<object>() {});
+        if (((this.newUpdates && ((action == "update"))) && this.isEmpty(rawPositions)))
+        {
+            // Without an append the cache still counts the previous batch. An empty snapshot, in contrast, clears it.
+            return;
+        }
         List<object> newPositions = new List<object>();
         for (int i = 0; i < (rawPositions).Count; i++)
         {

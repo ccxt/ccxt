@@ -28,7 +28,8 @@ public partial class hyperliquid : ccxt.hyperliquid
             await this.loadMarkets();
         }
         string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item1) == true ? _item1 : null)?.TryGetValue("public", out var _item2) == true ? _item2 : null));
-        Dictionary<string, object> ordersRequest = this.createOrdersRequest(orders, parameters);
+        Dictionary<string, object> unsignedRequest = this.ordersActionRequest(orders, parameters);
+        Dictionary<string, object> ordersRequest = await this.signL1Request(unsignedRequest);
         Dictionary<string, object> wrapped = this.wrapAsPostAction(ordersRequest);
         IDictionary<string, object> request = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
         string requestId = this.safeString(wrapped, "requestId");
@@ -113,7 +114,8 @@ public partial class hyperliquid : ccxt.hyperliquid
         Dictionary<string, object> market = this.market(symbol);
         string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("public", out var _item4) == true ? _item4 : null));
         (IDictionary<string, object> order, IDictionary<string, object> globalParams) = this.parseCreateEditOrderArgs(id, symbol, type, side, ((amount ?? 0.0)), price, parameters);
-        Dictionary<string, object> postRequest = this.editOrdersRequest(new List<object>() { order }, globalParams);
+        Dictionary<string, object> unsignedRequest = this.modifyActionRequest(new List<object>() { order }, globalParams);
+        Dictionary<string, object> postRequest = await this.signL1Request(unsignedRequest);
         Dictionary<string, object> wrapped = this.wrapAsPostAction(postRequest);
         IDictionary<string, object> request = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});
         string requestId = this.safeString(wrapped, "requestId");
@@ -152,7 +154,8 @@ public partial class hyperliquid : ccxt.hyperliquid
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> request = this.cancelOrdersRequest(ids, symbol, parameters);
+        Dictionary<string, object> unsignedRequest = this.cancelOrdersRequest(ids, symbol, parameters, false);
+        Dictionary<string, object> request = await this.signL1Request(unsignedRequest);
         string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("public", out var _item6) == true ? _item6 : null));
         Dictionary<string, object> wrapped = this.wrapAsPostAction(request);
         IDictionary<string, object> wsRequest = this.safeDict(wrapped, "request", new Dictionary<string, object>() {});

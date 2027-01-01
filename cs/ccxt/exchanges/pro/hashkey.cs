@@ -8,7 +8,7 @@ public partial class hashkey : ccxt.hashkey
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchMyTrades", true }, { "watchOHLCV", true }, { "watchOrderBook", true }, { "watchOrders", true }, { "watchTicker", true }, { "watchTrades", true }, { "watchTradesForSymbols", false }, { "watchPositions", false } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "public", "wss://stream-glb.hashkey.com/quote/ws/v1" }, { "private", "wss://stream-glb.hashkey.com/api/v1/ws" } } }, { "test", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "public", "wss://stream-glb.sim.hashkeydev.com/quote/ws/v1" }, { "private", "wss://stream-glb.sim.hashkeydev.com/api/v1/ws" } } } } } } } } }, { "options", new Dictionary<string, object>() { { "listenKeyRefreshRate", 3600000 }, { "listenKey", null }, { "watchBalance", new Dictionary<string, object>() { { "fetchBalanceSnapshot", true }, { "awaitBalanceSnapshot", false } } } } }, { "streaming", new Dictionary<string, object>() { { "keepAlive", 10000 } } } });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchMyTrades", true }, { "watchOHLCV", true }, { "watchOrderBook", true }, { "watchOrders", true }, { "watchTicker", true }, { "watchTrades", true }, { "watchTradesForSymbols", false }, { "watchPositions", false }, { "unWatchOHLCV", true }, { "unWatchOrderBook", true }, { "unWatchTicker", true }, { "unWatchTrades", true } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "public", "wss://stream-glb.hashkey.com/quote/ws/v1" }, { "private", "wss://stream-glb.hashkey.com/api/v1/ws" } } }, { "test", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "public", "wss://stream-glb.sim.hashkeydev.com/quote/ws/v1" }, { "private", "wss://stream-glb.sim.hashkeydev.com/api/v1/ws" } } } } } } } } }, { "options", new Dictionary<string, object>() { { "listenKeyRefreshRate", 3600000 }, { "listenKey", null }, { "watchBalance", new Dictionary<string, object>() { { "fetchBalanceSnapshot", true }, { "awaitBalanceSnapshot", false } } } } }, { "streaming", new Dictionary<string, object>() { { "keepAlive", 10000 } } } });
     }
 
     public async virtual Task<T> wathPublic<T>(IDictionary<string, object> market, string topic, string messageHash, IDictionary<string, object> parameters = null)
@@ -17,6 +17,57 @@ public partial class hashkey : ccxt.hashkey
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "topic", topic }, { "event", "sub" } };
         string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item1) == true ? _item1 : null)?.TryGetValue("public", out var _item2) == true ? _item2 : null));
         return await this.watch<T>(url, messageHash, this.deepExtend(request, parameters), messageHash);
+    }
+
+    /**
+    * @ignore
+    * @method
+    * @name hashkey#unSubscribePublic
+    * @description sends a cancel request for a public topic and drops the subscription and its cache
+    * @param {object} market the market to unsubscribe from
+    * @param {string} topic exchange topic name the subscription was opened with
+    * @param {string} subHash the messageHash the watch method subscribed with
+    * @param {object} subscription the cache to clean, see cleanCache
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true
+    */
+    public async virtual Task<bool> unSubscribePublic(IDictionary<string, object> market, string topic, string subHash, IDictionary<string, object> subscription, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("public", out var _item4) == true ? _item4 : null));
+        WebSocketClient client = this.client(url);
+        bool isSubscribed = ((client.subscriptions != null && subHash != null && client.subscriptions.ContainsKey(subHash)));
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "topic", topic }, { "event", "cancel" } };
+        Dictionary<string, object> message = this.deepExtend(request, parameters);
+        try
+        {
+            if (isSubscribed)
+            {
+                // Queue behind any subscribe still waiting for the connection or throttle.
+                await this.sendWsMessage(url, message);
+            }
+            else
+            {
+                // Best effort only: do not open a new connection just to cancel.
+                await client.send(message);
+            }
+        }
+        catch (Exception e)
+        {
+            if (isSubscribed)
+            {
+                throw new NetworkError(((this.id + " could not unsubscribe ") + subHash));
+            }
+        }
+        // HashKey does not acknowledge cancels. Clean up after the write, but do not
+        // remove a new watch started during a best-effort cancel.
+        if ((isSubscribed || !(((client.subscriptions != null && subHash != null && client.subscriptions.ContainsKey(subHash))))))
+        {
+            this.cleanCache(subscription);
+            string unsubHash = ("unsubscribe:" + subHash);
+            this.cleanUnsubscription(client, subHash, unsubHash);
+        }
+        return true;
     }
 
     public async virtual Task<ccxt.pro.ArrayCache> watchPrivate(string messageHash)
@@ -28,7 +79,7 @@ public partial class hashkey : ccxt.hashkey
 
     public virtual string getPrivateUrl(string listenKey)
     {
-        string wsUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("private", out var _item4) == true ? _item4 : null));
+        string wsUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("private", out var _item6) == true ? _item6 : null));
         if ((((wsUrl == null)) || ((listenKey == null))))
         {
             throw new ExchangeError((this.id + " getPrivateUrl() requires a private websocket url and a listen key"));
@@ -71,6 +122,33 @@ public partial class hashkey : ccxt.hashkey
         return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
 
+    /**
+    * @method
+    * @name hashkey#unWatchOHLCV
+    * @description stops watching candlesticks for a market and timeframe
+    * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+    * @param {string} symbol unified symbol of the market to unwatch OHLCV data for
+    * @param {string} timeframe the length of time each candle represents
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true
+    */
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
+    {
+        timeframe ??= "1m";
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+        string interval = this.safeString(this.timeframes, timeframe, timeframe);
+        string topic = ("kline_" + interval);
+        string subHash = ((("ohlcv:" + symbolValue) + ":") + timeframe);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "ohlcv" }, { "symbolsAndTimeframes", new List<object>() { new List<object>() { symbolValue, timeframe } } } };
+        return await this.unSubscribePublic(market, topic, subHash, subscription, parameters);
+    }
+
     public virtual void handleOHLCV(WebSocketClient client, IDictionary<string, object> message)
     {
         //
@@ -109,6 +187,12 @@ public partial class hashkey : ccxt.hashkey
         {
             return;
         }
+        string messageHash = ((("ohlcv:" + symbol) + ":") + timeframe);
+        if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+        {
+            // Ignore candles still in flight after cancellation.
+            return;
+        }
         IDictionary<string, IDictionary<string, object>> ohlcvsBySymbol = this.ohlcvs;
         IDictionary<string, object> symbolOhlcvs = this.safeDict(ohlcvsBySymbol, symbol, new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
@@ -126,7 +210,6 @@ public partial class hashkey : ccxt.hashkey
             List<object> parsed = this.parseWsOHLCV(candle, market);
             stored.append(parsed);
         }
-        string messageHash = ((("ohlcv:" + symbol) + ":") + timeframe);
         client.resolve(stored, messageHash);
     }
 
@@ -171,6 +254,29 @@ public partial class hashkey : ccxt.hashkey
         return ccxt.BaseExchange.ToTicker(await this.wathPublic<object>(market, topic, messageHash, parameters));
     }
 
+    /**
+    * @method
+    * @name hashkey#unWatchTicker
+    * @description stops watching the ticker for a market
+    * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+    * @param {string} symbol unified symbol of the market to unwatch the ticker for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true
+    */
+    public async override Task<object> unWatchTicker(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+        string subHash = ("ticker:" + symbolValue);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "ticker" }, { "symbols", new List<object>() { symbolValue } } };
+        return await this.unSubscribePublic(market, "realtimes", subHash, subscription, parameters);
+    }
+
     public virtual void handleTicker(WebSocketClient client, IDictionary<string, object> message)
     {
         //
@@ -203,11 +309,16 @@ public partial class hashkey : ccxt.hashkey
         //
         List<object> data = this.safeList(message, "data", new List<object>() {});
         ccxt.Ticker ticker = this.parseTicker(this.safeDict(data, 0, new Dictionary<string, object>() {}));
-        Dictionary<string, object> _payload5 = ccxt.BaseExchange.FromTicker(ticker);
-        string symbol = (ticker.symbol is { Length: > 0 } _text6 ? _text6 : "");
+        Dictionary<string, object> _payload7 = ccxt.BaseExchange.FromTicker(ticker);
+        string symbol = (ticker.symbol is { Length: > 0 } _text8 ? _text8 : "");
         string messageHash = ("ticker:" + symbol);
-        this.tickers[(symbol)] = _payload5;
-        client.resolve(_payload5, messageHash);
+        if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+        {
+            // a ticker hashkey pushed before it processed an unWatchTicker, which it does not acknowledge
+            return;
+        }
+        this.tickers[(symbol)] = _payload7;
+        client.resolve(_payload7, messageHash);
     }
 
     /**
@@ -242,6 +353,29 @@ public partial class hashkey : ccxt.hashkey
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
+    /**
+    * @method
+    * @name hashkey#unWatchTrades
+    * @description stops watching trades for a market
+    * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+    * @param {string} symbol unified market symbol of the market trades were made in
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true
+    */
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+        string subHash = ("trades:" + symbolValue);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "trades" }, { "symbols", new List<object>() { symbolValue } } };
+        return await this.unSubscribePublic(market, "trade", subHash, subscription, parameters);
+    }
+
     public virtual void handleTrades(WebSocketClient client, IDictionary<string, object> message)
     {
         //
@@ -271,6 +405,12 @@ public partial class hashkey : ccxt.hashkey
         string marketId = this.safeString(message, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
         string symbol = this.safeString(market, "symbol", "");
+        string messageHash = ("trades:" + symbol);
+        if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+        {
+            // Ignore trades still in flight after cancellation.
+            return;
+        }
         IDictionary<string, object> tradesBySymbol = this.trades;
         if (!(((tradesBySymbol != null && symbol != null && tradesBySymbol.ContainsKey(symbol)))))
         {
@@ -290,7 +430,6 @@ public partial class hashkey : ccxt.hashkey
                 stored.append(ccxt.BaseExchange.FromTrade(parsed));
             }
         }
-        string messageHash = (("trades" + ":") + symbol);
         client.resolve(stored, messageHash);
     }
 
@@ -317,6 +456,29 @@ public partial class hashkey : ccxt.hashkey
         string messageHash = ("orderbook:" + symbolValue);
         ccxt.pro.IOrderBook orderbook = await this.wathPublic<ccxt.pro.IOrderBook>(market, topic, messageHash, parameters);
         return orderbook.limit().Copy();
+    }
+
+    /**
+    * @method
+    * @name hashkey#unWatchOrderBook
+    * @description stops watching the order book for a market
+    * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+    * @param {string} symbol unified symbol of the market to unwatch the order book for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true
+    */
+    public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+        string subHash = ("orderbook:" + symbolValue);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "orderbook" }, { "symbols", new List<object>() { symbolValue } } };
+        return await this.unSubscribePublic(market, "depth", subHash, subscription, parameters);
     }
 
     public virtual void handleOrderBook(WebSocketClient client, IDictionary<string, object> message)
@@ -353,6 +515,11 @@ public partial class hashkey : ccxt.hashkey
         string marketId = this.safeString(message, "symbol");
         string symbol = this.safeSymbol(marketId);
         string messageHash = ("orderbook:" + symbol);
+        if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+        {
+            // Ignore snapshots still in flight after cancellation.
+            return;
+        }
         IDictionary<string, object> orderbooks = this.orderbooks;
         if (!(((orderbooks != null && symbol != null && orderbooks.ContainsKey(symbol)))))
         {
@@ -450,7 +617,7 @@ public partial class hashkey : ccxt.hashkey
         orders.append(ccxt.BaseExchange.FromOrder(parsed));
         string messageHash = "orders";
         client.resolve(orders, messageHash);
-        string symbol = (parsed.symbol is { Length: > 0 } _text7 ? _text7 : "");
+        string symbol = (parsed.symbol is { Length: > 0 } _text9 ? _text9 : "");
         string symbolSpecificMessageHash = ((messageHash + ":") + symbol);
         client.resolve(orders, symbolSpecificMessageHash);
     }
@@ -536,7 +703,7 @@ public partial class hashkey : ccxt.hashkey
         this.myTrades = tradesArray;
         string messageHash = "myTrades";
         client.resolve(tradesArray, messageHash);
-        string symbol = (parsed.symbol is { Length: > 0 } _text8 ? _text8 : "");
+        string symbol = (parsed.symbol is { Length: > 0 } _text10 ? _text10 : "");
         string symbolSpecificMessageHash = ((messageHash + ":") + symbol);
         client.resolve(tradesArray, symbolSpecificMessageHash);
     }
