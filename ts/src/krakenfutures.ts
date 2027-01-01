@@ -134,7 +134,8 @@ export default class krakenfutures extends Exchange {
                         'accounts': { 'cost': 1 } as Endpoint<Dict>,
                         'openorders': { 'cost': 1 } as Endpoint<Dict>,
                         'fills': { 'cost': 1 } as Endpoint<Dict>,
-                        'transfers': { 'cost': 1 } as Endpoint<Dict>,
+                        'transfers': { 'cost': 1 } as Endpoint<Dict>, // deprecated, only lists transfers of the legacy system
+                        'transfer/assets': { 'cost': 1 } as Endpoint<Dict>,
                         'leveragepreferences': { 'cost': 1 } as Endpoint<Dict>,
                         'pnlpreferences': { 'cost': 1 } as Endpoint<Dict>,
                         'assignmentprogram/current': { 'cost': 1 } as Endpoint<Dict>,
@@ -155,7 +156,7 @@ export default class krakenfutures extends Exchange {
                         'batchorder': { 'cost': 1 } as Endpoint<Dict>,
                         'cancelallorders': { 'cost': 1 } as Endpoint<Dict>,
                         'cancelallordersafter': { 'cost': 1 } as Endpoint<Dict>,
-                        'withdrawal': { 'cost': 1 } as Endpoint<Dict>,
+                        'withdrawal': { 'cost': 1 } as Endpoint<Dict>, // deprecated, use transfer with toAccount=spot
                         'assignmentprogram/add': { 'cost': 1 } as Endpoint<Dict>,
                         'assignmentprogram/delete': { 'cost': 1 } as Endpoint<Dict>,
                     },
@@ -3668,12 +3669,12 @@ export default class krakenfutures extends Exchange {
     /**
      * @method
      * @name krakenfutures#transfer
-     * @see https://docs.kraken.com/api/docs/futures-api/trading/transfer
+     * @see https://docs.kraken.com/api-reference/transfers/initiate-wallet-transfer
      * @see https://docs.kraken.com/api/docs/futures-api/trading/sub-account-transfer
-     * @description transfers currencies between sub-accounts
+     * @description transfers currencies between futures wallets, or between a futures wallet and the spot wallet
      * @param {string} code Unified currency code
      * @param {float} amount Size of the transfer
-     * @param {string} fromAccount 'main'/'funding'/'future', 'flex', or a unified market symbol
+     * @param {string} fromAccount 'main'/'funding'/'future', 'flex', 'spot' or a unified market symbol
      * @param {string} toAccount 'main'/'funding', 'flex', 'spot' or a unified market symbol
      * @param {object} [params] Exchange specific parameters
      * @returns a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
@@ -3683,24 +3684,13 @@ export default class krakenfutures extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        if (fromAccount === 'spot') {
-            throw new BadRequest (this.id + ' transfer does not yet support transfers from spot');
-        }
         const request: Dict = {
             'amount': amount,
+            'fromAccount': this.parseKrakenAccountName (fromAccount),
+            'toAccount': this.parseKrakenAccountName (toAccount),
+            'unit': currency['id'],
         };
-        if (toAccount === 'spot') {
-            if (this.parseKrakenAccountName (fromAccount) !== 'cash') {
-                throw new BadRequest (this.id + ' transfer cannot transfer from ' + fromAccount + ' to ' + toAccount);
-            }
-            request['currency'] = currency['id'];
-        } else {
-            request['fromAccount'] = this.parseKrakenAccountName (fromAccount);
-            request['toAccount'] = this.parseKrakenAccountName (toAccount);
-            request['unit'] = currency['id'];
-        }
-        const requestParams: Dict = this.extend (request, params);
-        const response: Dict = (toAccount === 'spot') ? await this.privatePostWithdrawal (requestParams) : await this.privatePostTransfer (requestParams);
+        const response = await this.privatePostTransfer (this.extend (request, params));
         //
         //    {
         //        "result": "success",
