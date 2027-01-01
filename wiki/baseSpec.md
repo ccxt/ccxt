@@ -666,6 +666,7 @@ build the request payload for cancelling multiple orders
 | symbol | <code>string</code> | Yes | unified market symbol |
 | params | <code>object</code> | No |  |
 | params.fast | <code>boolean</code> | No | whether to send the cancel with the fast flag, rejected for trigger orders, (default is false) |
+| signLocally | <code>boolean</code> | No | set to false for an unsigned request |
 
 **Supported exchanges:**
 [hyperliquid](/exchanges/hyperliquid.md#cancelordersrequest)
@@ -1318,15 +1319,10 @@ create a list of trade orders
 <a name="createOrdersRequest" id="createordersrequest"></a>
 
 ## createOrdersRequest
-create a list of trade orders
+build the request payload signed locally with the privateKey, see ordersActionRequest for the unsigned payload
 
 **Kind**: instance   
-**Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
-
-
-| Param | Type | Description |
-| --- | --- | --- |
-| orders | <code>Array</code> | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
+**Returns**: <code>object</code> - the raw request object to be sent to the exchange
 
 **Supported exchanges:**
 [hyperliquid](/exchanges/hyperliquid.md#createordersrequest)
@@ -1790,6 +1786,19 @@ edit a list of trade orders
 [hibachi](/exchanges/hibachi.md#editorders)
 [hyperliquid](/exchanges/hyperliquid.md#editorders)
 [okx](/exchanges/okx.md#editorders)
+
+---
+
+<a name="editOrdersRequest" id="editordersrequest"></a>
+
+## editOrdersRequest
+build the request payload signed locally with the privateKey, see modifyActionRequest for the unsigned payload
+
+**Kind**: instance   
+**Returns**: <code>object</code> - the raw request object to be sent to the exchange
+
+**Supported exchanges:**
+[hyperliquid](/exchanges/hyperliquid.md#editordersrequest)
 
 ---
 
@@ -7185,6 +7194,27 @@ returns [enableUnifiedMargin, enableUnifiedAccount] so the user can check if uni
 
 ---
 
+<a name="l1ActionTypedData" id="l1actiontypeddata"></a>
+
+## l1ActionTypedData
+builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for an L1 action
+
+**Kind**: instance   
+**Returns**: <code>object</code> - a JSON-serialisable dictionary with domain, types, primaryType and message
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| action | <code>object</code> | Yes | the action to sign |
+| nonce | <code>int</code> | Yes | the nonce of the request |
+| vaultAddress | <code>string</code> | No | the vault or subaccount address, without the 0x prefix |
+| expiresAfter | <code>int</code> | No | the expiration timestamp of the action |
+
+**Supported exchanges:**
+[hyperliquid](/exchanges/hyperliquid.md#l1actiontypeddata)
+
+---
+
 <a name="loadMigrationStatus" id="loadmigrationstatus"></a>
 
 ## loadMigrationStatus
@@ -7238,6 +7268,42 @@ sends an action that does nothing but marks the nonce as used, which invalidates
 
 **Supported exchanges:**
 [hyperliquid](/exchanges/hyperliquid.md#noop)
+
+---
+
+<a name="ordersActionRequest" id="ordersactionrequest"></a>
+
+## ordersActionRequest
+build the unsigned request payload for creating a list of trade orders
+
+**Kind**: instance   
+**Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
+
+
+| Param | Type | Description |
+| --- | --- | --- |
+| orders | <code>Array</code> | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
+
+**Supported exchanges:**
+[hyperliquid](/exchanges/hyperliquid.md#ordersactionrequest)
+
+---
+
+<a name="parseEthSignature" id="parseethsignature"></a>
+
+## parseEthSignature
+converts a 65-byte hex signature returned by eth_signTypedData_v4 into { r, s, v }
+
+**Kind**: instance   
+**Returns**: <code>object</code> - the signature as { r, s, v } with v normalised to 27 or 28
+
+
+| Param | Type | Description |
+| --- | --- | --- |
+| signature | <code>string</code> | 0x-prefixed hex string of r (32 bytes), s (32 bytes) and v (1 byte) |
+
+**Supported exchanges:**
+[hyperliquid](/exchanges/hyperliquid.md#parseethsignature)
 
 ---
 
@@ -7746,6 +7812,42 @@ sign in, must be called prior to using other authenticated methods
 
 ---
 
+<a name="signTypedData" id="signtypeddata"></a>
+
+## signTypedData
+produces every signature ccxt sends to hyperliquid; override this method to sign outside of ccxt (browser wallet, hardware wallet, remote signer)
+
+**Kind**: instance   
+**Returns**: <code>object</code> - the signature as { 'r': '0x..', 's': '0x..', 'v': 27|28 }, see parseEthSignature for wallet hex output; without a local key set exchange.requiredCredentials['privateKey'] = false
+
+
+| Param | Type | Description |
+| --- | --- | --- |
+| typedData | <code>object</code> | { domain, types, primaryType, message } as accepted by eth_signTypedData_v4 |
+
+**Supported exchanges:**
+[hyperliquid](/exchanges/hyperliquid.md#signtypeddata)
+
+---
+
+<a name="signTypedDataWithPrivateKey" id="signtypeddatawithprivatekey"></a>
+
+## signTypedDataWithPrivateKey
+signs EIP-712 typed data locally with the privateKey credential
+
+**Kind**: instance   
+**Returns**: <code>object</code> - the signature as { r, s, v }
+
+
+| Param | Type | Description |
+| --- | --- | --- |
+| typedData | <code>object</code> | the typed data as returned by l1ActionTypedData or userSignedActionTypedData |
+
+**Supported exchanges:**
+[hyperliquid](/exchanges/hyperliquid.md#signtypeddatawithprivatekey)
+
+---
+
 <a name="spotSend" id="spotsend"></a>
 
 ## spotSend
@@ -8004,6 +8106,7 @@ unWatches best bid & ask for symbols
 [binance](/exchanges/binance.md#unwatchbidsasks)
 [bybit](/exchanges/bybit.md#unwatchbidsasks)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchbidsasks)
+[deribit](/exchanges/deribit.md#unwatchbidsasks)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchbidsasks)
 [mexc](/exchanges/mexc.md#unwatchbidsasks)
 [nado](/exchanges/nado.md#unwatchbidsasks)
@@ -8122,6 +8225,7 @@ unsubscribes from the user trades channel, the subscription is account-wide so a
 [bullish](/exchanges/bullish.md#unwatchmytrades)
 [bybit](/exchanges/bybit.md#unwatchmytrades)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchmytrades)
+[deribit](/exchanges/deribit.md#unwatchmytrades)
 [derive](/exchanges/derive.md#unwatchmytrades)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchmytrades)
 [lighter](/exchanges/lighter.md#unwatchmytrades)
@@ -8159,7 +8263,9 @@ unWatches historical candlestick data containing the open, high, low, and close 
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchohlcv)
 [cryptocom](/exchanges/cryptocom.md#unwatchohlcv)
 [deepcoin](/exchanges/deepcoin.md#unwatchohlcv)
+[deribit](/exchanges/deribit.md#unwatchohlcv)
 [dydx](/exchanges/dydx.md#unwatchohlcv)
+[hashkey](/exchanges/hashkey.md#unwatchohlcv)
 [htx](/exchanges/htx.md#unwatchohlcv)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchohlcv)
 [kucoin](/exchanges/kucoin.md#unwatchohlcv)
@@ -8196,6 +8302,7 @@ unWatches historical candlestick data containing the open, high, low, and close 
 [blofin](/exchanges/blofin.md#unwatchohlcvforsymbols)
 [bybit](/exchanges/bybit.md#unwatchohlcvforsymbols)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchohlcvforsymbols)
+[deribit](/exchanges/deribit.md#unwatchohlcvforsymbols)
 [nado](/exchanges/nado.md#unwatchohlcvforsymbols)
 [okx](/exchanges/okx.md#unwatchohlcvforsymbols)
 [toobit](/exchanges/toobit.md#unwatchohlcvforsymbols)
@@ -8230,8 +8337,10 @@ unsubscribe from the orderbook channel
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchorderbook)
 [cryptocom](/exchanges/cryptocom.md#unwatchorderbook)
 [deepcoin](/exchanges/deepcoin.md#unwatchorderbook)
+[deribit](/exchanges/deribit.md#unwatchorderbook)
 [derive](/exchanges/derive.md#unwatchorderbook)
 [dydx](/exchanges/dydx.md#unwatchorderbook)
+[hashkey](/exchanges/hashkey.md#unwatchorderbook)
 [htx](/exchanges/htx.md#unwatchorderbook)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchorderbook)
 [kucoin](/exchanges/kucoin.md#unwatchorderbook)
@@ -8269,6 +8378,7 @@ unsubscribe from the orderbook channel
 [bybit](/exchanges/bybit.md#unwatchorderbookforsymbols)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchorderbookforsymbols)
 [cryptocom](/exchanges/cryptocom.md#unwatchorderbookforsymbols)
+[deribit](/exchanges/deribit.md#unwatchorderbookforsymbols)
 [kucoin](/exchanges/kucoin.md#unwatchorderbookforsymbols)
 [nado](/exchanges/nado.md#unwatchorderbookforsymbols)
 [okx](/exchanges/okx.md#unwatchorderbookforsymbols)
@@ -8297,6 +8407,7 @@ unWatches information on multiple orders made by the user
 [bullish](/exchanges/bullish.md#unwatchorders)
 [bybit](/exchanges/bybit.md#unwatchorders)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchorders)
+[deribit](/exchanges/deribit.md#unwatchorders)
 [derive](/exchanges/derive.md#unwatchorders)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchorders)
 [lighter](/exchanges/lighter.md#unwatchorders)
@@ -8356,7 +8467,9 @@ unWatches a price ticker
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchticker)
 [cryptocom](/exchanges/cryptocom.md#unwatchticker)
 [deepcoin](/exchanges/deepcoin.md#unwatchticker)
+[deribit](/exchanges/deribit.md#unwatchticker)
 [derive](/exchanges/derive.md#unwatchticker)
+[hashkey](/exchanges/hashkey.md#unwatchticker)
 [htx](/exchanges/htx.md#unwatchticker)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchticker)
 [kucoin](/exchanges/kucoin.md#unwatchticker)
@@ -8391,6 +8504,7 @@ unWatches a price ticker, a statistical calculation with the information calcula
 [bybit](/exchanges/bybit.md#unwatchtickers)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchtickers)
 [cryptocom](/exchanges/cryptocom.md#unwatchtickers)
+[deribit](/exchanges/deribit.md#unwatchtickers)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchtickers)
 [lighter](/exchanges/lighter.md#unwatchtickers)
 [mexc](/exchanges/mexc.md#unwatchtickers)
@@ -8432,8 +8546,10 @@ unsubscribe from the trades channel
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchtrades)
 [cryptocom](/exchanges/cryptocom.md#unwatchtrades)
 [deepcoin](/exchanges/deepcoin.md#unwatchtrades)
+[deribit](/exchanges/deribit.md#unwatchtrades)
 [derive](/exchanges/derive.md#unwatchtrades)
 [dydx](/exchanges/dydx.md#unwatchtrades)
+[hashkey](/exchanges/hashkey.md#unwatchtrades)
 [hollaex](/exchanges/hollaex.md#unwatchtrades)
 [htx](/exchanges/htx.md#unwatchtrades)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchtrades)
@@ -8473,6 +8589,7 @@ unsubscribe from the trades channel
 [bybit](/exchanges/bybit.md#unwatchtradesforsymbols)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchtradesforsymbols)
 [cryptocom](/exchanges/cryptocom.md#unwatchtradesforsymbols)
+[deribit](/exchanges/deribit.md#unwatchtradesforsymbols)
 [kucoin](/exchanges/kucoin.md#unwatchtradesforsymbols)
 [nado](/exchanges/nado.md#unwatchtradesforsymbols)
 [okx](/exchanges/okx.md#unwatchtradesforsymbols)
@@ -8516,6 +8633,25 @@ sends USDC from the perp balance to another address on hyperliquid, it does not 
 
 **Supported exchanges:**
 [hyperliquid](/exchanges/hyperliquid.md#usdsend)
+
+---
+
+<a name="userSignedActionTypedData" id="usersignedactiontypeddata"></a>
+
+## userSignedActionTypedData
+builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for a user-signed action
+
+**Kind**: instance   
+**Returns**: <code>object</code> - a JSON-serialisable dictionary with domain, types, primaryType and message
+
+
+| Param | Type | Description |
+| --- | --- | --- |
+| messageTypes | <code>object</code> | a dictionary with the single primary type and its fields |
+| message | <code>object</code> | the action fields to sign |
+
+**Supported exchanges:**
+[hyperliquid](/exchanges/hyperliquid.md#usersignedactiontypeddata)
 
 ---
 

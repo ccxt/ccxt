@@ -170852,7 +170852,7 @@ class aster extends _abstract_aster_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name aster#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
+     * @description fetches recent trades or aggregate trades for a historical range
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#recent-trades-list
@@ -170861,31 +170861,30 @@ class aster extends _abstract_aster_js__rspack_import_0/* ["default"] */.A {
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest trade to fetch
+     * @param {int} [params.fromId] inclusive aggregate trade ID to start from
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */ async fetchTrades(symbol, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let request = {
+        const request = {
             'symbol': market['id']
         };
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const sinceDefined = since !== undefined;
-        const untilDefined = 'until' in params;
-        if (sinceDefined) {
+        if (since !== undefined) {
             request['startTime'] = since;
         }
-        let paramsUntil = params;
-        if (untilDefined) {
-            [request, paramsUntil] = this.handleUntilOption('endTime', request, params);
-        }
-        const query = this.extend(request, paramsUntil);
+        const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, params);
+        const query = this.extend(requestUntil, paramsUntil);
+        const hasTimeRange = this.safeInteger2(query, 'startTime', 'endTime') !== undefined;
+        const fromId = this.safeString(query, 'fromId');
         const swap = market['swap'];
         // use historical endpoint for targeted requests
-        if (sinceDefined) {
+        if (hasTimeRange || fromId !== undefined) {
             const trades = swap ? await this.fapiPublicGetV3AggTrades(query) : await this.sapiPublicGetV3AggTrades(query);
             //
             // both FAPI and SAPI have same response format
@@ -171479,7 +171478,7 @@ class aster extends _abstract_aster_js__rspack_import_0/* ["default"] */.A {
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest funding rate
+     * @param {int} [params.until] inclusive timestamp in ms of the latest funding rate, returns the last rates up to this time when since is omitted
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */ async fetchFundingRateHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -171498,7 +171497,41 @@ class aster extends _abstract_aster_js__rspack_import_0/* ["default"] */.A {
             request['limit'] = Math.min(limit, 1000);
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, params);
-        const response = await this.fapiPublicGetV3FundingRate(this.extend(requestUntil, paramsUntil));
+        const query = this.extend(requestUntil, paramsUntil);
+        const startTime = this.safeInteger(query, 'startTime');
+        let endTime = this.numberToString(this.safeInteger(query, 'endTime'));
+        const resultLimit = _base_Precise_js__rspack_import_3/* ["default"].stringMin */.A.stringMin(this.numberToString(this.safeInteger(query, 'limit', 100)), '1000');
+        if (startTime === undefined && _base_Precise_js__rspack_import_3/* ["default"].stringGe */.A.stringGe(endTime, '0') && _base_Precise_js__rspack_import_3/* ["default"].stringGt */.A.stringGt(resultLimit, '0')) {
+            // Aster returns the earliest rows in a bounded window. Scan windows backwards.
+            const eightHours = '28800000';
+            let window = _base_Precise_js__rspack_import_3/* ["default"].stringMul */.A.stringMul(_base_Precise_js__rspack_import_3/* ["default"].stringAdd */.A.stringAdd(resultLimit, '1'), eightHours);
+            let rows = [];
+            // Aster treats endTime=0 as unbounded and would return the most recent rates.
+            while(_base_Precise_js__rspack_import_3/* ["default"].stringGt */.A.stringGt(endTime, '0')){
+                const windowStart = _base_Precise_js__rspack_import_3/* ["default"].stringMax */.A.stringMax('0', _base_Precise_js__rspack_import_3/* ["default"].stringSub */.A.stringSub(endTime, window));
+                query['limit'] = 1000;
+                query['startTime'] = this.parseToInt(windowStart);
+                query['endTime'] = this.parseToInt(endTime);
+                const page = await this.fapiPublicGetV3FundingRate(query);
+                const pageLength = page.length;
+                if (pageLength >= 1000 && _base_Precise_js__rspack_import_3/* ["default"].stringLt */.A.stringLt(windowStart, endTime)) {
+                    // A capped page may omit later rows. Retry a smaller window at the same end.
+                    window = _base_Precise_js__rspack_import_3/* ["default"].stringDiv */.A.stringDiv(_base_Precise_js__rspack_import_3/* ["default"].stringSub */.A.stringSub(endTime, windowStart), '2', 0);
+                } else {
+                    rows = this.arrayConcat(page, rows);
+                    const rowsLength = rows.length;
+                    const excess = _base_Precise_js__rspack_import_3/* ["default"].stringSub */.A.stringSub(this.numberToString(rowsLength), resultLimit);
+                    if (_base_Precise_js__rspack_import_3/* ["default"].stringGe */.A.stringGe(excess, '0')) {
+                        rows = this.arraySlice(rows, this.parseToInt(excess));
+                        break;
+                    }
+                    endTime = _base_Precise_js__rspack_import_3/* ["default"].stringSub */.A.stringSub(windowStart, '1');
+                    window = _base_Precise_js__rspack_import_3/* ["default"].stringMax */.A.stringMax('1', _base_Precise_js__rspack_import_3/* ["default"].stringMul */.A.stringMul(window, '2'));
+                }
+            }
+            return this.parseFundingRateHistories(rows, market);
+        }
+        const response = await this.fapiPublicGetV3FundingRate(query);
         //
         //     [
         //         {
@@ -197249,7 +197282,8 @@ const _decimalToPrecision = (x, roundingMode, numPrecisionDigits, countingMode =
                         x = x - missing;
                     }
                 } else {
-                    if (missing >= numPrecisionDigits / 2) {
+                    // missing has the sign of x here
+                    if (missing > -numPrecisionDigits / 2) {
                         x = Number(x) - missing;
                     } else {
                         x = Number(x) - missing - numPrecisionDigits;
@@ -223768,7 +223802,9 @@ class bingx extends _abstract_bingx_js__rspack_import_0/* ["default"] */.A {
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch (max 1000)
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate backwards from params.until (or the latest record) using funding timestamps, independently of the settlement interval
+     * @param {int} [params.paginationCalls] maximum number of requests when paginating (default 10); without since, pagination can use the full budget even when limit is small
+     * @param {string} [params.paginationDirection] ignored, funding rate history always paginates backwards
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */ async fetchFundingRateHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (symbol === undefined) {
@@ -223783,7 +223819,28 @@ class bingx extends _abstract_bingx_js__rspack_import_0/* ["default"] */.A {
         }
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchFundingRateHistory', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate);
+            // The endpoint returns the latest records in a range; settlement intervals can change over time.
+            const until = this.safeIntegerN(paramsPaginate, [
+                'endTime',
+                'until',
+                'untill',
+                'till'
+            ]);
+            const paramsOmitted = this.omit(paramsPaginate, [
+                'endTime',
+                'until',
+                'untill',
+                'till'
+            ]);
+            let paramsDynamic = this.extend(paramsOmitted, {
+                'paginationDirection': 'backward'
+            });
+            if (until !== undefined) {
+                paramsDynamic = this.extend(paramsDynamic, {
+                    'until': until
+                });
+            }
+            return await this.fetchPaginatedCallDynamic('fetchFundingRateHistory', symbol, since, limit, paramsDynamic, 1000);
         }
         const request = {
             'symbol': market['id']
@@ -232849,6 +232906,7 @@ class bitbank extends _abstract_bitbank_js__rspack_import_0/* ["default"] */.A {
             'precisionMode': (/* inlined export .TICK_SIZE */4),
             'exceptions': {
                 'exact': {
+                    '10010': _base_errors_js__rspack_import_2.PermissionDenied,
                     '20001': _base_errors_js__rspack_import_2.AuthenticationError,
                     '20002': _base_errors_js__rspack_import_2.AuthenticationError,
                     '20003': _base_errors_js__rspack_import_2.AuthenticationError,
@@ -233741,6 +233799,7 @@ class bitbank extends _abstract_bitbank_js__rspack_import_0/* ["default"] */.A {
                 '10002': 'Invalid JSON format. Please check the contents of transmission',
                 '10003': 'A system error occurred. Please contact support',
                 '10005': 'A timeout error occurred. Please wait for a while and try again',
+                '10010': 'Access denied, the request comes from a blocked IP address or region',
                 '20001': 'API authentication failed',
                 '20002': 'Illegal API key',
                 '20003': 'API key does not exist',
@@ -247594,8 +247653,17 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         if (uta === true) {
             maxLimitForHistoryEndpoint = 100; // the uta history endpoint rejects a limit above 100
         }
+        let key = 'swap';
+        if (market['spot']) {
+            key = 'spot';
+        }
+        const ohlcOptions = this.safeDict(this.options['fetchOHLCV'], key, {});
+        const maxLimitPerTimeframe = this.safeDict(ohlcOptions, 'maxLimitPerTimeframe', {});
+        const timeframeLimitValue = this.safeInteger(maxLimitPerTimeframe, timeframe);
         if (paginate) {
-            const limitForPagination = useHistoryEndpointForPagination ? maxLimitForHistoryEndpoint : maxLimitForRecentEndpoint;
+            const maxPage = useHistoryEndpointForPagination ? maxLimitForHistoryEndpoint : maxLimitForRecentEndpoint;
+            // a page longer than the endpoint gives for this timeframe (90 daily candles of a contract) would leave a hole behind it
+            const limitForPagination = timeframeLimitValue !== undefined && timeframeLimitValue < maxPage ? timeframeLimitValue : maxPage;
             const paramsWithUta = this.extend(paramsUTA, {
                 'uta': uta
             });
@@ -247631,13 +247699,6 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         // retrievable periods listed here:
         // - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         // - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
-        let key = 'swap';
-        if (market['spot']) {
-            key = 'spot';
-        }
-        const ohlcOptions = this.safeDict(this.options['fetchOHLCV'], key, {});
-        const maxLimitPerTimeframe = this.safeDict(ohlcOptions, 'maxLimitPerTimeframe', {});
-        const timeframeLimitValue = this.safeInteger(maxLimitPerTimeframe, timeframe);
         // the per-timeframe cap only applies to a user-supplied limit
         const timeframeLimit = timeframeLimitValue === undefined ? maxLimitForRecentEndpoint : timeframeLimitValue;
         const requestedLimit = limit === undefined ? defaultLimit : limit;
@@ -247656,7 +247717,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         let calculatedEndTime = now;
         if (since !== undefined) {
             request['startTime'] = since;
-            if (until === undefined) {
+            if (until === undefined || limitDefined) {
                 const sinceEndTime = this.sum(since, recentDuration);
                 calculatedEndTime = sinceEndTime;
                 if (since > now - recentDuration) {
@@ -247670,8 +247731,10 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
         }
         if (until !== undefined) {
             const untilEndTime = until > now ? now : until;
-            calculatedEndTime = untilEndTime;
-            request['endTime'] = untilEndTime;
+            if (untilEndTime <= calculatedEndTime) {
+                calculatedEndTime = untilEndTime;
+                request['endTime'] = untilEndTime;
+            }
             if (since === undefined) {
                 const untilStartTime = untilEndTime - recentDuration;
                 // we do not need to set "startTime" here
@@ -279291,7 +279354,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             'pro': true,
             'has': {
                 'CORS': undefined,
-                'spot': false,
+                'spot': true,
                 'margin': false,
                 'swap': true,
                 'future': false,
@@ -279776,6 +279839,12 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
                 }
             },
             'fees': {
+                'spot': {
+                    // regular tier, https://blofin.com/en/academy/guides/blofin-vip/what-is-blofin-vip
+                    // (high-risk spot symbols are charged double, with no per-market flag in the instruments payload)
+                    'taker': this.parseNumber('0.00100'),
+                    'maker': this.parseNumber('0.00100')
+                },
                 'swap': {
                     'taker': this.parseNumber('0.00060'),
                     'maker': this.parseNumber('0.00020')
@@ -279846,6 +279915,8 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
                     'fetchCurrencies': {
                         'private': true
                     },
+                    // private spot trading (spot/trade/*) is not implemented yet, only public spot data, fetchBalance and fetchMyTrades,
+                    // private spot methods throw NotSupported, the structures below only declare the unsupported shape
                     'createOrder': {
                         'marginMode': false,
                         'triggerPrice': false,
@@ -279855,6 +279926,32 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
                         'takeProfitPrice': false,
                         'attachedStopLossTakeProfit': undefined,
                         'hedged': false
+                    },
+                    'createOrders': {
+                        'max': 0
+                    },
+                    'fetchOrder': {
+                        'marginMode': false,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': true
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': false,
+                        'limit': 0,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': true
+                    },
+                    'fetchClosedOrders': {
+                        'marginMode': false,
+                        'limit': 0,
+                        'daysBack': 0,
+                        'daysBackCanceled': 0,
+                        'untilDays': 0,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': true
                     }
                 },
                 'forDerivatives': {
@@ -280092,6 +280189,31 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         });
     }
     /**
+     * @ignore
+     * @method
+     * @name blofin#checkSpotMarket
+     * @description throws if the market is a spot market, for methods that only support swap markets
+     * @param {object} market market structure
+     * @param {string} methodName name of the calling method
+     */ checkSpotMarket(market, methodName) {
+        if (market !== undefined && this.safeBool(market, 'spot', false)) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' ' + methodName + '() is not supported for spot markets yet');
+        }
+    }
+    /**
+     * @ignore
+     * @method
+     * @name blofin#checkSpotParams
+     * @description throws if params request the spot market type, for methods that only support swap markets
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} methodName name of the calling method
+     */ checkSpotParams(params, methodName) {
+        const type = this.safeString2(params, 'type', 'defaultType');
+        if (type === 'spot') {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' ' + methodName + '() is not supported for spot markets yet');
+        }
+    }
+    /**
      * @method
      * @name blofin#fetchMarkets
      * @description retrieves data on all markets for blofin
@@ -280099,8 +280221,21 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */ async fetchMarkets(params = {}) {
-        const response = await this.publicGetMarketInstruments(params);
-        const data = this.safeList(response, 'data', []);
+        const paramsOmitted = this.omit(params, [
+            'type',
+            'defaultType'
+        ]);
+        const swapResponse = await this.publicGetMarketInstruments(paramsOmitted);
+        const swapData = this.safeList(swapResponse, 'data', []);
+        // spot instruments live under a separate endpoint family and require instType,
+        // spot and swap share instIds (e.g. BTC-USDT is both BTC/USDT and BTC/USDT:USDT),
+        // so every parse path below passes the market explicitly instead of resolving by raw id
+        const spotRequest = {
+            'instType': 'SPOT'
+        };
+        const spotResponse = await this.publicGetSpotMarketInstruments(this.extend(paramsOmitted, spotRequest));
+        const spotData = this.safeList(spotResponse, 'data', []);
+        const data = this.arrayConcat(swapData, spotData);
         return this.parseMarkets(data);
     }
     parseMarket(market) {
@@ -280113,7 +280248,10 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         const contract = swap || future;
         const baseId = this.safeString(market, 'baseCurrency');
         const quoteId = this.safeString(market, 'quoteCurrency');
-        const settleId = this.safeString(market, 'settleCurrency', quoteId);
+        let settleId = this.safeString(market, 'settleCurrency', quoteId);
+        if (spot) {
+            settleId = undefined;
+        }
         const settle = this.safeCurrencyCode(settleId);
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
@@ -280128,7 +280266,11 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         const fees = this.safeDict2(this.fees, type, 'trading', {});
         const taker = this.safeNumber(fees, 'taker');
         const maker = this.safeNumber(fees, 'maker');
-        let maxLeverage = this.safeString(market, 'maxLeverage', '100');
+        let defaultMaxLeverage = '100';
+        if (spot) {
+            defaultMaxLeverage = '1';
+        }
+        let maxLeverage = this.safeString(market, 'maxLeverage', defaultMaxLeverage);
         maxLeverage = _base_Precise_js__rspack_import_3/* .Precise.stringMax */.Y.stringMax(maxLeverage, '1');
         const isActive = this.safeString(market, 'state') === 'live';
         const contractType = this.safeString(market, 'contractType');
@@ -280211,9 +280353,13 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         const request = {
             'instId': market['id']
         };
+        const isSpot = this.safeBool(market, 'spot', false);
+        if (isSpot) {
+            request['instType'] = 'SPOT';
+        }
         const limitValue = limit === undefined ? 50 : limit;
         request['size'] = limitValue; // max 100
-        const response = await this.publicGetMarketBooks(this.extend(request, params));
+        const response = isSpot ? await this.publicGetSpotMarketBooks(this.extend(request, params)) : await this.publicGetMarketBooks(this.extend(request, params));
         //
         //     {
         //         "code": "0",
@@ -280262,15 +280408,16 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         //
         const timestamp = this.safeInteger(ticker, 'ts');
         const marketId = this.safeString(ticker, 'instId');
-        const marketResolved = this.safeMarket(marketId, market, '-');
+        // spot and swap share instIds, so without an explicit market this resolves as swap (the historical default)
+        const marketType = market !== undefined ? this.safeString(market, 'type') : 'swap';
+        const marketResolved = this.safeMarket(marketId, market, '-', marketType);
         const symbol = this.safeString(marketResolved, 'symbol');
         const last = this.safeString(ticker, 'last');
         const open = this.safeString(ticker, 'open24h');
         const spot = marketResolved['spot'];
         const linear = this.safeBool(marketResolved, 'linear', false);
-        const quoteVolume = spot ? this.safeString(ticker, 'volCurrency24h') : undefined;
-        // vol24h is in contracts for swaps, volCurrency24h is in base currency
-        const baseVolume = linear ? this.safeString(ticker, 'volCurrency24h') : this.safeString(ticker, 'vol24h');
+        // vol24h is in contracts for swaps (null for spot), volCurrency24h is in base currency for both spot and linear swaps
+        const baseVolume = spot || linear ? this.safeString(ticker, 'volCurrency24h') : this.safeString(ticker, 'vol24h');
         const high = this.safeString(ticker, 'high24h');
         const low = this.safeString(ticker, 'low24h');
         return this.safeTicker({
@@ -280292,7 +280439,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             'percentage': undefined,
             'average': undefined,
             'baseVolume': baseVolume,
-            'quoteVolume': quoteVolume,
+            'quoteVolume': undefined,
             'indexPrice': this.safeString(ticker, 'indexPrice'),
             'markPrice': this.safeString(ticker, 'markPrice'),
             'info': ticker
@@ -280314,7 +280461,11 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         const request = {
             'instId': market['id']
         };
-        const response = await this.publicGetMarketTickers(this.extend(request, params));
+        const isSpot = this.safeBool(market, 'spot', false);
+        if (isSpot) {
+            request['instType'] = 'SPOT';
+        }
+        const response = isSpot ? await this.publicGetSpotMarketTickers(this.extend(request, params)) : await this.publicGetMarketTickers(this.extend(request, params));
         const data = this.safeList(response, 'data', []);
         const first = this.safeDict(data, 0, {});
         return this.parseTicker(first, market);
@@ -280333,6 +280484,10 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        if (this.safeBool(market, 'spot', false)) {
+            // there is no spot mark price endpoint, the spot ticker last price is the closest equivalent
+            return await this.fetchTicker(symbol, params);
+        }
         const request = {
             'instId': market['id']
         };
@@ -280348,15 +280503,71 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
      * @see https://blofin.com/docs#get-tickers
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] 'spot' or 'swap', defaults to the type of the first symbol, spot and swap tickers are merged when no symbols and no type are assigned
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */ async fetchTickers(symbols = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        const response = await this.publicGetMarketTickers(params);
+        const typeParam = this.safeString(params, 'type');
+        const defaultTypeParam = this.safeString(params, 'defaultType');
+        if (symbolsNormalized === undefined && typeParam === undefined && defaultTypeParam === undefined) {
+            // no symbols and no explicit type, return tickers for all markets, spot and swap combined
+            const spotParams = this.extend(params, {
+                'type': 'spot'
+            });
+            const swapParams = this.extend(params, {
+                'type': 'swap'
+            });
+            const spotTickers = await this.fetchTickers(undefined, spotParams);
+            const swapTickers = await this.fetchTickers(undefined, swapParams);
+            return this.extend(spotTickers, swapTickers);
+        }
+        const firstMarket = this.getMarketFromSymbols(symbolsNormalized);
+        const [type, query] = this.handleMarketTypeAndParams('fetchTickers', firstMarket, params);
+        if (type !== 'spot' && type !== 'swap') {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' fetchTickers() does not support ' + type + ' markets');
+        }
+        if (symbolsNormalized !== undefined) {
+            for(let i = 0; i < symbolsNormalized.length; i++){
+                const symbolMarket = this.market(symbolsNormalized[i]);
+                if (this.safeString(symbolMarket, 'type') !== type) {
+                    throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' fetchTickers() requires symbols of a single market type, fetch spot and swap tickers separately');
+                }
+            }
+        }
+        const request = {};
+        if (type === 'spot') {
+            request['instType'] = 'SPOT';
+        }
+        const response = type === 'spot' ? await this.publicGetSpotMarketTickers(this.extend(request, query)) : await this.publicGetMarketTickers(query);
         const tickers = this.safeList(response, 'data', []);
-        return this.parseTickers(tickers, symbolsNormalized);
+        // spot and swap share instIds and the spot tickers endpoint returns more rows than there are spot instruments,
+        // so resolve each row against markets of the requested type only and skip unknown ids
+        const marketsById = {};
+        const markets = this.markets;
+        const marketSymbolsList = Object.keys(markets);
+        for(let i = 0; i < marketSymbolsList.length; i++){
+            const currentMarket = this.safeDict(markets, marketSymbolsList[i], {});
+            if (this.safeString(currentMarket, 'type') === type) {
+                marketsById[this.safeString(currentMarket, 'id', '')] = currentMarket;
+            }
+        }
+        const result = {};
+        for(let i = 0; i < tickers.length; i++){
+            const ticker = this.safeDict(tickers, i, {});
+            const marketId = this.safeString(ticker, 'instId');
+            const tickerMarket = this.safeDict(marketsById, marketId);
+            if (tickerMarket === undefined) {
+                continue;
+            }
+            const tickerSymbol = this.safeString(tickerMarket, 'symbol', '');
+            if (symbolsNormalized === undefined || this.inArray(tickerSymbol, symbolsNormalized)) {
+                result[tickerSymbol] = this.parseTicker(ticker, tickerMarket);
+            }
+        }
+        return result;
     }
     parseTrade(trade, market = undefined) {
         //
@@ -280403,7 +280614,15 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         //
         const id = this.safeString(trade, 'tradeId');
         const marketId = this.safeString(trade, 'instId');
-        const marketResolved = this.safeMarket(marketId, market, '-');
+        // spot and swap share instIds: an explicit market wins, spot my-trades are marked by feeCurrency, otherwise swap
+        const feeCurrencyRaw = this.safeString(trade, 'feeCurrency');
+        let marketType = 'swap';
+        if (market !== undefined) {
+            marketType = this.safeString(market, 'type');
+        } else if (feeCurrencyRaw !== undefined) {
+            marketType = 'spot';
+        }
+        const marketResolved = this.safeMarket(marketId, market, '-', marketType);
         const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(trade, 'ts');
         const price = this.safeString2(trade, 'price', 'fillPrice');
@@ -280493,10 +280712,13 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             request['limit'] = limit; // default 100
         }
         const [method, paramsMethod] = this.handleOptionStringAndParams(paramsNoPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades');
-        if (method !== 'publicGetMarketTrades') {
+        const isSpot = this.safeBool(market, 'spot', false);
+        if (isSpot) {
+            request['instType'] = 'SPOT';
+        } else if (method !== 'publicGetMarketTrades') {
             return this.parseTrades([], market, since, limit);
         }
-        const response = await this.publicGetMarketTrades(this.extend(request, paramsMethod));
+        const response = isSpot ? await this.publicGetSpotMarketTrades(this.extend(request, paramsMethod)) : await this.publicGetMarketTrades(this.extend(request, paramsMethod));
         const data = this.safeList(response, 'data', []);
         return this.parseTrades(data, market, since, limit);
     }
@@ -280545,6 +280767,11 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         }
         const market = this.market(symbol);
         const [paginate, query] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
+        const isSpot = this.safeBool(market, 'spot', false);
+        const price = this.safeString(query, 'price');
+        if (isSpot && price !== undefined) {
+            throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' fetchOHLCV() does not support mark or index candles for spot markets');
+        }
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, query, 100);
         }
@@ -280563,13 +280790,18 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         if (until !== undefined) {
             request['after'] = until;
         }
-        const price = this.safeString(query, 'price');
+        if (isSpot) {
+            request['instType'] = 'SPOT';
+        }
         const requestParams = this.extend(request, this.omit(query, [
             'until',
             'price'
         ]));
         let data = [];
-        if (price === 'mark') {
+        if (isSpot) {
+            const spotResponse = await this.publicGetSpotMarketCandles(requestParams);
+            data = this.safeList(spotResponse, 'data', []);
+        } else if (price === 'mark') {
             const markResponse = await this.publicGetMarketMarkPriceCandles(requestParams);
             data = this.safeList(markResponse, 'data', []);
         } else if (price === 'index') {
@@ -280600,13 +280832,14 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
+        const market = this.market(symbol);
+        this.checkSpotMarket(market, 'fetchFundingRateHistory');
         let paginate = false;
         let query = {};
         [paginate, query] = this.handleOptionBoolAndParams(params, 'fetchFundingRateHistory', 'paginate', false);
         if (paginate) {
             return await this.fetchPaginatedCallDynamic('fetchFundingRateHistory', symbol, since, limit, query, 100);
         }
-        const market = this.market(symbol);
         const request = {
             'instId': market['id']
         };
@@ -280647,7 +280880,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         //    }
         //
         const marketId = this.safeString(contract, 'instId');
-        const symbol = this.safeSymbol(marketId, market);
+        const symbol = this.safeSymbol(marketId, market, undefined, 'swap');
         const fundingTime = this.safeInteger(contract, 'fundingTime');
         const fundingInterval = this.safeString(contract, 'fundingInterval');
         const intervalUnits = {
@@ -280694,6 +280927,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'fetchFundingRate');
         if (!market['swap']) {
             throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' fetchFundingRate() is only valid for swap markets');
         }
@@ -280885,6 +281119,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             'timeInForce'
         ]);
         const ioc = timeInForce === 'IOC' || type === 'ioc';
+        const fok = timeInForce === 'FOK' || type === 'fok';
         const marketIOC = isMarketOrder && ioc;
         if (isMarketOrder || marketIOC) {
             request['orderType'] = 'market';
@@ -280898,7 +281133,11 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         let postOnly = false;
         [postOnly, query] = this.handlePostOnly(isMarketOrder, type === 'post_only', query);
         if (postOnly) {
-            request['type'] = 'post_only';
+            request['orderType'] = 'post_only';
+        } else if (ioc && !marketIOC) {
+            request['orderType'] = 'ioc';
+        } else if (fok && !isMarketOrder) {
+            request['orderType'] = 'fok';
         }
         const stopLoss = this.safeDict(query, 'stopLoss');
         const takeProfit = this.safeDict(query, 'takeProfit');
@@ -281011,7 +281250,14 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             type = 'trigger';
         }
         const marketId = this.safeString(order, 'instId');
-        const marketResolved = this.safeMarket(marketId, market);
+        // spot and swap share instIds: an explicit market wins, then the instType field when present, otherwise swap
+        let marketType = this.safeStringLower(order, 'instType');
+        if (market !== undefined) {
+            marketType = this.safeString(market, 'type');
+        } else if (marketType === undefined) {
+            marketType = 'swap';
+        }
+        const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
         const symbol = this.safeSymbol(marketId, marketResolved, '-');
         const filled = this.safeString(order, 'filledSize');
         let price = this.safeStringN(order, [
@@ -281115,6 +281361,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'createOrder');
         const isStopLossPriceDefined = this.safeString(params, 'stopLossPrice') !== undefined;
         const isTakeProfitPriceDefined = this.safeString(params, 'takeProfitPrice') !== undefined;
         const isTriggerOrder = this.safeString(params, 'triggerPrice') !== undefined;
@@ -281228,6 +281475,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'cancelOrder');
         const request = {
             'instId': market['id']
         };
@@ -281288,6 +281536,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             const side = this.safeString(rawOrder, 'side');
             const amount = this.safeNumber(rawOrder, 'amount');
             const price = this.safeNumber(rawOrder, 'price');
+            this.checkSpotMarket(this.market(marketId), 'createOrders');
             const orderParams = this.safeDict(rawOrder, 'params', {});
             const extendedParams = this.extend(orderParams, params); // the request does not accept extra params since it's a list, so we're extending each order with the common params
             const orderRequest = this.createOrderRequest(marketId, type, side, amount, price, extendedParams);
@@ -281325,6 +281574,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'editOrder');
         const request = {
             'instId': market['id']
         };
@@ -281431,6 +281681,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'fetchOrder');
         const response = await this.requestOrderDetail(id, market['id'], params);
         const data = this.safeDict(response, 'data');
         if (data === undefined) {
@@ -281478,6 +281729,10 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
      */ async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
+        }
+        this.checkSpotParams(params, 'fetchOpenOrders');
+        if (symbol !== undefined) {
+            this.checkSpotMarket(this.market(symbol), 'fetchOpenOrders');
         }
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOpenOrders', 'paginate', false);
         if (paginate) {
@@ -282356,6 +282611,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'cancelOrders');
         const request = [];
         let method = this.handleOption('cancelOrders', 'method', 'privatePostTradeCancelBatchOrders');
         const clientOrderId = this.safeString(params, 'clientOrderId');
@@ -282464,6 +282720,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'fetchPosition');
         const request = {
             'instId': market['id']
         };
@@ -282489,6 +282746,12 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
+        this.checkSpotParams(params, 'fetchPositions');
+        if (symbols !== undefined) {
+            for(let i = 0; i < symbols.length; i++){
+                this.checkSpotMarket(this.market(symbols[i]), 'fetchPositions');
+            }
+        }
         const symbolsNormalized = this.marketSymbols(symbols);
         const response = await this.privateGetAccountPositions(params);
         const data = this.safeList(response, 'data', []);
@@ -282512,9 +282775,13 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
+        this.checkSpotParams(params, 'fetchPositionsHistory');
         const request = {};
         let market = undefined;
         if (symbols !== undefined) {
+            for(let i = 0; i < symbols.length; i++){
+                this.checkSpotMarket(this.market(symbols[i]), 'fetchPositionsHistory');
+            }
             const symbolsLength = symbols.length;
             if (symbolsLength > 0) {
                 market = this.market(symbols[0]);
@@ -282611,7 +282878,13 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         //            },
         //
         const marketId = this.safeString(position, 'instId');
-        const marketResolved = this.safeMarket(marketId, market);
+        let marketType = this.safeStringLower(position, 'instType');
+        if (market !== undefined) {
+            marketType = this.safeString(market, 'type');
+        } else if (marketType === undefined) {
+            marketType = 'swap';
+        }
+        const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
         const symbol = this.safeString(marketResolved, 'symbol', '');
         const pos = this.safeString(position, 'positions');
         const contractsAbs = _base_Precise_js__rspack_import_3/* .Precise.stringAbs */.Y.stringAbs(pos);
@@ -282733,6 +283006,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'fetchMarketLeverageTiers');
         const [marginMode, query] = this.handleMarginModeAndParams('fetchMarketLeverageTiers', params, 'cross');
         const request = {
             'instId': market['id'],
@@ -282765,7 +283039,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             const marketId = this.safeString(tier, 'symbol');
             tiers.push({
                 'tier': this.sum(i, 1),
-                'symbol': this.safeSymbol(marketId, market),
+                'symbol': this.safeSymbol(marketId, market, undefined, 'swap'),
                 'currency': this.safeString(market, 'quote'),
                 'minNotional': this.safeNumber(tier, 'minSize'),
                 'maxNotional': this.safeNumber(tier, 'maxSize'),
@@ -282795,6 +283069,9 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         const [marginMode, query] = this.handleMarginModeAndParams('fetchLeverages', params, 'cross');
         if (marginMode !== 'cross' && marginMode !== 'isolated') {
             throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' fetchLeverages() requires a marginMode parameter that must be either cross or isolated');
+        }
+        for(let i = 0; i < symbols.length; i++){
+            this.checkSpotMarket(this.market(symbols[i]), 'fetchLeverages');
         }
         const symbolsNormalized = this.marketSymbols(symbols);
         const marketIds = this.marketIds(symbolsNormalized);
@@ -282837,6 +283114,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' fetchLeverage() requires a marginMode parameter that must be either cross or isolated');
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'fetchLeverage');
         const request = {
             'instId': market['id'],
             'marginMode': marginMode
@@ -282861,7 +283139,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         const leverageValue = this.safeInteger(leverage, 'leverage');
         return {
             'info': leverage,
-            'symbol': this.safeSymbol(marketId, market),
+            'symbol': this.safeSymbol(marketId, market, undefined, 'swap'),
             'marginMode': this.safeStringLower(leverage, 'marginMode'),
             'longLeverage': leverageValue,
             'shortLeverage': leverageValue
@@ -282891,6 +283169,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'setLeverage');
         const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('setLeverage', params, 'cross');
         if (marginMode !== 'cross' && marginMode !== 'isolated') {
             throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' setLeverage() requires a marginMode parameter that must be either cross or isolated');
@@ -282924,6 +283203,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'closePosition');
         const clientOrderId = this.safeString(params, 'clientOrderId');
         const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('closePosition', params, 'cross');
         const request = {
@@ -282954,6 +283234,10 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
      */ async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
+        }
+        this.checkSpotParams(params, 'fetchClosedOrders');
+        if (symbol !== undefined) {
+            this.checkSpotMarket(this.market(symbol), 'fetchClosedOrders');
         }
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchClosedOrders', 'paginate', false);
         if (paginate) {
@@ -283005,6 +283289,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        this.checkSpotMarket(market, 'fetchMarginMode');
         const response = await this.privateGetAccountMarginMode(params);
         //
         //     {
@@ -283045,6 +283330,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
+            this.checkSpotMarket(market, 'setMarginMode');
         }
         const request = {
             'marginMode': marginMode
@@ -283071,6 +283357,12 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an object detailing whether the market is in hedged or one-way mode
      */ async fetchPositionMode(symbol = undefined, params = {}) {
+        if (symbol !== undefined) {
+            if (this.markets === undefined) {
+                await this.loadMarkets();
+            }
+            this.checkSpotMarket(this.market(symbol), 'fetchPositionMode');
+        }
         const response = await this.privateGetAccountPositionMode(params);
         const data = this.safeDict(response, 'data', {});
         const positionMode = this.safeString(data, 'positionMode');
@@ -283098,6 +283390,12 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */ async setPositionMode(hedged, symbol = undefined, params = {}) {
+        if (symbol !== undefined) {
+            if (this.markets === undefined) {
+                await this.loadMarkets();
+            }
+            this.checkSpotMarket(this.market(symbol), 'setPositionMode');
+        }
         const positionMode = hedged ? 'long_short_mode' : 'net_mode';
         const request = {
             'positionMode': positionMode
@@ -283124,6 +283422,12 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
      */ async fetchPositionsADLRank(symbols = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
+        }
+        this.checkSpotParams(params, 'fetchPositionsADLRank');
+        if (symbols !== undefined) {
+            for(let i = 0; i < symbols.length; i++){
+                this.checkSpotMarket(this.market(symbols[i]), 'fetchPositionsADLRank');
+            }
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, true, true, true);
         const response = await this.privateGetAccountPositions(params);
@@ -283251,11 +283555,12 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         } else if (apiName === 'private') {
             this.checkRequiredCredentials();
             const timestamp = this.milliseconds().toString();
+            const nonce = this.uuid();
             const signedHeaders = {
                 'ACCESS-KEY': this.apiKey,
                 'ACCESS-PASSPHRASE': this.password,
                 'ACCESS-TIMESTAMP': timestamp,
-                'ACCESS-NONCE': timestamp
+                'ACCESS-NONCE': nonce
             };
             let sign_body = '';
             let signedBody = undefined;
@@ -283272,7 +283577,7 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
                 }
                 signedHeaders['Content-Type'] = 'application/json';
             }
-            const auth = request + method + timestamp + timestamp + sign_body;
+            const auth = request + method + timestamp + nonce + sign_body;
             const signature = this.stringToBase64(this.hmac(this.encode(auth), this.encode(this.secret), _noble_hashes_sha2_js__rspack_import_4/* .sha256 */.sc));
             signedHeaders['ACCESS-SIGN'] = signature;
             const bodyResolved = signedBody;
@@ -388901,7 +389206,7 @@ class hitbtc extends _abstract_hitbtc_js__rspack_import_0/* ["default"] */.A {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntil, paramsUntil] = this.handleUntilOption('until', request, paramsPaginate);
+        const [requestUntil, paramsUntil] = this.handleUntilOption('till', request, paramsPaginate);
         const price = this.safeString(paramsUntil, 'price');
         const paramsOmitted = this.omit(paramsUntil, 'price');
         const response = await this.fetchCandlesByPrice(price, this.extend(requestUntil, paramsOmitted));
@@ -404228,6 +404533,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                     'cachedCurrenciesById'
                 ],
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
+                'signatureChainId': 421614,
                 // below will be filled automatically
                 'spotCurrencyMapping': {
                     'UDZ': '2Z',
@@ -405304,13 +405610,19 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const [hip3Option, paramsHip3] = this.handleOptionBoolAndParams(paramsOmitted, 'fetchTickers', 'hip3', false);
         let hip3 = hip3Option;
         if (symbolsNormalized !== undefined) {
-            // infer from first symbol
-            const firstSymbol = this.safeString(symbolsNormalized, 0);
-            if (firstSymbol !== undefined) {
-                const market = this.market(firstSymbol);
-                if (this.safeBool(this.safeDict(market, 'info'), 'hip3', false)) {
-                    hip3 = true;
+            // the hip3 endpoint only returns hip3 markets, so use it only when every symbol is hip3
+            // otherwise a mixed list would silently lose its non-hip3 symbols
+            const symbolsLength = symbolsNormalized.length;
+            let allHip3 = symbolsLength > 0;
+            for(let i = 0; i < symbolsLength; i++){
+                const market = this.market(symbolsNormalized[i]);
+                if (!this.safeBool(this.safeDict(market, 'info'), 'hip3', false)) {
+                    allHip3 = false;
+                    break;
                 }
+            }
+            if (allHip3) {
+                hip3 = true;
             }
         }
         const response = this.toArray(await this.requestTickerMarkets(hip3, type, paramsHip3));
@@ -405840,70 +406152,221 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         }
         return this.hash(this.base16ToBinary(data), _noble_hashes_sha3_js__rspack_import_4/* .keccak_256 */.lY, 'binary');
     }
-    signL1Action(action, nonce, vaultAdress = undefined, expiresAfter = undefined) {
-        const hash = this.actionHash(action, vaultAdress, nonce, expiresAfter);
+    eip712DomainType() {
+        return [
+            {
+                'name': 'name',
+                'type': 'string'
+            },
+            {
+                'name': 'version',
+                'type': 'string'
+            },
+            {
+                'name': 'chainId',
+                'type': 'uint256'
+            },
+            {
+                'name': 'verifyingContract',
+                'type': 'address'
+            }
+        ];
+    }
+    signatureChainIdHex() {
+        const chainIdOption = this.safeInteger(this.options, 'signatureChainId', 421614);
+        const chainId = this.parseToInt(chainIdOption);
+        const chainIdHex = this.intToBase16(chainId);
+        const chainIdHexLower = chainIdHex.toLowerCase();
+        return '0x' + chainIdHexLower;
+    }
+    /**
+     * @method
+     * @name hyperliquid#l1ActionTypedData
+     * @description builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for an L1 action
+     * @param {object} action the action to sign
+     * @param {int} nonce the nonce of the request
+     * @param {string} [vaultAddress] the vault or subaccount address, without the 0x prefix
+     * @param {int} [expiresAfter] the expiration timestamp of the action
+     * @returns {object} a JSON-serialisable dictionary with domain, types, primaryType and message
+     */ l1ActionTypedData(action, nonce, vaultAddress = undefined, expiresAfter = undefined) {
+        const hash = this.actionHash(action, vaultAddress, nonce, expiresAfter);
         const isTestnet = this.safeBool(this.options, 'sandboxMode', false);
         const phantomAgent = this.constructPhantomAgent(hash, isTestnet);
-        // const data: Dict = {
-        //     'domain': {
-        //         'chainId': 1337,
-        //         'name': 'Exchange',
-        //         'verifyingContract': '0x0000000000000000000000000000000000000000',
-        //         'version': '1',
-        //     },
-        //     'types': {
-        //         'Agent': [
-        //             { 'name': 'source', 'type': 'string' },
-        //             { 'name': 'connectionId', 'type': 'bytes32' },
-        //         ],
-        //         'EIP712Domain': [
-        //             { 'name': 'name', 'type': 'string' },
-        //             { 'name': 'version', 'type': 'string' },
-        //             { 'name': 'chainId', 'type': 'uint256' },
-        //             { 'name': 'verifyingContract', 'type': 'address' },
-        //         ],
-        //     },
-        //     'primaryType': 'Agent',
-        //     'message': phantomAgent,
-        // };
+        phantomAgent['connectionId'] = '0x' + this.binaryToBase16(hash);
         const zeroAddress = this.safeString(this.options, 'zeroAddress');
-        const chainId = 1337; // check this out
-        const domain = {
-            'chainId': chainId,
-            'name': 'Exchange',
-            'verifyingContract': zeroAddress,
-            'version': '1'
+        return {
+            'domain': {
+                'chainId': 1337,
+                'name': 'Exchange',
+                'verifyingContract': zeroAddress,
+                'version': '1'
+            },
+            'types': {
+                'Agent': [
+                    {
+                        'name': 'source',
+                        'type': 'string'
+                    },
+                    {
+                        'name': 'connectionId',
+                        'type': 'bytes32'
+                    }
+                ],
+                'EIP712Domain': this.eip712DomainType()
+            },
+            'primaryType': 'Agent',
+            'message': phantomAgent
         };
-        const messageTypes = {
-            'Agent': [
-                {
-                    'name': 'source',
-                    'type': 'string'
-                },
-                {
-                    'name': 'connectionId',
-                    'type': 'bytes32'
-                }
-            ]
+    }
+    /**
+     * @method
+     * @name hyperliquid#userSignedActionTypedData
+     * @description builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for a user-signed action
+     * @param {object} messageTypes a dictionary with the single primary type and its fields
+     * @param {object} message the action fields to sign
+     * @returns {object} a JSON-serialisable dictionary with domain, types, primaryType and message
+     */ userSignedActionTypedData(messageTypes, message) {
+        const zeroAddress = this.safeString(this.options, 'zeroAddress');
+        const chainId = this.safeInteger(this.options, 'signatureChainId', 421614);
+        const typeNames = Object.keys(messageTypes);
+        const primaryType = typeNames[0];
+        return {
+            'domain': {
+                'chainId': chainId,
+                'name': 'HyperliquidSignTransaction',
+                'verifyingContract': zeroAddress,
+                'version': '1'
+            },
+            'types': this.extend(messageTypes, {
+                'EIP712Domain': this.eip712DomainType()
+            }),
+            'primaryType': primaryType,
+            'message': message
         };
-        const msg = this.ethEncodeStructuredData(domain, messageTypes, phantomAgent);
-        const signature = this.signMessage(msg, this.privateKey);
+    }
+    /**
+     * @method
+     * @name hyperliquid#signTypedDataWithPrivateKey
+     * @description signs EIP-712 typed data locally with the privateKey credential
+     * @param {object} typedData the typed data as returned by l1ActionTypedData or userSignedActionTypedData
+     * @returns {object} the signature as { r, s, v }
+     */ signTypedDataWithPrivateKey(typedData) {
+        if (this.privateKey === undefined || this.privateKey === '') {
+            throw new _base_errors_js__rspack_import_1.AuthenticationError(this.id + ' signing requires the "privateKey" credential, or override signTypedData() to sign externally');
+        }
+        const domain = this.safeDict(typedData, 'domain');
+        const allTypes = this.safeDict(typedData, 'types');
+        const primaryType = this.safeString(typedData, 'primaryType');
+        const originalMessage = this.safeDict(typedData, 'message');
+        if (domain === undefined || allTypes === undefined || primaryType === undefined || originalMessage === undefined) {
+            throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' signTypedDataWithPrivateKey() requires domain, types, primaryType and message');
+        }
+        const messageTypes = this.omit(allTypes, 'EIP712Domain');
+        const message = this.extend({}, originalMessage);
+        const fields = this.safeList(messageTypes, primaryType, []);
+        const fieldsLength = fields.length;
+        for(let i = 0; i < fieldsLength; i++){
+            const field = fields[i];
+            if (this.safeString(field, 'type') === 'bytes32') {
+                const fieldName = this.safeString(field, 'name', '');
+                const fieldValue = this.safeString(message, fieldName);
+                message[fieldName] = this.base16ToBinary(this.remove0xPrefix(fieldValue));
+            }
+        }
+        const msg = this.ethEncodeStructuredData(domain, messageTypes, message);
+        return this.signMessage(msg, this.privateKey);
+    }
+    /**
+     * @method
+     * @name hyperliquid#signTypedData
+     * @description produces every signature ccxt sends to hyperliquid; override this method to sign outside of ccxt (browser wallet, hardware wallet, remote signer)
+     * @param {object} typedData { domain, types, primaryType, message } as accepted by eth_signTypedData_v4
+     * @returns {object} the signature as { 'r': '0x..', 's': '0x..', 'v': 27|28 }, see parseEthSignature for wallet hex output; without a local key set exchange.requiredCredentials['privateKey'] = false
+     */ async signTypedData(typedData) {
+        await this.sleep(0); // keeps the default an awaitable coroutine in every port
+        const signature = this.signTypedDataWithPrivateKey(typedData);
         return signature;
+    }
+    /**
+     * @method
+     * @name hyperliquid#parseEthSignature
+     * @description converts a 65-byte hex signature returned by eth_signTypedData_v4 into { r, s, v }
+     * @param {string} signature 0x-prefixed hex string of r (32 bytes), s (32 bytes) and v (1 byte)
+     * @returns {object} the signature as { r, s, v } with v normalised to 27 or 28
+     */ parseEthSignature(signature) {
+        const sigHex = this.remove0xPrefix(signature);
+        if (sigHex.length !== 130) {
+            throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' parseEthSignature() expects a 65-byte hex signature');
+        }
+        const rHex = sigHex.slice(0, 64);
+        const sHex = sigHex.slice(64, 128);
+        const vHex = sigHex.slice(128, 130);
+        const vLower = vHex.toLowerCase();
+        const vValues = {
+            '00': 27,
+            '01': 28,
+            '1b': 27,
+            '1c': 28
+        };
+        const v = this.safeInteger(vValues, vLower);
+        if (v === undefined) {
+            throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' parseEthSignature() got an invalid recovery id ' + vHex);
+        }
+        return {
+            'r': '0x' + rHex,
+            's': '0x' + sHex,
+            'v': v
+        };
+    }
+    async l1ActionSignature(action, nonce, vaultAddress = undefined, expiresAfter = undefined) {
+        const typedData = this.l1ActionTypedData(action, nonce, vaultAddress, expiresAfter);
+        const signature = await this.signTypedData(typedData);
+        return signature;
+    }
+    async userSignedActionSignature(messageTypes, message) {
+        const typedData = this.userSignedActionTypedData(messageTypes, message);
+        const signature = await this.signTypedData(typedData);
+        return signature;
+    }
+    async signL1Request(request) {
+        const vaultAddress = this.safeString(request, 'vaultAddress');
+        const expiresAfter = this.safeInteger(request, 'expiresAfter');
+        const signature = await this.l1ActionSignature(request['action'], request['nonce'], vaultAddress, expiresAfter);
+        const signedRequest = this.attachL1Signature(request, signature);
+        return signedRequest;
+    }
+    signL1RequestWithPrivateKey(request) {
+        const vaultAddress = this.safeString(request, 'vaultAddress');
+        const expiresAfter = this.safeInteger(request, 'expiresAfter');
+        const signature = this.signL1Action(request['action'], request['nonce'], vaultAddress, expiresAfter);
+        return this.attachL1Signature(request, signature);
+    }
+    attachL1Signature(request, signature) {
+        const vaultAddress = this.safeString(request, 'vaultAddress');
+        const expiresAfter = this.safeInteger(request, 'expiresAfter');
+        const signedRequest = this.extend(this.omit(request, [
+            'expiresAfter',
+            'vaultAddress'
+        ]), {
+            'signature': signature
+        });
+        if (expiresAfter !== undefined) {
+            signedRequest['expiresAfter'] = expiresAfter;
+        }
+        if (vaultAddress !== undefined) {
+            signedRequest['vaultAddress'] = vaultAddress;
+        }
+        return signedRequest;
+    }
+    signL1Action(action, nonce, vaultAdress = undefined, expiresAfter = undefined) {
+        const typedData = this.l1ActionTypedData(action, nonce, vaultAdress, expiresAfter);
+        return this.signTypedDataWithPrivateKey(typedData);
     }
     signUserSignedAction(messageTypes, message) {
-        const zeroAddress = this.safeString(this.options, 'zeroAddress');
-        const chainId = 421614; // check this out
-        const domain = {
-            'chainId': chainId,
-            'name': 'HyperliquidSignTransaction',
-            'verifyingContract': zeroAddress,
-            'version': '1'
-        };
-        const msg = this.ethEncodeStructuredData(domain, messageTypes, message);
-        const signature = this.signMessage(msg, this.privateKey);
-        return signature;
+        const typedData = this.userSignedActionTypedData(messageTypes, message);
+        return this.signTypedDataWithPrivateKey(typedData);
     }
-    buildUsdSendSig(message) {
+    async buildUsdSendSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:UsdSend': [
                 {
@@ -405924,9 +406387,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 }
             ]
         };
-        return this.signUserSignedAction(messageTypes, message);
+        const signature = await this.userSignedActionSignature(messageTypes, message);
+        return signature;
     }
-    buildUsdClassSendSig(message) {
+    async buildUsdClassSendSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:UsdClassTransfer': [
                 {
@@ -405947,9 +406411,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 }
             ]
         };
-        return this.signUserSignedAction(messageTypes, message);
+        const signature = await this.userSignedActionSignature(messageTypes, message);
+        return signature;
     }
-    buildSendAssetSig(message) {
+    async buildSendAssetSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:SendAsset': [
                 {
@@ -405986,9 +406451,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 }
             ]
         };
-        return this.signUserSignedAction(messageTypes, message);
+        const signature = await this.userSignedActionSignature(messageTypes, message);
+        return signature;
     }
-    buildWithdrawSig(message) {
+    async buildWithdrawSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:Withdraw': [
                 {
@@ -406009,9 +406475,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 }
             ]
         };
-        return this.signUserSignedAction(messageTypes, message);
+        const signature = await this.userSignedActionSignature(messageTypes, message);
+        return signature;
     }
-    buildUserDexAbstractionSig(message) {
+    async buildUserDexAbstractionSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:UserDexAbstraction': [
                 {
@@ -406032,9 +406499,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 }
             ]
         };
-        return this.signUserSignedAction(messageTypes, message);
+        const signature = await this.userSignedActionSignature(messageTypes, message);
+        return signature;
     }
-    buildUserAbstractionSig(message) {
+    async buildUserAbstractionSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:UserSetAbstraction': [
                 {
@@ -406055,9 +406523,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 }
             ]
         };
-        return this.signUserSignedAction(messageTypes, message);
+        const signature = await this.userSignedActionSignature(messageTypes, message);
+        return signature;
     }
-    buildApproveBuilderFeeSig(message) {
+    async buildApproveBuilderFeeSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:ApproveBuilderFee': [
                 {
@@ -406078,7 +406547,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 }
             ]
         };
-        return this.signUserSignedAction(messageTypes, message);
+        const signature = await this.userSignedActionSignature(messageTypes, message);
+        return signature;
     }
     async setRef(alreadySet = false) {
         if (alreadySet) {
@@ -406089,7 +406559,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'code': this.safeString(this.options, 'ref', 'CCXT1')
         };
         const nonce = this.incrementingNonce();
-        const signature = this.signL1Action(action, nonce);
+        const signature = await this.l1ActionSignature(action, nonce);
         const request = {
             'action': action,
             'nonce': nonce,
@@ -406114,10 +406584,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'builder': builder,
             'nonce': nonce
         };
-        const sig = this.buildApproveBuilderFeeSig(payload);
+        const sig = await this.buildApproveBuilderFeeSig(payload);
         const action = {
             'hyperliquidChain': payload['hyperliquidChain'],
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex(),
             'maxFeeRate': payload['maxFeeRate'],
             'builder': payload['builder'],
             'nonce': nonce,
@@ -406248,10 +406718,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'abstraction': abstraction,
             'nonce': nonce
         };
-        const sig = this.buildUserAbstractionSig(payload);
+        const sig = await this.buildUserAbstractionSig(payload);
         const action = {
             'hyperliquidChain': payload['hyperliquidChain'],
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex(),
             'abstraction': payload['abstraction'],
             'user': payload['user'],
             'nonce': nonce,
@@ -406293,10 +406763,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'enabled': enabled,
             'nonce': nonce
         };
-        const sig = this.buildUserDexAbstractionSig(payload);
+        const sig = await this.buildUserDexAbstractionSig(payload);
         const action = {
             'hyperliquidChain': payload['hyperliquidChain'],
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex(),
             'enabled': payload['enabled'],
             'user': payload['user'],
             'nonce': nonce,
@@ -406334,7 +406804,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'type': 'agentSetAbstraction',
             'abstraction': abstraction
         };
-        const signature = this.signL1Action(action, nonce);
+        const signature = await this.l1ActionSignature(action, nonce);
         request['action'] = action;
         request['signature'] = signature;
         const response = await this.privatePostExchange(this.extend(request, params));
@@ -406374,7 +406844,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         if (isTrailing) {
             await this.initializeClient();
             const trailingMarket = this.market(symbol);
-            const trailingRequest = this.createTrailingStopRequest(symbol, side, amount, params);
+            const unsignedRequest = this.trailingStopActionRequest(symbol, side, amount, params);
+            const trailingRequest = await this.signL1Request(unsignedRequest);
             const trailingResponse = await this.privatePostExchange(trailingRequest);
             //
             //     {
@@ -406417,6 +406888,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {string} [params.vaultAddress] the vault address for order
      * @returns {object} the request to be sent to the exchange endpoint
      */ createTrailingStopRequest(symbol, side, amount, params = {}) {
+        const request = this.trailingStopActionRequest(symbol, side, amount, params);
+        return this.signL1RequestWithPrivateKey(request);
+    }
+    trailingStopActionRequest(symbol, side, amount, params = {}) {
         const market = this.market(symbol);
         if (!market['swap']) {
             throw new _base_errors_js__rspack_import_1.NotSupported(this.id + ' createOrder() supports trailing orders for swap markets only');
@@ -406447,11 +406922,9 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             action['activationPx'] = this.priceToPrecision(symbol, trailingTriggerPrice);
         }
         const expiresAfter = this.safeInteger(paramsVault, 'expiresAfter');
-        const signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': action,
-            'nonce': nonce,
-            'signature': signature
+            'nonce': nonce
         };
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
@@ -406501,7 +406974,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'twap': orderObj
         };
         const expiresAfter = this.safeInteger(paramsVault, 'expiresAfter');
-        const signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature(orderAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': orderAction,
             'nonce': nonce,
@@ -406553,7 +407026,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             await this.loadMarkets();
         }
         await this.initializeClient();
-        const request = this.createOrdersRequest(orders, params);
+        const unsignedRequest = this.ordersActionRequest(orders, params);
+        const request = await this.signL1Request(unsignedRequest);
         const response = await this.privatePostExchange(request);
         //
         //     {
@@ -406667,11 +407141,11 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         }
         return orderObj;
     }
-    createOrdersRequest(orders, params = {}) {
+    ordersActionRequest(orders, params = {}) {
         /**
          * @method
-         * @name hyperliquid#createOrdersRequest
-         * @description create a list of trade orders
+         * @name hyperliquid#ordersActionRequest
+         * @description build the unsigned request payload for creating a list of trade orders
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
          * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
@@ -406839,11 +407313,9 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             };
         }
         const expiresAfter = this.safeInteger(params2, 'expiresAfter');
-        const signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': orderAction,
-            'nonce': nonce,
-            'signature': signature
+            'nonce': nonce
         };
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
@@ -406853,6 +407325,15 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             request['vaultAddress'] = vaultAddress;
         }
         return request;
+    }
+    createOrdersRequest(orders, params = {}) {
+        /**
+         * @method
+         * @name hyperliquid#createOrdersRequest
+         * @description build the request payload signed locally with the privateKey, see ordersActionRequest for the unsigned payload
+         * @returns {object} the raw request object to be sent to the exchange
+         */ const request = this.ordersActionRequest(orders, params);
+        return this.signL1RequestWithPrivateKey(request);
     }
     /**
      * @method
@@ -406904,7 +407385,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             await this.loadMarkets();
         }
         await this.initializeClient();
-        const request = this.cancelOrdersRequest(ids, symbol, params);
+        const unsignedRequest = this.cancelOrdersRequest(ids, symbol, params, false);
+        const request = await this.signL1Request(unsignedRequest);
         const response = await this.privatePostExchange(request);
         //
         //     {
@@ -406961,7 +407443,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         };
         const nonce = this.incrementingNonce();
         const expiresAfter = this.safeInteger(params2, 'expiresAfter');
-        const signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature(action, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': action,
             'nonce': nonce,
@@ -406994,7 +407476,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'oid': id
         }, market);
     }
-    cancelOrdersRequest(ids, symbol = undefined, params = {}) {
+    cancelOrdersRequest(ids, symbol = undefined, params = {}, signLocally = true) {
         /**
          * @method
          * @name hyperliquid#cancelOrdersRequest
@@ -407005,6 +407487,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
          * @param {string} symbol unified market symbol
          * @param {object} [params]
          * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, (default is false)
+         * @param {boolean} [signLocally] set to false for an unsigned request
          * @returns {object} the raw request object to be sent to the exchange
          */ const market = this.market(symbol);
         const clientOrderIds = this.safeStringList(params, [
@@ -407012,7 +407495,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'client_id'
         ]);
         const fast = this.safeBool(params, 'fast', false);
-        let params2 = this.omit(params, [
+        const params2 = this.omit(params, [
             'clientOrderId',
             'client_id',
             'fast'
@@ -407053,14 +407536,14 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const [vaultAddressOption] = this.handleOptionStringAndParams2(params2, 'cancelOrders', 'vaultAddress', 'subAccountAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
         const expiresAfter = this.safeInteger(params2, 'expiresAfter');
-        const signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
-        request['signature'] = signature;
+        if (signLocally) {
+            request['signature'] = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
+        }
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
         }
         if (vaultAddress !== undefined) {
-            params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
         }
         return request;
@@ -407126,7 +407609,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const vaultAddressOption = this.handleOptionStringAndParams2(params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')[0];
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
         const expiresAfter = this.safeInteger(params, 'expiresAfter');
-        const signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature(cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
         if (expiresAfter !== undefined) {
@@ -407186,7 +407669,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const [vaultAddressOption] = this.handleOptionStringAndParams2(params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
         const expiresAfter = this.safeInteger(params2, 'expiresAfter');
-        const signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature(cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
         if (expiresAfter !== undefined) {
@@ -407205,7 +407688,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         //
         return response;
     }
-    editOrdersRequest(orders, params = {}) {
+    modifyActionRequest(orders, params = {}) {
         this.checkRequiredCredentials();
         let hasClientOrderId = false;
         const ordersLength = orders.length;
@@ -407343,11 +407826,9 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const [vaultAddressOption] = this.handleOptionStringAndParams(params2, 'editOrder', 'vaultAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
         const expiresAfter = this.safeInteger(params2, 'expiresAfter');
-        const signature = this.signL1Action(modifyAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': modifyAction,
-            'nonce': nonce,
-            'signature': signature
+            'nonce': nonce
         };
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
@@ -407356,6 +407837,15 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             request['vaultAddress'] = vaultAddress;
         }
         return request;
+    }
+    editOrdersRequest(orders, params = {}) {
+        /**
+         * @method
+         * @name hyperliquid#editOrdersRequest
+         * @description build the request payload signed locally with the privateKey, see modifyActionRequest for the unsigned payload
+         * @returns {object} the raw request object to be sent to the exchange
+         */ const request = this.modifyActionRequest(orders, params);
+        return this.signL1RequestWithPrivateKey(request);
     }
     /**
      * @method
@@ -407406,7 +407896,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             await this.loadMarkets();
         }
         await this.initializeClient();
-        const request = this.editOrdersRequest(orders, params);
+        const unsignedRequest = this.modifyActionRequest(orders, params);
+        const request = await this.signL1Request(unsignedRequest);
         const response = await this.privatePostExchange(request);
         //
         //     {
@@ -407474,7 +407965,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'initialUsd': usd,
             'nonce': nonce
         };
-        const signature = this.signL1Action(action, nonce);
+        const signature = await this.l1ActionSignature(action, nonce);
         request['action'] = action;
         request['signature'] = signature;
         const response = await this.privatePostExchange(this.extend(request, params));
@@ -408546,7 +409037,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const [vaultAddressOption] = this.handleOptionStringAndParams2(params2, 'setMarginMode', 'vaultAddress', 'subAccountAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
         const expiresAfter = this.safeInteger(params2, 'expiresAfter');
-        const signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature(updateAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': updateAction,
             'nonce': nonce,
@@ -408776,7 +409267,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const [vaultAddressOption] = this.handleOptionStringAndParams2(params2, 'setLeverage', 'vaultAddress', 'subAccountAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
         const expiresAfter = this.safeInteger(params2, 'expiresAfter');
-        const signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature(updateAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': updateAction,
             'nonce': nonce,
@@ -408836,7 +409327,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         }
         const market = this.market(symbol);
         const asset = this.parseToInt(market['baseId']);
-        const szAbs = this.parseToInt(_base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(this.amountToPrecision(symbol, amount), '1000000'));
+        // amount is USDC margin (6 decimals), not a position size, so the market's size precision does not apply
+        const szAbs = this.parseToInt(_base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(this.numberToString(amount), '1000000'));
         const sz = type === 'reduce' ? -szAbs : szAbs;
         const nonce = this.incrementingNonce();
         const updateAction = {
@@ -408848,7 +409340,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const vaultAddressOption = this.handleOptionStringAndParams2(params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')[0];
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
         const expiresAfter = this.safeInteger(params, 'expiresAfter');
-        const signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
+        const signature = await this.l1ActionSignature(updateAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': updateAction,
             'nonce': nonce,
@@ -408947,11 +409439,11 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 'toPerp': toPerp,
                 'nonce': nonce
             };
-            const transferSig = this.buildUsdClassSendSig(transferPayload);
+            const transferSig = await this.buildUsdClassSendSig(transferPayload);
             const transferRequest = {
                 'action': {
                     'hyperliquidChain': transferPayload['hyperliquidChain'],
-                    'signatureChainId': '0x66eee',
+                    'signatureChainId': this.signatureChainIdHex(),
                     'type': 'usdClassTransfer',
                     'amount': strAmountFinal,
                     'toPerp': toPerp,
@@ -409018,11 +409510,11 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 sendAssetPayload['destination'] = subAccountAddress;
                 sendAssetPayload['fromSubAccount'] = '';
             }
-            const sendAssetSig = this.buildSendAssetSig(sendAssetPayload);
+            const sendAssetSig = await this.buildSendAssetSig(sendAssetPayload);
             const sendAssetRequest = {
                 'action': {
                     'hyperliquidChain': sendAssetPayload['hyperliquidChain'],
-                    'signatureChainId': '0x66eee',
+                    'signatureChainId': this.signatureChainIdHex(),
                     'type': 'sendAsset',
                     'destination': sendAssetPayload['destination'],
                     'sourceDex': sourceDex,
@@ -409054,7 +409546,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 'isDeposit': isDeposit,
                 'usd': usd
             };
-            const sig = this.signL1Action(action, nonce);
+            const sig = await this.l1ActionSignature(action, nonce);
             const request = {
                 'action': action,
                 'nonce': nonce,
@@ -409080,7 +409572,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 'token': this.safeString(currencyInfo, 'name', '') + ':' + this.safeString(currencyInfo, 'tokenId', ''),
                 'amount': this.numberToString(amount)
             };
-            const sig = this.signL1Action(action, nonce);
+            const sig = await this.l1ActionSignature(action, nonce);
             const request = {
                 'action': action,
                 'nonce': nonce,
@@ -409131,36 +409623,38 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const vaultAddressOption = this.handleOptionStringAndParams(params, 'withdraw', 'vaultAddress')[0];
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
         const nonce = this.incrementingNonce();
-        let action = {};
-        let sig;
         if (vaultAddress !== undefined) {
-            action = {
+            const vaultAction = {
                 'type': 'vaultTransfer',
                 'vaultAddress': '0x' + vaultAddress,
                 'isDeposit': false,
                 // like subAccountTransfer, vaultTransfer takes an integer amount of micro-USD (usd * 1e6)
                 'usd': this.parseToInt(_base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(this.numberToString(amount), '1000000'))
             };
-            sig = this.signL1Action(action, nonce);
-        } else {
-            const isSandboxMode = this.safeBool(this.options, 'sandboxMode', false);
-            const hyperliquidChain = isSandboxMode ? 'Testnet' : 'Mainnet';
-            const payload = {
-                'hyperliquidChain': hyperliquidChain,
-                'destination': address,
-                'amount': this.numberToString(amount),
-                'time': nonce
+            const vaultSignature = await this.l1ActionSignature(vaultAction, nonce);
+            const vaultRequest = {
+                'action': vaultAction,
+                'nonce': nonce,
+                'signature': vaultSignature
             };
-            sig = this.buildWithdrawSig(payload);
-            action = {
-                'hyperliquidChain': payload['hyperliquidChain'],
-                'signatureChainId': '0x66eee',
-                'destination': address,
-                'amount': this.numberToString(amount),
-                'time': nonce,
-                'type': 'withdraw3'
-            };
+            const vaultResponse = await this.privatePostExchange(vaultRequest);
+            return this.parseTransaction(vaultResponse);
         }
+        const payload = {
+            'hyperliquidChain': this.hyperliquidChainName(),
+            'destination': address,
+            'amount': this.numberToString(amount),
+            'time': nonce
+        };
+        const sig = await this.buildWithdrawSig(payload);
+        const action = {
+            'hyperliquidChain': payload['hyperliquidChain'],
+            'signatureChainId': this.signatureChainIdHex(),
+            'destination': address,
+            'amount': this.numberToString(amount),
+            'time': nonce,
+            'type': 'withdraw3'
+        };
         const request = {
             'action': action,
             'nonce': nonce,
@@ -409632,10 +410126,12 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         if (coin !== undefined) {
             marketId = this.coinToMarketId(coin);
         }
+        const openInterestAmount = this.safeString(interestValue, 'openInterest');
+        const markPrice = this.safeString(interestValue, 'markPx');
         return this.safeOpenInterest({
             'symbol': this.safeSymbol(marketId),
-            'openInterestAmount': this.safeNumber(interestValue, 'openInterest'),
-            'openInterestValue': undefined,
+            'openInterestAmount': this.parseNumber(openInterestAmount),
+            'openInterestValue': this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(openInterestAmount, markPrice)),
             'timestamp': undefined,
             'datetime': undefined,
             'info': interestValue
@@ -409751,7 +410247,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'type': 'reserveRequestWeight',
             'weight': weight
         };
-        const signature = this.signL1Action(action, nonce);
+        const signature = await this.l1ActionSignature(action, nonce);
         request['action'] = action;
         request['signature'] = signature;
         const response = await this.privatePostExchange(this.extend(request, params));
@@ -409808,7 +410304,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'type': 'perpDeploy',
             'setFundingPremiumFormulas': sortedFormulas
         };
-        const signature = this.signL1Action(action, nonce);
+        const signature = await this.l1ActionSignature(action, nonce);
         request['action'] = action;
         request['signature'] = signature;
         //
@@ -409822,7 +410318,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const response = await this.privatePostExchange(this.extend(request, params));
         return response;
     }
-    buildApproveAgentSig(message) {
+    async buildApproveAgentSig(message) {
         const messageTypes = {
             'HyperliquidTransaction:ApproveAgent': [
                 {
@@ -409843,7 +410339,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 }
             ]
         };
-        return this.signUserSignedAction(messageTypes, message);
+        const signature = await this.userSignedActionSignature(messageTypes, message);
+        return signature;
     }
     /**
      * @method
@@ -409867,10 +410364,10 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'agentName': agentNameValue,
             'nonce': nonce
         };
-        const sig = this.buildApproveAgentSig(payload);
+        const sig = await this.buildApproveAgentSig(payload);
         const action = {
             'hyperliquidChain': hyperliquidChain,
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex(),
             'agentAddress': agentAddress,
             'nonce': nonce,
             'type': 'approveAgent'
@@ -409936,7 +410433,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const requestNonce = nonce === undefined ? this.incrementingNonce() : nonce;
         const [vaultAddressOption, paramsVault] = this.handleOptionStringAndParams(params, 'createOrder', 'vaultAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(action, requestNonce, vaultAddress);
+        const signature = await this.l1ActionSignature(action, requestNonce, vaultAddress);
         const request = {
             'action': action,
             'nonce': requestNonce,
@@ -410184,9 +410681,9 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      */ async postUserSignedAction(actionType, primaryType, messageTypes, message, nonce, params = {}) {
         const types = {};
         types[primaryType] = messageTypes;
-        const signature = this.signUserSignedAction(types, message);
+        const signature = await this.userSignedActionSignature(types, message);
         const action = this.extend(message, {
-            'signatureChainId': '0x66eee',
+            'signatureChainId': this.signatureChainIdHex(),
             'type': actionType
         });
         const request = {
@@ -410664,7 +411161,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
         }
-        const signature = this.signL1Action(action, nonce, undefined, expiresAfter);
+        const signature = await this.l1ActionSignature(action, nonce, undefined, expiresAfter);
         request['action'] = action;
         request['signature'] = signature;
         const response = await this.privatePostExchange(this.extend(request, this.omit(params, 'expiresAfter')));
@@ -420158,43 +420655,55 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                 },
                 'www': 'https://www.kraken.com',
                 'doc': 'https://docs.kraken.com/api-reference/',
-                'fees': 'https://www.kraken.com/en-us/features/fee-schedule'
+                'fees': 'https://www.kraken.com/pro/fees'
             },
             'fees': {
                 'trading': {
                     'tierBased': true,
                     'percentage': true,
-                    'taker': this.parseNumber('0.0026'),
-                    'maker': this.parseNumber('0.0016'),
+                    'taker': this.parseNumber('0.008'),
+                    'maker': this.parseNumber('0.004'),
                     'tiers': {
                         'taker': [
                             [
                                 this.parseNumber('0'),
-                                this.parseNumber('0.0026')
+                                this.parseNumber('0.008')
+                            ],
+                            [
+                                this.parseNumber('2500'),
+                                this.parseNumber('0.006')
+                            ],
+                            [
+                                this.parseNumber('10000'),
+                                this.parseNumber('0.0038')
+                            ],
+                            [
+                                this.parseNumber('25000'),
+                                this.parseNumber('0.0035')
                             ],
                             [
                                 this.parseNumber('50000'),
-                                this.parseNumber('0.0024')
+                                this.parseNumber('0.003')
                             ],
                             [
                                 this.parseNumber('100000'),
-                                this.parseNumber('0.0022')
+                                this.parseNumber('0.0025')
                             ],
                             [
                                 this.parseNumber('250000'),
-                                this.parseNumber('0.0020')
+                                this.parseNumber('0.0022')
                             ],
                             [
                                 this.parseNumber('500000'),
-                                this.parseNumber('0.0018')
+                                this.parseNumber('0.002')
                             ],
                             [
                                 this.parseNumber('1000000'),
-                                this.parseNumber('0.0016')
+                                this.parseNumber('0.0018')
                             ],
                             [
                                 this.parseNumber('2500000'),
-                                this.parseNumber('0.0014')
+                                this.parseNumber('0.0015')
                             ],
                             [
                                 this.parseNumber('5000000'),
@@ -420202,17 +420711,49 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                             ],
                             [
                                 this.parseNumber('10000000'),
-                                this.parseNumber('0.0001')
+                                this.parseNumber('0.001')
+                            ],
+                            [
+                                this.parseNumber('50000000'),
+                                this.parseNumber('0.0009')
+                            ],
+                            [
+                                this.parseNumber('100000000'),
+                                this.parseNumber('0.0008')
+                            ],
+                            [
+                                this.parseNumber('250000000'),
+                                this.parseNumber('0.0007')
+                            ],
+                            [
+                                this.parseNumber('400000000'),
+                                this.parseNumber('0.0006')
+                            ],
+                            [
+                                this.parseNumber('500000000'),
+                                this.parseNumber('0.0005')
                             ]
                         ],
                         'maker': [
                             [
                                 this.parseNumber('0'),
-                                this.parseNumber('0.0016')
+                                this.parseNumber('0.004')
+                            ],
+                            [
+                                this.parseNumber('2500'),
+                                this.parseNumber('0.003')
+                            ],
+                            [
+                                this.parseNumber('10000'),
+                                this.parseNumber('0.0022')
+                            ],
+                            [
+                                this.parseNumber('25000'),
+                                this.parseNumber('0.002')
                             ],
                             [
                                 this.parseNumber('50000'),
-                                this.parseNumber('0.0014')
+                                this.parseNumber('0.0015')
                             ],
                             [
                                 this.parseNumber('100000'),
@@ -420220,7 +420761,7 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                             ],
                             [
                                 this.parseNumber('250000'),
-                                this.parseNumber('0.0010')
+                                this.parseNumber('0.001')
                             ],
                             [
                                 this.parseNumber('500000'),
@@ -420240,7 +420781,27 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
                             ],
                             [
                                 this.parseNumber('10000000'),
-                                this.parseNumber('0.0')
+                                this.parseNumber('0')
+                            ],
+                            [
+                                this.parseNumber('50000000'),
+                                this.parseNumber('0')
+                            ],
+                            [
+                                this.parseNumber('100000000'),
+                                this.parseNumber('0')
+                            ],
+                            [
+                                this.parseNumber('250000000'),
+                                this.parseNumber('0')
+                            ],
+                            [
+                                this.parseNumber('400000000'),
+                                this.parseNumber('0')
+                            ],
+                            [
+                                this.parseNumber('500000000'),
+                                this.parseNumber('0')
                             ]
                         ]
                     }
@@ -420875,6 +421436,79 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
         const marketPrecision = this.safeDict(market, 'precision', {});
         return this.decimalToPrecision(fee, (/* inlined export .TRUNCATE */0), marketPrecision['amount'], this.precisionMode);
     }
+    spotMarketFeeDefaults(base, quote) {
+        // https://www.kraken.com/pro/fees
+        // https://support.kraken.com/articles/360039299431-how-do-stablecoin-fx-fees-work-
+        if (base === 'USDE' || quote === 'USDE') {
+            return {
+                'maker': this.parseNumber('0'),
+                'taker': this.parseNumber('0')
+            };
+        }
+        if (base === 'USDG') {
+            return {
+                'maker': this.parseNumber('0'),
+                'taker': this.parseNumber('0.0001')
+            };
+        }
+        const stablecoins = [
+            'APXUSD',
+            'AUDX',
+            'AUSD',
+            'BRL1',
+            'CASH',
+            'DAI',
+            'EURC',
+            'EURCV',
+            'EUROP',
+            'EURQ',
+            'EURR',
+            'EURT',
+            'FIDD',
+            'FRNT',
+            'MXNB',
+            'OUSD',
+            'PYUSD',
+            'QCAD',
+            'RLUSD',
+            'SOFID',
+            'TGBP',
+            'TUSD',
+            'USD1',
+            'USAT',
+            'USDC',
+            'USDD',
+            'USDGO',
+            'USDPT',
+            'USDQ',
+            'USDR',
+            'USDS',
+            'USDSUI',
+            'USDT',
+            'USDSM',
+            'USTABLES',
+            'ZCHF'
+        ];
+        const fiatCurrencies = [
+            'AED',
+            'AUD',
+            'CAD',
+            'CHF',
+            'EUR',
+            'GBP',
+            'JPY',
+            'USD'
+        ];
+        const fxPair = this.inArray(base, fiatCurrencies) && this.inArray(quote, fiatCurrencies);
+        const peggedPair = quote === 'BTC' && (base === 'TBTC' || base === 'WBTC');
+        if (this.inArray(base, stablecoins) || fxPair || peggedPair) {
+            return {
+                'maker': this.parseNumber('0.002'),
+                'taker': this.parseNumber('0.002')
+            };
+        }
+        return this.fees['trading'];
+    }
     /**
      * @method
      * @name kraken#fetchMarkets
@@ -420957,17 +421591,19 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
             if (base === undefined || quote === undefined) {
                 continue;
             }
+            // Use the public fee schedule when AssetPairs returns empty fee arrays.
+            const feeDefaults = this.spotMarketFeeDefaults(base, quote);
             const makerFees = this.safeList(market, 'fees_maker', []);
             const firstMakerFee = this.safeList(makerFees, 0, []);
             const firstMakerFeeRate = this.safeString(firstMakerFee, 1);
-            let maker = undefined;
+            let maker = this.safeNumber(feeDefaults, 'maker');
             if (firstMakerFeeRate !== undefined) {
                 maker = this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(firstMakerFeeRate, '100'));
             }
             const takerFees = this.safeList(market, 'fees', []);
             const firstTakerFee = this.safeList(takerFees, 0, []);
             const firstTakerFeeRate = this.safeString(firstTakerFee, 1);
-            let taker = undefined;
+            let taker = this.safeNumber(feeDefaults, 'taker');
             if (firstTakerFeeRate !== undefined) {
                 taker = this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(firstTakerFeeRate, '100'));
             }
@@ -430234,7 +430870,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                 'timeframes': {
                     'swap': {
                         '1m': 1,
-                        '3m': undefined,
+                        '3m': 3,
                         '5m': 5,
                         '15m': 15,
                         '30m': 30,
@@ -430245,7 +430881,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
                         '8h': 480,
                         '12h': 720,
                         '1d': 1440,
-                        '1w': 10080
+                        '1w': 10080,
+                        '1M': 43200
                     }
                 },
                 // endpoint versions
@@ -556990,7 +557627,8 @@ class bitget extends _bitget_js__rspack_import_0/* ["default"] */.A {
         const args = {
             'instType': instType
         };
-        messageHash = this.safeString(args, 'instType', '') + ':positions' + messageHash;
+        const instTypeValue = this.safeString(args, 'instType', '');
+        messageHash = instTypeValue + ':positions' + messageHash;
         let topicOrChannel = 'channel';
         if (uta) {
             topicOrChannel = 'topic';
@@ -557009,11 +557647,18 @@ class bitget extends _bitget_js__rspack_import_0/* ["default"] */.A {
         if (!uta) {
             args['instId'] = 'default';
         }
-        const newPositions = await this.watchPrivate(uta, messageHash, subscriptionHash, args, paramsRequest);
+        await this.watchPrivate(uta, messageHash, subscriptionHash, args, paramsRequest);
+        // Only the first push in a socket read resolves the future. Read the cache
+        // after waking so we also see later pushes, including replacement snapshots.
+        const positionsCache = this.positionsByType[instTypeValue];
         if (this.newUpdates) {
-            return newPositions;
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit(undefined, undefined);
+            const newRows = this.filterBySinceLimit(positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray(newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit(symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit(newPositions, symbolsNormalized, since, limit, true);
+        return this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true);
     }
     handlePositions(client, message) {
         //
@@ -557100,6 +557745,10 @@ class bitget extends _bitget_js__rspack_import_0/* ["default"] */.A {
         }
         const cache = this.positionsByType[instType];
         const rawPositions = this.safeList(message, 'data', []);
+        if (this.newUpdates && action === 'update' && this.isEmpty(rawPositions)) {
+            // Without an append the cache still counts the previous batch. An empty snapshot, in contrast, clears it.
+            return;
+        }
         const newPositions = [];
         for(let i = 0; i < rawPositions.length; i++){
             const rawPosition = rawPositions[i];
@@ -566091,7 +566740,7 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
         const channelName = this.safeString(arg, 'channel');
         const data = this.safeDict(message, 'data');
         const marketId = this.safeString(arg, 'instId');
-        const market = this.safeMarket(marketId);
+        const market = this.safeMarket(marketId, undefined, undefined, 'swap');
         const symbol = market['symbol'];
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook();
@@ -566198,10 +566847,13 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbolsList = this.marketSymbols(symbols, undefined, false);
+        const symbolsList = this.marketSymbols(symbols, undefined, false, true);
         const firstMarket = this.market(symbolsList[0]);
         const channel = 'tickers';
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchBidsAsks', firstMarket, params);
+        if (marketType !== 'swap' || firstMarket['spot']) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' watchBidsAsks() only supports swap markets');
+        }
         const typeUrls = this.safeDict(this.urls['api']['ws'], marketType, {});
         const url = this.safeString(typeUrls, 'public');
         const messageHashes = [];
@@ -566238,7 +566890,7 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
     }
     parseWsBidAsk(ticker, market = undefined) {
         const marketId = this.safeString(ticker, 'instId');
-        const marketResolved = this.safeMarket(marketId, market, '-');
+        const marketResolved = this.safeMarket(marketId, market, '-', 'swap');
         const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(ticker, 'ts');
         return this.safeTicker({
@@ -566350,7 +567002,7 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
         const channelName = this.safeString(arg, 'channel');
         const data = this.safeList(message, 'data');
         const marketId = this.safeString(arg, 'instId');
-        const market = this.safeMarket(marketId);
+        const market = this.safeMarket(marketId, undefined, undefined, 'swap');
         const symbol = this.safeString(market, 'symbol', '');
         const interval = channelName.replace('candle', '');
         const unifiedTimeframe = this.findTimeframe(interval);
@@ -566627,6 +567279,9 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
         }
         const market = this.market(symbol);
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchFundingRate', market, params);
+        if (marketType !== 'swap' || market['spot']) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' watchFundingRate() only supports swap markets');
+        }
         const messageHash = 'fundingRate:' + market['symbol'];
         const requestParams = {
             'channel': 'funding-rate',
@@ -566677,6 +567332,7 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
         const firstSymbol = this.safeString(symbols, 0);
         if (firstSymbol !== undefined) {
             firstMarket = this.market(firstSymbol);
+            this.checkSpotMarket(firstMarket, callerMethodNameOption);
         }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
         if (marketType === undefined) {
@@ -566749,6 +567405,7 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
             symbols = this.marketSymbols(symbolsArray, undefined, false, true);
         }
         const firstMarket = this.market(this.safeString(symbols, 0));
+        this.checkSpotMarket(firstMarket, callerMethodNameOption);
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
         if (marketType !== 'swap') {
             throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' ' + callerMethodNameOption + '() does not support ' + marketType + ' markets yet');
@@ -566790,7 +567447,7 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
         const arg = this.safeDict(message, 'arg', {});
         const channel = this.safeString(arg, 'channel', '');
         const marketId = this.safeString(arg, 'instId');
-        const market = this.safeMarket(marketId);
+        const market = this.safeMarket(marketId, undefined, undefined, 'swap');
         const symbol = market['symbol'];
         const subMessageHash = channel + ':' + symbol;
         if (channel === 'trades') {
@@ -566897,8 +567554,8 @@ class blofin extends _blofin_js__rspack_import_0/* ["default"] */.A {
         if (authenticated === undefined) {
             const milliseconds = this.milliseconds();
             const timestamp = milliseconds.toString();
-            const nonce = 'n_' + timestamp;
-            const auth = '/users/self/verify' + 'GET' + timestamp + '' + nonce;
+            const nonce = this.uuid();
+            const auth = '/users/self/verify' + 'GET' + timestamp + nonce;
             const signature = this.stringToBase64(this.hmac(this.encode(auth), this.encode(this.secret), _noble_hashes_sha2_js__rspack_import_3/* .sha256 */.sc));
             const request = {
                 'op': 'login',
@@ -580563,14 +581220,25 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
                 'watchTicker': true,
                 'watchTickers': true,
                 'watchBidsAsks': true,
+                'unWatchTicker': true,
+                'unWatchTickers': true,
+                'unWatchBidsAsks': true,
                 'watchTrades': true,
                 'watchTradesForSymbols': true,
+                'unWatchTrades': true,
+                'unWatchTradesForSymbols': true,
                 'watchMyTrades': true,
+                'unWatchMyTrades': true,
                 'watchOrders': true,
+                'unWatchOrders': true,
                 'watchOrderBook': true,
                 'watchOrderBookForSymbols': true,
+                'unWatchOrderBook': true,
+                'unWatchOrderBookForSymbols': true,
                 'watchOHLCV': true,
-                'watchOHLCVForSymbols': true
+                'watchOHLCVForSymbols': true,
+                'unWatchOHLCV': true,
+                'unWatchOHLCVForSymbols': true
             },
             'urls': {
                 'test': {
@@ -580793,6 +581461,34 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         }
         return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
     }
+    /**
+     * @method
+     * @name deribit#unWatchTicker
+     * @description unsubscribes from the ticker channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchTicker(symbol, params = {}) {
+        return await this.unWatchTickers([
+            symbol
+        ], params);
+    }
+    /**
+     * @method
+     * @name deribit#unWatchTickers
+     * @description unsubscribes from the ticker channel for a list of symbols
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchTickers(symbols = undefined, params = {}) {
+        const interval = this.safeString(params, 'interval', '100ms');
+        const paramsOmitted = this.omit(params, 'interval');
+        return await this.unsubscribeMultipleWrapper('ticker', 'ticker', interval, symbols, paramsOmitted);
+    }
     handleTicker(client, message) {
         //
         //     {
@@ -580870,6 +581566,17 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
             return tickers;
         }
         return this.filterByArray(this.bidsasks, 'symbol', symbolsNormalized);
+    }
+    /**
+     * @method
+     * @name deribit#unWatchBidsAsks
+     * @description unsubscribes from the best bid & ask channel for a list of symbols
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchBidsAsks(symbols = undefined, params = {}) {
+        return await this.unsubscribeMultipleWrapper('bidsasks', 'quote', undefined, symbols, params);
     }
     handleBidAsk(client, message) {
         //
@@ -580998,6 +581705,33 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
     }
     /**
      * @method
+     * @name deribit#unWatchTrades
+     * @description unsubscribes from the trades channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchTrades(symbol, params = {}) {
+        return await this.unWatchTradesForSymbols([
+            symbol
+        ], params);
+    }
+    /**
+     * @method
+     * @name deribit#unWatchTradesForSymbols
+     * @description unsubscribes from the trades channel for a list of symbols
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchTradesForSymbols(symbols, params = {}) {
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(params, 'watchTradesForSymbols', 'interval', '100ms');
+        return await this.unsubscribeMultipleWrapper('trades', 'trades', interval, symbols, paramsInterval);
+    }
+    /**
+     * @method
      * @name deribit#watchMyTrades
      * @description get the list of trades associated with the user
      * @see https://docs.deribit.com/subscriptions/user/usertradesinstrument_nameinterval
@@ -581030,6 +581764,21 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         const request = this.deepExtend(message, paramsOmitted);
         const trades = await this.watch(url, channel, request, channel, request);
         return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limit, true);
+    }
+    /**
+     * @method
+     * @name deribit#unWatchMyTrades
+     * @description unsubscribes from the user trades channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+     * @param {string} [symbol] not used by deribit.unWatchMyTrades, the channel covers all markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchMyTrades(symbol = undefined, params = {}) {
+        const interval = this.safeString(params, 'interval', 'raw');
+        const paramsOmitted = this.omit(params, 'interval');
+        const channel = 'user.trades.any.any.' + interval;
+        return await this.unsubscribePrivateChannel('myTrades', channel, paramsOmitted);
     }
     handleMyTrades(client, message) {
         //
@@ -581123,6 +581872,50 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         }
         const orderbook = await this.watchMultipleWrapper('book', interval, symbols, paramsUseDepthEndpoint);
         return orderbook.limit();
+    }
+    /**
+     * @method
+     * @name deribit#unWatchOrderBook
+     * @description unsubscribes from the orderbook channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+     * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+     * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchOrderBook(symbol, params = {}) {
+        return await this.unWatchOrderBookForSymbols([
+            symbol
+        ], params);
+    }
+    /**
+     * @method
+     * @name deribit#unWatchOrderBookForSymbols
+     * @description unsubscribes from the orderbook channel for a list of symbols
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+     * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+     * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchOrderBookForSymbols(symbols, params = {}) {
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(params, 'watchOrderBookForSymbols', 'interval', '100ms');
+        const [useDepthEndpoint, paramsUseDepthEndpoint] = this.handleOptionBoolAndParams(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
+        const [depth, paramsDepth] = this.handleOptionStringAndParams(paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
+        const [group, paramsGroup] = this.handleOptionStringAndParams(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
+        let descriptor = interval;
+        if (useDepthEndpoint) {
+            descriptor = group + '.' + depth + '.' + interval;
+        }
+        let paramsResolved = paramsUseDepthEndpoint;
+        if (useDepthEndpoint) {
+            paramsResolved = paramsGroup;
+        }
+        return await this.unsubscribeMultipleWrapper('orderbook', 'book', descriptor, symbols, paramsResolved);
     }
     handleOrderBook(client, message) {
         //
@@ -581287,6 +582080,25 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         }
         return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
     }
+    /**
+     * @method
+     * @name deribit#unWatchOrders
+     * @description unsubscribes from the user orders channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+     * @param {string} [symbol] not used by deribit.unWatchOrders, the channel covers all markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+     * @param {str} [params.currency] the currency the subscription was opened with, default is any
+     * @param {str} [params.kind] the instrument kind the subscription was opened with, default is any
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchOrders(symbol = undefined, params = {}) {
+        const currency = this.safeString(params, 'currency', 'any');
+        const interval = this.safeString(params, 'interval', 'raw');
+        const kind = this.safeString(params, 'kind', 'any');
+        const paramsOmitted = this.omit(params, 'interval', 'currency', 'kind');
+        const channel = 'user.orders.' + kind + '.' + currency + '.' + interval;
+        return await this.unsubscribePrivateChannel('orders', channel, paramsOmitted);
+    }
     handleOrders(client, message) {
         // Does not return a snapshot of current orders
         //
@@ -581392,6 +582204,38 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         }
         const filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
         return this.createOHLCVObject(symbol, timeframe, filtered);
+    }
+    /**
+     * @method
+     * @name deribit#unWatchOHLCV
+     * @description unsubscribes from the candlestick channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {string} timeframe the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchOHLCV(symbol, timeframe = '1m', params = {}) {
+        return await this.unWatchOHLCVForSymbols([
+            [
+                symbol,
+                timeframe
+            ]
+        ], params);
+    }
+    /**
+     * @method
+     * @name deribit#unWatchOHLCVForSymbols
+     * @description unsubscribes from the candlestick channel for a list of symbols and timeframes
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */ async unWatchOHLCVForSymbols(symbolsAndTimeframes, params = {}) {
+        const symbolsLength = symbolsAndTimeframes.length;
+        if (symbolsLength === 0 || !Array.isArray(symbolsAndTimeframes[0])) {
+            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]");
+        }
+        return await this.unsubscribeMultipleWrapper('ohlcv', 'chart.trades', undefined, symbolsAndTimeframes, params);
     }
     handleOHLCV(client, message) {
         //
@@ -581511,6 +582355,175 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         }
         return await this.watchMultiple(url, messageHashes, extendedRequest, rawSubscriptions);
     }
+    /**
+     * @ignore
+     * @method
+     * @name deribit#unsubscribeMultipleWrapper
+     * @description sends a public/unsubscribe request for a list of symbols and registers the pending unsubscription under the request id
+     * @param {string} topic unified cache topic: trades, orderbook, ticker, bidsasks, ohlcv
+     * @param {string} channelName exchange channel name
+     * @param {string} channelDescriptor exchange channel suffix, the interval the subscription was opened with, not used for bidsasks and ohlcv
+     * @param {string[]|string[][]} symbolsArray unified symbols of the markets to unsubscribe from, for ohlcv an array of [symbol, timeframe] pairs
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */ async unsubscribeMultipleWrapper(topic, channelName, channelDescriptor, symbolsArray, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        if (symbolsArray === undefined) {
+            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' unsubscribeMultipleWrapper() requires a symbols argument');
+        }
+        const url = this.urls['api']['ws'];
+        const isOHLCV = topic === 'ohlcv';
+        // ticker and quote futures are keyed by the raw channel name, the other ones by channel|symbol|descriptor
+        const hashIsChannel = topic === 'ticker' || topic === 'bidsasks';
+        const symbols = isOHLCV ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray;
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
+        const entries = isOHLCV ? symbolsArray : symbolsNormalized;
+        const entriesLength = entries.length;
+        const wsOptions = this.safeDict(this.options, 'ws', {});
+        const wsTimeframes = this.safeDict(wsOptions, 'timeframes', {});
+        const symbolsAndTimeframes = [];
+        const rawSubscriptions = [];
+        const subMessageHashes = [];
+        const messageHashes = [];
+        for(let i = 0; i < entriesLength; i++){
+            let market = undefined;
+            let currentDescriptor = channelDescriptor;
+            if (isOHLCV) {
+                const currentPair = this.safeList(entries, i, []);
+                market = this.market(this.safeString(currentPair, 0));
+                const unifiedTimeframe = this.safeString(currentPair, 1);
+                currentDescriptor = this.safeString(this.timeframes, unifiedTimeframe, unifiedTimeframe);
+                // the candles are cached under the timeframe the message handler resolves from the raw resolution
+                let cacheTimeframe = this.findTimeframe(currentDescriptor, wsTimeframes);
+                if (cacheTimeframe === undefined) {
+                    cacheTimeframe = unifiedTimeframe;
+                }
+                symbolsAndTimeframes.push([
+                    this.safeString(market, 'symbol', ''),
+                    cacheTimeframe
+                ]);
+            } else {
+                market = this.market(this.safeString(entries, i));
+            }
+            const marketId = this.safeString(market, 'id', '');
+            const symbol = this.safeString(market, 'symbol', '');
+            let rawSubscription = channelName + '.' + marketId;
+            let subMessageHash = channelName + '|' + symbol;
+            if (currentDescriptor !== undefined) {
+                rawSubscription = rawSubscription + '.' + currentDescriptor;
+                subMessageHash = subMessageHash + '|' + currentDescriptor;
+            }
+            if (hashIsChannel) {
+                subMessageHash = rawSubscription;
+            }
+            rawSubscriptions.push(rawSubscription);
+            subMessageHashes.push(subMessageHash);
+            messageHashes.push('unsubscribe:' + subMessageHash);
+        }
+        const requestId = this.requestId();
+        const requestIdString = requestId.toString();
+        const channels = {
+            'channels': rawSubscriptions
+        };
+        const request = {
+            'jsonrpc': '2.0',
+            'method': 'public/unsubscribe',
+            'params': channels,
+            'id': requestId
+        };
+        // the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+        const subscription = {
+            'unsubscribe': true,
+            'id': requestIdString,
+            'topic': topic,
+            'symbols': symbolsNormalized,
+            'symbolsAndTimeframes': symbolsAndTimeframes,
+            'messageHashes': messageHashes,
+            'subMessageHashes': subMessageHashes,
+            'subscribeHashes': rawSubscriptions
+        };
+        const extendedRequest = this.deepExtend(request, params);
+        return await this.watchMultiple(url, messageHashes, extendedRequest, [
+            requestIdString
+        ], subscription);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name deribit#unsubscribePrivateChannel
+     * @description sends a private/unsubscribe request for a single user channel and registers the pending unsubscription under the request id
+     * @param {string} topic unified cache topic: orders, myTrades
+     * @param {string} channel exchange channel name, also the message hash of the subscription
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */ async unsubscribePrivateChannel(topic, channel, params = {}) {
+        await this.authenticate();
+        const url = this.urls['api']['ws'];
+        const unsubHash = 'unsubscribe:' + channel;
+        const requestId = this.requestId();
+        const requestIdString = requestId.toString();
+        const channelsList = [
+            channel
+        ];
+        const channels = {
+            'channels': channelsList
+        };
+        const request = {
+            'jsonrpc': '2.0',
+            'method': 'private/unsubscribe',
+            'params': channels,
+            'id': requestId
+        };
+        const messageHashes = [
+            unsubHash
+        ];
+        const symbols = [];
+        // the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+        const subscription = {
+            'unsubscribe': true,
+            'id': requestIdString,
+            'topic': topic,
+            'symbols': symbols,
+            'messageHashes': messageHashes,
+            'subMessageHashes': channelsList,
+            'subscribeHashes': channelsList
+        };
+        const extendedRequest = this.deepExtend(request, params);
+        return await this.watch(url, unsubHash, extendedRequest, requestIdString, subscription);
+    }
+    handleUnSubscription(client, subscription) {
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "id": 3,
+        //         "result": ["trades.BTC_USDC-PERPETUAL.100ms"],
+        //         "usIn": "1655393625889396",
+        //         "usOut": "1655393625889518",
+        //         "usDiff": 122,
+        //         "testnet": false
+        //     }
+        //
+        const messageHashes = this.safeList(subscription, 'messageHashes', []);
+        const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
+        const subscribeHashes = this.safeList(subscription, 'subscribeHashes', []);
+        for(let i = 0; i < messageHashes.length; i++){
+            const unsubHash = this.safeString(messageHashes, i);
+            const subHash = this.safeString(subMessageHashes, i);
+            const subscribeHash = this.safeString(subscribeHashes, i, '');
+            // subscriptions are keyed by the raw channel name, which differs from the message hash
+            if (subscribeHash in client.subscriptions) {
+                delete client.subscriptions[subscribeHash];
+            }
+            this.cleanUnsubscription(client, subHash, unsubHash);
+        }
+        this.cleanCache(subscription);
+        const requestId = this.safeString(subscription, 'id', '');
+        if (requestId in client.subscriptions) {
+            delete client.subscriptions[requestId];
+        }
+    }
     handleMessage(client, message) {
         //
         // error
@@ -581573,7 +582586,20 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         //
         const error = this.safeDict(message, 'error');
         if (error !== undefined) {
-            throw new _base_errors_js__rspack_import_2.ExchangeError(this.id + ' ' + this.json(error));
+            const exception = new _base_errors_js__rspack_import_2.ExchangeError(this.id + ' ' + this.json(error));
+            // an error reply to an unsubscribe request rejects the pending unWatch call
+            const errorId = this.safeString(message, 'id', '');
+            const pending = this.safeDict(client.subscriptions, errorId);
+            if (pending !== undefined && this.safeBool(pending, 'unsubscribe', false)) {
+                const pendingHashes = this.safeList(pending, 'messageHashes', []);
+                for(let i = 0; i < pendingHashes.length; i++){
+                    const pendingHash = this.safeString(pendingHashes, i, '');
+                    client.reject(exception, pendingHash);
+                }
+                delete client.subscriptions[errorId];
+                return;
+            }
+            throw exception;
         }
         const params = this.safeDict(message, 'params');
         const channel = this.safeString(params, 'channel');
@@ -581601,6 +582627,14 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
                 throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' no handler found for this message ' + this.json(message));
             }
             return;
+        }
+        const messageId = this.safeString(message, 'id');
+        if (messageId !== undefined && messageId in client.subscriptions) {
+            const subscription = this.safeDict(client.subscriptions, messageId);
+            if (subscription !== undefined && this.safeBool(subscription, 'unsubscribe', false)) {
+                this.handleUnSubscription(client, subscription);
+                return;
+            }
         }
         const result = this.safeDict(message, 'result', {});
         const accessToken = this.safeString(result, 'access_token');
@@ -590646,7 +591680,11 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
                 'watchTicker': true,
                 'watchTrades': true,
                 'watchTradesForSymbols': false,
-                'watchPositions': false
+                'watchPositions': false,
+                'unWatchOHLCV': true,
+                'unWatchOrderBook': true,
+                'unWatchTicker': true,
+                'unWatchTrades': true
             },
             'urls': {
                 'api': {
@@ -590683,6 +591721,49 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
         };
         const url = this.urls['api']['ws']['public'];
         return await this.watch(url, messageHash, this.deepExtend(request, params), messageHash);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name hashkey#unSubscribePublic
+     * @description sends a cancel request for a public topic and drops the subscription and its cache
+     * @param {object} market the market to unsubscribe from
+     * @param {string} topic exchange topic name the subscription was opened with
+     * @param {string} subHash the messageHash the watch method subscribed with
+     * @param {object} subscription the cache to clean, see cleanCache
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */ async unSubscribePublic(market, topic, subHash, subscription, params = {}) {
+        const url = this.urls['api']['ws']['public'];
+        const client = this.client(url);
+        const isSubscribed = subHash in client.subscriptions;
+        const request = {
+            'symbol': market['id'],
+            'topic': topic,
+            'event': 'cancel'
+        };
+        const message = this.deepExtend(request, params);
+        try {
+            if (isSubscribed) {
+                // Queue behind any subscribe still waiting for the connection or throttle.
+                await this.sendWsMessage(url, message);
+            } else {
+                // Best effort only: do not open a new connection just to cancel.
+                await client.send(message);
+            }
+        } catch (e) {
+            if (isSubscribed) {
+                throw new _base_errors_js__rspack_import_1.NetworkError(this.id + ' could not unsubscribe ' + subHash);
+            }
+        }
+        // HashKey does not acknowledge cancels. Clean up after the write, but do not
+        // remove a new watch started during a best-effort cancel.
+        if (isSubscribed || !(subHash in client.subscriptions)) {
+            this.cleanCache(subscription);
+            const unsubHash = 'unsubscribe:' + subHash;
+            this.cleanUnsubscription(client, subHash, unsubHash);
+        }
+        return true;
     }
     async watchPrivate(messageHash) {
         const listenKey = await this.authenticate();
@@ -590724,6 +591805,35 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
         }
         return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
     }
+    /**
+     * @method
+     * @name hashkey#unWatchOHLCV
+     * @description stops watching candlesticks for a market and timeframe
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified symbol of the market to unwatch OHLCV data for
+     * @param {string} timeframe the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */ async unWatchOHLCV(symbol, timeframe = '1m', params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const symbolValue = market['symbol'];
+        const interval = this.safeString(this.timeframes, timeframe, timeframe);
+        const topic = 'kline_' + interval;
+        const subHash = 'ohlcv:' + symbolValue + ':' + timeframe;
+        const subscription = {
+            'topic': 'ohlcv',
+            'symbolsAndTimeframes': [
+                [
+                    symbolValue,
+                    timeframe
+                ]
+            ]
+        };
+        return await this.unSubscribePublic(market, topic, subHash, subscription, params);
+    }
     handleOHLCV(client, message) {
         //
         //     {
@@ -590760,6 +591870,11 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
         if (timeframe === undefined) {
             return;
         }
+        const messageHash = 'ohlcv:' + symbol + ':' + timeframe;
+        if (!(messageHash in client.subscriptions)) {
+            // Ignore candles still in flight after cancellation.
+            return;
+        }
         const ohlcvsBySymbol = this.ohlcvs;
         const symbolOhlcvs = this.safeDict(ohlcvsBySymbol, symbol, {});
         if (!(timeframe in symbolOhlcvs)) {
@@ -590775,7 +591890,6 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
             const parsed = this.parseWsOHLCV(candle, market);
             stored.append(parsed);
         }
-        const messageHash = 'ohlcv:' + symbol + ':' + timeframe;
         client.resolve(stored, messageHash);
     }
     parseWsOHLCV(ohlcv, market = undefined) {
@@ -590819,6 +591933,29 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
         const messageHash = 'ticker:' + symbolValue;
         return await this.wathPublic(market, topic, messageHash, params);
     }
+    /**
+     * @method
+     * @name hashkey#unWatchTicker
+     * @description stops watching the ticker for a market
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */ async unWatchTicker(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const symbolValue = market['symbol'];
+        const subHash = 'ticker:' + symbolValue;
+        const subscription = {
+            'topic': 'ticker',
+            'symbols': [
+                symbolValue
+            ]
+        };
+        return await this.unSubscribePublic(market, 'realtimes', subHash, subscription, params);
+    }
     handleTicker(client, message) {
         //
         //     {
@@ -590852,6 +591989,10 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
         const ticker = this.parseTicker(this.safeDict(data, 0, {}));
         const symbol = this.safeString(ticker, 'symbol', '');
         const messageHash = 'ticker:' + symbol;
+        if (!(messageHash in client.subscriptions)) {
+            // a ticker hashkey pushed before it processed an unWatchTicker, which it does not acknowledge
+            return;
+        }
         this.tickers[symbol] = ticker;
         client.resolve(ticker, messageHash);
     }
@@ -590881,6 +592022,29 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
         }
         return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
+    /**
+     * @method
+     * @name hashkey#unWatchTrades
+     * @description stops watching trades for a market
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified market symbol of the market trades were made in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */ async unWatchTrades(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const symbolValue = market['symbol'];
+        const subHash = 'trades:' + symbolValue;
+        const subscription = {
+            'topic': 'trades',
+            'symbols': [
+                symbolValue
+            ]
+        };
+        return await this.unSubscribePublic(market, 'trade', subHash, subscription, params);
+    }
     handleTrades(client, message) {
         //
         //     {
@@ -590909,6 +592073,11 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
         const marketId = this.safeString(message, 'symbol');
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
+        const messageHash = 'trades:' + symbol;
+        if (!(messageHash in client.subscriptions)) {
+            // Ignore trades still in flight after cancellation.
+            return;
+        }
         const tradesBySymbol = this.trades;
         if (!(symbol in tradesBySymbol)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -590925,7 +592094,6 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
                 stored.append(parsed);
             }
         }
-        const messageHash = 'trades' + ':' + symbol;
         client.resolve(stored, messageHash);
     }
     /**
@@ -590947,6 +592115,29 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
         const messageHash = 'orderbook:' + symbolValue;
         const orderbook = await this.wathPublic(market, topic, messageHash, params);
         return orderbook.limit();
+    }
+    /**
+     * @method
+     * @name hashkey#unWatchOrderBook
+     * @description stops watching the order book for a market
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified symbol of the market to unwatch the order book for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true
+     */ async unWatchOrderBook(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const symbolValue = market['symbol'];
+        const subHash = 'orderbook:' + symbolValue;
+        const subscription = {
+            'topic': 'orderbook',
+            'symbols': [
+                symbolValue
+            ]
+        };
+        return await this.unSubscribePublic(market, 'depth', subHash, subscription, params);
     }
     handleOrderBook(client, message) {
         //
@@ -590981,6 +592172,10 @@ class hashkey extends _hashkey_js__rspack_import_0/* ["default"] */.A {
         const marketId = this.safeString(message, 'symbol');
         const symbol = this.safeSymbol(marketId);
         const messageHash = 'orderbook:' + symbol;
+        if (!(messageHash in client.subscriptions)) {
+            // Ignore snapshots still in flight after cancellation.
+            return;
+        }
         const orderbooks = this.orderbooks;
         if (!(symbol in orderbooks)) {
             orderbooks[symbol] = this.orderBook({});
@@ -596170,7 +597365,9 @@ class htx extends _htx_js__rspack_import_0/* ["default"] */.A {
         const subscription = this.safeDict(subscriptionsById, id);
         if (subscription !== undefined) {
             if ('method' in subscription) {
-                this.handleOrderBookSubscription(client, message, subscription);
+                // handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                const method = subscription['method'];
+                method.call(this, client, message, subscription);
             }
             // clean up
             if (id in client.subscriptions) {
@@ -597134,7 +598331,8 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
             await this.loadMarkets();
         }
         const url = this.urls['api']['ws']['public'];
-        const ordersRequest = this.createOrdersRequest(orders, params);
+        const unsignedRequest = this.ordersActionRequest(orders, params);
+        const ordersRequest = await this.signL1Request(unsignedRequest);
         const wrapped = this.wrapAsPostAction(ordersRequest);
         const request = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
@@ -597209,9 +598407,10 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
         const market = this.market(symbol);
         const url = this.urls['api']['ws']['public'];
         const [order, globalParams] = this.parseCreateEditOrderArgs(id, symbol, type, side, amount, price, params);
-        const postRequest = this.editOrdersRequest([
+        const unsignedRequest = this.modifyActionRequest([
             order
         ], globalParams);
+        const postRequest = await this.signL1Request(unsignedRequest);
         const wrapped = this.wrapAsPostAction(postRequest);
         const request = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
@@ -597244,7 +598443,8 @@ class hyperliquid extends _hyperliquid_js__rspack_import_0/* ["default"] */.A {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const request = this.cancelOrdersRequest(ids, symbol, params);
+        const unsignedRequest = this.cancelOrdersRequest(ids, symbol, params, false);
+        const request = await this.signL1Request(unsignedRequest);
         const url = this.urls['api']['ws']['public'];
         const wrapped = this.wrapAsPostAction(request);
         const wsRequest = this.safeDict(wrapped, 'request', {});
@@ -620153,10 +621353,23 @@ class okx extends _okx_js__rspack_import_0/* ["default"] */.A {
             'instType': 'ANY'
         };
         const newPositions = await this.subscribeMultiple('private', 'positions', symbolsNormalized, this.extend(request, params));
-        if (this.newUpdates) {
-            return newPositions;
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone
+        const positionsCache = this.positions;
+        if (this.newUpdates && positionsCache !== undefined) {
+            if (this.isEmpty(newPositions)) {
+                // a push without position rows appended nothing, while the cache's
+                // update count still holds the last call's rows
+                return newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit(undefined, undefined);
+            const newRows = this.filterBySinceLimit(positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray(newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit(symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
+        return this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true);
     }
     handlePositions(client, message) {
         //
