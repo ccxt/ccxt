@@ -1,0 +1,71 @@
+---
+title: "How to cancel a Hyperliquid order with an agent wallet in Go"
+description: "Use CCXT CancelOrder in Go on Hyperliquid. Select the testnet network before resolving the asset index."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, hyperliquid, security, orders, signing, testnet]
+---
+
+Select the testnet network before resolving the asset index. Use the owning account’s order ID and an agent authorized on that network. CCXT signs the cancellation with the agent key and submits it.
+
+In CCXT, `CancelOrder` requests cancellation of a specific order.
+
+## Run the example
+
+Save the code as `main.go`. Use credentials and account identifiers from the test network only. Set `TEST_HL_ADDRESS` and `TEST_HL_AGENT_KEY` in the process environment. Configure `ORDER_ID` for this run. **Testnet only.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	if os.Getenv("SUBMIT") != "yes" {
+		panic("Set SUBMIT=yes to proceed")
+	}
+	e := ccxt.NewHyperliquid(map[string]any{"timeout": 10000, "walletAddress": os.Getenv("TEST_HL_ADDRESS"), "privateKey": os.Getenv("TEST_HL_AGENT_KEY")})
+	e.SetSandboxMode(true)
+	s := "BTC/USDC:USDC"
+	id := os.Getenv("ORDER_ID")
+	if id == "" {
+		panic("Missing order ID")
+	}
+	o := must(e.CancelOrder(id, ccxt.WithCancelOrderSymbol(s)))
+	fmt.Println(id, val(o.Status))
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Hyperliquid returns a status without an order ID, so the program prints the ID it sent. Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

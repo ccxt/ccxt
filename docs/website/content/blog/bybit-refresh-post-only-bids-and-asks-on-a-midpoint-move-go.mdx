@@ -1,0 +1,73 @@
+---
+title: "How to simulate market-making quotes on Bybit in Go"
+description: "Use CCXT FetchOrderBook in Go on Bybit. Keep the existing pair until the reference moves one basis point."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, market-making]
+---
+
+Keep the existing pair until the reference moves one basis point. Log each replacement alongside its observed midpoint and the time taken to fetch the book. Skip a snapshot with an empty side.
+
+In CCXT, `FetchOrderBook` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. All trading decisions stay in the simulation. The script sends no orders. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"math"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	var bid, ask, last float64
+	for {
+		start := time.Now()
+		book := must(e.FetchOrderBook(s))
+		if len(book.Bids) == 0 || len(book.Asks) == 0 {
+			time.Sleep(time.Second)
+			continue
+		}
+		best, offer := book.Bids[0][0], book.Asks[0][0]
+		mid := (best + offer) / 2
+		filled := ask > 0 && (best >= ask || offer <= bid)
+		if filled || last == 0 || math.Abs(mid/last-1) >= 0.0001 {
+			bid, ask, last = min(best, mid*0.999), max(offer, mid*1.001), mid
+			fmt.Println("paper post-only", bid, ask, "mid", mid, "fill", filled, "book latency", time.Since(start))
+		}
+		time.Sleep(time.Second)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+These quotes live only in memory. A book crossing a simulated price is a fill assumption. Queue position, fees, latency and partial executions can all change the result on a live market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

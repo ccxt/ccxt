@@ -434,7 +434,7 @@ hyperliquid.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 <a name="fetchTrades" id="fetchtrades"></a>
 
 ### fetchTrades{docsify-ignore}
-get the list of most recent trades for a particular symbol
+get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
 
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
 **Returns**: <code>Array&lt;Trade&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=trade-structure)
@@ -451,10 +451,11 @@ get the list of most recent trades for a particular symbol
 | since | <code>int</code> | No | the earliest time in ms to fetch trades for |
 | limit | <code>int</code> | No | the maximum number of trades structures to retrieve |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | timestamp in ms of the latest trade |
+| params.until | <code>int</code> | No | timestamp in ms of the latest trade, user trades only |
 | params.address | <code>string</code> | No | wallet address that made trades |
 | params.user | <code>string</code> | No | wallet address that made trades |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.method | <code>string</code> | No | 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side |
 
 
 ```javascript

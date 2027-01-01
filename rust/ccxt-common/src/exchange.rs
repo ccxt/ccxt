@@ -1716,7 +1716,42 @@ fn implicit_params(args: &[&Value]) -> Value {
     args.first().map_or_else(|| Value::Map(HashMap::new()), |v| (*v).clone())
 }
 
+/// Runs a transpiled precision helper and turns its outcome into a `Result`.
+/// Those helpers follow the transpiled error convention (`panic!("[Kind] message")`,
+/// e.g. `[InvalidOrder]` for an amount below the market's step) and, being sync, are
+/// not wrapped by `call_typed`, so a direct call would unwind into the caller.
+fn checked_precision(f: impl FnOnce() -> Option<String>) -> Result<String> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(Some(rounded)) => Ok(rounded),
+        Ok(None) => Err(ExchangeError::new("ArgumentsRequired", "a value to round is required")),
+        Err(payload) => Err(crate::CaughtError::from_panic(payload).to_exchange_error()),
+    }
+}
+
 pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
+    // ── checked precision helpers ───────────────────────────────────────────
+    //
+    // `amount_to_precision` / `price_to_precision` / `cost_to_precision` panic on a value
+    // the market cannot represent (an amount smaller than the amount step, an unknown
+    // symbol). These variants return that as an `Err` instead, for use in caller code.
+
+    /// `amount_to_precision` as a `Result`: `Err(InvalidOrder)` when `amount` is smaller
+    /// than the market's amount step, `Err(BadSymbol)` when the symbol is not loaded.
+    fn checked_amount_to_precision(&self, symbol: &str, amount: f64) -> Result<String> {
+        checked_precision(|| self.amount_to_precision(Some(symbol), amount))
+    }
+
+    /// `price_to_precision` as a `Result`: `Err(InvalidOrder)` when `price` rounds to
+    /// zero at the market's price tick, `Err(BadSymbol)` when the symbol is not loaded.
+    fn checked_price_to_precision(&self, symbol: &str, price: f64) -> Result<String> {
+        checked_precision(|| self.price_to_precision(Some(symbol), price))
+    }
+
+    /// `cost_to_precision` as a `Result`: `Err(BadSymbol)` when the symbol is not loaded.
+    fn checked_cost_to_precision(&self, symbol: &str, cost: f64) -> Result<String> {
+        checked_precision(|| self.cost_to_precision(Some(symbol), cost))
+    }
+
     fn fetch(&mut self, url: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
         let url_str = url.to_string();
         let method_str = optional_args.first().and_then(Value::as_str).unwrap_or("GET").to_string();
@@ -3226,6 +3261,34 @@ fn set_cached_currencies(options: &mut crate::value::Dict, currencies: Value) {
 /// Deletes `options['cachedCurrencies']` after fetchMarkets, handing the value back.
 fn take_cached_currencies(options: &mut crate::value::Dict) -> Option<Value> {
     Arc::make_mut(options).shift_remove("cachedCurrencies")
+}
+
+/// The checked precision helpers turn the transpiled panic convention into `Err`.
+#[cfg(test)]
+mod checked_precision_tests {
+    use super::checked_precision;
+
+    #[test]
+    fn rounded_value_is_ok() {
+        assert_eq!(checked_precision(|| Some("0.001".to_string())).unwrap(), "0.001");
+    }
+
+    #[test]
+    fn transpiled_panic_becomes_a_typed_error() {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let result = checked_precision(|| panic!("[InvalidOrder] x amount of BTC/USDT must be greater than minimum amount precision of 0.001"));
+        std::panic::set_hook(previous);
+        let error = result.unwrap_err();
+        assert_eq!(error.kind, "InvalidOrder");
+        assert!(error.is("ExchangeError"));
+        assert!(error.message.contains("minimum amount precision"));
+    }
+
+    #[test]
+    fn missing_value_is_an_error() {
+        assert_eq!(checked_precision(|| None).unwrap_err().kind, "ArgumentsRequired");
+    }
 }
 
 /// `options['cachedCurrencies']` lives only around fetchMarkets.

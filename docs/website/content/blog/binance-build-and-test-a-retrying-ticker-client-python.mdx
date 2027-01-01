@@ -1,0 +1,55 @@
+---
+title: "How to handle Binance API timeouts and retries in Python"
+description: "Inject the read operation and sleep function."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, testing]
+---
+
+Inject the read operation and sleep function. A mock can reproduce two timeouts followed by success without waiting or making a request.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import time
+from unittest.mock import Mock, call
+
+import ccxt
+
+exchange = ccxt.binance({})
+symbol = "BTC/USDT"
+
+
+def read(fetch, pause=time.sleep):
+    for n in range(4):
+        try:
+            return fetch(symbol)
+        except ccxt.NetworkError:
+            if n == 3:
+                raise
+            pause(2**n)
+
+
+wait = Mock()
+f = Mock(side_effect=[ccxt.RequestTimeout(), ccxt.RequestTimeout(), {"last": 42}])
+assert read(f, wait)["last"] == 42 and wait.call_args_list == [call(1), call(2)]
+print(read(exchange.fetch_ticker)["last"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+The assertion covers two transient failures followed by a success. Add a permanent error case of your own. Verify the number of attempts as well as the returned result.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

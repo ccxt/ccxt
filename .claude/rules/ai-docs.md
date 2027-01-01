@@ -10,10 +10,18 @@ paths:
 
 Scope: `llms.txt`, `llms-full.txt` and `.claude/skills/ccxt-{typescript,python,php,csharp,go,java,rust,cli,mcp}/SKILL.md`. The vendored third-party skills in `.claude/skills/` (`binance-*`, `p2p`, `square-post`, ...) are pinned in `skills-lock.json` by hash. Don't edit them here; they are updated from their upstream repository.
 
+## Exchange-specific skills
+
+`.claude/skills/ccxt-{binance,bybit,okx,kucoin,bitget,hyperliquid,gate}/SKILL.md` are partly generated:
+
+- Everything between `<!-- BEGIN GENERATED REFERENCE ... -->` and `<!-- END GENERATED REFERENCE -->` comes from `build/generate-exchange-skills.ts` (`has`, `features`, `timeframes`, `requiredCredentials`, the JSDoc `params.*` lines of the main methods, and `ts/src/abstract/<id>.ts`). Never edit it by hand: change the exchange source (usually its JSDoc or `describe()`), then run `npm run generate-exchange-skills`.
+- Everything above the marker is hand-written. Every statement there must be checked against `ts/src/<id>.ts` or by running the adapter offline, the same as the language skills. Behaviour is easy to assume wrongly: for example KuCoin's `setSandboxMode(true)` and OKX's `enableDemoTrading(true)` do not throw, they leave the instance without API URLs.
+- When an exchange change alters what the notes say (default market type, sandbox or demo support, a method that starts or stops being supported, a renamed param), update the notes in the same PR.
+
 ## Gate
 
 ```bash
-npm run check-ai-docs      # offline; must print "AI-facing docs OK"
+npm run check-ai-docs      # offline; must print "AI-facing docs OK" and "Exchange skills OK"
 ```
 
 The checker covers method names (any casing), argument names and order against the base signature, deprecations (throwing stubs and JSDoc `@deprecated`) and version pins. Exchange-only methods are checked for existence only. It runs locally; it is not wired into CI yet. It does **not** check code blocks, so compile the blocks you touch with the recipes below. Each one wraps every fenced block of a file in its own function and builds it. Ignore "declared and not used" and "redeclared" errors (those come from intentional "wrong vs right" pairs and from continuation snippets); every other error is real.

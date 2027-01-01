@@ -510,7 +510,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		if !reload {
 			if !SafeMapIsNil(this.Markets) {
 				if SafeMapIsNil(this.Markets_by_id) {
-					this.SetMarkets(SafeMapView(this.Markets), nil) // returns SafeMapView(this.Markets)
+					this.DerivedExchange.SetMarkets(SafeMapView(this.Markets), nil) // returns SafeMapView(this.Markets)
 					ch <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
 					return
 				}
@@ -537,15 +537,9 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 
 		this.DeleteOption("cachedCurrencies")
 
-		this.SetMarkets(markets, currencies) // returns SafeMapView(this.Markets) (panics when unset)
-		// prediction exchanges build an outcome lookup from the loaded markets via the
-		// PredictionExchange.SetMarkets override. Go has no virtual dispatch, so the base
-		// SetMarkets above bypasses it — invoke setOutcomesFromMarkets on the concrete
-		// instance when it implements it (non-prediction exchanges do not, so they are
-		// unaffected). Mirrors the TS override that runs inside setMarkets.
-		if pred, ok := this.Itf.(interface{ SetOutcomesFromMarkets() }); ok {
-			pred.SetOutcomesFromMarkets()
-		}
+		// through DerivedExchange, so that the overrides run (deepcoin adds market ids, the
+		// prediction exchanges build their outcome lookup)
+		this.DerivedExchange.SetMarkets(markets, currencies) // returns SafeMapView(this.Markets) (panics when unset)
 
 		ch <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
 	}()

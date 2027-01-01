@@ -16,10 +16,11 @@ export const INGEST_PATH = '/cx-relay';
 // The only events this site sends by hand. Autocapture, $pageview, $pageleave and
 // $web_vitals come from posthog-js itself.
 export type DocsEvent =
-  | 'docs_code_copied' // { surface: 'code_block' | 'install', page }
+  | 'docs_code_copied' // { surface: 'code_block' | 'install', item?, section?, page }
   | 'docs_search' // { query_length, results, locale }: never the query text
   | 'docs_language_changed' // { from, to }
-  | 'docs_cta_clicked' // { cta }
+  | 'docs_cta_clicked' // { cta, item?, section?, page }
+  | 'docs_tab_selected' // { section, tab, page }: homepage install and assistant tabs
   | 'docs_outbound_clicked' // { destination: 'github' | 'discord' | 'telegram', page }
   | 'docs_ai_opened' // { page }
   | 'docs_ai_question_sent'; // { length, page }: never the question text

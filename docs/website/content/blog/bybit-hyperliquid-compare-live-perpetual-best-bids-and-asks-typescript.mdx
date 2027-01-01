@@ -1,0 +1,64 @@
+---
+title: "How to compare live bid and ask prices on Bybit and Hyperliquid in TypeScript"
+description: "Use CCXT watchOrderBook in TypeScript on Bybit and Hyperliquid. Maintain independent readers so the slower stream cannot block the faster one."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, hyperliquid, websockets, derivatives]
+---
+
+Maintain independent readers so the slower stream cannot block the faster one. Expire old quotes using local receipt times.
+
+In CCXT, `watchOrderBook` maintains a local order book from WebSocket updates.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.pro.bybit({})
+const a = new ccxt.pro.hyperliquid({})
+try {
+  const latest = new Map<string, { bid: number; ask: number; ms: number }>()
+  async function stream(v: typeof e | typeof a, pair: string) {
+    while (true) {
+      const book = await v.watchOrderBook(pair)
+      if (!book.bids.length || !book.asks.length) continue
+      latest.set(pair, {
+        bid: book.bids[0][0]!,
+        ask: book.asks[0][0]!,
+        ms: Date.now(),
+      })
+      if (
+        latest.size === 2 &&
+        [...latest.values()].every((x) => Date.now() - x.ms < 2000)
+      )
+        console.table(Object.fromEntries(latest))
+    }
+  }
+  await Promise.all([stream(e, 'BTC/USDT:USDT'), stream(a, 'BTC/USDC:USDC')])
+} finally {
+  await e.close()
+  await a.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

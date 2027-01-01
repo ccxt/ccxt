@@ -1,0 +1,138 @@
+---
+title: "How to build a multi-exchange trading bot in TypeScript"
+description: "Build a TypeScript bot that compares Binance, Bybit and OKX and buys on the cheapest one after fees, using CCXT, with an honest look at what a per-exchange SDK approach would cost."
+author: CCXT Team
+date: 2026-05-05T17:42:00Z
+tags: [tutorials, typescript, orders, strategies]
+---
+
+A bot that trades on one exchange accepts whatever price that exchange offers. A bot that can see several picks the best one. This guide builds a small TypeScript bot that checks Binance, Bybit and OKX, works out where a purchase is cheapest once fees are counted, and buys there.
+
+It is about sixty lines. Most of the article is about why it can be that short.
+
+## The plan
+
+1. Ask each exchange for its BTC/USDT order book, all at once.
+2. Compute the real cost of buying: the best ask plus that exchange's taker fee.
+3. Buy on the cheapest venue, with one error handler for all of them.
+
+## Setup
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+## The bot
+
+```typescript
+import ccxt, { type Exchange } from 'ccxt'
+
+const symbol = 'BTC/USDT'
+const budget = Number(process.env.BUDGET_USDT ?? 20)
+const live = process.env.SUBMIT === 'yes'
+
+// One entry per venue. Credentials are read only when the bot trades for real.
+const venues: Exchange[] = [
+  new ccxt.binance({ apiKey: process.env.BINANCE_API_KEY, secret: process.env.BINANCE_SECRET }),
+  new ccxt.bybit({ apiKey: process.env.BYBIT_API_KEY, secret: process.env.BYBIT_SECRET }),
+  new ccxt.okx({
+    apiKey: process.env.OKX_API_KEY,
+    secret: process.env.OKX_SECRET,
+    password: process.env.OKX_PASSPHRASE,
+  }),
+]
+
+async function quote(exchange: Exchange) {
+  await exchange.loadMarkets()
+  const book = await exchange.fetchOrderBook(symbol, 5)
+  const ask = book.asks[0]?.[0]
+  const fee = exchange.market(symbol).taker ?? 0.001
+  if (ask === undefined) throw new Error(`${exchange.id}: empty book`)
+  // What one BTC really costs here: the ask plus the taker fee.
+  return { exchange, ask, fee, cost: ask * (1 + fee) }
+}
+
+// The same call on every venue, at the same time. A venue that fails is skipped.
+const settled = await Promise.allSettled(venues.map(quote))
+const quotes = settled.flatMap((result, i) => {
+  if (result.status === 'fulfilled') return [result.value]
+  console.warn(`${venues[i].id} skipped: ${result.reason instanceof Error ? result.reason.message : result.reason}`)
+  return []
+})
+if (quotes.length === 0) throw new Error('no venue answered')
+
+quotes.sort((a, b) => a.cost - b.cost)
+for (const q of quotes) {
+  console.log(`${q.exchange.id.padEnd(8)} ask ${q.ask} fee ${(q.fee * 100).toFixed(3)}% -> ${q.cost.toFixed(2)} per BTC`)
+}
+const best = quotes[0]
+console.log(`cheapest after fees: ${best.exchange.id}`)
+
+if (!live) {
+  console.log(`Dry run: would spend ${budget} USDT on ${symbol} at ${best.exchange.id}`)
+} else {
+  try {
+    const order = await best.exchange.createMarketBuyOrderWithCost(symbol, budget)
+    console.log(`bought on ${best.exchange.id}: order ${order.id}`)
+  } catch (e) {
+    // One handler for every venue: the error classes are the same everywhere.
+    if (e instanceof ccxt.InsufficientFunds) console.error('not enough USDT on that venue')
+    else if (e instanceof ccxt.NetworkError) console.error('network problem, check the order before retrying')
+    else throw e
+  }
+}
+```
+
+Save it as `bot.mts` and run it:
+
+```bash
+npx tsx bot.mts
+```
+
+Without `SUBMIT=yes` it is a dry run that uses public data only:
+
+```text
+bybit    ask 51078.9 fee 0.100% -> 51129.98 per BTC
+binance  ask 51082.74 fee 0.100% -> 51133.82 per BTC
+okx      ask 51081 fee 0.150% -> 51157.62 per BTC
+cheapest after fees: bybit
+Dry run: would spend 20 USDT on BTC/USDT at bybit
+```
+
+That is real output. Notice that OKX had a lower ask than Binance and still came last, because its default taker fee is higher. Comparing prices without fees picks the wrong venue.
+
+## What makes this short
+
+**One type for every exchange.** `venues` is an `Exchange[]`. The `quote` function does not know or care which exchange it is talking to. Adding a venue is one more line in the array.
+
+**One symbol everywhere.** `BTC/USDT` is the pair on all three. Natively it is `BTCUSDT` on Binance and Bybit and `BTC-USDT` on OKX.
+
+**One order book shape.** `book.asks[0][0]` is the best ask price on every exchange. The raw APIs disagree about field names, about whether numbers are strings, and about nesting.
+
+**Fees from the market data.** `exchange.market(symbol).taker` is the default taker rate for that market. These are default rates: if your account has a fee tier, use your own numbers.
+
+**Concurrent requests that fail independently.** `Promise.allSettled` sends all three requests at once and lets one exchange fail without taking the others down. A bot that stops because one venue is in maintenance is a worse bot.
+
+**One error handler.** `ccxt.InsufficientFunds` and `ccxt.NetworkError` are the same classes whichever exchange raised them.
+
+## Going live safely
+
+- Create API keys with trading enabled and **withdrawals disabled**, and restrict them to your IP address.
+- Start on a testnet or demo account. For Binance, call `exchange.enableDemoTrading(true)` on that instance with demo keys.
+- Keep `BUDGET_USDT` small. The bot buys by cost with `createMarketBuyOrderWithCost`, so it spends exactly the amount you set.
+- After a `NetworkError`, check the exchange before retrying. A timeout does not tell you whether the order was accepted.
+
+## Where to take it next
+
+- **Stream instead of polling.** `ccxt.pro` gives you `watchOrderBook`, so the bot reacts to price changes instead of asking every few seconds.
+- **Use depth, not just the top level.** For larger orders, walk the asks to get the average fill price on each venue.
+- **Sell on the best bid.** The mirror image: highest bid minus the fee.
+
+## The honest alternative
+
+You could build this with each exchange's own TypeScript SDK. Some of them are very good. The community `bybit-api` package, for one, has thorough types for Bybit's requests and responses, and an official SDK will always expose a new endpoint before a unified library does. If your bot leans on a feature that is specific to one exchange, that matters.
+
+But count the work for this bot. Three SDKs to install and keep updated. Three ways to fetch an order book, returning three shapes. Three symbol formats. Three places to look up fees. Three error taxonomies to map onto your own. And a layer, written and maintained by you, that hides all of that so `quote` can stay generic. That layer is the hard part, and it is exactly what CCXT is.
+
+For a single-exchange bot, a good official SDK is a reasonable choice. For a multi-exchange bot the comparison is not close: the whole point of the bot is treating venues interchangeably, and CCXT is the library built to do that. The implicit API keeps the exchange-specific endpoints within reach for the rare case you need one.

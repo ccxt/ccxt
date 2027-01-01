@@ -1,0 +1,77 @@
+---
+title: "How to compare funding payments across Bybit, OKX and Hyperliquid in Python"
+description: "Use CCXT fetch_funding_history in Python on Bybit, OKX and Hyperliquid. Public rates describe a market."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, okx, hyperliquid, funding, portfolio, derivatives]
+---
+
+Public rates describe a market. The private payment history instead reflects the size you held. Preserve settlement currency and confirm each venue’s sign before aggregating.
+
+In CCXT, `fetch_funding_history` retrieves the signed payments recorded in the account ledger.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY`, `BYBIT_SECRET`, `OKX_API_KEY`, `OKX_SECRET`, `OKX_PASSPHRASE` and `HL_ADDRESS` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+bybit = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+okx = ccxt.okx(
+    {
+        "apiKey": os.environ["OKX_API_KEY"],
+        "secret": os.environ["OKX_SECRET"],
+        "password": os.environ["OKX_PASSPHRASE"],
+    }
+)
+hyperliquid = ccxt.hyperliquid({})
+start = bybit.milliseconds() - 30 * 86400000
+week = 7 * 86400000
+field = {"bybit": "execFee", "okx": "balChg/posBalChg", "hyperliquid": "delta.usdc"}
+for v in [bybit, okx, hyperliquid]:
+    since = start
+    params = {"user": os.environ["HL_ADDRESS"]} if v.id == "hyperliquid" else {}
+    pair = "BTC/USDC:USDC" if v.id == "hyperliquid" else "BTC/USDT:USDT"
+    totals = {}
+    while since < v.milliseconds():
+        page = v.fetch_funding_history(pair, since, 100, params)
+        fresh = [r for r in page if r["timestamp"] >= since]
+        if not fresh:
+            since += week  # an endpoint may search only a short window after since
+            continue
+        for r in fresh:
+            coin = r.get("code") or pair.split(":")[1]
+            print(v.id, r["datetime"], coin, r["amount"], field[v.id])
+            totals[coin] = totals.get(coin, 0) + r["amount"]
+        since = max(r["timestamp"] for r in fresh) + 1
+    print(v.id, field[v.id], totals)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+The script does not change any sign. Each line names the native field behind the amount: an execution fee on Bybit, a balance change on OKX and a USDC delta on Hyperliquid. A fee and a balance change can carry opposite signs for the same payment. Confirm each venue’s direction against a statement before adding totals across venues.
+
+An empty page moves the start forward seven days instead of ending the loop, because an endpoint may search only a limited window after the start time. An account funded on many markets can still lose rows between pages.
+
+Check the earliest payment returned by each venue against the requested start. Some account endpoints cap the date range or return the most recent records first. Reconcile against a statement before treating the sum as complete.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -1,0 +1,96 @@
+---
+title: "How to calculate your average buy price on Binance in Rust"
+description: "Fetch your BTC/USDT fills on Binance with fetch_my_trades in Rust and compute the volume-weighted average buy and sell price."
+author: CCXT Team
+date: 2026-11-19T15:15:00Z
+tags: [tutorials, rust, binance, trades, portfolio]
+---
+
+What did you pay, on average, for the BTC you hold? This program works it out from your own fills on Binance.
+
+It splits the fills by side and divides the total spent by the total bought. That is a volume-weighted average: a large fill counts for more than a small one.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Binance::with_config(
+        Config::new()
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let trades = exchange
+        .fetch_my_trades(Some(symbol), None, Some(500), Params::none())
+        .await?;
+
+    let (mut bought, mut spent, mut sold, mut received) = (0.0, 0.0, 0.0, 0.0);
+    for t in &trades {
+        let (Some(price), Some(amount)) = (t.price, t.amount) else { continue };
+        match t.side.as_deref() {
+            Some("buy") => {
+                bought += amount;
+                spent += price * amount;
+            }
+            Some("sell") => {
+                sold += amount;
+                received += price * amount;
+            }
+            _ => {}
+        }
+    }
+    println!("{} fills on {symbol}", trades.len());
+    if bought > 0.0 {
+        println!("bought {bought:.6} BTC at an average of {:.2}", spent / bought);
+    }
+    if sold > 0.0 {
+        println!("sold   {sold:.6} BTC at an average of {:.2}", received / sold);
+    }
+    let last = exchange.fetch_ticker(symbol, Params::none()).await?.last;
+    if let (Some(last), true) = (last, bought > 0.0) {
+        println!("last price {last}, {:+.2}% against the average buy", (last / (spent / bought) - 1.0) * 100.0);
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+12 fills on BTC/USDT
+bought 0.024000 BTC at an average of 47850.20
+sold   0.010000 BTC at an average of 51200.00
+last price 50830.50, +6.23% against the average buy
+```
+
+A plain average of the fill prices would be wrong whenever the fills differ in size. Weighting by amount gives the price that matters: total cost divided by total coins.
+
+The figure covers only the fills returned, up to 500 here, so on an active account it is the average of recent buys, not of the whole history. It also ignores fees and coins that were deposited instead of bought. For a true cost basis, page through all fills and add the fees.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

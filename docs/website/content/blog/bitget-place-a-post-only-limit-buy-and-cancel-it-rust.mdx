@@ -1,0 +1,94 @@
+---
+title: "How to place and cancel a post-only order on Bitget in Rust"
+description: "Place a post-only BTC/USDT limit buy on Bitget in Rust, read it back with fetch_order, cancel it and confirm the final status."
+author: CCXT Team
+date: 2026-12-06T15:47:00Z
+tags: [tutorials, rust, bitget, orders]
+---
+
+This program walks through the life of a resting order on Bitget: place a limit buy below the market, read it back, cancel it, and confirm it is gone.
+
+The price is set 2% under the best bid and rounded to the market's tick size with `price_to_precision`. The order is sent with `postOnly`, so the exchange rejects it instead of filling it if the price would cross the book.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the BTC amount; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints the order it would send. **With `SUBMIT=yes` it places and cancels a real order**, and then it also needs `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE`.
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE"));
+    }
+    let mut exchange = Bitget::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    // Rest the bid 2% under the best bid so it does not fill immediately.
+    let book = exchange.fetch_order_book(symbol, Some(5), Params::none()).await?;
+    let best_bid = book.bids.first().ok_or("no bids in the book")?[0];
+    let price: f64 = exchange
+        .price_to_precision(Some(symbol), best_bid * 0.98)
+        .ok_or("cannot round the price")?
+        .parse()?;
+    println!("Limit buy {amount} {symbol} at {price} (best bid {best_bid})");
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place and cancel the order");
+        return Ok(());
+    }
+    let order = exchange
+        .create_limit_buy_order(symbol, amount, price, Params::new().with_bool("postOnly", true))
+        .await?;
+    let id = order.id.ok_or("the exchange returned no order id")?;
+    println!("Placed order {id}");
+
+    let placed = exchange.fetch_order(&id, Some(symbol), Params::none()).await?;
+    println!("Status {:?}, filled {:?}", placed.status, placed.filled);
+
+    exchange.cancel_order(&id, Some(symbol), Params::none()).await?;
+    let after = exchange.fetch_order(&id, Some(symbol), Params::none()).await?;
+    println!("After cancel: status {:?}, filled {:?}", after.status, after.filled);
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.0005 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and stops:
+
+```text
+Limit buy 0.0005 BTC/USDT at 47966.33 (best bid 48945.23)
+Dry run: set SUBMIT=yes to place and cancel the order
+```
+
+With `SUBMIT=yes` you should then see the order id, a status of `open` with nothing filled, and after the cancel a status of `canceled`.
+
+Always read the order back after cancelling. A cancel request and a fill can cross, and an order that was partly filled before the cancel still reports that `filled` amount. Bitget also enforces a minimum order value, so the exchange rejects a very small `SIZE`.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

@@ -1,0 +1,47 @@
+---
+title: "How to find the top gainers and losers on KuCoin in TypeScript"
+description: "Use CCXT fetchTickers in TypeScript on KuCoin. CCXT exposes percentage points in the percentage field."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, kucoin, market-data]
+---
+
+CCXT exposes percentage points in the percentage field. Multiplying that value by another hundred exaggerates the move.
+
+In CCXT, `fetchTickers` returns a collection of tickers keyed by symbol.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.kucoin({})
+const rows = Object.values(await e.fetchTickers(undefined, { type: 'spot' })).filter(
+  (t) => t.symbol?.endsWith('/USDT') && t.percentage != null,
+)
+console.table(
+  rows
+    .sort((x, y) => y.percentage! - x.percentage!)
+    .map((t) => ({ symbol: t.symbol, pct: t.percentage })),
+)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

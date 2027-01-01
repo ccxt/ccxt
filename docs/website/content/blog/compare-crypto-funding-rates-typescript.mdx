@@ -1,0 +1,114 @@
+---
+title: "How to compare BTC funding rates across four exchanges in TypeScript"
+description: "Fetch Binance, Bybit, OKX and Hyperliquid perpetual funding rates with CCXT, check the funding intervals and rank comparable rates per hour."
+author: CCXT Team
+date: 2026-12-28T10:00:00Z
+tags: [tutorials, typescript, funding]
+---
+
+Which rate is higher, 0.01% or 0.002%? If the first covers eight hours and
+the second covers one, the smaller number represents a higher hourly rate.
+Sorting the percentages first would put the two contracts in the wrong order.
+
+We'll use `fetchFundingRate` to collect BTC perpetual snapshots from Binance
+USDⓈ-M, Bybit, OKX and Hyperliquid. The script runs the public requests in
+parallel, keeps the original rates and ranks only the rows with a known
+interval. No API keys are required.
+
+## Fetch the four contracts
+
+Use a current Node.js LTS release. In an empty directory, run `npm init -y`,
+`npm install ccxt` and `npm install -D tsx typescript`. Save this file as
+`funding.mts` and run `npx tsx funding.mts`.
+
+```typescript
+import ccxt from 'ccxt'
+
+const venues = [
+    { exchange: new ccxt.binanceusdm(), symbol: 'BTC/USDT:USDT' },
+    { exchange: new ccxt.bybit(), symbol: 'BTC/USDT:USDT' },
+    { exchange: new ccxt.okx(), symbol: 'BTC/USDT:USDT' },
+    { exchange: new ccxt.hyperliquid(), symbol: 'BTC/USDC:USDC' },
+]
+
+async function snapshot({ exchange, symbol }: typeof venues[number]) {
+    try {
+        const rate = await exchange.fetchFundingRate(symbol)
+        const raw = rate.fundingRate
+        if (raw == null || !Number.isFinite(raw)) {
+            throw new Error('Missing funding rate')
+        }
+
+        let interval = rate.interval
+        if (!interval && exchange.has.fetchFundingInterval) {
+            try {
+                interval = (await exchange.fetchFundingInterval(symbol)).interval
+            } catch {
+                console.warn(exchange.id, 'Could not verify funding interval')
+            }
+        }
+
+        const match = interval?.match(/^(\d+)h$/)
+        const hours = match ? Number(match[1]) : 0
+        return {
+            venue: exchange.id, symbol,
+            interval: interval ?? 'unknown',
+            rawPct: raw * 100,
+            hourlyPct: hours > 0 ? raw * 100 / hours : null,
+        }
+    } finally {
+        await exchange.close()
+    }
+}
+
+const results = await Promise.allSettled(venues.map(snapshot))
+const rows = results.flatMap((result, index) => {
+    if (result.status === 'fulfilled') return [result.value]
+    console.warn(venues[index].exchange.id, result.reason.message)
+    return []
+})
+const ranked = rows.filter(row => row.hourlyPct !== null)
+ranked.sort((a, b) => b.hourlyPct! - a.hourlyPct!)
+console.table(ranked)
+const unranked = rows.filter(row => row.hourlyPct === null)
+if (unranked.length) {
+    console.log('Missing or unsupported interval')
+    console.table(unranked)
+}
+if (ranked.length < 2) {
+    console.warn('Too few comparable rates')
+    process.exitCode = 1
+}
+```
+
+## Check the math before trusting the ranking
+
+CCXT returns a decimal fraction. Convert it to a percentage once, then divide
+by the number of hours in the interval. These are illustrative inputs.
+
+| Reported fraction | Interval | Rate per interval | Rate per hour |
+|---:|---:|---:|---:|
+| 0.00002 | 1h | 0.002% | 0.002% |
+| 0.00010 | 8h | 0.010% | 0.00125% |
+| -0.00004 | 4h | -0.004% | -0.001% |
+
+The unresolved interval case matters. A venue may publish a rate on one
+endpoint and only publish interval overrides on another. An absent override
+doesn't prove a particular schedule. You can still display that quote without
+assigning it a misleading rank.
+
+## What this comparison leaves out
+
+The symbol suffix identifies settlement currency. This example includes
+USDC and USDT contracts, so the four positions would have different collateral
+exposures. The requests also finish at different times.
+
+The hourly figure is a linear conversion of a snapshot. It doesn't predict
+the next payment. For a retrospective comparison, use
+`fetchFundingRateHistory` where supported, align the same UTC window and
+sum the actual observations per venue. Keep gaps visible and distinguish
+settled rates from estimates before comparing them.
+
+Read the [funding rate structure](/docs/manual#funding-rate-structure),
+[Hyperliquid methods](/docs/exchanges/hyperliquid) and
+[TypeScript examples](/docs/examples/ts).

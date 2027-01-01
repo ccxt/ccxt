@@ -1,0 +1,106 @@
+---
+title: "How to build a daily Bitcoin DCA bot on OKX in Rust"
+description: "Buy a fixed USDT amount of BTC on OKX once per UTC day with CCXT in Rust, using a dated file so a second run on the same day cannot buy twice."
+author: CCXT Team
+date: 2026-12-24T17:58:00Z
+tags: [tutorials, rust, okx, automation, orders]
+---
+
+Dollar-cost averaging means buying a fixed amount on a schedule, whatever the price. The hard part of automating it is not the order, it is making sure a retry or an overlapping run never buys twice. This program buys BTC on OKX at most once per UTC day.
+
+It creates a file named after the date before buying. If the file exists, today's purchase is already done.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BUDGET_USDT` to the amount to spend; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE`.
+
+```rust
+use std::env;
+use std::fs::OpenOptions;
+use std::io::Write;
+
+use ccxt::{Config, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let budget: f64 = env::var("BUDGET_USDT").expect("set BUDGET_USDT").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE"));
+    }
+    let mut exchange = Okx::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    // One purchase per UTC day: the file name carries the date.
+    let today = exchange.iso8601(exchange.milliseconds()).to_string();
+    let day = &today[..10];
+    let path = format!("dca-{day}.log");
+    let ask = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .ask
+        .ok_or("ticker has no ask")?;
+    println!("{day}: spend {budget} USDT on {symbol}, about {:.6} BTC at {ask}", budget / ask);
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to buy (and create {path})");
+        return Ok(());
+    }
+    // create_new fails if the file exists, so a second run on the same day stops here.
+    let mut file = match OpenOptions::new().write(true).create_new(true).open(&path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            println!("already bought today: {path} exists");
+            return Ok(());
+        }
+        Err(e) => return Err(e.into()),
+    };
+    match exchange.create_market_buy_order_with_cost(symbol, budget, Params::none()).await {
+        Ok(order) => {
+            writeln!(file, "order {:?} cost {budget} USDT", order.id)?;
+            println!("bought: order {:?}", order.id);
+        }
+        Err(e) => {
+            // Keep the file and record the error: after a timeout the order may still exist.
+            writeln!(file, "error {} {}", e.kind, e.message)?;
+            return Err(e.into());
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+BUDGET_USDT=10 cargo run
+```
+
+## Check the result
+
+A dry run prints the plan and stops, without creating the file:
+
+```text
+2026-12-31: spend 10 USDT on BTC/USDT, about 0.000196 BTC at 50949.2
+Dry run: set SUBMIT=yes to buy (and create dca-2026-12-31.log)
+```
+
+With `SUBMIT=yes` the file is opened with `create_new`, which fails if it already exists. That check and the creation are one step, so two runs at the same moment cannot both pass it.
+
+If the order fails, the file is kept and the error is written into it. After a timeout you cannot know whether the exchange accepted the order, and buying again could double the purchase. Check the account, then delete the file to retry. Schedule the program with cron or a systemd timer; it does not loop by itself.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

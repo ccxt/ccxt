@@ -1,0 +1,64 @@
+---
+title: "Bybit API vs CCXT in Python — how to fetch hourly BTC candles"
+description: "Convert Bybit kline data to numeric OHLCV rows in chronological order and compare the direct REST implementation with CCXT."
+author: CCXT Team
+date: 2026-12-28T16:12:00Z
+tags: [tutorials, python, bybit, ohlcv]
+---
+
+A moving average calculated on newest-first candles runs backward through time. Bybit's [kline endpoint](https://bybit-exchange.github.io/docs/v5/market/kline) returns the newest row first. Each row also includes turnover after volume.
+
+Let's fetch the latest 24 hourly BTC/USDT spot candles and print six numeric fields per row in ascending time order. The sample includes the current hour if Bybit returns it.
+
+Install `python -m pip install requests ccxt`. Save the two scripts as `direct.py` and `unified.py` and run them with `python direct.py` and `python unified.py`.
+
+**69% fewer lines in this example.** The adapter selects spot, translates the interval and returns numeric rows oldest first.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `GET /v5/market/kline` | 13 |
+| CCXT | `fetch_ohlcv("BTC/USDT", "1h", limit=24)` | 4 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```python
+import requests
+
+response = requests.get(
+    "https://api.bybit.com/v5/market/kline",
+    params={"category": "spot", "symbol": "BTCUSDT", "interval": "60", "limit": 24},
+    timeout=10,
+)
+response.raise_for_status()
+body = response.json()
+if body["retCode"] != 0:
+    raise RuntimeError(body["retMsg"])
+for row in reversed(body["result"]["list"]):
+    timestamp = int(row[0])
+    print([timestamp, *map(float, row[1:6])])
+```
+
+## With CCXT
+
+```python
+import ccxt
+
+exchange = ccxt.bybit()
+for row in exchange.fetch_ohlcv("BTC/USDT", "1h", limit=24):
+    print(row)
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Ask for `BTC/USDT` and `1h`. CCXT translates the interval and returns candles oldest first, with close at `row[4]` and volume at `row[5]`.
+- **Rate limiting is enabled by default** — When downloading several pages, reuse `exchange`. Its built-in limiter spaces requests according to the adapter’s configured endpoint costs.
+- **API upgrades** — If Bybit changes interval codes or the order of its fields, an updated CCXT adapter can handle the conversion without changing your moving average code.
+- **Custom parameters** — To exclude the current hour, calculate `cutoff_ms = exchange.milliseconds() // 3_600_000 * 3_600_000 - 1` and pass `params={"until": cutoff_ms}` to `fetch_ohlcv`. CCXT translates the cutoff to Bybit’s `end` parameter.
+
+## Read the same columns across exchanges
+
+Bybit calls the hourly interval `60`. CCXT maps `1h` to that value and selects the market category from the symbol. Each row contains opening time in milliseconds, open, high, low, close and volume.
+
+Check that the first timestamp is smaller than the last before feeding candles into a backtest. The latest close can still change. For an exact day of completed candles, follow [the closed-hour volume example](/blog/bybit-hourly-btc-volume-python).

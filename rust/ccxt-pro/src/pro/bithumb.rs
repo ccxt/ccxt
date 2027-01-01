@@ -96,6 +96,9 @@ impl ExchangeBase for Bithumb {
             }
         })
     }
+    fn handle_book_delta(&self, orderbook: &mut Option<Book>, delta: Value) {
+        Bithumb::handle_book_delta(self, orderbook.clone(), &delta);
+    }
 }
 
 impl Deref for Bithumb {

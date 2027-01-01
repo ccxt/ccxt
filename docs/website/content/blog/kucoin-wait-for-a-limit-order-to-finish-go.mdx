@@ -1,0 +1,80 @@
+---
+title: "How to wait for a limit order to fill on KuCoin in Go"
+description: "Use CCXT CreateOrder in Go on KuCoin. Stop on a terminal status or a local timeout."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, kucoin, orders]
+---
+
+Stop on a terminal status or a local timeout. Timing out leaves the exchange order untouched, so keep its ID for reconciliation.
+
+In CCXT, `CreateOrder` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `main.go`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. Configure `PRICE` and `SIZE` for this run. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+	"strconv"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	if os.Getenv("SUBMIT") != "yes" {
+		panic("Set SUBMIT=yes to proceed")
+	}
+	e := ccxt.NewKucoin(map[string]any{"timeout": 10000, "apiKey": os.Getenv("KUCOIN_API_KEY"), "secret": os.Getenv("KUCOIN_SECRET"), "password": os.Getenv("KUCOIN_PASSPHRASE")})
+	s := "BTC/USDT"
+	p := must(strconv.ParseFloat(os.Getenv("PRICE"), 64))
+	q := must(strconv.ParseFloat(os.Getenv("SIZE"), 64))
+	order := must(e.CreateOrder(s, "limit", "buy", q, ccxt.WithCreateOrderPrice(p)))
+	id := *order.Id
+	fmt.Println(id)
+	for range 60 {
+		o := must(e.FetchOrder(id, ccxt.WithFetchOrderSymbol(s)))
+		fmt.Println(val(o.Status), val(o.Filled))
+		if o.Status != nil && *o.Status != "open" {
+			return
+		}
+		time.Sleep(2 * time.Second)
+	}
+	fmt.Println("Check order", id)
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

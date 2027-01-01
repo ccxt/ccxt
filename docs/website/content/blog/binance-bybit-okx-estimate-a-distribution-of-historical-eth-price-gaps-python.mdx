@@ -1,0 +1,52 @@
+---
+title: "How to analyze historical Ethereum price gaps between exchanges in Python"
+description: "Use CCXT fetch_ohlcv in Python on Binance, Bybit and OKX. A timestamp join prevents a missing candle from shifting every subsequent comparison."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, bybit, okx, arbitrage, ohlcv]
+---
+
+A timestamp join prevents a missing candle from shifting every subsequent comparison. Measure the range across venues relative to the cheapest close in that hour.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt pandas
+```
+
+```python
+import ccxt
+import pandas as pd
+
+binance = ccxt.binance({})
+bybit = ccxt.bybit({})
+okx = ccxt.okx({})
+series = {
+    x.id: pd.Series(
+        {r[0]: r[4] for r in x.fetch_ohlcv("ETH/USDT", "1h", limit=100)[:-1]}
+    )
+    for x in (binance, bybit, okx)
+}
+table = pd.DataFrame(series).dropna()
+print((table.max(axis=1) / table.min(axis=1) - 1).describe())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Last trades and displayed quotes can come from different instants. Check executable depth, fees and settlement currencies at the intended size before treating a gap as an opportunity.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

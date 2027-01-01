@@ -1,0 +1,40 @@
+---
+title: "How to read the Gate order book and calculate the spread in TypeScript"
+description: "Get the best bid, best ask and available ETH size on Gate with CCXT, then calculate the spread in USDT and basis points."
+author: CCXT Team
+date: 2026-12-28T16:36:00Z
+tags: [tutorials, typescript, gate, order-books]
+---
+
+A price widget says ETH is worth 3,000 USDT. What would it cost to buy right now? Look at the lowest ask and the quantity available at that price.
+
+Install `npm install ccxt` and `npm install -D tsx`. Save as `book.mts` and run `npx tsx book.mts`. Gate's public spot book needs no API key.
+
+```typescript
+import ccxt from 'ccxt'
+
+const gate = new ccxt.gate()
+try {
+    const book = await gate.fetchOrderBook('ETH/USDT', 5)
+    const [bid, bidSize] = book.bids[0] ?? []
+    const [ask, askSize] = book.asks[0] ?? []
+    if (bid == null || ask == null || bid <= 0 || ask < bid) {
+        throw new Error('Missing or crossed prices')
+    }
+    const mid = (bid + ask) / 2
+    const spread = ask - bid
+    console.log({ bid, bidSize, ask, askSize, mid })
+    console.log('Spread in USDT', spread.toFixed(4))
+    console.log('Spread in basis points', (10_000 * spread / mid).toFixed(2))
+} finally {
+    await gate.close()
+}
+```
+
+## How much can you buy at the ask?
+
+With a bid of 2,999.70 and an ask of 3,000.30, the spread is 0.60 USDT or 2 basis points. If `askSize` is 0.4 ETH, a purchase of 1 ETH needs additional levels. The best ask only describes the first 0.4 ETH.
+
+CCXT puts the highest bid and lowest ask first and returns price before quantity. To request ungrouped Gate spot levels explicitly, use `gate.fetchOrderBook('ETH/USDT', 5, { interval: '0' })`. The display code stays the same.
+
+For a dashboard, refresh inside the `try` block to reuse Gate's default rate limiter. An updated CCXT adapter can handle changes to Gate's book endpoint without changing the spread formula. See [comparing prices across two order books](/blog/binance-okx-price-differences-python) for an example that prices the full quantity.

@@ -1,0 +1,76 @@
+---
+title: "How to record Binance trades to SQLite in Go"
+description: "Use CCXT WatchTrades in Go on Binance. A primary key prevents duplicate inserts after a restart."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, market-data, websockets]
+---
+
+A primary key prevents duplicate inserts after a restart. Backfill the recent REST page first. A longer outage can require additional pages before the stream is complete.
+
+In CCXT, `WatchTrades` streams batches of public trade events. On Binance, `FetchTrades` returns aggregate trades by default, and their IDs differ from the stream’s trade IDs. The `fetchTradesMethod` parameter selects the individual trade endpoint so both sources share one ID.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. The script invokes the `sqlite3` executable on your PATH. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4/pro
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
+	"os/exec"
+	"strconv"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func check(err error) {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+}
+func main() {
+	e := ccxtpro.NewBinance(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	run := func(query string) { check(exec.Command("sqlite3", "trades.db", query).Run()) }
+	run("CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY,ms INTEGER,px REAL,qty REAL)")
+	save := func(rows []ccxt.Trade) {
+		for _, t := range rows {
+			if t.Id != nil && t.Timestamp != nil && t.Price != nil && t.Amount != nil {
+				id := must(strconv.ParseInt(*t.Id, 10, 64))
+				run(fmt.Sprintf("INSERT OR IGNORE INTO trades VALUES (%d,%d,%g,%g)", id, *t.Timestamp, *t.Price, *t.Amount))
+			}
+		}
+	}
+	save(must(e.FetchTrades(s, ccxt.WithFetchTradesParams(map[string]any{"fetchTradesMethod": "publicGetTrades"}))))
+	for {
+		save(must(e.WatchTrades(s)))
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Install the `sqlite3` command-line tool. This compact recorder starts a process per trade. For busy feeds, keep a database connection open and commit batches in one transaction.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

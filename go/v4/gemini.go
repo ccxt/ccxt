@@ -1272,7 +1272,7 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 	if settle != nil {
 		symbol = *base + "/" + *quote + ":" + *settle
 		swap = true
-		contractSize = tickSize // always same
+		contractSize = this.ParseNumber("1") // sizes are in the base currency
 		var ptr15 bool = true
 		linear = &ptr15 // always linear
 		var ptr16 bool = false

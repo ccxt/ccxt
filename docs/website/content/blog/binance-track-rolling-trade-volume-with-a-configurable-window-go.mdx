@@ -1,0 +1,76 @@
+---
+title: "How to track rolling trade volume on Binance in Go"
+description: "Use CCXT WatchTrades in Go on Binance. Drop executions that have aged out before summing the remaining base volume."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, market-data, websockets]
+---
+
+Drop executions that have aged out before summing the remaining base volume. A replayed ID replaces the original observation.
+
+In CCXT, `WatchTrades` streams batches of public trade events.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Configure `WINDOW` for this run. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4/pro
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
+	"os"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxtpro.NewBinance(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	window := must(time.ParseDuration(os.Getenv("WINDOW")))
+	seen := map[string]ccxt.Trade{}
+	for {
+		for _, t := range must(e.WatchTrades(s)) {
+			if t.Id != nil {
+				seen[*t.Id] = t
+			}
+		}
+		cut := time.Now().Add(-window).UnixMilli()
+		sum := 0.
+		for id, t := range seen {
+			if t.Timestamp == nil || *t.Timestamp < cut {
+				delete(seen, id)
+			} else if t.Amount != nil {
+				sum += *t.Amount
+			}
+		}
+		fmt.Println(sum)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

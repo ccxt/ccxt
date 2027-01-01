@@ -1,0 +1,79 @@
+---
+title: "How to check your clock offset against OKX in Rust"
+description: "Call fetch_time on OKX in Rust to measure the request round trip and the offset between the local clock and the exchange clock."
+author: CCXT Team
+date: 2026-07-08T07:22:00Z
+tags: [tutorials, rust, okx, rest-api, error-handling]
+---
+
+Signed requests carry a timestamp, and an exchange rejects them when that timestamp is too far from its own clock. This program measures how far the local clock is from OKX's, and how long a request takes.
+
+It calls `fetch_time` five times. For each call it notes the local time before and after, and assumes the server answered halfway through.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use ccxt::{Okx, Params};
+
+fn local_ms() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Okx::new(None);
+
+    let mut best: Option<(i64, i64)> = None; // (round trip, offset)
+    for _ in 0..5 {
+        let sent = local_ms();
+        let server = exchange.fetch_time(Params::none()).await?.ok_or("no server time returned")?;
+        let received = local_ms();
+        let round_trip = received - sent;
+        // Assume the server stamped the reply halfway through the round trip.
+        let offset = server - (sent + round_trip / 2);
+        println!("round trip {round_trip} ms, local clock is {:+} ms from the exchange", -offset);
+        if best.map_or(true, |b| round_trip < b.0) {
+            best = Some((round_trip, offset));
+        }
+    }
+    let (round_trip, offset) = best.ok_or("no samples")?;
+    println!("best sample: {round_trip} ms round trip, clock offset {:+} ms", -offset);
+    if offset.abs() > 1000 {
+        println!("the clock is more than a second off: signed requests may be rejected");
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+round trip 302 ms, local clock is -42 ms from the exchange
+round trip 261 ms, local clock is -26 ms from the exchange
+round trip 315 ms, local clock is +8 ms from the exchange
+best sample: 261 ms round trip, clock offset -26 ms
+```
+
+The fastest round trip is the most trustworthy sample, because it leaves the least room for delay on one leg of the journey. The offset cannot be measured more precisely than about half the round trip.
+
+An offset of a few tens of milliseconds is fine. If it is more than a second, fix the system clock with NTP: authentication errors that mention a timestamp are almost always a clock problem. The round trip is also your latency floor for any REST order.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

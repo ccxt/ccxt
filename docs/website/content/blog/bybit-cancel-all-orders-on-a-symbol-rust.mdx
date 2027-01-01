@@ -1,0 +1,88 @@
+---
+title: "How to cancel all open orders on Bybit in Rust"
+description: "Cancel every open ETH/USDT order on Bybit with one cancel_all_orders call using CCXT in Rust, then confirm that none remain."
+author: CCXT Team
+date: 2026-04-16T13:32:00Z
+tags: [tutorials, rust, bybit, orders]
+---
+
+When you need a clean slate on a market, one request can remove every resting order. This program cancels all open ETH/USDT orders on Bybit.
+
+It first totals what is resting on each side, then calls `cancel_all_orders` with the symbol.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Bybit::with_config(
+        Config::new()
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let open = exchange.fetch_open_orders(Some(symbol), None, None, Params::none()).await?;
+    let (mut buys, mut sells) = (0.0, 0.0);
+    for o in &open {
+        let value = o.remaining.unwrap_or(0.0) * o.price.unwrap_or(0.0);
+        match o.side.as_deref() {
+            Some("buy") => buys += value,
+            Some("sell") => sells += value,
+            _ => {}
+        }
+    }
+    println!("{} open orders on {symbol}: {buys:.2} USDT of bids, {sells:.2} USDT of offers", open.len());
+    if open.is_empty() {
+        return Ok(());
+    }
+    if !live {
+        println!("Dry run: set SUBMIT=yes to cancel them all");
+        return Ok(());
+    }
+    // One request cancels every order on the symbol.
+    let canceled = exchange.cancel_all_orders(Some(symbol), Params::none()).await?;
+    println!("cancel accepted for {} orders", canceled.len());
+    let left = exchange.fetch_open_orders(Some(symbol), None, None, Params::none()).await?;
+    println!("{} orders still open", left.len());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+3 open orders on ETH/USDT: 48.60 USDT of bids, 17.20 USDT of offers
+Dry run: set SUBMIT=yes to cancel them all
+```
+
+The summary shows how much buying and selling interest you are about to withdraw, valued at each order's own price.
+
+With `SUBMIT=yes` one call cancels the lot, which is faster and uses less rate limit than canceling one by one. The program then lists the open orders again and prints how many are left; it should be zero. Passing the symbol keeps the cancel to this market. Orders on other symbols, perhaps run by another program, are untouched.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

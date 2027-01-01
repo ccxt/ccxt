@@ -1,0 +1,80 @@
+---
+title: "How to simulate limit order fills on the Hyperliquid order book in Python"
+description: "Use CCXT fetch_order_book in Python on Hyperliquid. Check the previous paper bid against the next observed ask before repricing."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, market-making, derivatives]
+---
+
+Check the previous paper bid against the next observed ask before repricing. Otherwise a fill can disappear when you overwrite the old quote.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Set `HALF_BPS`, `CAP`, `SIZE` and `PAUSE_MOVE` in the environment or keep the defaults shown in the code. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+import time
+
+import ccxt
+
+exchange = ccxt.hyperliquid({})
+symbol = "BTC/USDC:USDC"
+
+
+def simulate(v):
+    spread = float(os.getenv("HALF_BPS", "10")) / 10000
+    size = float(os.getenv("SIZE", "0.01"))
+    max_lots = round(float(os.getenv("CAP", "0.1")) / size)
+    lots = max_lots // 2
+    bid = ask = last = None
+    buys = sells = 0
+    while True:
+        time.sleep(2)
+        book = v.fetch_order_book(symbol)
+        best = book["bids"][0][0]
+        offer = book["asks"][0][0]
+        mid = (best + offer) / 2
+        if bid and offer <= bid:
+            lots += 1
+            buys += 1
+        if ask and best >= ask:
+            lots -= 1
+            sells += 1
+        bid = ask = None
+        move = abs(mid / last - 1) if last else 0
+        last = mid
+        if move > float(os.getenv("PAUSE_MOVE", "0.005")):
+            print("Paused")
+            continue
+        if lots < max_lots:
+            bid = v.price_to_precision(symbol, mid * (1 - spread))
+        if lots > 0:
+            ask = v.price_to_precision(symbol, mid * (1 + spread))
+        bid = float(bid) if bid else None
+        ask = float(ask) if ask else None
+        print("Paper", v.id, bid, ask, round(lots * size, 8), buys, sells)
+
+
+simulate(exchange)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+These quotes live only in memory. A book crossing a simulated price is a fill assumption. Queue position, fees, latency and partial executions can all change the result on a live market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

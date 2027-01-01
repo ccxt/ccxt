@@ -1,0 +1,77 @@
+---
+title: "How to build 1-minute candles from Hyperliquid trades in Python"
+description: "Use CCXT watch_trades in Python on Hyperliquid. Group fills by exchange timestamp and sort each bucket before computing the open and close."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, ohlcv, websockets, derivatives]
+---
+
+Group fills by exchange timestamp and sort each bucket before computing the open and close. Flush a bucket only after the next minute begins and discard late trades explicitly. The first minute is partial, so it is dropped.
+
+In CCXT, `watch_trades` streams batches of public trade events.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+
+import ccxt.pro as ccxt
+
+
+async def main():
+    exchange = ccxt.hyperliquid({})
+    symbol = "BTC/USDC:USDC"
+    try:
+        buckets = {}
+        closed = -1
+        first = None
+        while True:
+            for t in await exchange.watch_trades(symbol):
+                key = t["timestamp"] // 60000
+                if first is None:
+                    first = key
+                if key <= closed:
+                    continue
+                buckets.setdefault(key, {})[t["id"]] = t
+                for minute in sorted(m for m in buckets if m < key):
+                    trades = sorted(
+                        buckets.pop(minute).values(), key=lambda x: x["timestamp"]
+                    )
+                    closed = minute
+                    if minute == first:
+                        continue
+                    prices = [t["price"] for t in trades]
+                    print(
+                        minute * 60000,
+                        prices[0],
+                        max(prices),
+                        min(prices),
+                        prices[-1],
+                        sum(t["amount"] for t in trades),
+                    )
+    finally:
+        await exchange.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

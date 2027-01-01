@@ -1,0 +1,68 @@
+---
+title: "How to verify a Bybit API signature locally in Go"
+description: "Use CCXT Sign in Go on Bybit. Use synthetic keys and the timestamp emitted by the signer."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, security, testing, signing]
+---
+
+Use synthetic keys and the timestamp emitted by the signer. Recompute the digest from the exact query bytes without sending a network request.
+
+In CCXT, `Sign` constructs the authenticated request locally.
+
+## Run the example
+
+Save the code as `main.go`. This example runs locally without sending a request. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"net/url"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000, "apiKey": "demo", "secret": "demo"})
+	req := e.Sign("v5/account/wallet-balance", []any{"private"}, "GET", map[string]any{"accountType": "UNIFIED"})
+	u := must(url.Parse(req["url"].(string)))
+	if u.RawQuery != "accountType=UNIFIED" {
+		panic("Unexpected query")
+	}
+	h := req["headers"].(map[string]any)
+	data := fmt.Sprint(h["X-BAPI-TIMESTAMP"], "demo", h["X-BAPI-RECV-WINDOW"], u.RawQuery)
+	mac := hmac.New(sha256.New, []byte("demo"))
+	mac.Write([]byte(data))
+	if !hmac.Equal(mac.Sum(nil), must(hex.DecodeString(h["X-BAPI-SIGN"].(string)))) {
+		panic("Signature mismatch")
+	}
+	fmt.Println("Signature verified")
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Use the same receive window as the generated headers. Moving a field from the query to a JSON body changes the bytes covered by the signature.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

@@ -71,6 +71,58 @@
         ],
         "createOrder": [
             {
+                "description": "swap with triggerPriceType last & reduceOnly",
+                "method": "createOrder",
+                "url": "https://fapi.binance.com/fapi/v1/algoOrder",
+                "input": [
+                    "ETH/USDT:USDT",
+                    "market",
+                    "buy",
+                    0.1,
+                    null,
+                    {
+                        "triggerPrice": 1800,
+                        "triggerPriceType": "last",
+                        "reduceOnly": true
+                    }
+                ],
+                "output": "timestamp=1798145212970&symbol=ETHUSDT&side=BUY&clientAlgoId=x-cvBPrNm9b9fdd95b602f4bf9a7c011&newOrderRespType=RESULT&type=STOP_MARKET&quantity=0.1&triggerPrice=1800&workingType=CONTRACT_PRICE&reduceOnly=true&algoType=CONDITIONAL&recvWindow=10000&signature=7ee66a978ea7e02225c0b94dd4544c62bc914b745b92e2337814953a2aa8523e"
+            },
+            {
+                "description": "swap with triggerPriceType last",
+                "method": "createOrder",
+                "url": "https://fapi.binance.com/fapi/v1/algoOrder",
+                "input": [
+                    "ETH/USDT:USDT",
+                    "market",
+                    "buy",
+                    0.1,
+                    null,
+                    {
+                        "triggerPrice": 1800,
+                        "triggerPriceType": "last"
+                    }
+                ],
+                "output": "timestamp=1798145171845&symbol=ETHUSDT&side=BUY&clientAlgoId=x-cvBPrNm9f29e96331fbc4265a3f88d&newOrderRespType=RESULT&type=STOP_MARKET&quantity=0.1&triggerPrice=1800&workingType=CONTRACT_PRICE&algoType=CONDITIONAL&recvWindow=10000&signature=8d3a1973d6369cfbb1e17cae2b53a67f450b2f29191192c6fa49e02eee018ec4"
+            },
+            {
+                "description": "swap with triggerPriceType mark",
+                "method": "createOrder",
+                "url": "https://fapi.binance.com/fapi/v1/algoOrder",
+                "input": [
+                    "ETH/USDT:USDT",
+                    "market",
+                    "buy",
+                    0.1,
+                    null,
+                    {
+                        "triggerPrice": 1800,
+                        "triggerPriceType": "mark"
+                    }
+                ],
+                "output": "timestamp=1798145158865&symbol=ETHUSDT&side=BUY&clientAlgoId=x-cvBPrNm9d20575cde85e426aa5d0d3&newOrderRespType=RESULT&type=STOP_MARKET&quantity=0.1&triggerPrice=1800&workingType=MARK_PRICE&algoType=CONDITIONAL&recvWindow=10000&signature=efb9cca5a9caa671f7aaf68b09d1e5c1dda6c6dfdc3a9b54923d165b1466e174"
+            },
+            {
                 "description": "linear swap limit order via defaultType swap without defaultSubType and a spot-style symbol",
                 "method": "createOrder",
                 "url": "https://fapi.binance.com/fapi/v1/order",
@@ -2044,6 +2096,21 @@
         ],
         "fetchOpenOrders": [
             {
+                "description": "without warn param",
+                "method": "fetchOpenOrders",
+                "url": "https://fapi.binance.com/fapi/v1/openOrders?timestamp=1798212843929&recvWindow=10000&signature=8550babf778b66591ca6dda19bd7500abbb217a9207ae4f9b80020b8c1c2b269",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "type": "swap",
+                        "warnWithoutSymbol": false
+                    }
+                ],
+                "output": null
+            },
+            {
                 "description": "Inverse swap conditional open orders",
                 "method": "fetchOpenOrders",
                 "url": "https://demo-dapi.binance.com/dapi/v1/openAlgoOrders?timestamp=1782212489051&symbol=ETHUSD_PERP&recvWindow=10000&signature=39a95cad2f9f060dea469731b5207adf30f60c4916f95e91496cdc40b7d1fe3e",
@@ -2316,6 +2383,20 @@
             }
         ],
         "fetchClosedOrders": [
+            {
+                "description": "swap no symbol",
+                "method": "fetchClosedOrders",
+                "url": "https://fapi.binance.com/fapi/v1/allOrders?timestamp=1798546082469&recvWindow=10000&signature=0dce361c0328818a034b77047f996506e81bcd7de8a27537d96a79cb5b693e0b",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "type": "swap"
+                    }
+                ],
+                "output": null
+            },
             {
                 "description": "closed orders, should not provide limit in the request",
                 "method": "fetchClosedOrders",

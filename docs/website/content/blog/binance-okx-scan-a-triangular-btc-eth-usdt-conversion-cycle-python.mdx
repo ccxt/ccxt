@@ -1,0 +1,48 @@
+---
+title: "How to scan for triangular arbitrage on Binance and OKX in Python"
+description: "Use CCXT fetch_order_book in Python on Binance and OKX. Start in USDT and buy BTC, then use BTC to buy ETH."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, okx, arbitrage]
+---
+
+Start in USDT and buy BTC, then use BTC to buy ETH. The final conversion sells ETH at the bid. Each intermediate purchase uses the ask.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+binance = ccxt.binance({})
+okx = ccxt.okx({})
+symbol = "BTC/USDT"
+for x in (binance, okx):
+    btc, eth, cross = [
+        x.fetch_order_book(pair) for pair in (symbol, "ETH/USDT", "ETH/BTC")
+    ]
+    ratio = eth["bids"][0][0] / btc["asks"][0][0] / cross["asks"][0][0]
+    print(x.id, "theoretical return before costs", ratio - 1)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Last trades and displayed quotes can come from different instants. Check executable depth, fees and settlement currencies at the intended size before treating a gap as an opportunity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

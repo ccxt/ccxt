@@ -1,0 +1,97 @@
+---
+title: "How to close a futures position on Bybit in Rust"
+description: "Close an open BTC/USDT perpetual position on Bybit with CCXT in Rust by sending a reduce-only market order for the full size."
+author: CCXT Team
+date: 2026-12-25T15:10:00Z
+tags: [tutorials, rust, bybit, derivatives, positions]
+---
+
+To close a futures position you trade the opposite side for exactly its size. This program closes the BTC/USDT perpetual position on a Bybit account and checks that nothing is left.
+
+It reads the position to get the side and the size, then sends a market order the other way with `reduceOnly`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Bybit::with_config(
+        Config::new()
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let positions = exchange
+        .fetch_positions(Some(vec![symbol.to_string()]), Params::none())
+        .await?;
+    let Some(position) = positions.iter().find(|p| p.contracts.unwrap_or(0.0) > 0.0) else {
+        println!("No open position on {symbol}");
+        return Ok(());
+    };
+    let contracts = position.contracts.unwrap_or(0.0);
+    let side = position.side.as_deref().ok_or("the position has no side")?;
+    // The closing order is the opposite side for the full size.
+    let closing_side = if side == "long" { "sell" } else { "buy" };
+    println!(
+        "{side} {contracts} on {symbol}, entry {:?}, unrealized {:?}",
+        position.entry_price, position.unrealized_pnl
+    );
+    println!("to close: market {closing_side} {contracts} with reduceOnly");
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to close the position");
+        return Ok(());
+    }
+    let order = exchange
+        .create_order(symbol, "market", closing_side, contracts, None, Params::new().with_bool("reduceOnly", true))
+        .await?;
+    println!("close order {:?} status {:?}", order.id, order.status);
+
+    let after = exchange
+        .fetch_positions(Some(vec![symbol.to_string()]), Params::none())
+        .await?;
+    let left: f64 = after.iter().map(|p| p.contracts.unwrap_or(0.0)).sum();
+    println!("contracts still open: {left}");
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+long 0.01 on BTC/USDT:USDT, entry Some(49200.0), unrealized Some(17.3)
+to close: market sell 0.01 with reduceOnly
+Dry run: set SUBMIT=yes to close the position
+```
+
+Reading the position first means the size is never typed by hand, which is where a wrong amount would come from.
+
+`reduceOnly` makes the order safe to send even if the position changed in the meantime: it can close what is there, but it cannot open a position in the other direction. After the order the program fetches the position again and prints the contracts still open, which should be zero. The unrealized PnL becomes realized at the fill price of the closing order.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

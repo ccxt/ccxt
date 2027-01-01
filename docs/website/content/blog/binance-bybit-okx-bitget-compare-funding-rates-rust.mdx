@@ -1,0 +1,90 @@
+---
+title: "How to compare funding rates across exchanges in Rust"
+description: "Fetch the BTC/USDT perpetual funding rate from Binance, Bybit, OKX and Bitget with CCXT in Rust and normalize each to a rate per hour."
+author: CCXT Team
+date: 2026-08-23T14:25:00Z
+tags: [tutorials, rust, binance, bybit, okx, bitget, funding, derivatives]
+---
+
+The same perpetual contract pays different funding on different exchanges. Before comparing the rates you have to put them on the same footing, because exchanges do not all settle on the same interval. This program compares BTC/USDT funding on four exchanges per hour.
+
+It divides each rate by the hours in that exchange's funding interval.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,bybit,okx,bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, Bitget, Bybit, ExchangeError, Okx, Params, TypedExchange};
+
+async fn funding<E: TypedExchange>(exchange: &mut E, symbol: &str) -> Result<(Option<f64>, Option<String>), ExchangeError> {
+    exchange.load_markets(false, ()).await?;
+    let rate = exchange.fetch_funding_rate(symbol, Params::none()).await?;
+    // The interval is not a typed field: read it from the raw structure.
+    let interval = ccxt::safe_string(&rate.raw, "interval", None);
+    Ok((rate.funding_rate, interval))
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+
+    let rows = [
+        ("binance", funding(&mut Binance::new(None), symbol).await?),
+        ("bybit", funding(&mut Bybit::new(None), symbol).await?),
+        ("okx", funding(&mut Okx::new(None), symbol).await?),
+        ("bitget", funding(&mut Bitget::new(None), symbol).await?),
+    ];
+    println!("{symbol} funding");
+    for (id, (rate, interval)) in &rows {
+        let Some(rate) = rate else {
+            println!("{id:<8} no rate published");
+            continue;
+        };
+        // Put every venue on the same footing: the rate for one hour.
+        let hours = interval.as_deref().and_then(|text| text.trim_end_matches('h').parse::<f64>().ok());
+        match hours {
+            Some(hours) if hours > 0.0 => println!(
+                "{id:<8} {:+.4}% per {hours}h = {:+.5}% per hour",
+                rate * 100.0,
+                rate / hours * 100.0
+            ),
+            _ => println!("{id:<8} {:+.4}% per settlement, interval not reported", rate * 100.0),
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT:USDT funding
+binance  +0.0100% per settlement, interval not reported
+bybit    +0.0100% per 8h = +0.00125% per hour
+okx      +0.0047% per 8h = +0.00059% per hour
+bitget   +0.0077% per 8h = +0.00096% per hour
+```
+
+A long pays least where the hourly rate is lowest; a short earns most where it is highest.
+
+Binance's funding rate reply does not include the interval, so the program prints the raw rate and says so instead of guessing eight hours. The interval is not a typed field in the Rust struct, which is why it is read from the raw structure with `safe_string`. All four here happen to settle every eight hours, but on smaller contracts intervals of four hours or one hour are common, and an unnormalized comparison would be wrong.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)
