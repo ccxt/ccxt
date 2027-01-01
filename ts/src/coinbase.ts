@@ -2670,6 +2670,22 @@ export default class coinbase extends Exchange {
         //         "size": 9
         //     }
         //
+        // an explicit params.starting_after means the caller pages manually
+        if (this.safeString (paramsMarketType, 'starting_after') === undefined) {
+            let accountsList: Dict[] = this.safeList (accountsV2, 'data', []);
+            let cursorV2: Str = this.safeString (this.safeDict (accountsV2, 'pagination', {}), 'next_starting_after');
+            while ((cursorV2 !== undefined) && (cursorV2 !== '')) {
+                request['starting_after'] = cursorV2;
+                const pageV2: Dict = await this.v2PrivateGetAccounts (this.extend (request, paramsMarketType));
+                const nextCursorV2 = this.safeString (this.safeDict (pageV2, 'pagination', {}), 'next_starting_after');
+                if (nextCursorV2 === cursorV2) {
+                    break;
+                }
+                accountsList = this.arrayConcat (accountsList, this.safeList (pageV2, 'data', []));
+                cursorV2 = nextCursorV2;
+            }
+            return this.parseCustomBalance (this.extend (accountsV2, { 'data': accountsList }), balanceParams);
+        }
         return this.parseCustomBalance (accountsV2, balanceParams);
     }
 
