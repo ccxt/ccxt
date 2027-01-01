@@ -2475,6 +2475,14 @@ class BaseExchange {
                 }
                 return static::decimal_to_precision($x, ROUND, $newNumPrecisionDigits, DECIMAL_PLACES, $paddingMode);
             }
+            if ($newNumPrecisionDigits > 4) {
+                // Offset by half a tick away from zero, then truncate the decimal tick count.
+                $price = is_float($x) ? var_export($x, true) : (string) $x;
+                $halfTick = Precise::string_mul($tickString, ($x < 0) ? '-0.5' : '0.5');
+                $ticks = Precise::string_div(Precise::string_add($price, $halfTick), $tickString, 0);
+                $rounded = Precise::string_mul($ticks, $tickString);
+                return static::decimal_to_precision($rounded, TRUNCATE, $newNumPrecisionDigits, DECIMAL_PLACES, $paddingMode);
+            }
             // inlined equivalent of
             //     floatval(decimal_to_precision(fmod($x, $numPrecisionDigits), ROUND, 8, DECIMAL_PLACES))
             $missing = round(fmod($x, $numPrecisionDigits), 8, PHP_ROUND_HALF_UP);

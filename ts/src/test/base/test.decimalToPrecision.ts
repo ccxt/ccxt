@@ -182,6 +182,17 @@ function testDecimalToPrecision () {
     assert (exchange.decimalToPrecision ('0.000123456789', ROUND, 0.00000012, TICK_SIZE) === '0.00012348');
     assert (exchange.decimalToPrecision ('0.000123456789', TRUNCATE, 0.00000012, TICK_SIZE) === '0.00012336');
     assert (exchange.decimalToPrecision ('0.000273398', ROUND, 1e-7, TICK_SIZE) === '0.0002734');
+    // the remainder is just under half a tick, so the price rounds down
+    assert (exchange.decimalToPrecision ('0.0000134974', ROUND, 0.000001, TICK_SIZE) === '0.000013');
+    assert (exchange.decimalToPrecision ('0.0357446466', ROUND, 0.0000001, TICK_SIZE) === '0.0357446');
+    assert (exchange.decimalToPrecision ('0.5731327487', ROUND, 0.0000005, TICK_SIZE) === '0.5731325');
+    assert (exchange.decimalToPrecision ('0.028138122', ROUND, 0.000000005, TICK_SIZE) === '0.02813812');
+    // Four extra remainder places would turn these near misses into exact half ticks.
+    assert (exchange.decimalToPrecision ('0.1234567849999', ROUND, 0.00000001, TICK_SIZE) === '0.12345678');
+    assert (exchange.decimalToPrecision ('-0.0000000049999', ROUND, 0.00000001, TICK_SIZE, PAD_WITH_ZERO) === '0.00000000');
+    // A float remainder can also fall below half on an exact tie at a large price.
+    assert (exchange.decimalToPrecision ('10000.000000015', ROUND, 0.00000001, TICK_SIZE) === '10000.00000002');
+    assert (exchange.decimalToPrecision ('-50000.00000625', ROUND, 0.0000025, TICK_SIZE) === '-50000.0000075');
 
     assert (exchange.decimalToPrecision ('0.00005714', TRUNCATE, 0.00000001, TICK_SIZE) === '0.00005714');
     assert (exchange.decimalToPrecision ('0.0000571495257361', TRUNCATE, 0.00000001, TICK_SIZE) === '0.00005714');

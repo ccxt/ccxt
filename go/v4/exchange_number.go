@@ -318,6 +318,13 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrec
 
 			return this._decimalToPrecision(parsedX, ROUND, float64(newNumPrecisionDigits), DECIMAL_PLACES, paddingMode)
 		}
+		if newNumPrecisionDigits > 4 {
+			// Truncate the decimal tick count to tenths before rounding it to a whole tick.
+			quotient := StringDiv(NumberToString(x), precisionDigitsString, 1)
+			ticks := this._decimalToPrecision(quotient, ROUND, 0, DECIMAL_PLACES, NO_PADDING)
+			rounded := StringMul(ticks, precisionDigitsString)
+			return this._decimalToPrecision(rounded, ROUND, float64(newNumPrecisionDigits), DECIMAL_PLACES, paddingMode)
+		}
 		missing := math.Mod(parsedX, numPrecisionDigits)
 		missingRes := this._decimalToPrecision(missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING)
 		missingFloat, _ := strconv.ParseFloat(missingRes, 64)
