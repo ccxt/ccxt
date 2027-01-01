@@ -57,6 +57,7 @@ test ('memory: a telemetry flush does not retain the request that triggered it',
     }
     await settledHeap ();
     const kept = flushed.filter ((ref) => ref.deref () !== undefined).length;
+    // V8 can keep the loop's last request live in this async frame until the test returns.
     assert.ok (kept <= 1, kept + ' of 20 requests are still in memory');
 });
 
