@@ -50,7 +50,7 @@ export interface JavaVarBinding {
     javaType: string;
     irType: IRType;
     constInit?: IRExpr;
-    stringPattern?: boolean;
+    nonNull?: boolean;
     /** Set when this local is a direct alias of a final WsClient ConcurrentHashMap field (e.g. client.subscriptions). */
     clientMapAlias?: { recvVar: string; field: string };
 }
@@ -438,8 +438,15 @@ export class JavaPrintContext {
         this.localUsage.clear();
     }
 
-    pushScope(): void {
-        this.scopes.push(new Map());
+    pushScope(guard?: IRExpr): void {
+        const scope = new Map<string, JavaVarBinding>();
+        const test = guard && unwrapParenExpr(guard);
+        if (test?.kind === 'compare' && test.op === 'neq' && test.left.kind === 'varRef' && test.right.kind === 'nullLit') {
+            const name = test.left.name;
+            const binding = this.lookupVar(name);
+            if (binding && !this.varAssignments.has(name)) scope.set(name, { ...binding, nonNull: true });
+        }
+        this.scopes.push(scope);
     }
 
     popScope(): void {

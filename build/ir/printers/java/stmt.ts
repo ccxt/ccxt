@@ -33,6 +33,7 @@ import {
     UNIFIED_TYPED_MAP_CLASSES,
     capitalizeJava,
     escapeJavaString,
+    isJavaBaseClass,
     javaTypeOf,
     parsePairTypeArgs,
 } from './types.js';
@@ -252,7 +253,7 @@ export function printStmtList(ctx: JavaPrintContext, stmts: IRStmt[], level: num
                 continue;
             }
         }
-        out.push(...printStmt(ctx, s, level, stmts[i + 1]));
+        out.push(...printStmt(ctx, s, level));
     }
     return out;
 }
@@ -621,7 +622,7 @@ function printClientMapReassign(
     out.push(`${ind}}`);
 }
 
-export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number, next?: IRStmt): string[] {
+export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): string[] {
     const ind = ctx.ind(level);
     const out: string[] = [];
     ctx.emitLeadingComments(s.comments, ind, out);
@@ -646,6 +647,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number, next?
             ctx.addImport('java.util.HashMap');
             ctx.addImport('java.util.Map');
             const binding = ctx.declareVar(s.name, jType, s.varType);
+            binding.nonNull = s.isConst;
             out.push(`${ind}Map<String, Object> ${binding.javaName} = new HashMap<String, Object>();`);
             for (const ent of s.init.entries) {
                 ctx.pushPreludeFrame();
@@ -663,7 +665,15 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number, next?
             ? coerceExpr(ctx, s.init, jType, printBody)
             : defaultZeroForType(jType);
         flushPrelude(ctx.popPreludeFrame(), ind, out);
+        const init = s.isConst ? s.init : undefined;
+        const boxedLong = init && jType === 'Long' && exprJavaType(ctx, init) === 'long';
         const binding = ctx.declareVar(s.name, jType, s.varType);
+        binding.nonNull = boxedLong || init?.kind === 'arrayLit' || init?.kind === 'dictLit';
+        if (init?.kind === 'methodCall' && init.receiver.kind === 'thisRef' && !ctx.ownMethods.has(init.method)
+            && (!init.calleeSig?.declaringClass || isJavaBaseClass(init.calleeSig.declaringClass))) {
+            binding.nonNull = (init.method === 'safeList' && init.args[2]?.kind === 'arrayLit')
+                || (init.method === 'safeInteger' && init.args[2]?.kind === 'intLit');
+        }
         if (clientAlias) binding.clientMapAlias = clientAlias;
         if (s.isConst && s.init) binding.constInit = unwrapParen(s.init);
         out.push(`${ind}${jType} ${binding.javaName} = ${initStr};`);
@@ -934,19 +944,10 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number, next?
 
     case 'ifStmt': {
         ctx.pushPreludeFrame();
-        const test = s.cond;
-        let cond = printCondition(ctx, test, printBody);
-        if (next?.kind === 'varDecl' && !s.elseBody && test.kind === 'typeCheck' && test.check === 'isString' && test.negated
-            && test.target.kind === 'varRef' && exprJavaType(ctx, test.target) === 'Object' && !ctx.varAssignments.has(test.target.name)
-            && s.thenBody.length === 1 && s.thenBody[0].kind === 'returnStmt' && s.thenBody[0].value?.kind === 'nullLit') {
-            const source = printExpr(ctx, test.target, printBody);
-            const text = ctx.declareVar(test.target.name, 'String', { kind: 'string' });
-            text.stringPattern = true;
-            cond = `!(${source} instanceof String ${text.javaName})`;
-        }
+        const cond = printCondition(ctx, s.cond, printBody);
         flushPrelude(ctx.popPreludeFrame(), ind, out);
         out.push(`${ind}if (${cond}) {`);
-        ctx.pushScope();
+        ctx.pushScope(s.cond);
         out.push(...printStmtList(ctx, s.thenBody, level + 1));
         ctx.popScope();
         if (s.elseBody && s.elseBody.length > 0) {

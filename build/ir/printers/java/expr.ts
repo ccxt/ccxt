@@ -761,6 +761,21 @@ export function formatFloat(value: number, raw?: string): string {
     return s.includes('.') || s.includes('e') || s.includes('E') ? s : `${s}.0`;
 }
 
+function printLocalEmpty(ctx: JavaPrintContext, e: IRExpr, negated: boolean): string | undefined {
+    while (e.kind === 'truthy' || e.kind === 'paren') e = e.expr;
+    if (e.kind !== 'methodCall' || e.method !== 'isEmpty' || e.receiver.kind !== 'thisRef' || e.args.length !== 1
+        || ctx.ownMethods.has(e.method) || (e.calleeSig?.declaringClass && !isJavaBaseClass(e.calleeSig.declaringClass))) return;
+    const arg = e.args[0];
+    if (arg.kind !== 'varRef') return;
+    const binding = ctx.lookupVar(arg.name);
+    if (!binding) return;
+    const { javaName: name, javaType: type } = binding;
+    if (!type.startsWith('List<') && !type.startsWith('Map<') && !type.startsWith('Pair<')
+        && type !== 'io.github.ccxt.ws.ArrayCache' && !MAP_SUBTYPE_CLASSES.has(type)) return;
+    if (binding.nonNull) return `${negated ? '!' : ''}${name}.isEmpty()`;
+    return negated ? `(${name} != null && !${name}.isEmpty())` : `(${name} == null || ${name}.isEmpty())`;
+}
+
 export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?: PrintStmtListFn): string {
     if (e.kind === 'truthy') return printCondition(ctx, e.expr, printStmtList);
     if (e.kind === 'boolLit') return e.value ? 'true' : 'false';
@@ -768,11 +783,13 @@ export function printCondition(ctx: JavaPrintContext, e: IRExpr, printStmtList?:
         return printExpr(ctx, e, printStmtList);
     }
     if (e.kind === 'logical') {
-        if (e.op === 'not') return `!(${printCondition(ctx, e.left, printStmtList)})`;
+        if (e.op === 'not') return printLocalEmpty(ctx, e.left, true) ?? `!(${printCondition(ctx, e.left, printStmtList)})`;
         const op = e.op === 'and' ? '&&' : '||';
         const lhs = printCondition(ctx, e.left, printStmtList);
         ctx.enterConditional();
+        if (e.op === 'and') ctx.pushScope(e.left);
         const rhs = printCondition(ctx, e.right!, printStmtList);
+        if (e.op === 'and') ctx.popScope();
         ctx.exitConditional();
         return `((${lhs}) ${op} (${rhs}))`;
     }
@@ -1401,7 +1418,7 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
     case 'mathBinary':
         return printMathBinary(ctx, e.op, e.left, e.right, printStmtList);
     case 'parseInt':
-        return `${ctx.thisRefExpr()}.parseToInt(${printExpr(ctx, e.arg, printStmtList)})`;
+        return printParseToInt(ctx, e.arg, printStmtList);
     case 'parseFloat':
         return `${ctx.thisRefExpr()}.parseNumber(${printExpr(ctx, e.arg, printStmtList)})`;
     case 'dateNow':
@@ -1432,17 +1449,8 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
         const target = printExpr(ctx, e.operand, printStmtList);
         return e.prefix ? `${op}${target}` : `${target}${op}`;
     }
-    case 'logical': {
-        if (e.op === 'not') {
-            return `!(${printCondition(ctx, e.left, printStmtList)})`;
-        }
-        const op = e.op === 'and' ? '&&' : '||';
-        const lhs = printCondition(ctx, e.left, printStmtList);
-        ctx.enterConditional();
-        const rhs = printCondition(ctx, e.right!, printStmtList);
-        ctx.exitConditional();
-        return `((${lhs}) ${op} (${rhs}))`;
-    }
+    case 'logical':
+        return printCondition(ctx, e, printStmtList);
     case 'truthy':
         return printCondition(ctx, e.expr, printStmtList);
     case 'nullishCoalesce': {
@@ -1467,12 +1475,8 @@ export function printExpr(ctx: JavaPrintContext, e: IRExpr, printStmtList?: Prin
                 const bytes = printExpr(ctx, a, printStmtList);
                 return a.kind === 'varRef' ? `${bytes}.length` : `(${bytes}).length`;
             }
-            if (e.method === 'strip' && e.args.length === 1 && exprJavaType(ctx, a) === 'String'
-                && (constantSource(ctx, a).kind === 'strLit' || (a.kind === 'varRef' && ctx.lookupVar(a.name)?.stringPattern))) {
-                return `${printExpr(ctx, a, printStmtList)}.trim()`;
-            }
         }
-        return printMethodCall(ctx, e, printStmtList);
+        return (!asStatement ? printLocalEmpty(ctx, e, false) : undefined) ?? printMethodCall(ctx, e, printStmtList);
     case 'superCall': {
         if (ctx.isWs && e.method === 'describeData') {
             const parentWs = ctx.mod.metadata.superClass;
@@ -1776,6 +1780,24 @@ function printStrPad(
         ? `(${pad}).repeat(${len} - (${t}).length()) + (${t})`
         : `(${t}) + (${pad}).repeat(${len} - (${t}).length())`;
     return `((${t}) == null ? null : ((${t}).length() >= ${len} ? (${t}) : ${padded}))`;
+}
+
+function printParseToInt(ctx: JavaPrintContext, arg: IRExpr, printStmtList?: PrintStmtListFn): string {
+    const div = arg.kind === 'arith' && arg.op === 'div' ? arg : undefined;
+    const value = div?.left ?? arg;
+    const bounded = value.kind === 'strLen' || value.kind === 'arrLen' || value.kind === 'dictLen'
+        || value.kind === 'bytesLen' || exprJavaType(ctx, value) === 'int';
+    if (div?.right?.kind === 'intLit' && Number.isSafeInteger(div.right.value) && div.right.value > 0) {
+        if (bounded) return `Long.valueOf(${printExpr(ctx, value, printStmtList)} / ${div.right.value}L)`;
+        // A full-width Long can round across a quotient boundary when converted to double.
+        if (value.kind === 'varRef' && exprJavaType(ctx, value) === 'Long' && ctx.lookupVar(value.name)?.nonNull) {
+            return `Long.valueOf((long) (${printExpr(ctx, value)} / ${div.right.value}.0))`;
+        }
+    }
+    const raw = printExpr(ctx, arg, printStmtList);
+    if ((!div && bounded) || (arg.kind === 'intLit' && Number.isSafeInteger(arg.value))
+        || (arg.kind === 'mathUnary' && exprJavaType(ctx, arg) === 'long')) return `Long.valueOf(${raw})`;
+    return `${ctx.thisRefExpr()}.parseToInt(${raw})`;
 }
 
 function printNumBinary(
@@ -2309,6 +2331,7 @@ function printMethodCall(
             }
             return `${self}.${e.method}(${args.join(', ')})`;
         }
+        if (e.method === 'parseToInt' && e.args.length === 1) return printParseToInt(ctx, e.args[0], printStmtList);
         // Implicit API or other BaseExchange method (e.g. safeString, hmac, hash, extend, etc.)
         const args = e.args.map((a) => printExpr(ctx, a, printStmtList));
         return `${self}.${e.method}(${args.join(', ')})`;
