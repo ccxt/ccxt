@@ -20,7 +20,7 @@ class apex extends apex$1["default"] {
                 'watchOrderBookForSymbols': true,
                 'watchOrders': true,
                 'watchTrades': true,
-                'watchTradesForSymbols': false,
+                'watchTradesForSymbols': true,
                 'watchPositions': true,
                 'watchMyTrades': true,
                 'watchBalance': false,

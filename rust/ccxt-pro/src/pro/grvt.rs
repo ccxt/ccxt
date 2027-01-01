@@ -94,7 +94,7 @@ impl ExchangeBase for Grvt {
                 "handle_position" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_position(&__da0, arg_dict_borrow(args, 1)); Value::Null },
                 "handle_order" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_order(&__da0, arg_dict_borrow(args, 1)); Value::Null },
                 "parse_ws_order" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_ws_order(arg_dict_borrow(args, 0), __da1.as_ref())) },
-                "handle_error_message" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); Value::from(self.handle_error_message(&__da0, arg_dict_borrow(args, 1))) },
+                "handle_error_message" => Value::from(self.handle_error_message(ClientHandle::from_value(arg_ref(args, 0)), arg_dict_borrow(args, 1))),
                 _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,
             }
         })
@@ -141,7 +141,7 @@ impl Grvt {
             "watch_orders" => enqueue_spawn_refs("watch_orders", args),
             "handle_order" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_order(&__da0, arg_dict_borrow_ref(args, 1)); },
             "parse_ws_order" => { let __da1 = (if matches!(arg_ref_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val_ref(args, 1))) }); self.parse_ws_order(arg_dict_borrow_ref(args, 0), __da1.as_ref()); },
-            "handle_error_message" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_error_message(&__da0, arg_dict_borrow_ref(args, 1)); },
+            "handle_error_message" => { self.handle_error_message(ClientHandle::from_value(arg_ref_ref(args, 0)), arg_dict_borrow_ref(args, 1)); },
             _ => {}
         }
     }
@@ -182,7 +182,7 @@ impl Grvt {
         //     prev_sequence_number: "0",
         //  }
         //
-        if ((self.handle_error_message(client, message)) == (true)) {
+        if ((self.handle_error_message((client).clone(), message)) == (true)) {
             return;
         }
         let mut methodName: Option<String> = self.safe_string_k_opt(message, "method", &[]);
@@ -209,12 +209,16 @@ impl Grvt {
     }
 
     pub async fn subscribe_multiple(&mut self, messageHashes: &List, request: &Dict, rawHashes: &List, mut publicOrPrivate: bool) -> Value {
-        let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("method".to_string(), Value::from("subscribe")); __m.insert("params".to_string(), Value::from(request)); __m.insert("id".to_string(), Value::from(self.request_id())); __m };
+        let requestId: i64 = self.request_id();
+        let mut payload: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("jsonrpc".to_string(), Value::from("2.0")); __m.insert("method".to_string(), Value::from("subscribe")); __m.insert("params".to_string(), Value::from(request)); __m.insert("id".to_string(), Value::from(requestId)); __m };
         let mut apiPart: Option<String> = Some(("privateTrading").to_string());
         if publicOrPrivate {
             apiPart = Some(("publicMarket").to_string());
         }
-        return { let __ba0 = self.safe_string_opt(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")), &(apiPart), &[]); self.watch_multiple(__ba0.as_deref(), messageHashes, payload, rawHashes, Value::Null).await };
+        // the request id and the message hashes are recorded on the subscription so
+        // handleErrorMessage can route an error frame back to the exact subscription
+        // that caused it and reject the futures the watchers are actually awaiting
+        return { let __ba0 = self.safe_string_opt(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")), &(apiPart), &[]); self.watch_multiple(__ba0.as_deref(), messageHashes, payload, rawHashes, { let mut __m = IndexMap::new(); __m.insert("id".to_string(), Value::from(requestId)); __m.insert("messageHashes".to_string(), Value::from(messageHashes)); Arc::new(__m) }).await };
     }
 
     pub fn request_id(&mut self) -> i64 {
@@ -1003,7 +1007,7 @@ impl Grvt {
         return { let __bd0 = self.extend_t(Dict::default(), &[order]); (crate::exchange::DerivedExchange::parse_order(&self.parent, Some(&__bd0), market)).unwrap_or_default() };
     }
 
-    pub fn handle_error_message(&self, client: &ClientHandle, response: &Dict) -> bool {
+    pub fn handle_error_message(&self, mut client: ClientHandle, response: &Dict) -> bool {
         //
         //    {
         //        "jsonrpc": "2.0",
@@ -1021,10 +1025,73 @@ impl Grvt {
             let mut body: String = { let __v = &(self.json(response)); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
             let mut feedback: String = format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", body);
             let mut message: Option<String> = self.safe_string_k_opt(&(error), "message", &[]);
-            self.throw_exactly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "exact"), &(errorCode), &(feedback));
-            self.throw_exactly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "exact"), &(message), &(feedback));
-            self.throw_broadly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "broad"), &(message), feedback);
-            panic!("{}", exchange_error(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", body)));
+            let __try_1: std::result::Result<Option<bool>, String> = ('__try_blk_2: {
+                if let Err(__e) = self.try_throw_exactly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "exact"), &(errorCode), &(feedback)) { break '__try_blk_2 Err(__e); };
+                if let Err(__e) = self.try_throw_exactly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "exact"), &(message), &(feedback)) { break '__try_blk_2 Err(__e); };
+                if let Err(__e) = self.try_throw_broadly_matched_exception(KeyRead::key_read(&(&(self.exceptions)), "broad"), &(message), &(feedback)) { break '__try_blk_2 Err(__e); };
+                // the ws client calls this from its read loop, which has no recover in the
+                // Go port, so an escaping throw (transpiled to panic) kills the process;
+                // reject the pending future instead, as the other ws venues do
+                break '__try_blk_2 Err((exchange_error(feedback)).to_string());
+                #[allow(unreachable_code)]
+                Ok(None)
+            });
+            if let Ok(Some(__ret)) = __try_1 {
+                return __ret;
+            } else if let Err(__try_err) = __try_1 {
+                let e = CaughtError::from_panic(Box::new(__try_err));
+                let mut id: Option<String> = self.safe_string_k_opt(response, "id", &[]);
+                let mut handled: bool = false;
+                if (id).is_some() {
+                    // error frames echo the subscribe request id, so reject only the
+                    // subscription that caused it instead of every pending future
+                    let mut subscriptionKeys: List = Arc::new((client).subscription_keys());
+                    {
+                        let mut i: i64 = 0i64;
+                        let __end_3: i64 = ((subscriptionKeys).len() as i64);
+                        let __step_4: i64 = 1i64;
+                        let mut __first_5 = true;
+                        while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
+                            let mut subscriptionHash: String = { let __v: &Value = { let __i = i; if __i >= 0 { (subscriptionKeys).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                            let mut subscription: Option<Dict> = self.safe_dict_or_o(&((client).subscriptions), &(subscriptionHash), Value::Null);
+                            let mut subscriptionId: Option<String> = self.safe_string_k_opt(&(subscription), "id", &[]);
+                            if ((id) == (subscriptionId)) {
+                                if !(handled) {
+                                    // the subscription key is the venue's raw selector, while the
+                                    // watchers await the message hashes recorded at subscribe time;
+                                    // a multi-symbol subscribe shares one id across its raw hashes,
+                                    // so reject the shared message hashes once
+                                    let mut messageHashes: Option<List> = self.safe_string_list(&(subscription), Value::Arr(Arc::new(vec![Value::from("messageHashes")])));
+                                    if (messageHashes).is_some() {
+                                        {
+                                            let mut j: i64 = 0i64;
+                                            let __end_6: i64 = (if let Some(__a) = (messageHashes).as_ref() { __a.len() as i64 } else { 0i64 });
+                                            let __step_7: i64 = 1i64;
+                                            let mut __first_8 = true;
+                                            while { if !__first_8 { j += __step_7; } __first_8 = false; j < __end_6 } {
+                                                let mut messageHash: String = { let __v: &Value = { let __i = j; if __i >= 0 { if let Some(__a) = (messageHashes).as_ref() { __a.get(__i as usize).unwrap_or(&NULL) } else { &NULL } } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                                                // Rejecting an already settled or repeated hash would fail the next watch.
+                                                if (client).has_future(Some((messageHash).as_str())) {
+                                                    { (client).reject(e.message(), Some((messageHash).as_str())); };
+                                                }
+                                            }
+                                        }
+                                    }
+                                    handled = true;
+                                }
+                                // the subscription is dead: dropping it lets a retry re-send it
+                                client.remove_subscription(Some((subscriptionHash).as_str()));
+                            }
+                        }
+                    }
+                }
+                if ((!(handled)) && ((id).is_none())) {
+                    // no request id to route on: fall back to the connection's pending
+                    // futures, as the other ws venues do
+                    { (client).reject(e.message(), None::<&str>); };
+                }
+            }
+            return true;
         }
         return false;
     }

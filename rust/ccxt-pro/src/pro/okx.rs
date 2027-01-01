@@ -1560,7 +1560,7 @@ impl Okx {
         let prevSeqId: Option<i64> = self.safe_integer_k_i64(message, "prevSeqId");
         let nonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
         if (((((prevSeqId).is_some()) && (((prevSeqId) != Some(-(1i64)))))) && (((nonce) != (prevSeqId)))) {
-            let mut error: Dict = <Dict as EndpointBody>::from_body(Value::from(invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook received invalid nonce")))).unwrap_or_default();
+            let mut error: ExchangeError = invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook received invalid nonce"));
             client.remove_subscription(Some(messageHash));
             if (symbol).is_some() {
                 CacheStore::forget(&mut self.orderbooks, &(symbol));

@@ -387,7 +387,9 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("method", "SUBSCRIPTION");
         request.put("params", topics);
-        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes, null)).join();
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topics", topics);
+        Map<String, Object> ticker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes, subscription)).join();
         if (this.newUpdates) {
             Map<String, Object> tickers = new HashMap<String, Object>();
             String tickerSymbol = this.safeString(ticker, "symbol");
@@ -1767,14 +1769,23 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
         Map<String, Object> market = this.market(symbol);
         String messageHash = ("unsubscribe:ticker:" + ((market) == null ? null : (market).get("symbol")));
         if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            String channel = ("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", ""));
-            (this.sendSpotUnsubscription(new ArrayList<String>(Arrays.asList(channel)), new ArrayList<String>(Arrays.asList(messageHash)), params)).join();
+            String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("spot") : null));
+            Client client = this.client(url);
+            String bidsAsksHash = ("bidask:" + ((market) == null ? null : (market).get("symbol")));
+            Map<String, Object> bidsAsksSubscription = this.safeDict(client.subscriptions, bidsAsksHash, null);
+            if (((bidsAsksSubscription) == null)) {
+                String channel = ("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", ""));
+                (this.sendSpotUnsubscription(new ArrayList<String>(Arrays.asList(channel)), new ArrayList<String>(Arrays.asList(messageHash)), params)).join();
+            } else {
+                // watchBidsAsks still needs the shared bookTicker channel
+                this.handleUnsubscriptions(client, new ArrayList<String>(Arrays.asList(messageHash)));
+            }
         } else {
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("method", "unsub.ticker");
-            Map<String, Object> _m0 = new HashMap<String, Object>();
-            _m0.put("symbol", ((market) == null ? null : (market).get("id")));
-            request.put("param", _m0);
+            Map<String, Object> _m2 = new HashMap<String, Object>();
+            _m2.put("symbol", ((market) == null ? null : (market).get("id")));
+            request.put("param", _m2);
             (this.sendSwapUnsubscription(messageHash, request, params)).join();
         }
         return null;
@@ -1843,12 +1854,25 @@ public class Mexc extends io.github.ccxt.exchanges.Mexc {
         }
         List<String> messageHashes = new ArrayList<String>();
         List<String> topics = new ArrayList<String>();
+        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map1 ? _map1.get("ws") : null)) instanceof Map<?, ?> _map2 ? _map2.get("spot") : null));
+        Client client = this.client(url);
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
-            Map<String, Object> market = this.market(((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)));
-            (topics).add(("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", "")));
-            (messageHashes).add(("unsubscribe:bidask:" + ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i))));
+            String messageHash = ("unsubscribe:bidask:" + ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)));
+            String tickerHash = ("ticker:" + ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)));
+            Map<String, Object> tickerSubscription = this.safeDict(client.subscriptions, tickerHash, null);
+            if (((tickerSubscription) == null)) {
+                Map<String, Object> market = this.market(((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i)));
+                (topics).add(("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", "")));
+                (messageHashes).add(messageHash);
+            } else {
+                // watchTicker still needs the shared bookTicker channel
+                this.handleUnsubscriptions(client, new ArrayList<String>(Arrays.asList(messageHash)));
+            }
         }
-        (this.sendSpotUnsubscription(topics, messageHashes, paramsMarketType)).join();
+        Long topicsLength = Long.valueOf((long) (topics).size());
+        if (((topicsLength) != null && ((topicsLength).longValue() > (0L)))) {
+            (this.sendSpotUnsubscription(topics, messageHashes, paramsMarketType)).join();
+        }
         return null;
     }
 

@@ -457,6 +457,9 @@ class hashkey extends hashkey$1["default"] {
                 'swap': {
                     'linear': {
                         'extends': 'forDerivatives',
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': undefined,
                 },

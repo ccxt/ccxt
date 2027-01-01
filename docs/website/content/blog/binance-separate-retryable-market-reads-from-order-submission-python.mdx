@@ -1,0 +1,68 @@
+---
+title: "How to retry Binance API calls safely without resending orders in Python"
+description: "Use CCXT fetch_ticker in Python on Binance. A timeout after submitting an order leaves its outcome unknown."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, orders]
+---
+
+A timeout after submitting an order leaves its outcome unknown. The sample retries the price query automatically and never retries the order. Reconcile any uncertain order yourself before another submission.
+
+In CCXT, `fetch_ticker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. The order branch requires `SIZE` and `PRICE`. They have no defaults. **Live account.** The optional order branch runs only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+import time
+
+import ccxt
+
+exchange = ccxt.binance({})
+symbol = "BTC/USDT"
+
+
+def quote(client):
+    for n in range(3):
+        try:
+            return client.fetch_ticker(symbol)["last"]
+        except ccxt.NetworkError:
+            if n == 2:
+                raise
+            time.sleep(2**n)
+
+
+def submit(client, size, price):
+    return client.create_limit_buy_order(symbol, size, price)["id"]
+
+
+print(quote(exchange))
+if os.getenv("SUBMIT") == "yes":
+    private = ccxt.binance(
+        {
+            "apiKey": os.environ["BINANCE_API_KEY"],
+            "secret": os.environ["BINANCE_SECRET"],
+        }
+    )
+    print(submit(private, float(os.environ["SIZE"]), float(os.environ["PRICE"])))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

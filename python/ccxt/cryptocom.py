@@ -3200,7 +3200,7 @@ class cryptocom(Exchange, ImplicitAPI):
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'instrument_name': market['id'],
-            'valuation_type': 'estimated_funding_rate',
+            'valuation_type': 'funding_rate',
             'count': 1,
         }
         response = self.v1PublicGetPublicGetValuations(self.extend(request, params))

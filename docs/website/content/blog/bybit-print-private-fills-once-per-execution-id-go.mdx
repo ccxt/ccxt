@@ -1,0 +1,69 @@
+---
+title: "How to stream your Bybit fills over WebSocket without duplicates in Go"
+description: "Use CCXT WatchMyTrades in Go on Bybit. Use the fill ID instead of the order ID because one parent order can execute multiple times."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, orders, websockets]
+---
+
+Use the fill ID instead of the order ID because one parent order can execute multiple times. The in-memory set resets on restart.
+
+In CCXT, `WatchMyTrades` delivers account executions as they arrive.
+
+## Run the example
+
+Save the code as `main.go`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4/pro
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxtpro.NewBybit(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BYBIT_API_KEY"), "secret": os.Getenv("BYBIT_SECRET")})
+	seen := map[string]bool{}
+	for {
+		for _, t := range must(e.WatchMyTrades()) {
+			if t.Id != nil && !seen[*t.Id] {
+				seen[*t.Id] = true
+				fmt.Println(*t.Id, val(t.Symbol), val(t.Price), val(t.Amount))
+			}
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

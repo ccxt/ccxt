@@ -1,0 +1,58 @@
+---
+title: "How to simulate an RSI strategy on Binance in TypeScript"
+description: "Use CCXT fetchOHLCV in TypeScript on Binance. Use fourteen price changes for a simple rolling RSI."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, strategies, backtesting]
+---
+
+Use fourteen price changes for a simple rolling RSI. A flat window produces no signal and the simulation holds at most one lot.
+
+In CCXT, `fetchOHLCV` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. `RSI_LOW` is the entry threshold and defaults to 30. The exit threshold of 70 is fixed. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.binance({})
+const low = Number(process.env.RSI_LOW ?? 30),
+  rows = (await e.fetchOHLCV('ETH/USDT', '1h', undefined, 200)).slice(0, -1),
+  prices = rows.map((r) => r[4]!)
+let held = false
+for (let i = 14; i < prices.length; i++) {
+  let up = 0,
+    down = 0
+  for (let j = i - 13; j <= i; j++) {
+    const d = prices[j] - prices[j - 1]
+    up += Math.max(d, 0)
+    down += Math.max(-d, 0)
+  }
+  const rsi = (100 * up) / (up + down)
+  if (held ? rsi > 70 : rsi < low) {
+    held = !held
+    const at = new Date(rows[i][0]!).toISOString()
+    console.log(at, held ? 'paper buy' : 'paper sell', prices[i], rsi)
+  }
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Each line starts with the opening time of the signal candle. Use it to check the decision against the input prices. A simulated fill at a candle close assumes that price was still available after the signal. Include fees and slippage before interpreting returns.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

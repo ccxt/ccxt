@@ -1,0 +1,74 @@
+---
+title: "How to get the mark price on OKX in Rust"
+description: "Fetch the BTC/USDT perpetual mark price from OKX's public mark-price endpoint through CCXT's implicit API in Rust and compare it with the last traded price."
+author: CCXT Team
+date: 2026-08-11T15:43:00Z
+tags: [tutorials, rust, okx, rest-api, derivatives]
+---
+
+The mark price is the price an exchange uses to value positions and decide liquidations. It is deliberately smoother than the last trade. This program reads it for the BTC/USDT perpetual on OKX from the endpoint dedicated to it.
+
+`GET /api/v5/public/mark-price` is `public_get_public_mark_price` in the implicit API.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{ExchangeBase, ExchangeRuntime, Okx, Params, TypedExchange, Value};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+    let market = exchange.market(symbol)?;
+    let id = market.id.as_deref().ok_or("the market has no id")?;
+
+    // GET /api/v5/public/mark-price: the price OKX uses for margin and liquidation.
+    let params: Value = Params::new().with_str("instType", "SWAP").with_str("instId", id).into();
+    let raw: Value = exchange.call("public_get_public_mark_price", vec![params]).await?;
+    let row = raw.at("data").as_array().and_then(|data| data.first()).ok_or("empty data")?;
+    let mark: f64 = row.at("markPx").as_str().ok_or("no markPx")?.parse()?;
+
+    // The same market through the unified API, for comparison.
+    let last = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+    println!("{symbol} is {id} on OKX");
+    println!("mark price {mark} (raw endpoint), last price {last} (unified ticker)");
+    println!("last is {:+.4}% from the mark", (last / mark - 1.0) * 100.0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT:USDT is BTC-USDT-SWAP on OKX
+mark price 51064.4 (raw endpoint), last price 51064 (unified ticker)
+last is -0.0008% from the mark
+```
+
+The two prices are usually within a few hundredths of a percent. They separate in fast markets, when the last trade jumps and the mark price, anchored to an index of several exchanges, follows more slowly. That gap is why a position is not liquidated by one odd trade.
+
+The program mixes both styles on one exchange object: a raw call for the mark price and a unified `fetch_ticker` for the last price. The raw call needs OKX's own instrument id and instrument type, which come from the market list.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

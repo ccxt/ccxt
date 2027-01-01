@@ -26,7 +26,7 @@ class apex(ccxt.async_support.apex):
                 'watchOrderBookForSymbols': True,
                 'watchOrders': True,
                 'watchTrades': True,
-                'watchTradesForSymbols': False,
+                'watchTradesForSymbols': True,
                 'watchPositions': True,
                 'watchMyTrades': True,
                 'watchBalance': False,

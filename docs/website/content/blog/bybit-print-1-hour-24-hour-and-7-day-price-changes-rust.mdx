@@ -1,0 +1,74 @@
+---
+title: "How to calculate 1-hour, 24-hour and 7-day price changes on Bybit in Rust"
+description: "Fetch a week of hourly candles for three pairs from Bybit with fetch_ohlcv in Rust and print the price change over 1 hour, 24 hours and 7 days."
+author: CCXT Team
+date: 2026-05-24T09:40:00Z
+tags: [tutorials, rust, bybit, ohlcv, market-data]
+---
+
+A ticker gives the 24-hour change only. With hourly candles you can compute the change over any window. This program prints the 1-hour, 24-hour and 7-day change for three pairs on Bybit.
+
+It fetches 169 hourly candles per symbol and compares the latest close with the close 1, 24 and 168 candles earlier.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = ["BTC/USDT", "ETH/USDT", "SOL/USDT"];
+
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    println!("{:<10} {:>12} {:>8} {:>8} {:>8}", "symbol", "price", "1h", "24h", "7d");
+    for symbol in symbols {
+        // 7 days of hourly candles plus the one still forming
+        let candles = exchange
+            .fetch_ohlcv(symbol, Some("1h"), None, Some(169), Params::none())
+            .await?;
+        let closes: Vec<f64> = candles.iter().map(|c| c[4]).collect();
+        let Some(&price) = closes.last() else { continue };
+        let change = |hours: usize| -> String {
+            match closes.len().checked_sub(hours + 1).map(|i| closes[i]) {
+                Some(then) => format!("{:+.2}%", (price / then - 1.0) * 100.0),
+                None => "n/a".to_string(),
+            }
+        };
+        println!("{symbol:<10} {price:>12} {:>8} {:>8} {:>8}", change(1), change(24), change(168));
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+symbol            price       1h      24h       7d
+BTC/USDT        50809.2   -0.17%   +4.04%   +5.35%
+ETH/USDT         1632.4   -0.14%   +3.30%   +4.16%
+SOL/USDT          60.69   +0.02%   +0.38%   +0.55%
+```
+
+The latest candle is still forming, and here that is what you want: its close is the current price.
+
+`checked_sub` guards the lookup. A market listed less than a week ago has fewer than 169 candles, and the 7-day column prints `n/a` instead of the program panicking on an index out of range. The 24-hour figure can differ slightly from the ticker's, which is measured from exactly 24 hours ago, not from an hourly close.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

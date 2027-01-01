@@ -31,6 +31,23 @@ public partial class coincheck : ccxt.coincheck
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("orderbook:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
         string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item1) == true ? _item1 : null));
+        // Let watch create a new client so it applies the reconnect backoff.
+        bool? subscribed = false;
+        if ((this.clients != null && url != null && this.clients.ContainsKey(url)))
+        {
+            WebSocketClient client = this.client(url);
+            subscribed = ((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)));
+        }
+        if (!((subscribed == true)))
+        {
+            if (!(((this.orderbooks != null && (((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) is { } _hk2 && this.orderbooks.ContainsKey(_hk2)))))
+            {
+                this.orderbooks[((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))] = this.orderBook();
+            }
+            ccxt.pro.IOrderBook storedOrderBook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && (((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null))) is { } _k3 && this.orderbooks.ContainsKey(_k3) ? this.orderbooks[_k3] : null));
+            storedOrderBook["nonce"] = null;
+            storedOrderBook.cache = new List<object>() {};
+        }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "subscribe" }, { "channel", (this.safeString(market, "id", "") + "-orderbook") } };
         Dictionary<string, object> message = this.extend(request, parameters);
         ccxt.pro.IOrderBook orderbook = await this.watch<ccxt.pro.IOrderBook>(url, messageHash, message, messageHash);
@@ -39,6 +56,8 @@ public partial class coincheck : ccxt.coincheck
 
     public virtual void handleOrderBook(WebSocketClient client, IList<object> message)
     {
+        //
+        // initial snapshot is fetched with fetchOrderBook, the feed sends only the deltas
         //
         //     [
         //         "btc_jpy",
@@ -60,13 +79,81 @@ public partial class coincheck : ccxt.coincheck
         //     ]
         //
         string symbol = this.safeString(this.market(this.safeString(message, 0)), "symbol", "");
-        IDictionary<string, object> data = this.safeDict(message, 1, new Dictionary<string, object>() {});
-        Int64? timestamp = this.safeTimestamp(data, "last_update_at");
-        ccxt.OrderBook snapshot = this.parseOrderBook(data, symbol, timestamp);
-        ccxt.pro.IOrderBook orderbook = this.orderBook(ccxt.BaseExchange.FromOrderBook(snapshot));
-        this.orderbooks[symbol] = orderbook;
+        if (!(((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        {
+            return;
+        }
+        ccxt.pro.IOrderBook storedOrderBook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
+        Int64? nonce = this.safeInteger(storedOrderBook, "nonce");
+        IDictionary<string, object> delta = this.safeDict(message, 1, new Dictionary<string, object>() {});
         string messageHash = ("orderbook:" + symbol);
-        client.resolve(orderbook, messageHash);
+        if ((nonce == null))
+        {
+            IList<object> cache = storedOrderBook.cache;
+            Int64 cacheLength = ((Int64)((cache)?.Count ?? 0));
+            Int64? snapshotDelay = this.handleOptionInteger("watchOrderBook", "snapshotDelay", 6);
+            if ((cacheLength == snapshotDelay))
+            {
+                this.spawn(this.fetchOrderBookSnapshot, new object[] { client, messageHash, new Dictionary<string, object>() { { "symbol", symbol } } });
+            }
+            storedOrderBook.cache.Add(delta);
+            return;
+        }
+        this.handleBookDelta(storedOrderBook, delta);
+        client.resolve(storedOrderBook, messageHash);
+    }
+
+    public async virtual Task fetchOrderBookSnapshot(WebSocketClient client, string messageHash, IDictionary<string, object> subscription)
+    {
+        string symbol = this.safeString(subscription, "symbol", "");
+        try
+        {
+            ccxt.OrderBook snapshot = await this.FetchRestOrderBookSafe(symbol);
+            // Disconnect rejects the pending watch. Its late snapshot must not reset a reconnected book.
+            if (!(((client.futures != null && messageHash != null && client.futures.ContainsKey(messageHash)))))
+            {
+                return;
+            }
+            if (!(((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+            {
+                // if the orderbook is dropped before the snapshot is received
+                return;
+            }
+            ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
+            orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
+            // the deltas and the rest snapshot have no sequence numbers, replay the whole cache
+            IList<object> messages = orderbook.cache;
+            orderbook.cache = new List<object>() {};
+            for (int i = 0; i < ((messages)?.Count ?? 0); i++)
+            {
+                IDictionary<string, object> messageItem = this.safeDict(messages, i, new Dictionary<string, object>() {});
+                this.handleBookDelta(orderbook, messageItem);
+            }
+            this.orderbooks[symbol] = orderbook;
+            client.resolve(orderbook, messageHash);
+        }
+        catch (Exception e)
+        {
+            client.subscriptions.Remove(messageHash);
+            client.reject(e, messageHash);
+        }
+    }
+
+    public override void handleBookDelta(ccxt.pro.IOrderBook orderbook, object delta)
+    {
+        Int64? timestamp = this.safeTimestamp(delta, "last_update_at");
+        ccxt.pro.IOrderBook book = orderbook;
+        book["timestamp"] = timestamp;
+        book["datetime"] = this.iso8601(timestamp);
+        book["nonce"] = this.safeInteger(delta, "last_update_at");
+        this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbook["asks"]), this.safeList(delta, "asks", new List<object>() {}));
+        this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbook["bids"]), this.safeList(delta, "bids", new List<object>() {}));
+    }
+
+    public override void handleDelta(ccxt.pro.IOrderBookSide bookside, object delta)
+    {
+        List<object> bidAsk = this.parseOrderBookBidAsk(delta, 0, 1);
+        bookside.storeArray(bidAsk);
     }
 
     /**
@@ -89,7 +176,7 @@ public partial class coincheck : ccxt.coincheck
         }
         Dictionary<string, object> market = this.market(symbol);
         string messageHash = ("trade:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item2) == true ? _item2 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item4) == true ? _item4 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "type", "subscribe" }, { "channel", (this.safeString(market, "id", "") + "-trades") } };
         Dictionary<string, object> message = this.extend(request, parameters);
         ccxt.pro.ArrayCache trades = await this.watch<ccxt.pro.ArrayCache>(url, messageHash, message, messageHash);

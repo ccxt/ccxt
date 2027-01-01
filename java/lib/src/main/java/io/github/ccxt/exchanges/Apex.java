@@ -569,6 +569,7 @@ public class Apex extends ApexApi {
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-candlestick-chart-data-v3
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {int} [params.paginationCalls] maximum requests to scan from since, default 10
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
@@ -585,19 +586,58 @@ public class Apex extends ApexApi {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("interval", this.safeString(this.timeframes, timeframe, timeframe));
         request.put("symbol", this.safeString(market, "id2"));
-        // default is 200 when requested with `since`, max 200
-        Long limitResolved = (((((((limit) == null)) || (((limit) != null && ((limit).longValue() > (200L))))))) ? (Long.valueOf(200L)) : (limit));
+        Long pageSize = 200L;
+        Long limitResolved = (((((((limit) == null)) || (((limit) != null && (pageSize) != null && ((limit).longValue() > (pageSize).longValue())))))) ? (pageSize) : (limit));
+        if (((limitResolved) != null && ((limitResolved).longValue() <= (0L)))) {
+            return BaseExchange.toArray(new ArrayList<Object>(), OHLCV.class, OHLCV::new);
+        }
         (request).put("limit", limitResolved);
         Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("end", request, params, 0.001);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
-        if (((since) != null)) {
-            (requestUntil).put("start", (long) Math.floor((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
+        List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsUntil, "fetchOHLCV", "paginationCalls", 10L));
+        Long paginationCalls = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
+        Map<String, Object> paramsPagination = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        Long maxCalls = this.parseToInt(paginationCalls);
+        Map<String, Object> query = this.extend(requestUntil, paramsPagination);
+        String marketId = this.safeString(market, "id2");
+        if (((since) == null)) {
+            Map<String, Object> response = (this.publicGetV3Klines(query)).join();
+            Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
+            List<Object> rows = this.safeList(data, marketId, new ArrayList<Object>());
+            return BaseExchange.toArray(this.parseOHLCVs(rows, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
         }
-        Map<String, Object> response = (this.publicGetV3Klines(this.extend(requestUntil, paramsUntil))).join();
-        Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> OHLCVs = this.safeList(data, this.safeString(market, "id2"), new ArrayList<Object>());
-        return BaseExchange.toArray(this.parseOHLCVs(OHLCVs, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
+        Long start = this.parseToInt((long) Math.ceil((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0)));
+        Long end = this.safeInteger(query, "end", this.seconds());
+        // Use the shortest calendar month to keep each window within the server limit.
+        Long duration = Long.valueOf((((java.util.Objects.equals(timeframe, "1M"))) ? (2419200L) : (this.parseTimeframe(timeframe))));
+        if (((duration) != null && ((duration).longValue() <= (0L)))) {
+            throw new BadRequest((this.id + " fetchOHLCV() requires a positive timeframe"));
+        }
+        Long window = Long.valueOf((java.util.Objects.requireNonNullElse(duration, 0L).longValue() * java.util.Objects.requireNonNullElse(pageSize, 0L).longValue()));
+        List<Object> candles = new ArrayList<Object>();
+        (query).put("limit", pageSize);
+        Long cursor = start;
+        for (int i = 0; i < java.util.Objects.requireNonNullElse(maxCalls, 0L).intValue(); i++) {
+            if (((cursor) != null && (end) != null && ((cursor).longValue() > (end).longValue()))) {
+                break;
+            }
+            Long nextStart = this.parseToInt(this.sum(cursor, window));
+            Long windowEnd = Long.valueOf((java.util.Objects.requireNonNullElse(nextStart, 0L).longValue() - 1L));
+            (query).put("start", cursor);
+            (query).put("end", (((((windowEnd) != null && (end) != null && ((windowEnd).longValue() < (end).longValue())))) ? (windowEnd) : (end)));
+            Map<String, Object> response2 = (this.publicGetV3Klines(query)).join();
+            Map<String, Object> data2 = this.safeDict(response2, "data", new HashMap<String, Object>());
+            List<Object> rows2 = this.safeList(data2, marketId, new ArrayList<Object>());
+            List<Object> parsed = this.parseOHLCVs(rows2, market, timeframe, since, null, false);
+            candles = this.arrayConcat(candles, parsed);
+            Long candleCount = Long.valueOf((long) (candles).size());
+            if (((candleCount) != null && (limitResolved) != null && ((candleCount).longValue() >= (limitResolved).longValue()))) {
+                break;
+            }
+            cursor = nextStart;
+        }
+        return BaseExchange.toArray(this.filterBySinceLimit(candles, since, limitResolved, 0L, false), OHLCV.class, OHLCV::new);
     }
 
     public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market) {
@@ -674,8 +714,8 @@ public class Apex extends ApexApi {
     /**
      * @description get the list of most recent trades for a particular symbol
      * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-newest-trading-data-v3
-     * @param {int} [params.until] the latest time in ms to fetch trades for
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times
+     * @param {int} [since] timestamp in ms of the earliest trade to include from the latest 500 trades
+     * @param {int} [params.until] inclusive upper timestamp in ms, applied to the latest 500 trades
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
@@ -689,9 +729,11 @@ public class Apex extends ApexApi {
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", this.safeString(market, "id2"));
-        Long limitResolved = (((((limit) == null))) ? (Long.valueOf(500L)) : (limit));
-        (request).put("limit", limitResolved);
-        Map<String, Object> response = (this.publicGetV3Trades(this.extend(request, params))).join();
+        Long until = this.safeInteger(params, "until");
+        Long limitResolved = (((((((limit) == null)) || (((limit) != null && ((limit).longValue() > (500L))))))) ? (Long.valueOf(500L)) : (limit));
+        (request).put("limit", (((((((since) == null)) && (((until) == null))))) ? (limitResolved) : (Long.valueOf(500L))));
+        Map<String, Object> query = this.extend(request, this.omit(params, new ArrayList<String>(Arrays.asList("until", "paginate"))));
+        Map<String, Object> response = (this.publicGetV3Trades(query)).join();
         //
         // [
         //  {
@@ -713,7 +755,18 @@ public class Apex extends ApexApi {
         //  ]
         //
         List<Object> trades = this.safeList(response, "data", new ArrayList<Object>());
-        return BaseExchange.toArray(this.parseTrades(trades, market, since, limitResolved, new HashMap<String, Object>()), Trade.class, Trade::new);
+        if (((until) == null)) {
+            return BaseExchange.toArray(this.parseTrades(trades, market, since, limitResolved, new HashMap<String, Object>()), Trade.class, Trade::new);
+        }
+        List<Object> filtered = new ArrayList<Object>();
+        for (int i = 0; i < (int) ((long) (trades).size()); i++) {
+            Object trade = ((trades) == null || (i) < 0 || (i) >= (trades).size() ? null : (trades).get(i));
+            Long timestamp = this.safeInteger(trade, "T");
+            if (((((timestamp) != null)) && (((timestamp) != null && (until) != null && ((timestamp).longValue() <= (until).longValue()))))) {
+                (filtered).add(trade);
+            }
+        }
+        return BaseExchange.toArray(this.parseTrades(filtered, market, since, limitResolved, new HashMap<String, Object>()), Trade.class, Trade::new);
     }
 
     public Trade parseTrade(Object trade, Map<String, Object> market) {
@@ -738,21 +791,21 @@ public class Apex extends ApexApi {
         String side = this.safeStringLower2(trade, "S", "side");
         String type = this.safeString(trade, "type");
         String fee = this.safeString(trade, "fee");
-        Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("info", trade);
-        _m0.put("id", id);
-        _m0.put("order", null);
-        _m0.put("timestamp", timestamp);
-        _m0.put("datetime", this.iso8601(timestamp));
-        _m0.put("symbol", ((marketResolved) == null ? null : (marketResolved).get("symbol")));
-        _m0.put("type", type);
-        _m0.put("takerOrMaker", null);
-        _m0.put("side", side);
-        _m0.put("price", priceString);
-        _m0.put("amount", amountString);
-        _m0.put("cost", null);
-        _m0.put("fee", fee);
-        return this.safeTrade(_m0, marketResolved);
+        Map<String, Object> parsed = new HashMap<String, Object>();
+        parsed.put("info", trade);
+        parsed.put("id", id);
+        parsed.put("order", null);
+        parsed.put("timestamp", timestamp);
+        parsed.put("datetime", this.iso8601(timestamp));
+        parsed.put("symbol", ((marketResolved) == null ? null : (marketResolved).get("symbol")));
+        parsed.put("type", type);
+        parsed.put("takerOrMaker", null);
+        parsed.put("side", side);
+        parsed.put("price", priceString);
+        parsed.put("amount", amountString);
+        parsed.put("cost", null);
+        parsed.put("fee", fee);
+        return this.safeTrade(parsed, marketResolved);
     }
 
     /**
@@ -922,8 +975,11 @@ public class Apex extends ApexApi {
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {int} [params.until] exclusive upper timestamp in ms
+     * @param {int} [params.page] zero-based page number for a single server page
+     * @param {boolean} [params.paginate] whether to explicitly enable pagination and apply paginationCalls, default false
+     * @param {int} [params.paginationCalls] maximum pages when paginate is true, default 10
+     * @param {int} [params.maxEntriesPerRequest] page size for multiple requests, default 100
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
@@ -943,46 +999,74 @@ public class Apex extends ApexApi {
         if (((since) != null)) {
             (request).put("beginTimeInclusive", since);
         }
-        if (((limit) != null)) {
-            (request).put("limit", limit);
-        }
         Long page = this.safeInteger(params, "page");
-        if (((page) != null)) {
-            (request).put("page", page);
+        Pair<Boolean, Map<String, Object>> _arr0 = this.handleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false);
+        Boolean paginate = _arr0.first();
+        Map<String, Object> paramsPaginate = _arr0.second();
+        List<?> _arr1 = (List<?>) (this.handleOptionIntegerAndParams(paramsPaginate, "fetchFundingRateHistory", "paginationCalls", 10L));
+        Long paginationCalls = (((_arr1 == null || 0 >= _arr1.size() ? null : _arr1.get(0))) instanceof Number _n2 ? Long.valueOf(_n2.longValue()) : null);
+        Map<String, Object> paramsCalls = (Map<String, Object>) (Object) ((_arr1 == null || 1 >= _arr1.size() ? null : _arr1.get(1)));
+        List<?> _arr3 = (List<?>) (this.handleOptionIntegerAndParams(paramsCalls, "fetchFundingRateHistory", "maxEntriesPerRequest", 100L));
+        Long requestedPageSize = (((_arr3 == null || 0 >= _arr3.size() ? null : _arr3.get(0))) instanceof Number _n4 ? Long.valueOf(_n4.longValue()) : null);
+        Map<String, Object> paramsPageSize = (Map<String, Object>) (Object) ((_arr3 == null || 1 >= _arr3.size() ? null : _arr3.get(1)));
+        Long pageSize = this.parseToInt(requestedPageSize);
+        if (((pageSize) != null && ((pageSize).longValue() <= (0L)))) {
+            pageSize = 100L;
         }
         Long endTimeExclusive = this.safeIntegerN(params, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until")));
+        Map<String, Object> query = this.extend(request, this.omit(paramsPageSize, new ArrayList<String>(Arrays.asList("endTime", "endTimeExclusive", "until", "page"))));
+        Boolean multiplePages = ((Boolean.TRUE.equals(paginate)) || ((((((since) != null)) && (((page) == null))))));
         if (((endTimeExclusive) != null)) {
-            (request).put("endTimeExclusive", endTimeExclusive);
+            (query).put("endTimeExclusive", endTimeExclusive);
+        } else if (Boolean.TRUE.equals(multiplePages)) {
+            (query).put("endTimeExclusive", this.milliseconds());
         }
-        Map<String, Object> response = (this.publicGetV3HistoryFunding(this.extend(request, params))).join();
-        //
-        // {
-        //     "historyFunds": [
-        //     {
-        //         "symbol": "BTC-USD",
-        //         "rate": "0.0000125000",
-        //         "price": "31297.5000008009374142",
-        //         "fundingTime": 12315555,
-        //         "fundingTimestamp": 12315555
-        //     }
-        // ],
-        //     "totalSize": 11
-        // }
-        //
+        if (Boolean.TRUE.equals(multiplePages)) {
+            (query).put("limit", pageSize);
+        } else if (((limit) != null)) {
+            (query).put("limit", limit);
+        }
+        if (((((page) != null)) || (Boolean.TRUE.equals(multiplePages)))) {
+            (query).put("page", (((((page) == null))) ? (Long.valueOf(0L)) : (page)));
+        }
         List<Object> rates = new ArrayList<Object>();
-        Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
-        List<Object> resultList = this.safeList(data, "historyFunds", new ArrayList<Object>());
-        for (int i = 0; i < (int) ((long) (resultList).size()); i++) {
-            Object entry = ((resultList) == null || (i) < 0 || (i) >= (resultList).size() ? null : (resultList).get(i));
-            Long timestamp = this.safeInteger(entry, "fundingTimestamp");
-            String marketId = this.safeString(entry, "symbol");
-            Map<String, Object> _m0 = new HashMap<String, Object>();
-            _m0.put("info", entry);
-            _m0.put("symbol", this.safeSymbol(marketId, market, null, null));
-            _m0.put("fundingRate", this.safeNumber(entry, "rate", null));
-            _m0.put("timestamp", timestamp);
-            _m0.put("datetime", this.iso8601(timestamp));
-            (rates).add(_m0);
+        Long calls = 0L;
+        Long maxCalls = this.parseToInt(paginationCalls);
+        Long lowerBound = (((((since) == null))) ? (Long.valueOf((-(1L)))) : (since));
+        Long upperBound = this.parseToInt(this.safeInteger(query, "endTimeExclusive", 8640000000000000L));
+        while (true) {
+            Map<String, Object> response = (this.publicGetV3HistoryFunding(query)).join();
+            Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>());
+            List<Object> resultList = this.safeList(data, "historyFunds", new ArrayList<Object>());
+            Long pageUpperBound = this.parseToInt(upperBound);
+            Long oldest = pageUpperBound;
+            for (int i = 0; i < (int) ((long) (resultList).size()); i++) {
+                Object entry = ((resultList) == null || (i) < 0 || (i) >= (resultList).size() ? null : (resultList).get(i));
+                Long timestamp = this.parseToInt(this.safeInteger(entry, "fundingTimestamp", (-(1L))));
+                if (((((timestamp) != null && ((timestamp).longValue() < (0L)))) || (((timestamp) != null && (pageUpperBound) != null && ((timestamp).longValue() >= (pageUpperBound).longValue()))))) {
+                    continue;
+                }
+                Long oldestSoFar = this.parseToInt(oldest);
+                if (((timestamp) != null && (oldestSoFar) != null && ((timestamp).longValue() < (oldestSoFar).longValue()))) {
+                    oldest = timestamp;
+                }
+                String marketId = this.safeString(entry, "symbol");
+                Map<String, Object> _m5 = new HashMap<String, Object>();
+                _m5.put("info", entry);
+                _m5.put("symbol", this.safeSymbol(marketId, market, null, null));
+                _m5.put("fundingRate", this.safeNumber(entry, "rate", null));
+                _m5.put("timestamp", timestamp);
+                _m5.put("datetime", this.iso8601(timestamp));
+                (rates).add(_m5);
+            }
+            calls = Long.valueOf((java.util.Objects.requireNonNullElse(calls, 0L).longValue() + 1L));
+            Long rowsCount = Long.valueOf((long) (resultList).size());
+            Long oldestTimestamp = this.parseToInt(oldest);
+            if (((((((((!(Boolean.TRUE.equals(multiplePages))) || (((rowsCount) != null && (pageSize) != null && ((rowsCount).longValue() < (pageSize).longValue()))))) || (java.util.Objects.equals(oldestTimestamp, pageUpperBound)))) || (((oldestTimestamp) != null && (lowerBound) != null && ((oldestTimestamp).longValue() <= (lowerBound).longValue()))))) || ((((Boolean.TRUE.equals(paginate)) && (((calls) != null && (maxCalls) != null && ((calls).longValue() >= (maxCalls).longValue())))))))) {
+                break;
+            }
+            upperBound = oldestTimestamp;
+            (query).put("page", (java.util.Objects.requireNonNullElse(this.safeInteger(query, "page", 0L), 0L).longValue() + 1L));
         }
         List<Object> sorted = this.sortBy(rates, "timestamp");
         return BaseExchange.toArray(this.filterBySymbolSinceLimit(sorted, symbol, since, limit, false), FundingRateHistory.class, FundingRateHistory::new);
@@ -1078,36 +1162,36 @@ public class Apex extends ApexApi {
         // const average = this.omitZero (this.safeString (order, 'avg_fill_price'));
         String remaining = this.omitZero(this.safeString(order, "remainingSize"));
         Long lastUpdateTimestamp = this.safeInteger(order, "updatedTime");
+        Map<String, Object> parsed = new HashMap<String, Object>();
+        parsed.put("id", orderId);
+        parsed.put("clientOrderId", clientOrderId);
+        parsed.put("timestamp", timestamp);
+        parsed.put("datetime", this.iso8601(timestamp));
+        parsed.put("lastTradeTimestamp", null);
+        parsed.put("lastUpdateTimestamp", lastUpdateTimestamp);
+        parsed.put("status", this.parseOrderStatus(status));
+        parsed.put("symbol", symbol);
+        parsed.put("type", this.parseOrderType(orderType));
+        parsed.put("timeInForce", this.parseTimeInForce(this.safeString(order, "timeInForce")));
+        parsed.put("postOnly", this.safeBool(order, "postOnly", null));
+        parsed.put("reduceOnly", this.safeBool(order, "reduceOnly", null));
+        parsed.put("side", side);
+        parsed.put("price", price);
+        parsed.put("triggerPrice", this.safeString(order, "triggerPrice"));
+        parsed.put("takeProfitPrice", null);
+        parsed.put("stopLossPrice", null);
+        parsed.put("average", null);
+        parsed.put("amount", amount);
+        parsed.put("filled", null);
+        parsed.put("remaining", remaining);
+        parsed.put("cost", null);
+        parsed.put("trades", null);
         Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("id", orderId);
-        _m0.put("clientOrderId", clientOrderId);
-        _m0.put("timestamp", timestamp);
-        _m0.put("datetime", this.iso8601(timestamp));
-        _m0.put("lastTradeTimestamp", null);
-        _m0.put("lastUpdateTimestamp", lastUpdateTimestamp);
-        _m0.put("status", this.parseOrderStatus(status));
-        _m0.put("symbol", symbol);
-        _m0.put("type", this.parseOrderType(orderType));
-        _m0.put("timeInForce", this.parseTimeInForce(this.safeString(order, "timeInForce")));
-        _m0.put("postOnly", this.safeBool(order, "postOnly", null));
-        _m0.put("reduceOnly", this.safeBool(order, "reduceOnly", null));
-        _m0.put("side", side);
-        _m0.put("price", price);
-        _m0.put("triggerPrice", this.safeString(order, "triggerPrice"));
-        _m0.put("takeProfitPrice", null);
-        _m0.put("stopLossPrice", null);
-        _m0.put("average", null);
-        _m0.put("amount", amount);
-        _m0.put("filled", null);
-        _m0.put("remaining", remaining);
-        _m0.put("cost", null);
-        _m0.put("trades", null);
-        Map<String, Object> _m1 = new HashMap<String, Object>();
-        _m1.put("cost", this.safeString(order, "fee"));
-        _m1.put("currency", ((marketResolved) == null ? null : (marketResolved).get("settleId")));
-        _m0.put("fee", _m1);
-        _m0.put("info", order);
-        return this.safeOrder(_m0, marketResolved);
+        _m0.put("cost", this.safeString(order, "fee"));
+        _m0.put("currency", ((marketResolved) == null ? null : (marketResolved).get("settleId")));
+        parsed.put("fee", _m0);
+        parsed.put("info", order);
+        return this.safeOrder(parsed, marketResolved);
     }
 
     public String parseTimeInForce(String timeInForce) {
@@ -1147,21 +1231,18 @@ public class Apex extends ApexApi {
     public Map<String, Object> safeMarket(String marketId, Map<String, Object> market, String delimiter, String marketType) {
         Map<String, Object> marketResolved = market;
         if (((((market) == null)) && (((marketId) != null)))) {
-            if ((((((this.markets) != null))) && ((((this.markets) != null && (this.markets).containsKey(marketId)))))) {
-                marketResolved = this.safeDict(this.markets, marketId, null);
-            } else if ((((((this.markets_by_id) != null))) && ((((this.markets_by_id) != null && (this.markets_by_id).containsKey(marketId)))))) {
-                marketResolved = this.safeDict(this.safeList(this.markets_by_id, marketId, null), 0L, null);
+            Map<String, Object> directMarket = this.safeDict(this.markets, marketId, null);
+            List<Object> marketsById = this.safeList(this.markets_by_id, marketId, null);
+            if (((directMarket) != null)) {
+                marketResolved = directMarket;
+            } else if (((marketsById) != null)) {
+                marketResolved = this.safeDict(marketsById, 0L, null);
             } else {
-                String newMarketId = this.addHyphenBeforeUsdt(marketId);
-                if ((((((this.markets_by_id) != null))) && ((((this.markets_by_id) != null && (this.markets_by_id).containsKey(newMarketId)))))) {
-                    List<Object> markets = this.safeList(this.markets_by_id, newMarketId, new ArrayList<Object>());
-                    Long numMarkets = Long.valueOf((long) (markets).size());
-                    for (int i = 0; i < java.util.Objects.requireNonNullElse(numMarkets, 0L).intValue(); i++) {
-                        String secondId = this.safeString(((markets) == null || (i) < 0 || (i) >= (markets).size() ? null : (markets).get(i)), "id2");
-                        if ((((((i) == (0L)))) && ((java.util.Objects.equals(marketId, secondId))))) {
-                            marketResolved = (Map<String, Object>) (((markets) == null || (i) < 0 || (i) >= (markets).size() ? null : (markets).get(i)));
-                        }
-                    }
+                String alternateId = this.addHyphenBeforeUsdt(marketId);
+                List<Object> alternateMarkets = this.safeList(this.markets_by_id, alternateId, null);
+                Map<String, Object> alternateMarket = this.safeDict(alternateMarkets, 0L, null);
+                if (java.util.Objects.equals(this.safeString(alternateMarket, "id2"), marketId)) {
+                    marketResolved = alternateMarket;
                 }
             }
         }
@@ -1260,7 +1341,8 @@ public class Apex extends ApexApi {
         Object fees = ((this.fees) == null ? null : (this.fees).get("swap"));
         String taker = this.safeString(fees, "taker", "0.0005");
         String maker = this.safeString(fees, "maker", "0.0002");
-        Double pricePrecision = this.safeNumber(((market) == null ? null : (market).get("precision")), "price", null);
+        Map<String, Object> precision = this.safeDict(market, "precision", null);
+        Double pricePrecision = this.safeNumber(precision, "price", null);
         String limitFee = this.decimalToPrecision(Precise.stringAdd(Precise.stringMul(Precise.stringMul(orderPrice, orderSize), taker), this.numberToString(pricePrecision)), TRUNCATE, pricePrecision, this.precisionMode, this.paddingMode);
         Long timeNow = this.milliseconds();
         String triggerPrice = this.safeString(params, "triggerPrice");

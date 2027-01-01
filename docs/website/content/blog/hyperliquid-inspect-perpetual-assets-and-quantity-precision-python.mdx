@@ -1,0 +1,42 @@
+---
+title: "How to check asset precision rules on Hyperliquid in Python"
+description: "Use CCXT load_markets in Python on Hyperliquid. Read the exchange’s quantity increment for each contract."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, derivatives]
+---
+
+Read the exchange’s quantity increment for each contract. The number of decimal places alone cannot represent every possible lot step.
+
+In CCXT, `load_markets` caches the exchange’s instrument definitions on the client.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+exchange = ccxt.hyperliquid({})
+for m in exchange.load_markets().values():
+    if m["swap"] and m["active"] is not False:
+        print(m["base"], m["symbol"], m["precision"]["amount"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

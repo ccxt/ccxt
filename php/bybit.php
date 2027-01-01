@@ -2299,6 +2299,9 @@ class bybit extends Exchange {
                 'swap' => array(
                     'linear' => array(
                         'extends' => 'default',
+                        'fetchOHLCV' => array(
+                            'volume' => 'base',
+                        ),
                     ),
                     'inverse' => array(
                         'extends' => 'default',

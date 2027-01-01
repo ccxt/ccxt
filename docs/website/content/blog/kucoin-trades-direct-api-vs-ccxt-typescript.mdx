@@ -1,0 +1,73 @@
+---
+title: "KuCoin API vs CCXT in TypeScript — how to read recent spot trades"
+description: "Compare KuCoin market history with CCXT fetchTrades and sum buyer- and seller-initiated BTC volume in a recent BTC/USDT sample."
+author: CCXT Team
+date: 2026-12-28T16:16:00Z
+tags: [tutorials, typescript, kucoin, trades]
+---
+
+A BTC volume display needs the execution side and quantity. KuCoin's [trade history endpoint](https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-trade-history) provides a recent batch. The quantity is named `size` and the market ID uses a dash.
+
+Both scripts total the BTC quantity in that batch by taker side. Summing by side makes the result independent of whether the newest trade comes first.
+
+Use Node.js 20 or newer. Run `npm install ccxt` and `npm install -D tsx`. Save the scripts as `direct.mts` and `unified.mts` and run `npx tsx direct.mts` and `npx tsx unified.mts`.
+
+**15% fewer lines in this example.** The adapter turns the raw trade records into typed objects with numeric amounts.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `GET /api/v1/market/histories` | 13 |
+| CCXT | `fetchTrades('BTC/USDT')` | 11 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```typescript
+type Trade = { side: string, size: string }
+const url = 'https://api.kucoin.com/api/v1/market/histories?symbol=BTC-USDT'
+const response = await fetch(url)
+if (!response.ok) throw new Error(response.statusText)
+const body = await response.json() as { code: string, data: Trade[] }
+if (body.code !== '200000') throw new Error(body.code)
+const totals = { buy: 0, sell: 0 }
+for (const trade of body.data) {
+    if (trade.size != null && (trade.side === 'buy' || trade.side === 'sell')) {
+        totals[trade.side] += Number(trade.size)
+    }
+}
+console.log(totals)
+```
+
+## With CCXT
+
+```typescript
+import ccxt from 'ccxt'
+
+const exchange = new ccxt.kucoin()
+try {
+    const totals = { buy: 0, sell: 0 }
+    for (const { side, amount } of await exchange.fetchTrades('BTC/USDT')) {
+        if (amount != null && (side === 'buy' || side === 'sell')) totals[side] += amount
+    }
+    console.log(totals)
+} finally {
+    await exchange.close()
+}
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Pass `BTC/USDT` to `fetchTrades` and use `side` and numeric `amount` for every execution. The same loop can aggregate another supported exchange’s trades.
+- **Rate limiting is enabled by default** — Reuse the KuCoin client across markets so all the requests share one limiter. It handles pacing while your application chooses how often to refresh.
+- **API upgrades** — If KuCoin changes its quantity field, upgrading CCXT once the adapter supports it lets the aggregation loop keep using `amount`.
+- **Custom parameters** — Select the classic KuCoin route with `exchange.fetchTrades('BTC/USDT', undefined, undefined, { uta: false })`. The two optional arguments before `params` are start time and limit.
+- **Raw exchange data** — Add `info` alongside `side` and `amount` in the loop to read `info.sequence` when present. For the full native response use `await exchange.publicGetMarketHistories({ symbol: "BTC-USDT" })`.
+
+## What does the total represent?
+
+Two buyer-initiated trades of 0.02 and 0.03 BTC add up to 0.05 BTC on the buy side. Every execution also has a seller. This grouping describes which side took liquidity. It cannot tell you whether traders opened or closed positions.
+
+For a single public endpoint the two implementations are close in length. The useful difference is that `fetchTrades` returns typed trades with `amount` and `price` already parsed.
+
+This is a recent sample with a moving boundary. Polling the endpoint repeatedly and summing each batch would count overlapping trades twice. For an account's own executions, use `fetchMyTrades` instead.

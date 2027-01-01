@@ -1,0 +1,77 @@
+---
+title: "How to place a limit buy at the best bid on KuCoin in Python"
+description: "Use CCXT create_limit_buy_order in Python on KuCoin. Read the order book before sizing."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, orders]
+---
+
+Read the order book before sizing. The exchange may require both a minimum amount and a minimum quote value, even on a passive order.
+
+In CCXT, `create_limit_buy_order` submits a buy with an explicit price ceiling.
+
+## Run the example
+
+Save the code as `example.py`. Set `KUCOIN_API_KEY`, `KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the process environment. `SIZE` is required and has no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+from decimal import Decimal
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.kucoin(
+    {
+        "apiKey": os.environ["KUCOIN_API_KEY"],
+        "secret": os.environ["KUCOIN_SECRET"],
+        "password": os.environ["KUCOIN_PASSPHRASE"],
+    }
+)
+symbol = "BTC/USDT"
+
+
+def validate(pair, q, p):
+    exchange.load_markets()
+    rules = exchange.market(pair)["limits"]
+    if q != Decimal(exchange.amount_to_precision(pair, str(q))) or p != Decimal(
+        exchange.price_to_precision(pair, str(p))
+    ):
+        raise ValueError("Off grid")
+    for key, v in [("price", p), ("amount", q), ("cost", q * p)]:
+        bounds = rules[key]
+        if (
+            v <= 0
+            or v < Decimal(str(bounds["min"] or 0))
+            or v > Decimal(str(bounds["max"] or "Infinity"))
+        ):
+            raise ValueError(key)
+    return float(q), float(p)
+
+
+q, p = validate(
+    symbol,
+    Decimal(os.environ["SIZE"]),
+    Decimal(str(exchange.fetch_order_book(symbol)["bids"][0][0])),
+)
+print(exchange.create_limit_buy_order(symbol, q, p)["id"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

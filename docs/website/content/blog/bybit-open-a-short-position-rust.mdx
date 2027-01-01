@@ -1,0 +1,95 @@
+---
+title: "How to open a short position on Bybit in Rust"
+description: "Open an ETH/USDT perpetual short on Bybit with CCXT in Rust by selling the contract, sized from a USDT amount."
+author: CCXT Team
+date: 2026-03-17T13:06:00Z
+tags: [tutorials, rust, bybit, derivatives, positions]
+---
+
+A short position gains when the price falls. On a perpetual future you open one by selling the contract without holding it. This program opens an ETH/USDT short on Bybit.
+
+The order is a market sell on `ETH/USDT:USDT`. With no long position to reduce, the sell opens a short.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `NOTIONAL_USDT` to the position value; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BYBIT_API_KEY` and `BYBIT_SECRET`.
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT:USDT";
+    let notional: f64 = env::var("NOTIONAL_USDT").expect("set NOTIONAL_USDT").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET"));
+    }
+    let mut exchange = Bybit::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let bid = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .bid
+        .ok_or("ticker has no bid")?;
+    let wanted = notional / bid;
+    if wanted < market.precision.amount.unwrap_or(0.0) {
+        return Err(format!("{notional} USDT is below the smallest order on {symbol}").into());
+    }
+    let amount: f64 = exchange
+        .amount_to_precision(Some(symbol), wanted)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    println!("Open short: sell {amount} ETH of {symbol} at about {bid} = {:.2} USDT", amount * bid);
+    println!("the position gains when the price falls and loses when it rises");
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to open the position");
+        return Ok(());
+    }
+    // Selling without holding a position opens a short.
+    let order = exchange
+        .create_order(symbol, "market", "sell", amount, None, Params::none())
+        .await?;
+    println!("order {:?} status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+NOTIONAL_USDT=100 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and stops:
+
+```text
+Open short: sell 0.06 ETH of ETH/USDT:USDT at about 1634.07 = 98.04 USDT
+the position gains when the price falls and loses when it rises
+Dry run: set SUBMIT=yes to open the position
+```
+
+The size is computed at the best bid, since a market sell fills against bids.
+
+A short has a risk a long does not: the price can rise without limit, so the possible loss is not capped at the margin you intended to risk unless the position is liquidated first. If the account already holds a long on the same contract in one-way mode, this sell reduces that long instead of opening a short. Check your positions first.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

@@ -131,11 +131,12 @@ func (this *Grvt) SubscribeMultipleAsync(messageHashes []string, request map[str
 func (this *Grvt) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], messageHashes []string, request map[string]any, rawHashes []string, publicOrPrivate bool) {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
+	var requestId int64 = this.RequestId()
 	var payload map[string]any = map[string]any{
 		"jsonrpc": "2.0",
 		"method":  "subscribe",
 		"params":  request,
-		"id":      this.RequestId(),
+		"id":      requestId,
 	}
 	var ptr1 string = "privateTrading"
 	var apiPart *string = &ptr1
@@ -143,7 +144,13 @@ func (this *Grvt) subscribeMultipleBody(ch chan ccxt.AsyncResult[any], messageHa
 		var ptr2 string = "publicMarket"
 		apiPart = &ptr2
 	}
-	r := <-this.WatchMultiple(this.SafeString(this.UrlsApi["ws"], apiPart), messageHashes, payload, rawHashes)
+	// the request id and the message hashes are recorded on the subscription so
+	// handleErrorMessage can route an error frame back to the exact subscription
+	// that caused it and reject the futures the watchers are actually awaiting
+	r := <-this.WatchMultiple(this.SafeString(this.UrlsApi["ws"], apiPart), messageHashes, payload, rawHashes, map[string]any{
+		"id":            requestId,
+		"messageHashes": messageHashes,
+	})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1271,10 +1278,64 @@ func (this *Grvt) HandleErrorMessage(client ccxt.ClientInterface, response map[s
 		var body string = this.Json(response)
 		var feedback string = this.Id + " " + body
 		var message *string = this.SafeString(errorVar, "message")
-		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
-		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
-		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
-		panic(ccxt.ExchangeError(this.Id + " " + body))
+		var caughtErr1 any
+		func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					caughtErr1 = rec
+				}
+			}()
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
+			// the ws client calls this from its read loop, which has no recover in the
+			// Go port, so an escaping throw (transpiled to panic) kills the process;
+			// reject the pending future instead, as the other ws venues do
+			panic(ccxt.ExchangeError(feedback))
+		}()
+		if caughtErr1 != nil {
+			e := caughtErr1
+			var id *string = this.SafeString(response, "id")
+			var handled bool = false
+			if id != nil {
+				// error frames echo the subscribe request id, so reject only the
+				// subscription that caused it instead of every pending future
+				var subscriptionKeys []string = client.SubscriptionKeys()
+				for i := int64(0); i < int64(len(subscriptionKeys)); i++ {
+					var subscriptionHash string = subscriptionKeys[i]
+					var subscription map[string]any = client.SubscriptionDict(subscriptionHash)
+					var subscriptionId *string = this.SafeString(subscription, "id")
+					if (id == nil && subscriptionId == nil) || (id != nil && subscriptionId != nil && *id == *subscriptionId) {
+						if !(handled) {
+							// the subscription key is the venue's raw selector, while the
+							// watchers await the message hashes recorded at subscribe time;
+							// a multi-symbol subscribe shares one id across its raw hashes,
+							// so reject the shared message hashes once
+							var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
+							if messageHashes != nil {
+								for j := int64(0); j < int64(len(messageHashes)); j++ {
+									var messageHash string = messageHashes[j]
+									// Rejecting an already settled or repeated hash would fail the next watch.
+									_, ok2 := client.GetFutures()[messageHash]
+									if ok2 {
+										client.Reject(e, messageHash)
+									}
+								}
+							}
+							handled = true
+						}
+						// the subscription is dead: dropping it lets a retry re-send it
+						client.SubscriptionDel(subscriptionHash)
+					}
+				}
+			}
+			if (!(handled)) && (id == nil) {
+				// no request id to route on: fall back to the connection's pending
+				// futures, as the other ws venues do
+				client.Reject(e)
+			}
+		}
+		return true
 	}
 	return false
 }

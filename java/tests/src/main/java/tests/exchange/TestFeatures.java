@@ -128,5 +128,10 @@ public class TestFeatures extends BaseTest {
             TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", featureKeys, i, allMethods);
             TestSharedMethods.AssertStructure(exchange, skippedProperties, "features", featureObj, format, null, true);
         }
+        Object fetchOHLCV = exchange.safeDict(featureObj, "fetchOHLCV", null);
+        if (!Objects.isNull(fetchOHLCV)) {
+            List<Object> allowedVolumeUnits = new ArrayList<Object>(Arrays.asList("base", "quote", "contracts"));
+            TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", fetchOHLCV, "volume", allowedVolumeUnits);
+        }
     }
 }

@@ -1,0 +1,72 @@
+---
+title: "How to access raw exchange data from a CCXT response in Rust"
+description: "Fetch a unified BTC/USDT ticker from Binance with CCXT in Rust and read exchange-specific fields from the raw response it carries."
+author: CCXT Team
+date: 2026-03-01T14:43:00Z
+tags: [tutorials, rust, binance, rest-api, market-data]
+---
+
+A unified ticker has the fields every exchange can provide. The exchange's full reply is not thrown away, though: it travels with the result. This program fetches a Binance ticker the normal way and then reads fields that only Binance has.
+
+Every struct CCXT returns has a `raw` value. Its `info` key holds the exchange's original response.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::runtime::json_stringify;
+use ccxt::{Binance, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Binance::new(None);
+    exchange.load_markets(false, ()).await?;
+    let ticker = exchange.fetch_ticker(symbol, Params::none()).await?;
+
+    // The typed fields are the same on every exchange.
+    println!("unified: last {:?}, 24h volume {:?}", ticker.last, ticker.base_volume);
+
+    // `raw` is the whole unified structure; its `info` key holds the exchange's own reply.
+    let info = ticker.raw.at("info");
+    println!("exchange reply: {}", json_stringify(info));
+
+    // Fields with no unified equivalent are still there.
+    let trades = ccxt::safe_string(info, "count", None);
+    let weighted = ccxt::safe_string(info, "weightedAvgPrice", None);
+    println!("trades in 24h: {}", trades.as_deref().unwrap_or("n/a"));
+    println!("weighted average price: {}", weighted.as_deref().unwrap_or("n/a"));
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+unified: last Some(51086.55), 24h volume Some(27350.79977)
+exchange reply: {"symbol":"BTCUSDT","priceChange":"2350.44000000", ...
+trades in 24h: 4975015
+weighted average price: 50102.76669023
+```
+
+The number of trades in 24 hours has no unified field, but it is in Binance's reply as `count`.
+
+This is the gentlest way to reach exchange-specific data: one unified call, no extra request, and the typed fields still work. `safe_string` returns `None` when a key is absent, so the same code run against another exchange prints `n/a` instead of failing. Use `raw` for an extra field or two, and the implicit API when you need a whole endpoint.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

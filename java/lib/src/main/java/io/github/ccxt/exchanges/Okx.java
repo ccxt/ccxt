@@ -2147,6 +2147,7 @@ public class Okx extends OkxApi {
      * @param {bool} [params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
      * @param {bool} [params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
      * @param {string} [params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
      */
     public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
@@ -2195,6 +2196,7 @@ public class Okx extends OkxApi {
      * @description create a list of trade orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
      */
     public CompletableFuture<List<Order>> createOrders(List<?> orders, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, params));
@@ -2375,6 +2377,7 @@ public class Okx extends OkxApi {
      * @param {float} [params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
      * @param {string} [params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
      * @param {string} [params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
      */
     public CompletableFuture<Order> editOrder(String id, String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.editOrderCore(id, symbol, type, side, amount, price, params));
@@ -2420,6 +2423,7 @@ public class Okx extends OkxApi {
      * @description edit a list of trade orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
      * @param {Array} orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
      */
     public CompletableFuture<List<Order>> editOrders(List<?> orders, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.editOrdersCore(orders, params));
@@ -3005,7 +3009,41 @@ public class Okx extends OkxApi {
         String filled = this.safeString(order, "accFillSz");
         String price = this.safeString2(order, "px", "ordPx");
         String average = this.safeString(order, "avgPx");
-        String status = this.parseOrderStatus(this.safeString(order, "state"));
+        String rawState = this.safeString(order, "state");
+        String status = this.parseOrderStatus(rawState);
+        // Algo orders carry a nonempty algoId and omit accFillSz. "effective" only
+        // closes the algo lifecycle, so safeOrder must not treat that as a child fill.
+        // ordPx "-1" is the market-child placeholder. actualSz, actualPx and child ids
+        // are not fills. A live, canceled or order_failed trigger is zero-filled only
+        // when actualSz is 0 and no child order was created.
+        String algoId = this.safeString(order, "algoId");
+        Boolean isAlgoOrder = (((algoId) != null));
+        if (((Boolean.TRUE.equals(isAlgoOrder)) && ((java.util.Objects.equals(price, "-1"))))) {
+            price = null;
+        }
+        String statusForSafeOrder = status;
+        Boolean restoreAlgoStatus = false;
+        if (((Boolean.TRUE.equals(isAlgoOrder)) && ((((filled) == null))))) {
+            if (java.util.Objects.equals(rawState, "effective")) {
+                statusForSafeOrder = null;
+                restoreAlgoStatus = true;
+            }
+            if ((((java.util.Objects.equals(type, "trigger"))) && (((((((java.util.Objects.equals(rawState, "live"))) || ((java.util.Objects.equals(rawState, "canceled"))))) || ((java.util.Objects.equals(rawState, "order_failed")))))))) {
+                String actualSz = this.safeString(order, "actualSz");
+                String childOrderId = this.safeString(order, "ordId");
+                List<Object> ordIdList = this.safeList(order, "ordIdList", null);
+                // Assign length on its own so it transpiles as an array count.
+                // A missing ordIdList stays unknown.
+                Long ordIdListLength = null;
+                if (((ordIdList) != null)) {
+                    ordIdListLength = Long.valueOf((long) (ordIdList).size());
+                }
+                Boolean noChildOrders = (((((childOrderId) == null))) && ((java.util.Objects.equals(ordIdListLength, 0L))));
+                if (((((Boolean.TRUE.equals(noChildOrders)) && ((((actualSz) != null))))) && (Precise.stringEquals(actualSz, "0")))) {
+                    filled = "0";
+                }
+            }
+        }
         String feeCostString = this.safeString(order, "fee");
         String amount = null;
         String cost = null;
@@ -3074,11 +3112,15 @@ public class Okx extends OkxApi {
         _m2.put("amount", amount);
         _m2.put("filled", filled);
         _m2.put("remaining", null);
-        _m2.put("status", status);
+        _m2.put("status", statusForSafeOrder);
         _m2.put("fee", fee);
         _m2.put("trades", null);
         _m2.put("reduceOnly", reduceOnly);
-        return this.safeOrder(_m2, marketResolved);
+        Map<String, Object> parsed = this.safeOrder(_m2, marketResolved);
+        if (Boolean.TRUE.equals(restoreAlgoStatus)) {
+            (parsed).put("status", status);
+        }
+        return ((parsed) == null ? null : new Order(parsed));
     }
 
     /**
@@ -5399,7 +5441,6 @@ public class Okx extends OkxApi {
         Map<String, Object> privateHeaders = null;
         Boolean hasJsonBody = false;
         String jsonBody = "";
-        String batchBody = "";
         // const type = this.getPathAuthenticationType (path);
         if (java.util.Objects.equals(apiName, "public")) {
             if (!(this.isEmpty(query))) {
@@ -5407,40 +5448,51 @@ public class Okx extends OkxApi {
             }
         } else if (java.util.Objects.equals(apiName, "private")) {
             this.checkRequiredCredentials(true);
-            // inject id in implicit api call
-            if (((java.util.Objects.equals(method, "POST")) && ((((((java.util.Objects.equals(path, "trade/batch-orders")) || (java.util.Objects.equals(path, "trade/order-algo")))) || (java.util.Objects.equals(path, "trade/order"))))))) {
+            // expTime is a request header, not a body field, for non-algo order placement and amendment
+            // https://www.okx.com/docs-v5/en/#overview-transaction-timeouts-rest-api
+            String expTime = null;
+            Boolean isPlacement = (((((java.util.Objects.equals(path, "trade/order"))) || ((java.util.Objects.equals(path, "trade/batch-orders"))))) || ((java.util.Objects.equals(path, "trade/order-algo"))));
+            Boolean isAmendment = (((java.util.Objects.equals(path, "trade/amend-order"))) || ((java.util.Objects.equals(path, "trade/amend-batch-orders"))));
+            hasJsonBody = (((!java.util.Objects.equals(method, "GET"))) && ((((Boolean.TRUE.equals(isArray)) || ((!(this.isEmpty(query))))))));
+            if ((((java.util.Objects.equals(method, "POST"))) && ((((Boolean.TRUE.equals(isPlacement)) || (Boolean.TRUE.equals(isAmendment))))))) {
+                Boolean supportsExpTime = !java.util.Objects.equals(path, "trade/order-algo");
                 String brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
                 if (((params) instanceof List)) {
-                    List<Object> taggedOrders = new ArrayList<Object>();
+                    List<Object> orders = new ArrayList<Object>();
                     for (int i = 0; i < (int) ((long) ((List<?>) (params)).size()); i++) {
                         Map<String, Object> entry = (Map<String, Object>) (((params) == null || (i) < 0 || (i) >= ((List<?>) (params)).size() ? null : ((List<?>) (params)).get(i)));
-                        String clientOrderId = this.safeString(entry, "clOrdId");
-                        if (((clientOrderId) == null)) {
-                            Map<String, Object> taggedEntry = this.extend(new HashMap<String, Object>(), entry);
-                            (taggedEntry).put("clOrdId", (brokerId + this.uuid16()));
-                            (taggedEntry).put("tag", brokerId);
-                            (taggedOrders).add(taggedEntry);
-                        } else {
-                            (taggedOrders).add(entry);
+                        if (Boolean.TRUE.equals(supportsExpTime)) {
+                            String entryExpTime = this.safeString(entry, "expTime");
+                            if (((entryExpTime) != null)) {
+                                if ((((((expTime) != null))) && ((!java.util.Objects.equals(expTime, entryExpTime))))) {
+                                    throw new BadRequest((this.id + " sign() requires the same expTime for every order in a batch request"));
+                                }
+                                expTime = entryExpTime;
+                            }
                         }
+                        Map<String, Object> order = (((Boolean.TRUE.equals(supportsExpTime))) ? (this.omit(entry, "expTime")) : (this.extend(new HashMap<String, Object>(), entry)));
+                        String clientOrderId = this.safeString(entry, "clOrdId");
+                        if (((Boolean.TRUE.equals(isPlacement)) && ((((clientOrderId) == null))))) {
+                            (order).put("clOrdId", (brokerId + this.uuid16()));
+                            (order).put("tag", brokerId);
+                        }
+                        (orders).add(order);
                     }
-                    batchBody = this.json(taggedOrders);
+                    jsonBody = this.json(orders);
                 } else {
-                    String clientOrderId2 = this.safeString(params, "clOrdId");
-                    if (((clientOrderId2) == null)) {
-                        Map<String, Object> taggedOrder = this.extend(new HashMap<String, Object>(), query);
-                        (taggedOrder).put("clOrdId", (brokerId + this.uuid16()));
-                        (taggedOrder).put("tag", brokerId);
-                        batchBody = this.json(taggedOrder);
+                    if (Boolean.TRUE.equals(supportsExpTime)) {
+                        expTime = this.safeString(params, "expTime");
                     }
+                    Map<String, Object> singleOrder = (Map<String, Object>) (Object) ((((Boolean.TRUE.equals(supportsExpTime))) ? (this.omit(query, "expTime")) : (this.extend(new HashMap<String, Object>(), query))));
+                    String clientOrderId2 = this.safeString(params, "clOrdId");
+                    if (((Boolean.TRUE.equals(isPlacement)) && ((((clientOrderId2) == null))))) {
+                        (singleOrder).put("clOrdId", (brokerId + this.uuid16()));
+                        (singleOrder).put("tag", brokerId);
+                    }
+                    jsonBody = this.json(singleOrder);
                 }
-            }
-            hasJsonBody = (((!java.util.Objects.equals(method, "GET"))) && ((((Boolean.TRUE.equals(isArray)) || ((!(this.isEmpty(query))))))));
-            if (Boolean.TRUE.equals(hasJsonBody)) {
+            } else if (Boolean.TRUE.equals(hasJsonBody)) {
                 jsonBody = this.json(query);
-                if (!java.util.Objects.equals(batchBody, "")) {
-                    jsonBody = batchBody;
-                }
             }
             String timestamp = this.iso8601(this.nonce());
             if (((timestamp) == null)) {
@@ -5451,6 +5503,9 @@ public class Okx extends OkxApi {
             _m1.put("OK-ACCESS-PASSPHRASE", this.password);
             _m1.put("OK-ACCESS-TIMESTAMP", timestamp);
             privateHeaders = _m1;
+            if (((expTime) != null)) {
+                (privateHeaders).put("expTime", expTime);
+            }
             String auth = ((timestamp + method) + request);
             if (java.util.Objects.equals(method, "GET")) {
                 if (!(this.isEmpty(query))) {

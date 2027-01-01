@@ -1,0 +1,84 @@
+---
+title: "How to find the best bid and ask across four exchanges in Rust"
+description: "Fetch the BTC/USDT order book from Binance, Bybit, OKX and Bitget with one generic Rust function using CCXT and find the lowest ask and the highest bid."
+author: CCXT Team
+date: 2026-10-11T15:36:00Z
+tags: [tutorials, rust, binance, bybit, okx, bitget, order-books, arbitrage]
+---
+
+The best place to buy is the exchange with the lowest ask, and the best place to sell is the one with the highest bid. This program reads the top of the BTC/USDT book on four exchanges and finds both.
+
+One generic function does the work for all four, because every exchange type implements the `TypedExchange` trait.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,bybit,okx,bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, Bitget, Bybit, ExchangeError, Okx, Params, TypedExchange};
+
+// Best bid and ask of one exchange, through the trait every exchange implements.
+async fn top<E: TypedExchange>(exchange: &mut E, symbol: &str) -> Result<(f64, f64), ExchangeError> {
+    exchange.load_markets(false, ()).await?;
+    let book = exchange.fetch_order_book(symbol, Some(5), Params::none()).await?;
+    match (book.bids.first(), book.asks.first()) {
+        (Some(bid), Some(ask)) => Ok((bid[0], ask[0])),
+        _ => Err(ExchangeError::new("BadResponse", "one side of the book is empty")),
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let books = [
+        ("binance", top(&mut Binance::new(None), symbol).await?),
+        ("bybit", top(&mut Bybit::new(None), symbol).await?),
+        ("okx", top(&mut Okx::new(None), symbol).await?),
+        ("bitget", top(&mut Bitget::new(None), symbol).await?),
+    ];
+    for (id, (bid, ask)) in &books {
+        println!("{id:<8} bid {bid:>10.2}  ask {ask:>10.2}  spread {:.2}", ask - bid);
+    }
+    // Buy where the ask is lowest, sell where the bid is highest.
+    let cheapest = books.iter().min_by(|a, b| a.1 .1.total_cmp(&b.1 .1)).ok_or("no books")?;
+    let dearest = books.iter().max_by(|a, b| a.1 .0.total_cmp(&b.1 .0)).ok_or("no books")?;
+    println!("lowest ask:  {} at {}", cheapest.0, cheapest.1 .1);
+    println!("highest bid: {} at {}", dearest.0, dearest.1 .0);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+binance  bid   51044.46  ask   51044.47  spread 0.01
+bybit    bid   51042.80  ask   51042.90  spread 0.10
+okx      bid   51030.60  ask   51030.70  spread 0.10
+bitget   bid   51043.03  ask   51043.04  spread 0.01
+lowest ask:  okx at 51030.7
+highest bid: binance at 51044.46
+```
+
+In this run you could buy on OKX below the price you could sell at on Binance. That looks like free money and is not: the four books were read one after another over a few seconds, and trading fees are larger than the gap.
+
+Use the output to choose a venue for one trade. To judge a real cross-exchange opportunity you need the books at the same instant, from WebSocket streams, and fees in the sum.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

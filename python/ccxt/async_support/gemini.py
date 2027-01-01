@@ -1103,7 +1103,7 @@ class gemini(Exchange, ImplicitAPI):
         if settle is not None:
             symbol = base + '/' + quote + ':' + settle
             swap = True
-            contractSize = tickSize  # always same
+            contractSize = self.parse_number('1')  # sizes are in the base currency
             linear = True  # always linear
             inverse = False
         type = 'spot'

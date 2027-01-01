@@ -128,4 +128,9 @@ func TestFeaturesInner(exchange ccxt.ICoreExchange, skippedProperties map[string
 		AssertInArray(exchange, skippedProperties, "features", featureKeys, i, allMethods, true)
 		AssertStructure(exchange, skippedProperties, "features", featureObj, format, nil, true)
 	}
+	fetchOHLCV := exchange.SafeDict(featureObj, "fetchOHLCV")
+	if !IsEqual(fetchOHLCV, nil) {
+		allowedVolumeUnits := []string{"base", "quote", "contracts"}
+		AssertInArray(exchange, skippedProperties, "features", fetchOHLCV, "volume", allowedVolumeUnits, true)
+	}
 }

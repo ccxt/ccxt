@@ -1,0 +1,56 @@
+---
+title: "How to record Binance order book snapshots in TypeScript"
+description: "Use CCXT fetchOrderBook in TypeScript on Binance. Record both the local observation time and exchange nonce."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, order-books]
+---
+
+Record both the local observation time and exchange nonce. A slow fetch can miss a slot, so never synthesize an extra row to fill the gap.
+
+In CCXT, `fetchOrderBook` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { appendFile } from 'node:fs/promises'
+const e = new ccxt.binance({})
+const s = 'BTC/USDT'
+while (true) {
+  const t = Date.now()
+  const book = await e.fetchOrderBook(s, 20)
+  await appendFile(
+    'depth.jsonl',
+    JSON.stringify({
+      time: Date.now(),
+      nonce: book.nonce,
+      bids: book.bids,
+      asks: book.asks,
+    }) + '\n',
+  )
+  await sleep(Math.max(0, 1000 - (Date.now() - t)))
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+If either side is empty, skip that observation. A missing ask cannot be substituted with zero when calculating a spread.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

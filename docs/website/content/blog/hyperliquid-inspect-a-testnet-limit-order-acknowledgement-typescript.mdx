@@ -1,0 +1,52 @@
+---
+title: "How to read the response to a Hyperliquid order in TypeScript"
+description: "Use CCXT createOrder in TypeScript on Hyperliquid. Save the order ID before requesting its status."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, hyperliquid, orders, testnet, rest-api]
+---
+
+Save the order ID before requesting its status. An acknowledgement alone cannot tell you whether the order is still resting.
+
+In CCXT, `createOrder` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `example.mts`. Use credentials and account identifiers from the test network only. Set `TEST_HL_ADDRESS` and `TEST_HL_AGENT_KEY` in the process environment. Configure `SIZE` and `PRICE` for this run. **Testnet only.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const e = new ccxt.hyperliquid({
+  walletAddress: process.env.TEST_HL_ADDRESS,
+  privateKey: process.env.TEST_HL_AGENT_KEY,
+})
+e.setSandboxMode(true)
+const s = 'BTC/USDC:USDC'
+async function submit(pair: string, size: number, price: number) {
+  if (!(size > 0 && price > 0)) throw Error('Set SIZE and PRICE')
+  return e.createOrder(pair, 'limit', 'buy', size, price, { postOnly: true })
+}
+const order = await submit(s, Number(process.env.SIZE), Number(process.env.PRICE))
+console.log(order.id, order.status)
+if (order.id) console.log((await e.fetchOrder(order.id, s)).status)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -2934,7 +2934,41 @@ impl Okx {
         let mut filled: Option<String> = self.safe_string_k_opt(order, "accFillSz", &[]);
         let mut price: Option<String> = self.safe_string2_opt(order, Value::from("px"), Value::from("ordPx"), &[]);
         let mut average: Option<String> = self.safe_string_k_opt(order, "avgPx", &[]);
-        let mut status: Option<String> = { let __ca0 = self.safe_string_k_opt(order, "state", &[]); self.parse_order_status(__ca0.as_deref()) };
+        let mut rawState: Option<String> = self.safe_string_k_opt(order, "state", &[]);
+        let mut status: Option<String> = self.parse_order_status((rawState).as_deref());
+        // Algo orders carry a nonempty algoId and omit accFillSz. "effective" only
+        // closes the algo lifecycle, so safeOrder must not treat that as a child fill.
+        // ordPx "-1" is the market-child placeholder. actualSz, actualPx and child ids
+        // are not fills. A live, canceled or order_failed trigger is zero-filled only
+        // when actualSz is 0 and no child order was created.
+        let mut algoId: Option<String> = self.safe_string_k_opt(order, "algoId", &[]);
+        let isAlgoOrder: bool = ((algoId).is_some());
+        if ((isAlgoOrder) && ((((price).as_deref()) == Some("-1")))) {
+            price = None;
+        }
+        let mut statusForSafeOrder: Option<String> = (status).clone();
+        let mut restoreAlgoStatus: bool = false;
+        if ((isAlgoOrder) && ((filled).is_none())) {
+            if (((rawState).as_deref()) == Some("effective")) {
+                statusForSafeOrder = None;
+                restoreAlgoStatus = true;
+            }
+            if (((((type_var).as_deref()) == Some("trigger"))) && ((((((((rawState).as_deref()) == Some("live"))) || ((((rawState).as_deref()) == Some("canceled"))))) || ((((rawState).as_deref()) == Some("order_failed")))))) {
+                let mut actualSz: Option<String> = self.safe_string_k_opt(order, "actualSz", &[]);
+                let mut childOrderId: Option<String> = self.safe_string_k_opt(order, "ordId", &[]);
+                let mut ordIdList: Option<List> = self.safe_list_k_o(order, "ordIdList");
+                // Assign length on its own so it transpiles as an array count.
+                // A missing ordIdList stays unknown.
+                let mut ordIdListLength: Option<i64> = None;
+                if (ordIdList).is_some() {
+                    ordIdListLength = Some((if let Some(__a) = (ordIdList).as_ref() { __a.len() as i64 } else { 0i64 }));
+                }
+                let noChildOrders: bool = ((((childOrderId).is_none())) && ((((ordIdListLength) == Some(0i64)))));
+                if ((((noChildOrders) && ((actualSz).is_some()))) && ((Precise::stringEquals(&(actualSz), "0")).as_bool().unwrap_or(false))) {
+                    filled = Some(("0").to_string());
+                }
+            }
+        }
         let mut feeCostString: Option<String> = self.safe_string_k_opt(order, "fee", &[]);
         let mut amount: Option<String> = None;
         let mut cost: Option<String> = None;
@@ -2984,7 +3018,11 @@ impl Okx {
         if (reduceOnlyRaw).is_some() {
             reduceOnly = ((((reduceOnlyRaw).as_deref()) == Some("true")));
         }
-        return Some(self.safe_order({ let mut __m = IndexMap::with_capacity(25); __m.insert("info".to_string(), Value::from(order)); __m.insert("id".to_string(), Value::from(id)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp)); __m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("postOnly".to_string(), (if let Some(__b) = postOnly { Value::Bool(__b) } else { Value::Null })); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(price)); __m.insert("stopLossPrice".to_string(), Value::from(stopLossPrice)); __m.insert("takeProfitPrice".to_string(), Value::from(takeProfitPrice)); __m.insert("triggerPrice".to_string(), Value::from(self.safe_number_n_f64(order, ["triggerPx", "moveTriggerPx"]))); __m.insert("average".to_string(), Value::from(average)); __m.insert("cost".to_string(), Value::from(cost)); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("filled".to_string(), Value::from(filled)); __m.insert("remaining".to_string(), Value::Null); __m.insert("status".to_string(), Value::from(status)); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); __m.insert("trades".to_string(), Value::Null); __m.insert("reduceOnly".to_string(), Value::from(reduceOnly)); Arc::new(__m) }, Some(&(marketResolved))));
+        let mut parsed: Dict = self.safe_order({ let mut __m = IndexMap::with_capacity(25); __m.insert("info".to_string(), Value::from(order)); __m.insert("id".to_string(), Value::from(id)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp)); __m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp)); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("timeInForce".to_string(), Value::from(timeInForce)); __m.insert("postOnly".to_string(), (if let Some(__b) = postOnly { Value::Bool(__b) } else { Value::Null })); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(price)); __m.insert("stopLossPrice".to_string(), Value::from(stopLossPrice)); __m.insert("takeProfitPrice".to_string(), Value::from(takeProfitPrice)); __m.insert("triggerPrice".to_string(), Value::from(self.safe_number_n_f64(order, ["triggerPx", "moveTriggerPx"]))); __m.insert("average".to_string(), Value::from(average)); __m.insert("cost".to_string(), Value::from(cost)); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("filled".to_string(), Value::from(filled)); __m.insert("remaining".to_string(), Value::Null); __m.insert("status".to_string(), Value::from(statusForSafeOrder)); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); __m.insert("trades".to_string(), Value::Null); __m.insert("reduceOnly".to_string(), Value::from(reduceOnly)); Arc::new(__m) }, Some(&(marketResolved)));
+        if restoreAlgoStatus {
+            { let __key = ("status").to_string(); let __item = Value::from(status); Arc::make_mut(&mut parsed).insert(__key, __item); }
+        }
+        return Some(parsed);
     }
 
     pub fn parse_order(&self, order: &Dict, market: Option<&Market>) -> Dict {
@@ -5060,7 +5098,6 @@ impl Okx {
         let mut privateHeaders: Option<Dict> = None;
         let mut hasJsonBody: bool = false;
         let mut jsonBody: String = ("").to_string();
-        let mut batchBody: String = ("").to_string();
         // const type = this.getPathAuthenticationType (path);
         if (((apiName).as_str()) == ("public")) {
             if !({ let __v = &(self.is_empty(&(query))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) }) {
@@ -5068,11 +5105,17 @@ impl Okx {
             }
         } else if (((apiName).as_str()) == ("private")) {
             let _ = self.check_required_credentials(&[]);
-            // inject id in implicit api call
-            if ((((method) == ("POST"))) && (((((((path) == ("trade/batch-orders"))) || (((path) == ("trade/order-algo"))))) || (((path) == ("trade/order")))))) {
+            // expTime is a request header, not a body field, for non-algo order placement and amendment
+            // https://www.okx.com/docs-v5/en/#overview-transaction-timeouts-rest-api
+            let mut expTime: Option<String> = None;
+            let isPlacement: bool = (((((((path) == ("trade/order")))) || ((((path) == ("trade/batch-orders")))))) || ((((path) == ("trade/order-algo")))));
+            let isAmendment: bool = (((((path) == ("trade/amend-order")))) || ((((path) == ("trade/amend-batch-orders")))));
+            hasJsonBody = (((((method) != ("GET")))) && ((((isArray) || ((!({ let __v = &(self.is_empty(&(query))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) })))))));
+            if ((((method) == ("POST"))) && (((isPlacement) || (isAmendment)))) {
+                let supportsExpTime: bool = ((path) != ("trade/order-algo"));
                 let mut brokerId: String = { let __d: &str = "6b9ad766b55dBCDE"; self.safe_string_k_opt(&(self.options), "brokerId", &[&__d]).unwrap_or_default() };
                 if matches!(&(params), Value::Arr(_)) {
-                    let mut taggedOrders: List = List::default();
+                    let mut orders: List = List::default();
                     {
                         let mut i: i64 = 0i64;
                         let __end_1: i64 = ((params).len() as i64);
@@ -5080,40 +5123,48 @@ impl Okx {
                         let mut __first_3 = true;
                         while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                             let mut entry: Value = KeyRead::read(&(&(params)), &(Value::from(i)));
-                            let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(entry), "clOrdId", &[]);
-                            if (clientOrderId).is_none() {
-                                let mut taggedEntry: Dict = self.extend_t(Dict::default(), &[&(entry)]);
-                                { let __key = ("clOrdId").to_string(); let __item = Value::from(format!("{}{}", brokerId, self.uuid16(&[]))); Arc::make_mut(&mut taggedEntry).insert(__key, __item); }
-                                { let __key = ("tag").to_string(); let __item = Value::from((brokerId).as_str()); Arc::make_mut(&mut taggedEntry).insert(__key, __item); }
-                                Arc::make_mut(&mut taggedOrders).push(Value::Dict(taggedEntry));
-                            } else {
-                                Arc::make_mut(&mut taggedOrders).push(entry);
+                            if supportsExpTime {
+                                let mut entryExpTime: Option<String> = self.safe_string_k_opt(&(entry), "expTime", &[]);
+                                if (entryExpTime).is_some() {
+                                    if (((expTime).is_some()) && (((expTime) != (entryExpTime)))) {
+                                        panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " sign() requires the same expTime for every order in a batch request")));
+                                    }
+                                    expTime = entryExpTime;
+                                }
                             }
+                            let mut order: Dict = <Dict as EndpointBody>::from_body((if supportsExpTime { self.omit(&(entry), Value::from("expTime"), &[]) } else { Value::Dict(self.extend_t(Dict::default(), &[&(entry)])) })).unwrap_or_default();
+                            let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(entry), "clOrdId", &[]);
+                            if ((isPlacement) && ((clientOrderId).is_none())) {
+                                { let __key = ("clOrdId").to_string(); let __item = Value::from(format!("{}{}", brokerId, self.uuid16(&[]))); Arc::make_mut(&mut order).insert(__key, __item); }
+                                { let __key = ("tag").to_string(); let __item = Value::from((brokerId).as_str()); Arc::make_mut(&mut order).insert(__key, __item); }
+                            }
+                            Arc::make_mut(&mut orders).push(Value::Dict(order));
                         }
                     }
-                    batchBody = { let __v = &(self.json(Value::Arr(taggedOrders))); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                    jsonBody = { let __v = &(self.json(Value::Arr(orders))); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
                 } else {
-                    let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(params), "clOrdId", &[]);
-                    if (clientOrderId).is_none() {
-                        let mut taggedOrder: Dict = self.extend_t(Dict::default(), &[&(query)]);
-                        { let __key = ("clOrdId").to_string(); let __item = Value::from(format!("{}{}", brokerId, self.uuid16(&[]))); Arc::make_mut(&mut taggedOrder).insert(__key, __item); }
-                        { let __key = ("tag").to_string(); let __item = Value::from(brokerId); Arc::make_mut(&mut taggedOrder).insert(__key, __item); }
-                        batchBody = { let __v = &(self.json(taggedOrder)); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+                    if supportsExpTime {
+                        expTime = self.safe_string_k_opt(&(params), "expTime", &[]);
                     }
+                    let mut singleOrder: Dict = <Dict as EndpointBody>::from_body((if supportsExpTime { self.omit(&(query), Value::from("expTime"), &[]) } else { Value::Dict(self.extend_t(Dict::default(), &[&(query)])) })).unwrap_or_default();
+                    let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(params), "clOrdId", &[]);
+                    if ((isPlacement) && ((clientOrderId).is_none())) {
+                        { let __key = ("clOrdId").to_string(); let __item = Value::from(format!("{}{}", brokerId, self.uuid16(&[]))); Arc::make_mut(&mut singleOrder).insert(__key, __item); }
+                        { let __key = ("tag").to_string(); let __item = Value::from(brokerId); Arc::make_mut(&mut singleOrder).insert(__key, __item); }
+                    }
+                    jsonBody = { let __v = &(self.json(singleOrder)); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
                 }
-            }
-            hasJsonBody = (((((method) != ("GET")))) && ((((isArray) || ((!({ let __v = &(self.is_empty(&(query))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) })))))));
-            if hasJsonBody {
+            } else if hasJsonBody {
                 jsonBody = { let __v = &(self.json(&(query))); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
-                if (((batchBody).as_str()) != ("")) {
-                    jsonBody = batchBody;
-                }
             }
             let mut timestamp: Option<String> = (self.iso8601(&((Self::__slot_nonce(self)).unwrap_or(0)))).as_text().map(Cow::into_owned);
             if (timestamp).is_none() {
                 panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " sign() could not format the request timestamp")));
             }
             privateHeaders = Some({ let mut __m = IndexMap::new(); __m.insert("OK-ACCESS-KEY".to_string(), Value::from((self.apiKey).as_deref())); __m.insert("OK-ACCESS-PASSPHRASE".to_string(), (self.password).clone()); __m.insert("OK-ACCESS-TIMESTAMP".to_string(), Value::from((timestamp).as_deref())); Arc::new(__m) });
+            if (expTime).is_some() {
+                { let __key = ("expTime").to_string(); let __item = Value::from(expTime); if let Some(__d) = &mut privateHeaders { Arc::make_mut(__d).insert(__key, __item); } }
+            }
             let mut auth: String = format!("{}{}{}", (timestamp).as_deref().unwrap_or(""), method, request);
             if ((method) == ("GET")) {
                 if !({ let __v = &(self.is_empty(&(query))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) }) {

@@ -1,0 +1,76 @@
+---
+title: "Hyperliquid API vs CCXT in Python — how to read BTC positions and PnL"
+description: "Compare a Hyperliquid clearinghouseState POST with fetch_positions for reading BTC position direction, size and unrealized PnL."
+author: CCXT Team
+date: 2026-12-28T16:15:00Z
+tags: [tutorials, python, hyperliquid, positions]
+---
+
+Hyperliquid encodes direction in the sign of the position size. A value of `-0.25` means short 0.25 BTC. If a dashboard displays the absolute quantity without keeping the side, the position looks like a long.
+
+Let's print the side, positive quantity and unrealized PnL for the BTC perpetual on the main DEX. Both scripts print an empty list when the account has no open BTC position.
+
+Set `HL_ADDRESS` to the public address that owns the position. No private key or API wallet is needed.
+
+Install `python -m pip install requests ccxt`. Save the two scripts as `direct.py` and `unified.py` and run them with `python direct.py` and `python unified.py`.
+
+**50% fewer lines in this example.** The adapter identifies the position side and separates it from the absolute quantity.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `POST /info · clearinghouseState` | 16 |
+| CCXT | `fetch_positions(symbols, {"user": address})` | 8 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```python
+import os
+import requests
+
+response = requests.post(
+    "https://api.hyperliquid.xyz/info",
+    json={"type": "clearinghouseState", "user": os.environ["HL_ADDRESS"]},
+    timeout=10,
+)
+response.raise_for_status()
+positions = []
+for item in response.json()["assetPositions"]:
+    p = item["position"]
+    size = float(p["szi"])
+    if p["coin"] == "BTC" and size != 0:
+        side = "long" if size > 0 else "short"
+        positions.append((side, abs(size), float(p["unrealizedPnl"])))
+print(positions)
+```
+
+## With CCXT
+
+```python
+import os
+import ccxt
+
+exchange = ccxt.hyperliquid()
+positions = exchange.fetch_positions(
+    ["BTC/USDC:USDC"], {"user": os.environ["HL_ADDRESS"]}
+)
+print([(p["side"], p["contracts"], p["unrealizedPnl"])
+       for p in positions if p["contracts"]])
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Select BTC with the unified symbol list. Read `side`, `contracts` and `unrealizedPnl` from each returned position across supported derivatives venues.
+- **Rate limiting is enabled by default** — If you monitor several addresses, pass each address to the same client. Its limiter then tracks requests across the whole watchlist.
+- **API upgrades** — If Hyperliquid changes how it encodes direction, an updated CCXT release can preserve `side` and `contracts` without changes to your display.
+- **Custom parameters** — The second argument to `fetch_positions` is the `params` dictionary. Set `{"user": os.environ["HL_ADDRESS"]}` to choose which account to read.
+- **Raw exchange data** — For a position `p`, `p["info"]["position"]["szi"]` preserves the signed size. To include account summaries too, call `exchange.public_post_info({"type": "clearinghouseState", "user": os.environ["HL_ADDRESS"]})`.
+
+## Check the sign twice
+
+A short can have positive unrealized PnL. For a size of `-0.25` and a gain of 12 USDC, both versions should print `[('short', 0.25, 12.0)]`. The sign of PnL tells you whether the position is up or down. It says nothing about direction.
+
+On Hyperliquid's BTC perpetual one contract represents one BTC. When porting the display to another venue, [check the contract size](/blog/contracts-okx-swap-typescript) before labeling the quantity BTC.
+
+For account-wide totals, the [Hyperliquid info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint) also provides margin summaries separate from the individual positions.

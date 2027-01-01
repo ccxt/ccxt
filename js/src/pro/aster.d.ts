@@ -1,9 +1,10 @@
 import asterRest from '../aster.js';
-import type { Balances, Dictionary, Str, Strings, Tickers, Dict, NullableDict, Ticker, Int, Trade, Order, OrderBook, OHLCV, Position, Market, MarketInterface } from '../base/types.js';
+import type { Balances, Dictionary, Str, Strings, Tickers, Dict, NullableDict, Ticker, Int, Trade, Order, OrderBook, OHLCV, Position, Market, MarketInterface, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class aster extends asterRest {
     describe(): Dict;
     getAccountTypeFromUrl(url: string): string;
+    requestId(url: string): int;
     /**
      * @method
      * @name aster#watchTicker
@@ -373,4 +374,6 @@ export default class aster extends asterRest {
     getMarketFromOrder(client: Client, order: Dict): MarketInterface;
     handleBalanceAndPosition(client: Client, message: Dict): void;
     handleMessage(client: Client, message: Dict): void;
+    handleSubscriptionStatus(client: Client, message: Dict): void;
+    handleUnSubscription(client: Client, subscription: Dict): void;
 }

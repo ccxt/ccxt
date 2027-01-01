@@ -1,0 +1,86 @@
+---
+title: "How to list your open orders on Binance in Rust"
+description: "Authenticate to Binance in Rust and list the open BTC/USDT orders with fetch_open_orders, showing the remaining amount and how long each has been open."
+author: CCXT Team
+date: 2026-12-12T14:29:00Z
+tags: [tutorials, rust, binance, orders]
+---
+
+Orders that rest in the book for a long time are easy to forget. This program lists the open BTC/USDT orders on a Binance account, with the remaining amount and the time each one has been open.
+
+`fetch_open_orders` returns a `Vec<Order>`. Most fields are `Option`s; the age comes from the order's `timestamp` and the current time in milliseconds.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Binance::with_config(
+        Config::new()
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let orders = exchange
+        .fetch_open_orders(Some(symbol), None, None, Params::none())
+        .await?;
+    if orders.is_empty() {
+        println!("No open orders on {symbol}");
+        return Ok(());
+    }
+    let now = exchange.milliseconds();
+    for o in &orders {
+        let age_minutes = o.timestamp.map(|t| (now - t) / 60_000);
+        println!(
+            "{} {} {} price {:?} remaining {:?} of {:?}, open for {:?} min",
+            o.id.as_deref().unwrap_or("-"),
+            o.side.as_deref().unwrap_or("-"),
+            o.order_type.as_deref().unwrap_or("-"),
+            o.price,
+            o.remaining,
+            o.amount,
+            age_minutes
+        );
+    }
+    println!("{} open orders on {symbol}", orders.len());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+28457 buy limit price Some(45000.0) remaining Some(0.001) of Some(0.001), open for Some(132) min
+1 open orders on BTC/USDT
+```
+
+`remaining` is smaller than `amount` when an order has been partly filled, so compare the two before cancelling and replacing an order.
+
+The program passes the symbol on purpose. On Binance, asking for open orders across all symbols is a much heavier request against the rate limit. To clean up stale orders, pass an order's id and symbol to `cancel_order` once its age passes your limit.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

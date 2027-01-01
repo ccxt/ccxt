@@ -1,0 +1,58 @@
+---
+title: "How to estimate arbitrage returns between Binance and Bybit in TypeScript"
+description: "Use CCXT fetchOrderBook in TypeScript on Binance and Bybit. Walk the sell bids and buy asks independently for a configurable BTC quantity."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, bybit, arbitrage, order-books]
+---
+
+Walk the sell bids and buy asks independently for a configurable BTC quantity. Subtract taker fees from proceeds and add them to cost before computing the return. The example tests one direction, buying on Binance and selling on Bybit, and assumes a 0.1% taker fee on each leg.
+
+In CCXT, `fetchOrderBook` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. `SIZE` is the BTC quantity and defaults to 0.1.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.binance({})
+const a = new ccxt.bybit({})
+const s = 'BTC/USDT'
+function value(rows: number[][], q: number) {
+  let sum = 0
+  for (const [p, n] of rows) {
+    const take = Math.min(q, n)
+    sum += p * take
+    q -= take
+    if (q < 1e-10) return sum
+  }
+  throw Error('Insufficient depth')
+}
+const size = Number(process.env.SIZE ?? 0.1)
+if (!(size > 0)) throw Error('Invalid size')
+const [l, r] = await Promise.all([e, a].map((x) => x.fetchOrderBook(s, 50)))
+const paid = value(l.asks as number[][], size) * 1.001,
+  received = value(r.bids as number[][], size) * 0.999
+console.log(received - paid, received / paid - 1)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Last trades and displayed quotes can come from different instants. Check executable depth, fees and settlement currencies at the intended size before treating a gap as an opportunity.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

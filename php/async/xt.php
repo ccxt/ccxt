@@ -1261,11 +1261,17 @@ class xt extends Exchange {
                         'createOrder' => array(
                             'trailing' => true,
                         ),
+                        'fetchOHLCV' => array(
+                            'volume' => 'contracts',
+                        ),
                     ),
                     'inverse' => array(
                         'extends' => 'forDerivatives',
                         'createOrder' => array(
                             'trailing' => true,
+                        ),
+                        'fetchOHLCV' => array(
+                            'volume' => 'base',
                         ),
                     ),
                 ),

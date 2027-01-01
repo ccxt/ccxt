@@ -1,0 +1,51 @@
+---
+title: "How to generate a Binance API signature in Python"
+description: "Use CCXT sign in Python on Binance. Freeze the clock and preserve parameter order."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, security, testing, signing]
+---
+
+Freeze the clock and preserve parameter order. Compare the digest against the exact encoded query to catch accidental changes in serialization.
+
+In CCXT, `sign` constructs the authenticated request locally.
+
+## Run the example
+
+Save the code as `example.py`. This example runs locally without sending a request.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import hmac
+from urllib.parse import urlsplit
+
+import ccxt
+
+exchange = ccxt.binance({})
+exchange.apiKey = exchange.secret = "demo"
+exchange.nonce = lambda: 1700000000000
+url = urlsplit(
+    exchange.sign("account", ["private"], "GET", {"recvWindow": 5000})["url"]
+)
+query, signature = url.query.split("&signature=")
+assert query == "timestamp=1700000000000&recvWindow=5000"
+assert hmac.compare_digest(
+    signature, hmac.digest(b"demo", query.encode(), "sha256").hex()
+)
+print("Query verified")
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Change the receive window and leave the expected query untouched. The assertion should fail before any request could leave the process.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

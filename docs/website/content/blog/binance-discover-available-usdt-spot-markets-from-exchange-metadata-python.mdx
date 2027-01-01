@@ -1,0 +1,42 @@
+---
+title: "How to list all USDT trading pairs on Binance in Python"
+description: "Use CCXT load_markets in Python on Binance. Test the quote currency and market type separately."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, market-data]
+---
+
+Test the quote currency and market type separately. A perpetual symbol can also end with USDT and still be unsuitable for a spot order.
+
+In CCXT, `load_markets` caches the exchange’s instrument definitions on the client.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+exchange = ccxt.binance({})
+for market in exchange.load_markets().values():
+    if market["spot"] and market["active"] is True and market["quote"] == "USDT":
+        print(market["symbol"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Use the unified symbol when calling CCXT. Keep the native market ID for matching the instrument to its exchange documentation. Refresh the market cache when listings change.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

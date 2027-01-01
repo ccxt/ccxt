@@ -564,7 +564,7 @@ impl Gemini {
         if (settle).is_some() {
             symbol = format!("{}{}{}{}{}", (base).as_deref().unwrap_or(""), "/", (quote).as_deref().unwrap_or(""), ":", (settle).as_deref().unwrap_or(""));
             swap = true;
-            contractSize = tickSize;
+            contractSize = self.parse_number_f64("1");
             linear = Some(true);
             inverse = Some(false);
         }

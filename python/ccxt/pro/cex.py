@@ -11,6 +11,7 @@ from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderS
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import NetworkError
 from ccxt.base.errors import InvalidNonce
 from ccxt.base.errors import BadRequest
 from ccxt.base.precise import Precise
@@ -27,6 +28,7 @@ class cex(ccxt.async_support.cex):
                 'watchTickers': True,
                 'watchTrades': True,
                 'watchTradesForSymbols': False,
+                'unWatchTrades': True,
                 'watchMyTrades': True,
                 'watchOrders': True,
                 'watchOrderBook': True,
@@ -174,6 +176,54 @@ class cex(ccxt.async_support.cex):
         trades = await self.watch(url, messageHash, request, subscriptionHash)
         return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
 
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unWatches the list of most recent trades for a particular symbol
+
+        https://cex.io/websocket-api#old-pair-room
+
+        :param str symbol: unified symbol of the market to unwatch the trades for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True once the unsubscribe request has been sent (cex does not acknowledge it)
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        symbolValue = self.safe_string(market, 'symbol', '')
+        url = self.safe_string(self.urls['api'], 'ws', '')
+        client = self.client(url)
+        subscriptionHash = 'old:' + symbolValue
+        if subscriptionHash in client.subscriptions:
+            # leaves the same room watchTrades joined
+            baseId = self.safe_string(market, 'base', '')
+            quoteId = self.safe_string(market, 'quote', '')
+            message = {
+                'e': 'unsubscribe',
+                'rooms': ['pair-' + baseId + '-' + quoteId],
+            }
+            try:
+                # use the same connection and throttle as watchTrades so we cannot overtake a queued subscribe
+                await self.send_ws_message(url, self.deep_extend(message, params))
+            except Exception as e:
+                raise NetworkError(self.id + ' could not unsubscribe ' + subscriptionHash)
+        # cex does not acknowledge an unsubscribe, it just stops sending the room's messages,
+        # so the subscription is cleaned up as soon as the request is sent
+        currentSymbol = self.safe_string(self.options['watchTrades'], 'symbol')
+        if currentSymbol == symbol:
+            # one symbol is watched at a time, its trades resolve the shared 'trades' hash
+            watchTradesDict = self.extend({}, self.safe_dict(self.options, 'watchTrades', {}))
+            watchTradesDict['symbol'] = None
+            self.options['watchTrades'] = watchTradesDict
+            self.clean_unsubscription(client, 'trades', 'unsubscribe:trades')
+        subscription = {
+            'topic': 'trades',
+            'symbols': [symbol],
+        }
+        self.clean_cache(subscription)
+        unsubHash = 'unsubscribe:' + subscriptionHash
+        self.clean_unsubscription(client, subscriptionHash, unsubHash)
+        return True
+
     def handle_trades_snapshot(self, client: Client, message: dict):
         #
         #     {
@@ -229,6 +279,11 @@ class cex(ccxt.async_support.cex):
         #         ]
         #     }
         #
+        symbol = self.safe_string(self.options['watchTrades'], 'symbol')
+        if (symbol is None) or not (symbol in self.trades):
+            # the room sends its history snapshot first, an update before it is a late frame of
+            # a room left by unWatchTrades, which cex does not acknowledge (trade frames carry no pair)
+            return
         self.handle_trades_inner(client, message)
 
     def handle_trades_inner(self, client: Client, message: dict):

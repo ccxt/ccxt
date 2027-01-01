@@ -29,6 +29,7 @@
 * [fetchDepositAddress](#fetchdepositaddress)
 * [watchBalance](#watchbalance)
 * [watchTrades](#watchtrades)
+* [unWatchTrades](#unwatchtrades)
 * [watchTicker](#watchticker)
 * [watchTickers](#watchtickers)
 * [fetchTickerWs](#fetchtickerws)
@@ -577,6 +578,27 @@ get the list of most recent trades for a particular symbol. Note: can only watch
 
 ```javascript
 cex.watchTrades (symbol, since?, limit?, params?)
+```
+
+
+<a name="unWatchTrades" id="unwatchtrades"></a>
+
+### unWatchTrades{docsify-ignore}
+unWatches the list of most recent trades for a particular symbol
+
+**Kind**: instance method of [<code>cex</code>](#cex)  
+**Returns**: <code>boolean</code> - true once the unsubscribe request has been sent (cex does not acknowledge it)
+
+**See**: https://cex.io/websocket-api#old-pair-room  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unwatch the trades for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+cex.unWatchTrades (symbol, params?)
 ```
 
 

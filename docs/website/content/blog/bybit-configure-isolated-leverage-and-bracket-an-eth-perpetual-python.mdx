@@ -1,0 +1,73 @@
+---
+title: "How to set leverage and place a bracket order on Bybit in Python"
+description: "Use CCXT create_order in Python on Bybit. Set leverage before entering a one-way position."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, derivatives, orders]
+---
+
+Set leverage before entering a one-way position. Margin settings depend on Bybit account mode. On a unified account CCXT sends the margin mode to an account-level endpoint, so it can apply to every contract and not only this one. The sample accepts a setting that is already in place, stops on any other rejection and leaves you to verify protection after execution.
+
+In CCXT, `create_order` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Set `LEVERAGE` in the environment or keep the defaults shown in the code. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+symbol = "ETH/USDT:USDT"
+leverage = int(os.getenv("LEVERAGE", "2"))
+try:
+    exchange.set_margin_mode("isolated", symbol, {"leverage": leverage})
+except ccxt.MarginModeAlreadySet:
+    pass
+try:
+    exchange.set_leverage(leverage, symbol)
+except ccxt.BadRequest as e:
+    if "110043" not in str(e):  # Bybit code for an unchanged leverage
+        raise
+p = exchange.fetch_ticker(symbol)["last"]
+print(
+    exchange.create_order(
+        symbol,
+        "limit",
+        "buy",
+        0.01,
+        p,
+        {
+            "positionIdx": 0,
+            "stopLoss": {"triggerPrice": p * 0.98},
+            "takeProfit": {"triggerPrice": p * 1.04},
+        },
+    )
+)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Bybit may reject a margin mode or leverage that already matches the request. The sample treats those two cases as success. Confirm the margin mode and leverage on the exchange before relying on them.
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

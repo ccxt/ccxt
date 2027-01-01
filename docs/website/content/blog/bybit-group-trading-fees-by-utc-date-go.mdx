@@ -1,0 +1,70 @@
+---
+title: "How to total your Bybit trading fees by day in Go"
+description: "Use CCXT FetchMyTrades in Go on Bybit. Group executions by both day and fee currency."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, portfolio]
+---
+
+Group executions by both day and fee currency. Keep the report scoped to the retrieved trade page so it cannot be confused with the full account ledger.
+
+In CCXT, `FetchMyTrades` returns individual fills associated with your account.
+
+## Run the example
+
+Save the code as `main.go`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BYBIT_API_KEY"), "secret": os.Getenv("BYBIT_SECRET")})
+	s := "BTC/USDT"
+	sum := map[string]float64{}
+	for _, r := range must(e.FetchMyTrades(ccxt.WithFetchMyTradesSymbol(s))) {
+		if r.Timestamp != nil && r.Fee.Cost != nil {
+			key := time.UnixMilli(*r.Timestamp).UTC().Format("2006-01-02") + " " + fmt.Sprint(val(r.Fee.Currency))
+			sum[key] += *r.Fee.Cost
+		}
+	}
+	fmt.Println(sum)
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

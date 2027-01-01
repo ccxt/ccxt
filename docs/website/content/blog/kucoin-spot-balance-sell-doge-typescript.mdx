@@ -1,0 +1,80 @@
+---
+title: "How to check a KuCoin spot balance and sell available DOGE in TypeScript"
+description: "Read a KuCoin trading balance with CCXT, round free DOGE to the market increment and preview a DOGE/USDT limit sell."
+author: CCXT Team
+date: 2026-12-28T15:25:00Z
+tags: [tutorials, typescript, kucoin, balances]
+---
+
+A KuCoin account shows 125 DOGE. An open order reserves 40 DOGE and
+another 10 DOGE sits in the funding account. For a classic spot account
+the amount available to a new sell order is just 75 DOGE.
+
+Use `fetchBalance` to read the trading account and `amountToPrecision`
+to format the free amount. CCXT handles the authenticated request,
+including the KuCoin API passphrase, which goes in the `password` field.
+
+## Preview a sell with a read-only key
+
+Run `npm install ccxt` and `npm install -D tsx`. Set `KUCOIN_KEY`,
+`KUCOIN_SECRET` and `KUCOIN_PASSPHRASE` in the environment. Save the
+code as `sell.mts` and run `npx tsx sell.mts`. Use a classic KuCoin spot
+account for this example. Unified accounts can have different collateral rules.
+
+```typescript
+import ccxt from 'ccxt'
+
+const exchange = new ccxt.kucoin({
+    apiKey: process.env.KUCOIN_KEY,
+    secret: process.env.KUCOIN_SECRET,
+    password: process.env.KUCOIN_PASSPHRASE,
+})
+const symbol = 'DOGE/USDT'
+
+try {
+    await exchange.loadMarkets()
+    const market = exchange.market(symbol)
+    const balance = await exchange.fetchBalance({ type: 'spot' })
+    const free = balance.DOGE?.free
+    if (free == null || free <= 0) throw new Error('No available DOGE')
+
+    const amount = Number(exchange.amountToPrecision(symbol, free))
+    const book = await exchange.fetchOrderBook(symbol)
+    const bid = book.bids[0]?.[0]
+    if (bid == null || bid <= 0) throw new Error('No bid')
+    const price = Number(exchange.priceToPrecision(symbol, bid))
+    const cost = amount * price
+    if (amount <= 0 || amount > free ||
+        amount < (market.limits?.amount?.min ?? 0) ||
+        amount > (market.limits?.amount?.max ?? Infinity) ||
+        cost < (market.limits?.cost?.min ?? 0)) {
+        throw new Error('Check DOGE size and order value')
+    }
+    console.log({ symbol, free, amount, price, grossUSDT: cost })
+
+    if (process.env.KUCOIN_LIVE_SELL === 'SELL_ALL_FREE_DOGE') {
+        const order = await exchange.createLimitSellOrder(symbol, amount, price)
+        console.log('Live order ID', order.id)
+    }
+} finally {
+    await exchange.close()
+}
+```
+
+## Understand what gets sold
+
+**The optional submission uses the live exchange.** Leave `KUCOIN_LIVE_SELL`
+unset for a preview. Setting it to `SELL_ALL_FREE_DOGE` with a trading-enabled
+key submits a real limit sell for the entire formatted free amount.
+Withdrawal access is unnecessary.
+
+The printed gross value assumes the full size sells at the quoted bid.
+If only 25 DOGE is bid at that price, the rest can stay open. Check the
+order and its fills before deciding what to do with the remainder. A small
+balance can also remain because the quantity was rounded down to the
+market increment.
+
+If the balance differs from your dashboard, check the funding account,
+reserved funds and account mode first. See
+[reading multiple balances](/blog/multi-exchange-balances-python) for
+how to represent missing balances separately from zero.

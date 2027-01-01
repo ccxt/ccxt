@@ -1,0 +1,49 @@
+---
+title: "How to buy Bitcoin with a USDT budget on Binance in TypeScript"
+description: "Use CCXT createMarketBuyOrderWithCost in TypeScript on Binance. Passing 50 as a base amount would request 50 BTC."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, orders]
+---
+
+Passing 50 as a base amount would request 50 BTC. The cost method sends the quote budget and leaves the filled BTC quantity to the market.
+
+In CCXT, `createMarketBuyOrderWithCost` expresses the purchase budget in the quote currency.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const e = new ccxt.binance({
+  apiKey: process.env.BINANCE_API_KEY,
+  secret: process.env.BINANCE_SECRET,
+})
+const s = 'BTC/USDT'
+async function buy(usdt: number) {
+  if (!Number.isFinite(usdt) || usdt <= 0) throw Error('Invalid budget')
+  return e.createMarketBuyOrderWithCost(s, usdt)
+}
+console.log((await buy(50)).id)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

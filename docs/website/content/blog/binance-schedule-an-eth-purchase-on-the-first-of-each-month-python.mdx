@@ -1,0 +1,64 @@
+---
+title: "How to schedule a monthly Ethereum purchase on Binance in Python"
+description: "Use CCXT create_market_buy_order_with_cost in Python on Binance. Use UTC and reserve the month before buying."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, strategies, orders]
+---
+
+Use UTC and reserve the month before buying. An exclusive file prevents a scheduler retry on the same disk from repeating the order.
+
+In CCXT, `create_market_buy_order_with_cost` expresses the purchase budget in the quote currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. `BUDGET_USDT` is required and has no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+symbol = "ETH/USDT"
+now = datetime.now(timezone.utc)
+if now.day != 1:
+    raise SystemExit("First day only")
+slot = now.strftime("%Y-%m")
+cost = float(os.environ["BUDGET_USDT"])
+if cost <= 0:
+    raise ValueError("Budget")
+lock = Path(f"purchase-{slot}.lock")
+lock.touch(exist_ok=False)
+try:
+    order = exchange.create_market_buy_order_with_cost(symbol, cost)
+except ccxt.ExchangeError:
+    lock.unlink()  # rejected by the exchange, so release the slot
+    raise
+lock.write_text(order["id"] + "\n")
+print(order["id"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Run the program daily with a scheduler. The date check uses UTC. An exchange rejection removes the reservation file so a corrected run can retry. A timeout keeps it. Reconcile the order before removing that file yourself.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

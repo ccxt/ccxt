@@ -1,0 +1,54 @@
+---
+title: "How to build a grid of price levels for KuCoin in Python"
+description: "Use CCXT fetch_ticker in Python on KuCoin. Six prices create five intervals."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, market-making, orders]
+---
+
+Six prices create five intervals. The preview reserves the same ETH quantity per level and skips a price exactly at the reference.
+
+In CCXT, `fetch_ticker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Set `LOW` and `HIGH` in the environment or keep the defaults shown in the code. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.kucoin({})
+pair = "ETH/USDT"
+lo, hi = float(os.getenv("LOW", "3000")), float(os.getenv("HIGH", "4000"))
+assert 0 < lo < hi
+last = exchange.fetch_ticker(pair)["last"]
+for i in range(6):
+    p = float(exchange.price_to_precision(pair, lo + (hi - lo) * i / 5))
+    if p != last:
+        print(
+            "paper",
+            "buy" if p < last else "sell",
+            exchange.amount_to_precision(pair, 0.01),
+            p,
+        )
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+These quotes live only in memory. A book crossing a simulated price is a fill assumption. Queue position, fees, latency and partial executions can all change the result on a live market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

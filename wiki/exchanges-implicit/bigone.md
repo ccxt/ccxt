@@ -53,7 +53,7 @@ response := <-bigone.PublicGetPing(params)
 
 Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; everything else in `params` is sent as the query string or request body. **Cost** is the rate-limiter weight of each call.
 
-📚 **Official bigone API documentation:** [open.big.one](https://open.big.one/docs/api.html)
+📚 **Official bigone API documentation:** [open.big.one](https://open.big.one/docs/getting-started)
 
 > 41 implicit endpoints across 5 access groups.
 

@@ -369,6 +369,7 @@ public class KucoinApi extends Exchange
     public CompletableFuture<Map<String, Object>> utaPrivateGetSubAccountBalance (Object... optionalArgs) { return this.callAsync ("utaPrivateGetSubAccountBalance", optionalArgs); }
     public CompletableFuture<Map<String, Object>> utaPrivateGetUserFeeRate (Object... optionalArgs) { return this.callAsync ("utaPrivateGetUserFeeRate", optionalArgs); }
     public CompletableFuture<Map<String, Object>> utaPrivateGetDcpQuery (Object... optionalArgs) { return this.callAsync ("utaPrivateGetDcpQuery", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> utaPrivateGetAccountGetDcp (Object... optionalArgs) { return this.callAsync ("utaPrivateGetAccountGetDcp", optionalArgs); }
     public CompletableFuture<Map<String, Object>> utaPrivateGetUnifiedAccountLeverage (Object... optionalArgs) { return this.callAsync ("utaPrivateGetUnifiedAccountLeverage", optionalArgs); }
     public CompletableFuture<Map<String, Object>> utaPrivateGetPositionFundingHistory (Object... optionalArgs) { return this.callAsync ("utaPrivateGetPositionFundingHistory", optionalArgs); }
     public CompletableFuture<Map<String, Object>> utaPrivateGetAccountInterestLimits (Object... optionalArgs) { return this.callAsync ("utaPrivateGetAccountInterestLimits", optionalArgs); }
@@ -382,5 +383,6 @@ public class KucoinApi extends Exchange
     public CompletableFuture<Map<String, Object>> utaPrivatePostAccountModeOrderCancelAll (Object... optionalArgs) { return this.callAsync ("utaPrivatePostAccountModeOrderCancelAll", optionalArgs); }
     public CompletableFuture<Map<String, Object>> utaPrivatePostSubAccountCanTransferOut (Object... optionalArgs) { return this.callAsync ("utaPrivatePostSubAccountCanTransferOut", optionalArgs); }
     public CompletableFuture<Map<String, Object>> utaPrivatePostDcpSet (Object... optionalArgs) { return this.callAsync ("utaPrivatePostDcpSet", optionalArgs); }
+    public CompletableFuture<Map<String, Object>> utaPrivatePostAccountSetDcp (Object... optionalArgs) { return this.callAsync ("utaPrivatePostAccountSetDcp", optionalArgs); }
     public CompletableFuture<Map<String, Object>> utaPrivatePostAccountModeAccountModifyLeverageMarginCross (Object... optionalArgs) { return this.callAsync ("utaPrivatePostAccountModeAccountModifyLeverageMarginCross", optionalArgs); }
 }

@@ -4,8 +4,11 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, Rss } from 'lucide-react';
 import { SiDiscord, SiTelegram, SiX } from 'react-icons/si';
 import { InlineTOC } from 'fumadocs-ui/components/inline-toc';
+import { BlogTags } from '@/components/blog-tags';
+import { BlogTopic } from '@/components/blog-topic';
 import { getMDXComponents } from '@/components/mdx';
-import { blog, blogAbsoluteBase, formatPostDate, postCanonicalUrl } from '@/lib/blog';
+import { blog, blogAbsoluteBase, formatPostDate, postCanonicalUrl, postMarkdownUrl } from '@/lib/blog';
+import { countForTopics, resolveTopic, topicCanonicalUrl, topicDescription, topicHeading, topicMetadata } from '@/lib/blog-topics';
 import { appName, basePath } from '@/lib/shared';
 
 // Render on demand, then cache (same policy as the docs pages).
@@ -36,7 +39,12 @@ const SOCIALS = [
 export default async function BlogPost(props: PageProps<'/[lang]/blog/[slug]'>) {
   const params = await props.params;
   const page = blog.getPage([params.slug]);
-  if (!page) notFound();
+  if (!page) {
+    // not an article: /blog/<topic> is a topic landing page (a post slug always wins)
+    const topic = resolveTopic(params.slug);
+    if (!topic || countForTopics([topic]) === 0) notFound();
+    return <BlogTopic topics={[topic]} />;
+  }
   const MDX = page.data.body;
   const date = new Date(page.data.date);
 
@@ -68,9 +76,12 @@ export default async function BlogPost(props: PageProps<'/[lang]/blog/[slug]'>) 
           {page.data.description ? (
             <p className="mt-3 text-lg text-fd-muted-foreground">{page.data.description}</p>
           ) : null}
-          <p className="mt-4 border-b pb-6 text-sm text-fd-muted-foreground">
-            By <span className="font-medium text-fd-foreground">{page.data.author}</span>
-          </p>
+          <div className="mt-4 border-b pb-6">
+            <p className="text-sm text-fd-muted-foreground">
+              By <span className="font-medium text-fd-foreground">{page.data.author}</span>
+            </p>
+            <BlogTags tags={page.data.tags} linked className="mt-4" />
+          </div>
         </header>
         <div className="prose mt-8 min-w-0">
           {page.data.toc.length > 2 ? <InlineTOC items={page.data.toc} /> : null}
@@ -105,7 +116,13 @@ export default async function BlogPost(props: PageProps<'/[lang]/blog/[slug]'>) 
 export async function generateMetadata(props: PageProps<'/[lang]/blog/[slug]'>): Promise<Metadata> {
   const params = await props.params;
   const page = blog.getPage([params.slug]);
-  if (!page) notFound();
+  if (!page) {
+    const topic = resolveTopic(params.slug);
+    if (!topic) notFound();
+    const count = countForTopics([topic]);
+    if (count === 0) notFound();
+    return topicMetadata(topicHeading([topic]), topicDescription([topic], count), topicCanonicalUrl([topic]), count);
+  }
   const canonical = postCanonicalUrl(page);
 
   return {
@@ -116,6 +133,7 @@ export async function generateMetadata(props: PageProps<'/[lang]/blog/[slug]'>):
       canonical,
       types: {
         'application/rss+xml': [{ title: `${appName} Blog`, url: `${blogAbsoluteBase}/blog/rss.xml` }],
+        'text/markdown': postMarkdownUrl(page),
       },
     },
     openGraph: {

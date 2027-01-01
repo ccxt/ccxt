@@ -5,6 +5,7 @@
 
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.backpack import ImplicitAPI
+import math
 from ccxt.base.types import Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, FundingRate, FundingRateHistory, Int, Market, MarketInterface, Num, OpenInterest, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import InvalidOrder
@@ -731,7 +732,7 @@ class backpack(Exchange, ImplicitAPI):
         currencies = {}
         for i in range(0, len(response)):
             currency = self.parse_currency(self.safe_dict(response, i, {}))
-            if not stock or (self.safe_string(currency, 'type') == 'stock'):
+            if not stock or (self.safe_string(currency, 'type') == 'other'):
                 currencyCode = self.safe_string(currency, 'code', '')
                 currencies[currencyCode] = currency
         return currencies
@@ -777,7 +778,7 @@ class backpack(Exchange, ImplicitAPI):
                 active = False
             deposit = False
             withdraw = False
-        assetType = 'stock' if (stock) else 'crypto'
+        assetType = 'other' if (stock) else 'crypto'
         return self.safe_currency_structure({
             'id': currencyId,
             'code': code,
@@ -1725,21 +1726,30 @@ class backpack(Exchange, ImplicitAPI):
         untilResolved = until if (until is not None) else now
         defaultStart = untilResolved - windowLength
         startSeconds = self.parse_to_int(defaultStart / 1000)  # convert milliseconds to seconds
-        if since is not None:
-            startSeconds = self.parse_to_int(since / 1000)
         endSeconds = self.parse_to_int(untilResolved / 1000)
-        if (since is not None) and (until is None):
-            windowEnd = self.parse_to_int((since + windowLength))
-            cappedEnd = now if (windowEnd > now) else windowEnd
-            endSeconds = self.parse_to_int(cappedEnd / 1000)
-        request['startTime'] = startSeconds
-        request['endTime'] = endSeconds
-        price = self.safe_string(paramsUntil, 'price')
-        paramsOmitted = self.omit(paramsUntil, 'price') if (price is not None) else paramsUntil
-        if price is not None:
-            request['priceType'] = self.capitalize(price)
-        response = await self.publicGetApiV1Klines(self.extend(request, paramsOmitted))
-        ohlcvs = self.to_array(response)
+        if since is not None:
+            windowStart = since
+            # Align intraday and daily windows to the first requested candle.
+            fixedWindow = duration <= 86400000
+            if fixedWindow:
+                windowStart = self.parse_to_int(int(math.ceil(since / duration))) * duration
+            startSeconds = self.parse_to_int(windowStart / 1000)
+            if (until is None) or (fixedWindow and (limit is not None)):
+                # Cap the exclusive end to the requested number of intervals.
+                windowEnd = self.parse_to_int(((windowStart if isinstance(windowStart, (int, float)) else 0) + windowLength))
+                windowEndSeconds = self.parse_to_int(windowEnd / 1000)
+                if windowEndSeconds < endSeconds:
+                    endSeconds = windowEndSeconds
+        ohlcvs = []
+        if startSeconds < endSeconds:
+            request['startTime'] = startSeconds
+            request['endTime'] = endSeconds
+            price = self.safe_string(paramsUntil, 'price')
+            paramsOmitted = self.omit(paramsUntil, 'price') if (price is not None) else paramsUntil
+            if price is not None:
+                request['priceType'] = self.capitalize(price)
+            response = await self.publicGetApiV1Klines(self.extend(request, paramsOmitted))
+            ohlcvs = self.to_array(response)
         return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limitResolved)
 
     def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:

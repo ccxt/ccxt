@@ -533,7 +533,7 @@ public class Gemini extends GeminiApi {
         if (((settle) != null)) {
             symbol = ((((base + "/") + quote) + ":") + settle);
             swap = true;
-            contractSize = tickSize;
+            contractSize = this.parseNumber("1");
             linear = true;
             inverse = false;
         }

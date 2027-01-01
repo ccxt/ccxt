@@ -3414,6 +3414,9 @@ func (this *Binance) Describe() map[string]any {
 					"fetchOrders": map[string]any{
 						"symbolRequired": false,
 					},
+					"fetchOHLCV": map[string]any{
+						"volume": "base",
+					},
 				},
 				"inverse": map[string]any{
 					"extends": "forDerivatives",
@@ -6113,17 +6116,48 @@ func (this *Binance) ParseBalanceList(response []any, typeVar *string, marginMod
 		}
 	} else {
 		var balances []any = response
+		var linearSettles []string = []string{}
+		if ((typeVar == nil || *typeVar != "inverse") && (this.Symbols.Get() != nil)) && (!SafeMapIsNil(this.Markets)) {
+			var symbolsLength int64 = int64(len(this.Symbols.Get()))
+			for j := int64(0); j < symbolsLength; j++ {
+				var marketSymbol *string = this.SafeString(this.Symbols.Get(), j)
+				if marketSymbol == nil {
+					continue
+				}
+				var market MarketInterface = MarketInterfaceFromMap(this.Market(marketSymbol))
+				var marketType *string = market.Type
+				var isLinear bool = (market.Linear != nil && *market.Linear)
+				var isActive bool = (market.Active != nil && *market.Active)
+				if ((isLinear) && (isActive)) && ((marketType != nil && *marketType == "swap") || (marketType != nil && *marketType == "future")) {
+					var settle *string = market.Settle
+					if (settle != nil) && (!(this.InArray(settle, linearSettles))) {
+						linearSettles = append(linearSettles, *settle)
+					}
+				}
+			}
+		}
 		for i := int64(0); i < int64(len(balances)); i++ {
 			balance, _ := balances[i].(map[string]any)
-			// skip stale/uninitialized assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
-			var updateTime *int64 = this.SafeInteger(balance, "updateTime")
-			if updateTime != nil && *updateTime == 0 {
-				continue
-			}
 			var currencyId *string = this.SafeString(balance, "asset")
 			var code *string = this.SafeCurrencyCode(currencyId)
+			var availableBalance *string = this.SafeString(balance, "availableBalance")
+			// skip never-moved assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
+			// the exception is the settle currencies of active linear markets with a non-zero availableBalance,
+			// in Multi-Assets mode those rows carry the live shared margin pool, single-asset accounts list them with 0
+			// a kept never-moved row has free = availableBalance = the shared Multi-Assets pool expressed in this coin, and total = marginBalance = 0,
+			// so free + used can exceed total for it, and free is the same pool on every coin: it must not be summed across coins
+			var updateTime *int64 = this.SafeInteger(balance, "updateTime")
+			if updateTime != nil && *updateTime == 0 {
+				if ((!(this.InArray(code, linearSettles))) || (availableBalance == nil)) || (Precise.StringEq(availableBalance, "0")) {
+					continue
+				}
+			}
 			var accountFutures map[string]any = this.Account()
-			accountFutures["free"] = this.SafeString(balance, "availableBalance")
+			if availableBalance != nil {
+				accountFutures["free"] = *availableBalance
+			} else {
+				accountFutures["free"] = nil
+			}
 			accountFutures["used"] = this.SafeString(balance, "initialMargin")
 			accountFutures["total"] = this.SafeString2(balance, "marginBalance", "balance")
 			if code != nil {
@@ -10611,6 +10645,17 @@ func (this *Binance) CreateOrderRequest(symbol *string, typeVar *string, side *s
 			request["icebergQty"] = this.AmountToPrecision(symbol, icebergAmount)
 		}
 	}
+	if isAlgoOrder != nil && *isAlgoOrder {
+		var triggerPriceType *string = this.SafeString(paramsStp, "triggerPriceType")
+		if triggerPriceType != nil {
+			var types map[string]any = map[string]any{
+				"last": "CONTRACT_PRICE",
+				"mark": "MARK_PRICE",
+			}
+			request["workingType"] = this.SafeString(types, triggerPriceType, triggerPriceType)
+			omitKeys = append(omitKeys, "triggerPriceType")
+		}
+	}
 	var requestParams map[string]any = this.OmitDict(paramsStp, omitKeys)
 	return this.Extend(request, requestParams)
 }
@@ -11052,6 +11097,35 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 		}
 	}
 	if isOptionType {
+		//
+		//     [
+		//         {
+		//             "orderId": 4728833085436977152,
+		//             "symbol": "ETH-230211-1500-C",
+		//             "price": "10.0",
+		//             "quantity": "1.00",
+		//             "executedQty": "0.00",
+		//             "fee": "0",
+		//             "side": "BUY",
+		//             "type": "LIMIT",
+		//             "timeInForce": "GTC",
+		//             "reduceOnly": false,
+		//             "postOnly": false,
+		//             "createTime": 1676083034462,
+		//             "updateTime": 1676083034462,
+		//             "status": "ACCEPTED",
+		//             "avgPrice": "0",
+		//             "source": "API",
+		//             "clientOrderId": "",
+		//             "priceScale": 1,
+		//             "quantityScale": 2,
+		//             "optionSide": "CALL",
+		//             "quoteAsset": "USDT",
+		//             "lastTrade": {"id":"69","time":"1676084430567","price":"24.9","qty":"1.00"},
+		//             "mmp": false
+		//         }
+		//     ]
+		//
 		r2 := <-this.EapiPrivateGetHistoryOrders(this.Extend(request, paramsPaginate))
 		if r2.Err != nil {
 			panic(r2.Err)
@@ -11061,6 +11135,33 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 	} else if isLinearType {
 		if isPortfolioMargin != nil && *isPortfolioMargin {
 			if isConditional != nil && *isConditional {
+				//
+				//     [
+				//         {
+				//             "newClientStrategyId": "x-xcKtGhcuaf166172ed504cd1bc0396",
+				//             "strategyId": 3733211,
+				//             "strategyStatus": "CANCELLED",
+				//             "strategyType": "STOP",
+				//             "origQty": "0.010",
+				//             "price": "35000",
+				//             "orderId": 0,
+				//             "reduceOnly": false,
+				//             "side": "BUY",
+				//             "positionSide": "BOTH",
+				//             "stopPrice": "50000",
+				//             "symbol": "BTCUSDT",
+				//             "type": "LIMIT",
+				//             "bookTime": 1707270098774,
+				//             "updateTime": 1707270119261,
+				//             "timeInForce": "GTC",
+				//             "triggerTime": 0,
+				//             "workingType": "CONTRACT_PRICE",
+				//             "priceProtect": false,
+				//             "goodTillDate": 0,
+				//             "selfTradePreventionMode": "NONE"
+				//         },
+				//     ]
+				//
 				r3 := <-this.PapiGetUmAlgoAllAlgoOrders(this.Extend(request, paramsPaginate))
 				if r3.Err != nil {
 					panic(r3.Err)
@@ -11068,6 +11169,31 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 				ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r3.Value, market, since, limitResolved))}
 				return
 			}
+			//
+			//     [
+			//         {
+			//             "orderId": 259235347005,
+			//             "symbol": "BTCUSDT",
+			//             "status": "CANCELED",
+			//             "clientOrderId": "x-xcKtGhcu402881c9103f42bdb4183b",
+			//             "price": "35000",
+			//             "avgPrice": "0.00000",
+			//             "origQty": "0.010",
+			//             "executedQty": "0",
+			//             "cumQuote": "0",
+			//             "timeInForce": "GTC",
+			//             "type": "LIMIT",
+			//             "reduceOnly": false,
+			//             "side": "BUY",
+			//             "origType": "LIMIT",
+			//             "time": 1707194702167,
+			//             "updateTime": 1707197804748,
+			//             "positionSide": "BOTH",
+			//             "selfTradePreventionMode": "NONE",
+			//             "goodTillDate": 0
+			//         },
+			//     ]
+			//
 			r4 := <-this.PapiGetUmAllOrders(this.Extend(request, paramsPaginate))
 			if r4.Err != nil {
 				panic(r4.Err)
@@ -11076,6 +11202,41 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 			return
 		}
 		if isConditional != nil && *isConditional {
+			//
+			//    [
+			//        {
+			//            "algoId": 2000001953450391,
+			//            "clientAlgoId": "jttYVRpEqlrCTOjn1WL6rb",
+			//            "algoType": "CONDITIONAL",
+			//            "orderType": "STOP_MARKET",
+			//            "symbol": "BTCUSDT",
+			//            "side": "SELL",
+			//            "positionSide": "BOTH",
+			//            "timeInForce": "GTE_GTC",
+			//            "quantity": "0.098",
+			//            "algoStatus": "FINISHED",
+			//            "actualOrderId": "1244438777588",
+			//            "actualPrice": "49303.13673",
+			//            "actualQty": "0.098",
+			//            "actualType": "MARKET",
+			//            "triggerPrice": "49304.86",
+			//            "price": "0.00",
+			//            "icebergQuantity": null,
+			//            "tpOrderType": "",
+			//            "selfTradePreventionMode": "NONE",
+			//            "workingType": "CONTRACT_PRICE",
+			//            "priceMatch": "NONE",
+			//            "closePosition": false,
+			//            "priceProtect": false,
+			//            "reduceOnly": true,
+			//            "createTime": 1798213092686,
+			//            "updateTime": 1798213104571,
+			//            "triggerTime": 1798213104566,
+			//            "goodTillDate": 0,
+			//            "isActivated": false
+			//        },
+			//        ...
+			//
 			r5 := <-this.FapiPrivateGetAllAlgoOrders(this.Extend(request, paramsPaginate))
 			if r5.Err != nil {
 				panic(r5.Err)
@@ -11083,6 +11244,38 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r5.Value, market, since, limitResolved))}
 			return
 		}
+		//
+		//    [
+		//        {
+		//            "orderId": "1243354609241",
+		//            "symbol": "BTCUSDT",
+		//            "status": "FILLED",
+		//            "clientOrderId": "web_usdt_j5p9dvj6sk8dk40tht71nd6",
+		//            "price": "48223.40",
+		//            "avgPrice": "48223.30000",
+		//            "origQty": "0.010",
+		//            "executedQty": "0.010",
+		//            "cumQuote": "482.23300",
+		//            "cumBase": "0",
+		//            "timeInForce": "GTC",
+		//            "type": "LIMIT",
+		//            "reduceOnly": false,
+		//            "closePosition": false,
+		//            "side": "BUY",
+		//            "positionSide": "BOTH",
+		//            "stopPrice": "0",
+		//            "workingType": "CONTRACT_PRICE",
+		//            "priceMatch": "NONE",
+		//            "selfTradePreventionMode": "EXPIRE_MAKER",
+		//            "goodTillDate": "0",
+		//            "priceProtect": false,
+		//            "origType": "LIMIT",
+		//            "time": "1798113032044",
+		//            "updateTime": "1798113032044",
+		//            "pair": "BTCUSDT"
+		//        },
+		//        ...
+		//
 		r6 := <-this.FapiPrivateGetAllOrders(this.Extend(request, paramsPaginate))
 		if r6.Err != nil {
 			panic(r6.Err)
@@ -11099,6 +11292,30 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 				ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r7.Value, market, since, limitResolved))}
 				return
 			}
+			//
+			//     [
+			//         {
+			//             "orderId": 71328442983,
+			//             "symbol": "ETHUSD_PERP",
+			//             "pair": "ETHUSD",
+			//             "status": "CANCELED",
+			//             "clientOrderId": "x-xcKtGhcu4b3e3d8515dd4dc5ba9ccc",
+			//             "price": "2000",
+			//             "avgPrice": "0.00",
+			//             "origQty": "1",
+			//             "executedQty": "0",
+			//             "cumBase": "0",
+			//             "timeInForce": "GTC",
+			//             "type": "LIMIT",
+			//             "reduceOnly": false,
+			//             "side": "BUY",
+			//             "origType": "LIMIT",
+			//             "time": 1707197843046,
+			//             "updateTime": 1707197941373,
+			//             "positionSide": "BOTH"
+			//         },
+			//     ]
+			//
 			r8 := <-this.PapiGetCmAllOrders(this.Extend(request, paramsPaginate))
 			if r8.Err != nil {
 				panic(r8.Err)
@@ -11107,6 +11324,39 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 			return
 		}
 		if isConditional != nil && *isConditional {
+			//
+			//    [
+			//        {
+			//            "algoId": 2000001971678755,
+			//            "clientAlgoId": "web_algo_cont_q7vz1kzbvkghwhdoif",
+			//            "algoType": "CONDITIONAL",
+			//            "orderType": "TAKE_PROFIT",
+			//            "symbol": "ETHUSD_PERP",
+			//            "side": "BUY",
+			//            "positionSide": "BOTH",
+			//            "timeInForce": "GTC",
+			//            "quantity": "14",
+			//            "algoStatus": "NEW",
+			//            "actualOrderId": "",
+			//            "actualPrice": "0.00",
+			//            "triggerPrice": "1433.00",
+			//            "price": "1444.00",
+			//            "icebergQuantity": null,
+			//            "tpOrderType": "",
+			//            "selfTradePreventionMode": "EXPIRE_MAKER",
+			//            "workingType": "CONTRACT_PRICE",
+			//            "priceMatch": "NONE",
+			//            "closePosition": false,
+			//            "priceProtect": true,
+			//            "reduceOnly": false,
+			//            "createTime": 1798554763155,
+			//            "updateTime": 1798554763155,
+			//            "triggerTime": 0,
+			//            "goodTillDate": 0,
+			//            "isActivated": false
+			//        },
+			//        ...
+			//
 			r9 := <-this.DapiPrivateGetAllAlgoOrders(this.Extend(request, paramsPaginate))
 			if r9.Err != nil {
 				panic(r9.Err)
@@ -11114,6 +11364,38 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 			ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r9.Value, market, since, limitResolved))}
 			return
 		}
+		//
+		//    [
+		//        {
+		//            "orderId": 178312944222,
+		//            "symbol": "ETHUSD_PERP",
+		//            "status": "NEW",
+		//            "clientOrderId": "web_usdt_6oaetwn5uh0ilkrwt9ahizr",
+		//            "price": "1400",
+		//            "avgPrice": "0.00",
+		//            "origQty": "68",
+		//            "executedQty": "0",
+		//            "cumQuote": "0",
+		//            "cumBase": "0",
+		//            "timeInForce": "GTC",
+		//            "type": "LIMIT",
+		//            "reduceOnly": false,
+		//            "closePosition": false,
+		//            "side": "BUY",
+		//            "positionSide": "BOTH",
+		//            "stopPrice": "0",
+		//            "workingType": "CONTRACT_PRICE",
+		//            "priceMatch": "NONE",
+		//            "selfTradePreventionMode": "EXPIRE_MAKER",
+		//            "goodTillDate": 0,
+		//            "priceProtect": false,
+		//            "origType": "LIMIT",
+		//            "time": 1798554634801,
+		//            "updateTime": 1798554634801,
+		//            "pair": "ETHUSD"
+		//        }
+		//    ]
+		//
 		r10 := <-this.DapiPrivateGetAllOrders(this.Extend(request, paramsPaginate))
 		if r10.Err != nil {
 			panic(r10.Err)
@@ -11121,6 +11403,34 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r10.Value, market, since, limitResolved))}
 		return
 	} else if isPortfolioMargin != nil && *isPortfolioMargin {
+		//
+		// spot margin portfolio margin
+		//
+		//     [
+		//         {
+		//             "symbol": "BTCUSDT",
+		//             "orderId": 24684460474,
+		//             "clientOrderId": "x-TKT5PX2Fe9ef29d8346440f0b28b86",
+		//             "price": "35000.00000000",
+		//             "origQty": "0.00100000",
+		//             "executedQty": "0.00000000",
+		//             "cummulativeQuoteQty": "0.00000000",
+		//             "status": "CANCELED",
+		//             "timeInForce": "GTC",
+		//             "type": "LIMIT",
+		//             "side": "BUY",
+		//             "stopPrice": "0.00000000",
+		//             "icebergQty": "0.00000000",
+		//             "time": 1707113538870,
+		//             "updateTime": 1707113797688,
+		//             "isWorking": true,
+		//             "accountId": 200180970,
+		//             "selfTradePreventionMode": "EXPIRE_MAKER",
+		//             "preventedMatchId": null,
+		//             "preventedQuantity": null
+		//         },
+		//     ]
+		//
 		r11 := <-this.PapiGetMarginAllOrders(this.Extend(request, paramsPaginate))
 		if r11.Err != nil {
 			panic(r11.Err)
@@ -11129,8 +11439,56 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 		return
 	} else if (typeVar != nil && *typeVar == "margin") || (marginMode != nil) {
 		if marginMode != nil && *marginMode == "isolated" {
+			//
+			//    [
+			//        {
+			//            "symbol": "ETHUSDT",
+			//            "orderId": 53063239297,
+			//            "clientOrderId": "web_0fe06c2d0f6242d6a723e1e60dc06a54",
+			//            "price": "1432",
+			//            "origQty": "0.0071",
+			//            "executedQty": "0",
+			//            "cummulativeQuoteQty": "0",
+			//            "status": "NEW",
+			//            "timeInForce": "GTC",
+			//            "type": "LIMIT",
+			//            "side": "BUY",
+			//            "stopPrice": "0",
+			//            "icebergQty": "0",
+			//            "time": 1798560496757,
+			//            "updateTime": 1798560496757,
+			//            "isWorking": true,
+			//            "isIsolated": true,
+			//            "selfTradePreventionMode": "EXPIRE_MAKER"
+			//        }
+			//    ]
+			//
 			request["isIsolated"] = true
 		}
+		//
+		//    [
+		//        {
+		//            "symbol": "ETHUSDT",
+		//            "orderId": 53059822821,
+		//            "clientOrderId": "web_6e035167b09a45ee849c2b18a3092904",
+		//            "price": "1333",
+		//            "origQty": "0.0069",
+		//            "executedQty": "0",
+		//            "cummulativeQuoteQty": "0",
+		//            "status": "NEW",
+		//            "timeInForce": "GTC",
+		//            "type": "LIMIT",
+		//            "side": "BUY",
+		//            "stopPrice": "0",
+		//            "icebergQty": "0",
+		//            "time": 1798555261000,
+		//            "updateTime": 1798555261000,
+		//            "isWorking": true,
+		//            "isIsolated": false,
+		//            "selfTradePreventionMode": "EXPIRE_MAKER"
+		//        }
+		//    ]
+		//
 		r12 := <-this.SapiGetMarginAllOrders(this.Extend(request, paramsPaginate))
 		if r12.Err != nil {
 			panic(r12.Err)
@@ -11143,224 +11501,67 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 			panic(r13.Err)
 		}
 		var equityResponse map[string]any = r13.Value
+		//
+		//     {
+		//         "page": 1,
+		//         "size": 20,
+		//         "total": 2,
+		//         "rows": [
+		//             {
+		//                 "orderId": "1ef94d47-0c95-4785-9834-37376312834e",
+		//                 "symbol": "AAPL",
+		//                 "quote": "USDC",
+		//                 "side": "BUY",
+		//                 "orderType": "LIMIT",
+		//                 "limitPrice": "290",
+		//                 "qty": "0.05",
+		//                 "filledQty": "0",
+		//                 "filledTotal": "0",
+		//                 "fee": "0",
+		//                 "session": "24H",
+		//                 "status": "CANCELED",
+		//                 "createdAt": 1785925755841,
+		//                 "updatedAt": 1785925792975
+		//             },
+		//         ]
+		//     }
+		//
 		rows4, _ := equityResponse["rows"].([]any)
 		if rows4 == nil {
 			rows4 = []any{}
 		}
 		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(rows4, market, since, limitResolved))}
 		return
+	} else {
+		//
+		//     [
+		//         {
+		//             "symbol": "LTCBTC",
+		//             "orderId": 1,
+		//             "clientOrderId": "myOrder1",
+		//             "price": "0.1",
+		//             "origQty": "1.0",
+		//             "executedQty": "0.0",
+		//             "cummulativeQuoteQty": "0.0",
+		//             "status": "NEW",
+		//             "timeInForce": "GTC",
+		//             "type": "LIMIT",
+		//             "side": "BUY",
+		//             "stopPrice": "0.0",
+		//             "icebergQty": "0.0",
+		//             "time": 1499827319559,
+		//             "updateTime": 1499827319559,
+		//             "isWorking": true
+		//         }
+		//     ]
+		//
+		r14 := <-this.PrivateGetAllOrders(this.Extend(request, paramsPaginate))
+		if r14.Err != nil {
+			panic(r14.Err)
+		}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r14.Value, market, since, limitResolved))}
+		return
 	}
-	//
-	//  spot
-	//
-	//     [
-	//         {
-	//             "symbol": "LTCBTC",
-	//             "orderId": 1,
-	//             "clientOrderId": "myOrder1",
-	//             "price": "0.1",
-	//             "origQty": "1.0",
-	//             "executedQty": "0.0",
-	//             "cummulativeQuoteQty": "0.0",
-	//             "status": "NEW",
-	//             "timeInForce": "GTC",
-	//             "type": "LIMIT",
-	//             "side": "BUY",
-	//             "stopPrice": "0.0",
-	//             "icebergQty": "0.0",
-	//             "time": 1499827319559,
-	//             "updateTime": 1499827319559,
-	//             "isWorking": true
-	//         }
-	//     ]
-	//
-	//  futures
-	//
-	//     [
-	//         {
-	//             "symbol": "BTCUSDT",
-	//             "orderId": 1,
-	//             "clientOrderId": "myOrder1",
-	//             "price": "0.1",
-	//             "origQty": "1.0",
-	//             "executedQty": "1.0",
-	//             "cumQuote": "10.0",
-	//             "status": "NEW",
-	//             "timeInForce": "GTC",
-	//             "type": "LIMIT",
-	//             "side": "BUY",
-	//             "stopPrice": "0.0",
-	//             "updateTime": 1499827319559
-	//         }
-	//     ]
-	//
-	// options
-	//
-	//     [
-	//         {
-	//             "orderId": 4728833085436977152,
-	//             "symbol": "ETH-230211-1500-C",
-	//             "price": "10.0",
-	//             "quantity": "1.00",
-	//             "executedQty": "0.00",
-	//             "fee": "0",
-	//             "side": "BUY",
-	//             "type": "LIMIT",
-	//             "timeInForce": "GTC",
-	//             "reduceOnly": false,
-	//             "postOnly": false,
-	//             "createTime": 1676083034462,
-	//             "updateTime": 1676083034462,
-	//             "status": "ACCEPTED",
-	//             "avgPrice": "0",
-	//             "source": "API",
-	//             "clientOrderId": "",
-	//             "priceScale": 1,
-	//             "quantityScale": 2,
-	//             "optionSide": "CALL",
-	//             "quoteAsset": "USDT",
-	//             "lastTrade": {"id":"69","time":"1676084430567","price":"24.9","qty":"1.00"},
-	//             "mmp": false
-	//         }
-	//     ]
-	//
-	// inverse portfolio margin
-	//
-	//     [
-	//         {
-	//             "orderId": 71328442983,
-	//             "symbol": "ETHUSD_PERP",
-	//             "pair": "ETHUSD",
-	//             "status": "CANCELED",
-	//             "clientOrderId": "x-xcKtGhcu4b3e3d8515dd4dc5ba9ccc",
-	//             "price": "2000",
-	//             "avgPrice": "0.00",
-	//             "origQty": "1",
-	//             "executedQty": "0",
-	//             "cumBase": "0",
-	//             "timeInForce": "GTC",
-	//             "type": "LIMIT",
-	//             "reduceOnly": false,
-	//             "side": "BUY",
-	//             "origType": "LIMIT",
-	//             "time": 1707197843046,
-	//             "updateTime": 1707197941373,
-	//             "positionSide": "BOTH"
-	//         },
-	//     ]
-	//
-	// linear portfolio margin
-	//
-	//     [
-	//         {
-	//             "orderId": 259235347005,
-	//             "symbol": "BTCUSDT",
-	//             "status": "CANCELED",
-	//             "clientOrderId": "x-xcKtGhcu402881c9103f42bdb4183b",
-	//             "price": "35000",
-	//             "avgPrice": "0.00000",
-	//             "origQty": "0.010",
-	//             "executedQty": "0",
-	//             "cumQuote": "0",
-	//             "timeInForce": "GTC",
-	//             "type": "LIMIT",
-	//             "reduceOnly": false,
-	//             "side": "BUY",
-	//             "origType": "LIMIT",
-	//             "time": 1707194702167,
-	//             "updateTime": 1707197804748,
-	//             "positionSide": "BOTH",
-	//             "selfTradePreventionMode": "NONE",
-	//             "goodTillDate": 0
-	//         },
-	//     ]
-	//
-	// conditional portfolio margin
-	//
-	//     [
-	//         {
-	//             "newClientStrategyId": "x-xcKtGhcuaf166172ed504cd1bc0396",
-	//             "strategyId": 3733211,
-	//             "strategyStatus": "CANCELLED",
-	//             "strategyType": "STOP",
-	//             "origQty": "0.010",
-	//             "price": "35000",
-	//             "orderId": 0,
-	//             "reduceOnly": false,
-	//             "side": "BUY",
-	//             "positionSide": "BOTH",
-	//             "stopPrice": "50000",
-	//             "symbol": "BTCUSDT",
-	//             "type": "LIMIT",
-	//             "bookTime": 1707270098774,
-	//             "updateTime": 1707270119261,
-	//             "timeInForce": "GTC",
-	//             "triggerTime": 0,
-	//             "workingType": "CONTRACT_PRICE",
-	//             "priceProtect": false,
-	//             "goodTillDate": 0,
-	//             "selfTradePreventionMode": "NONE"
-	//         },
-	//     ]
-	//
-	// spot margin portfolio margin
-	//
-	//     [
-	//         {
-	//             "symbol": "BTCUSDT",
-	//             "orderId": 24684460474,
-	//             "clientOrderId": "x-TKT5PX2Fe9ef29d8346440f0b28b86",
-	//             "price": "35000.00000000",
-	//             "origQty": "0.00100000",
-	//             "executedQty": "0.00000000",
-	//             "cummulativeQuoteQty": "0.00000000",
-	//             "status": "CANCELED",
-	//             "timeInForce": "GTC",
-	//             "type": "LIMIT",
-	//             "side": "BUY",
-	//             "stopPrice": "0.00000000",
-	//             "icebergQty": "0.00000000",
-	//             "time": 1707113538870,
-	//             "updateTime": 1707113797688,
-	//             "isWorking": true,
-	//             "accountId": 200180970,
-	//             "selfTradePreventionMode": "EXPIRE_MAKER",
-	//             "preventedMatchId": null,
-	//             "preventedQuantity": null
-	//         },
-	//     ]
-	//
-	// stock
-	//
-	//     {
-	//         "page": 1,
-	//         "size": 20,
-	//         "total": 2,
-	//         "rows": [
-	//             {
-	//                 "orderId": "1ef94d47-0c95-4785-9834-37376312834e",
-	//                 "symbol": "AAPL",
-	//                 "quote": "USDC",
-	//                 "side": "BUY",
-	//                 "orderType": "LIMIT",
-	//                 "limitPrice": "290",
-	//                 "qty": "0.05",
-	//                 "filledQty": "0",
-	//                 "filledTotal": "0",
-	//                 "fee": "0",
-	//                 "session": "24H",
-	//                 "status": "CANCELED",
-	//                 "createdAt": 1785925755841,
-	//                 "updatedAt": 1785925792975
-	//             },
-	//         ]
-	//     }
-	//
-	r14 := <-this.PrivateGetAllOrders(this.Extend(request, paramsPaginate))
-	if r14.Err != nil {
-		panic(r14.Err)
-	}
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(r14.Value, market, since, limitResolved))}
 }
 
 /**
@@ -11387,6 +11588,7 @@ func (this *Binance) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
  * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
  * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
  * @param {string} [params.subType] "linear" or "inverse"
+ * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Binance) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
@@ -11430,7 +11632,9 @@ func (this *Binance) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *s
 	} else if !(stock) {
 		var warnWithoutSymbol *bool = this.SafeBool(SafeMapGet(this.Options, "fetchOpenOrders"), "warnWithoutSymbol")
 		var optValue *bool = this.SafeBool(this.Options, "warnOnFetchOpenOrdersWithoutSymbol") // for backward compatibility
-		if (optValue != nil && *optValue) || ((optValue == nil) && (warnWithoutSymbol != nil && *warnWithoutSymbol)) {
+		paramValue, paramsSymbolWarn := this.HandleParamBool(paramsMarginMode, "warnWithoutSymbol", nil)
+		paramsMarginMode = paramsSymbolWarn
+		if (paramValue == nil || *paramValue) && ((optValue != nil && *optValue) || ((optValue == nil) && (warnWithoutSymbol != nil && *warnWithoutSymbol))) {
 			panic(ExchangeError(this.Id + " fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set " + this.Id + ".options[\"fetchOpenOrders\"][\"warnWithoutSymbol\"] = false to suppress this warning message."))
 		}
 	}
@@ -11883,14 +12087,19 @@ func (this *Binance) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol 
 	var stock bool = false
 	var paramsStock map[string]any = nil
 	stock, paramsStock = this.HandleOptionBoolAndParams(params, "fetchClosedOrders", "stock", false)
+	slot1, _ := this.HandleMarketTypeAndParams("fetchOrders", market, paramsStock, "spot")
+	var typeVar *string = slot1
+	slot2, _ := this.HandleSubTypeAndParams("fetchOrders", market, paramsStock)
+	var subType *string = slot2
+	var isLinearType bool = this.IsLinear(*typeVar, subType)
 	if symbol != nil {
 		market = this.Market(symbol)
 		stock = false
 		if *this.SafeBool(market, "stock", false) {
 			stock = true
 		}
-	} else if !(stock) {
-		panic(ArgumentsRequired(this.Id + " fetchClosedOrders() requires a symbol argument"))
+	} else if (!(stock)) && (!(isLinearType)) {
+		panic(ArgumentsRequired(this.Id + " fetchClosedOrders() requires a symbol argument for this market-type"))
 	}
 	if stock {
 		paramsStock["stock"] = true
@@ -22043,6 +22252,7 @@ func (this *Binance) FetchOrders(options ...FetchOrdersOptions) ([]Order, error)
  * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account conditional orders
  * @param {boolean} [params.stock] set to true if you would like to fetch tokenized stock orders
  * @param {string} [params.subType] "linear" or "inverse"
+ * @param {boolean} [params.warnWithoutSymbol] whether to warn if symbol is not provided
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Binance) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order, error) {

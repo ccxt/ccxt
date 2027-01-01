@@ -1,0 +1,57 @@
+---
+title: "How to detect a 20/50 moving average crossover on Binance in Python"
+description: "Fetch closed BTC/USDT candles with CCXT and detect a fresh bullish or bearish moving average crossover without repeating the same signal every hour."
+author: CCXT Team
+date: 2026-12-28T15:41:00Z
+tags: [tutorials, python, binance, indicators]
+---
+
+A 20-hour average can stay above a 50-hour average for days. If your bot
+prints BUY every time the shorter average is higher, one crossover can
+produce dozens of alerts. Compare the relationship on two consecutive
+closed bars to find the hour when it changed.
+
+## Why fetch 51 closed candles?
+
+The earlier 50-hour window uses closes 1 through 50. The current window
+uses closes 2 through 51. A single call to CCXT's `fetch_ohlcv` supplies both
+windows. We'll request one extra row in case Binance includes the open hour.
+
+Install `python -m pip install ccxt`, save as `cross.py` and run
+`python cross.py`. This public spot example only prints a signal.
+
+```python
+from statistics import mean
+import ccxt
+
+def signal(closes):
+    def gap(values):
+        return mean(values[-20:]) - mean(values[-50:])
+    previous, current = gap(closes[:-1]), gap(closes)
+    if previous <= 0 < current:
+        return "crossed above"
+    if previous >= 0 > current:
+        return "crossed below"
+    return "no crossover"
+
+exchange = ccxt.binance()
+hour = 3_600_000
+end = exchange.milliseconds() // hour * hour
+start = end - 51 * hour
+bars = exchange.fetch_ohlcv("BTC/USDT", "1h", since=start, limit=52)
+closed = [bar for bar in bars if bar[0] < end]
+if [bar[0] for bar in closed] != list(range(start, end, hour)):
+    raise ValueError("Expected 51 consecutive closed candles")
+print(exchange.iso8601(end), signal([bar[4] for bar in closed]))
+```
+
+## Check the signal by hand
+
+Start with 50 closes at 100 and a final close at 110. Both previous
+averages equal 100. The new averages are 100.5 and 100.2, so the script
+prints `crossed above`. Append one more close at 110 and the shorter
+average stays higher. The next result is `no crossover`.
+
+Run just after the hour. If a scheduler can retry the same hour, store
+the closing timestamp alongside the signal and ignore repeats. To test
+more than one transition, start with [a longer candle history](/blog/historical-ohlcv-python).

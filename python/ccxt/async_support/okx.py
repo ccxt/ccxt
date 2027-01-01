@@ -4394,6 +4394,7 @@ class okx(Exchange, ImplicitAPI):
         :param bool [params.rpiTakerAccess]: True to let a taker order match against retail price improvement liquidity
         :param bool [params.rpiPxRound]: *rpi orders only* True to round the price outward to the nearest placeable non-crossing level
         :param str [params.selfTradePrevention]: set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+        :param int [params.expTime]: request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -4430,6 +4431,7 @@ class okx(Exchange, ImplicitAPI):
 
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.expTime]: request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -4597,6 +4599,7 @@ class okx(Exchange, ImplicitAPI):
         :param float [params.takeProfit.price]: used for take profit limit orders, not used for take profit market price orders
         :param str [params.takeProfit.type]: 'market' or 'limit' used to specify the take profit price type
         :param str [params.newTpOrdKind]: 'condition' or 'limit', the default is 'condition'
+        :param int [params.expTime]: request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -4638,6 +4641,7 @@ class okx(Exchange, ImplicitAPI):
 
         :param Array orders: list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.expTime]: request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -5189,7 +5193,35 @@ class okx(Exchange, ImplicitAPI):
         filled = self.safe_string(order, 'accFillSz')
         price = self.safe_string_2(order, 'px', 'ordPx')
         average = self.safe_string(order, 'avgPx')
-        status = self.parse_order_status(self.safe_string(order, 'state'))
+        rawState = self.safe_string(order, 'state')
+        status = self.parse_order_status(rawState)
+        # Algo orders carry a nonempty algoId and omit accFillSz. "effective" only
+        # closes the algo lifecycle, so safeOrder must not treat that as a child fill.
+        # ordPx "-1" is the market-child placeholder. actualSz, actualPx and child ids
+        # are not fills. A live, canceled or order_failed trigger is zero-filled only
+        # when actualSz is 0 and no child order was created.
+        algoId = self.safe_string(order, 'algoId')
+        isAlgoOrder = (algoId is not None)
+        if isAlgoOrder and (price == '-1'):
+            price = None
+        statusForSafeOrder = status
+        restoreAlgoStatus = False
+        if isAlgoOrder and (filled is None):
+            if rawState == 'effective':
+                statusForSafeOrder = None
+                restoreAlgoStatus = True
+            if (type == 'trigger') and ((rawState == 'live') or (rawState == 'canceled') or (rawState == 'order_failed')):
+                actualSz = self.safe_string(order, 'actualSz')
+                childOrderId = self.safe_string(order, 'ordId')
+                ordIdList = self.safe_list(order, 'ordIdList')
+                # Assign length on its own so it transpiles as an array count.
+                # A missing ordIdList stays unknown.
+                ordIdListLength = None
+                if ordIdList is not None:
+                    ordIdListLength = len(ordIdList)
+                noChildOrders = (childOrderId is None) and (ordIdListLength == 0)
+                if noChildOrders and (actualSz is not None) and Precise.string_equals(actualSz, '0'):
+                    filled = '0'
         feeCostString = self.safe_string(order, 'fee')
         amount = None
         cost = None
@@ -5229,7 +5261,7 @@ class okx(Exchange, ImplicitAPI):
         reduceOnly = False
         if reduceOnlyRaw is not None:
             reduceOnly = (reduceOnlyRaw == 'true')
-        return self.safe_order({
+        parsed = self.safe_order({
             'info': order,
             'id': id,
             'clientOrderId': clientOrderId,
@@ -5251,11 +5283,14 @@ class okx(Exchange, ImplicitAPI):
             'amount': amount,
             'filled': filled,
             'remaining': None,
-            'status': status,
+            'status': statusForSafeOrder,
             'fee': fee,
             'trades': None,
             'reduceOnly': reduceOnly,
         }, marketResolved)
+        if restoreAlgoStatus:
+            parsed['status'] = status
+        return parsed
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -7401,41 +7436,49 @@ class okx(Exchange, ImplicitAPI):
         privateHeaders = None
         hasJsonBody = False
         jsonBody = ''
-        batchBody = ''
         # const type = this.getPathAuthenticationType (path);
         if apiName == 'public':
             if not self.is_empty(query):
                 url += '?' + self.urlencode(query)
         elif apiName == 'private':
             self.check_required_credentials()
-            # inject id in implicit api call
-            if method == 'POST' and (path == 'trade/batch-orders' or path == 'trade/order-algo' or path == 'trade/order'):
+            # expTime is a request header, not a body field, for non-algo order placement and amendment
+            # https://www.okx.com/docs-v5/en/#overview-transaction-timeouts-rest-api
+            expTime = None
+            isPlacement = (path == 'trade/order') or (path == 'trade/batch-orders') or (path == 'trade/order-algo')
+            isAmendment = (path == 'trade/amend-order') or (path == 'trade/amend-batch-orders')
+            hasJsonBody = (method != 'GET') and (isArray or (not self.is_empty(query)))
+            if (method == 'POST') and (isPlacement or isAmendment):
+                supportsExpTime = path != 'trade/order-algo'
                 brokerId = self.safe_string(self.options, 'brokerId', '6b9ad766b55dBCDE')
                 if isinstance(params, list):
-                    taggedOrders = []
+                    orders = []
                     for i in range(0, len(params)):
                         entry = params[i]
+                        if supportsExpTime:
+                            entryExpTime = self.safe_string(entry, 'expTime')
+                            if entryExpTime is not None:
+                                if (expTime is not None) and (expTime != entryExpTime):
+                                    raise BadRequest(self.id + ' sign() requires the same expTime for every order in a batch request')
+                                expTime = entryExpTime
+                        order = self.omit(entry, 'expTime') if (supportsExpTime) else self.extend({}, entry)
                         clientOrderId = self.safe_string(entry, 'clOrdId')
-                        if clientOrderId is None:
-                            taggedEntry = self.extend({}, entry)
-                            taggedEntry['clOrdId'] = brokerId + self.uuid16()
-                            taggedEntry['tag'] = brokerId
-                            taggedOrders.append(taggedEntry)
-                        else:
-                            taggedOrders.append(entry)
-                    batchBody = self.json(taggedOrders)
+                        if isPlacement and (clientOrderId is None):
+                            order['clOrdId'] = brokerId + self.uuid16()
+                            order['tag'] = brokerId
+                        orders.append(order)
+                    jsonBody = self.json(orders)
                 else:
+                    if supportsExpTime:
+                        expTime = self.safe_string(params, 'expTime')
+                    singleOrder = self.omit(query, 'expTime') if (supportsExpTime) else self.extend({}, query)
                     clientOrderId = self.safe_string(params, 'clOrdId')
-                    if clientOrderId is None:
-                        taggedOrder = self.extend({}, query)
-                        taggedOrder['clOrdId'] = brokerId + self.uuid16()
-                        taggedOrder['tag'] = brokerId
-                        batchBody = self.json(taggedOrder)
-            hasJsonBody = (method != 'GET') and (isArray or (not self.is_empty(query)))
-            if hasJsonBody:
+                    if isPlacement and (clientOrderId is None):
+                        singleOrder['clOrdId'] = brokerId + self.uuid16()
+                        singleOrder['tag'] = brokerId
+                    jsonBody = self.json(singleOrder)
+            elif hasJsonBody:
                 jsonBody = self.json(query)
-                if batchBody != '':
-                    jsonBody = batchBody
             timestamp = self.iso8601(self.nonce())
             if timestamp is None:
                 raise ExchangeError(self.id + ' sign() could not format the request timestamp')
@@ -7444,6 +7487,8 @@ class okx(Exchange, ImplicitAPI):
                 'OK-ACCESS-PASSPHRASE': self.password,
                 'OK-ACCESS-TIMESTAMP': timestamp,
             }
+            if expTime is not None:
+                privateHeaders['expTime'] = expTime
             auth = timestamp + method + request
             if method == 'GET':
                 if not self.is_empty(query):

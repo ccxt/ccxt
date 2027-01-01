@@ -1723,8 +1723,9 @@ class lighter extends Exchange {
          * @see https://apidocs.lighter.xyz/reference/orderbookorders
          *
          * @param {string} $symbol unified symbol of the market to fetch the order book for
-         * @param {int} [$limit] the maximum amount of order book entries to return
+         * @param {int} [$limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
          * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($symbol === null) {
@@ -1741,7 +1742,8 @@ class lighter extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 250);
         }
-        $response = Async\await($this->publicGetOrderBookOrders($this->extend($request, $params)));
+        $query = $this->extend($request, $params);
+        $response = Async\await($this->publicGetOrderBookOrders($query));
         //
         //     {
         //         "code": 200,
@@ -1771,8 +1773,55 @@ class lighter extends Exchange {
         //         ]
         //     }
         //
-        $result = $this->parse_order_book($response, $market['symbol'], null, 'bids', 'asks', 'price', 'remaining_base_amount');
+        $requestedLimit = $this->safe_integer($query, 'limit');
+        $aggregated = array(
+            'bids' => $this->aggregate_book_side($this->safe_list($response, 'bids', array()), $requestedLimit),
+            'asks' => $this->aggregate_book_side($this->safe_list($response, 'asks', array()), $requestedLimit),
+        );
+        $result = $this->parse_order_book($aggregated, $market['symbol'], null, 'bids', 'asks', 'price', 'remaining_base_amount');
         return $result;
+    }
+
+    public function aggregate_book_side(array $orders, ?int $requestedLimit): array {
+        /**
+         * @ignore
+         * sums the resting orders of one book side into unified price levels
+         * @param {array[]} $orders resting orders as returned by orderBookOrders
+         * @param {int} $requestedLimit the number of orders the request asked for
+         * @return {array[]} one entry per price, holding the summed remaining amount
+         */
+        $amountByPrice = array();
+        $prices = array();
+        for ($i = 0; $i < count($orders); $i++) {
+            $price = $this->safe_string($orders[$i], 'price');
+            $amount = $this->safe_string($orders[$i], 'remaining_base_amount');
+            if (($price === null) || ($amount === null)) {
+                continue;
+            }
+            $stored = $this->safe_string($amountByPrice, $price);
+            if ($stored === null) {
+                $amountByPrice[$price] = $amount;
+                $prices[] = $price;
+            } else {
+                $amountByPrice[$price] = Precise::string_add($stored, $amount);
+            }
+        }
+        $levels = array();
+        for ($i = 0; $i < count($prices); $i++) {
+            $price = $prices[$i];
+            $levels[] = array(
+                'price' => $price,
+                'remaining_base_amount' => $this->safe_string($amountByPrice, $price),
+            );
+        }
+        $levelsLength = count($levels);
+        $ordersLength = count($orders);
+        // the venue caps resting ORDERS, so a side that filled the quota is cut
+        // inside its deepest price and that level would report a partial size
+        if (($requestedLimit !== null) && ($ordersLength >= $requestedLimit) && ($levelsLength > 1)) {
+            return array_slice($levels, 0, $levelsLength - 1);
+        }
+        return $levels;
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
