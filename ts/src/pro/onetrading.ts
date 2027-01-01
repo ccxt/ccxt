@@ -1293,7 +1293,9 @@ export default class onetrading extends onetradingRest {
         //         "time": "2022-06-23T15:38:25.470391Z"
         //     }
         //
-        throw new ExchangeError (this.id + ' ' + this.json (message));
+        const feedback = this.id + ' ' + this.json (message);
+        this.throwExactlyMatchedException (this.exceptions['exact'], this.safeString (message, 'error'), feedback);
+        throw new ExchangeError (feedback);
     }
 
     override handleMessage (client: Client, message: Dict): void {
@@ -1424,9 +1426,15 @@ export default class onetrading extends onetradingRest {
         const authenticated = this.safeDict (client.subscriptions, messageHash);
         if (authenticated === undefined) {
             this.checkRequiredCredentials ();
+            let apiToken = this.apiKey;
+            if (!this.isLegacyApiKey ()) {
+                const loginTime = this.milliseconds ().toString ();
+                const auth = [ this.apiKey, loginTime, '1t-ws-login' ].join ("\n"); // eslint-disable-line quotes
+                apiToken = [ this.apiKey, loginTime, this.createSignature (auth) ].join ('.');
+            }
             const request: Dict = {
                 'type': 'AUTHENTICATE',
-                'api_token': this.apiKey,
+                'api_token': apiToken,
             };
             this.watch (url, messageHash, this.extend (request, params), messageHash);
         }

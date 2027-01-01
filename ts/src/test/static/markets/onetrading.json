@@ -219,20 +219,20 @@
             }
         ]
     },
-    "BTC/USDT": {
-        "id": "BTC_USDT",
-        "symbol": "BTC/USDT",
+    "BTC/USDC": {
+        "id": "BTC_USDC",
+        "symbol": "BTC/USDC",
         "base": "BTC",
-        "quote": "USDT",
+        "quote": "USDC",
         "baseId": "BTC",
-        "quoteId": "USDT",
+        "quoteId": "USDC",
         "type": "spot",
         "spot": true,
         "margin": false,
         "swap": false,
         "future": false,
         "option": false,
-        "active": false,
+        "active": true,
         "contract": false,
         "taker": 0.0015,
         "maker": 0.001,
@@ -249,18 +249,22 @@
             }
         },
         "info": {
-            "state": "CLOSED",
             "base": {
                 "code": "BTC",
-                "precision": "8"
+                "precision": 8
             },
             "quote": {
-                "code": "USDT",
-                "precision": "6"
+                "code": "USDC",
+                "precision": 8
             },
-            "amount_precision": "5",
-            "market_precision": "2",
-            "min_size": "10.0"
+            "amount_precision": 5,
+            "market_precision": 2,
+            "min_size": "10.0",
+            "min_price": "1000",
+            "max_price": "10000000",
+            "id": "BTC_USDC",
+            "type": "SPOT",
+            "state": "ACTIVE"
         },
         "tierBased": true,
         "percentage": true,

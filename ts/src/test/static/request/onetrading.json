@@ -1,5 +1,7 @@
 {
     "exchange": "onetrading",
+    "apiKey": "1t_api_production_01J6X0K2M9XQ4ZT1C8VP3RWJ6B",
+    "secret": "1t_secret_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
     "skipKeys": [
         "nonce"
     ],
@@ -12,7 +14,46 @@
                 "url": "https://api.onetrading.com/fast/v1/account/orders/24b69da8-4bb2-449b-a98a-8fd0f2014552",
                 "input": [
                     "24b69da8-4bb2-449b-a98a-8fd0f2014552",
-                    "BTC/USDT"
+                    "BTC/USD:USD-310420"
+                ],
+                "output": null
+            },
+            {
+                "description": "cancel order by clientOrderId",
+                "method": "cancelOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders/client/d75fb03b-b599-49e9-b926-3f0b6d103206?instrument_code=BTC_USD_P",
+                "input": [
+                    "",
+                    "BTC/USD:USD-310420",
+                    {
+                        "clientOrderId": "d75fb03b-b599-49e9-b926-3f0b6d103206"
+                    }
+                ],
+                "output": null
+            }
+        ],
+        "cancelOrders": [
+            {
+                "description": "cancel two orders",
+                "method": "cancelOrders",
+                "url": "https://api.onetrading.com/fast/v1/account/orders?ids=%5B24b69da8-4bb2-449b-a98a-8fd0f2014552%2C5a3a0ccb-df1f-4f52-b339-764c93343082%5D",
+                "input": [
+                    [
+                        "24b69da8-4bb2-449b-a98a-8fd0f2014552",
+                        "5a3a0ccb-df1f-4f52-b339-764c93343082"
+                    ]
+                ],
+                "output": null
+            },
+            {
+                "description": "cancel one order of a market",
+                "method": "cancelOrders",
+                "url": "https://api.onetrading.com/fast/v1/account/orders?ids=%5B24b69da8-4bb2-449b-a98a-8fd0f2014552%5D&instrument_code=BTC_USD_P",
+                "input": [
+                    [
+                        "24b69da8-4bb2-449b-a98a-8fd0f2014552"
+                    ],
+                    "BTC/USD:USD-310420"
                 ],
                 "output": null
             }
@@ -23,13 +64,212 @@
                 "method": "createOrder",
                 "url": "https://api.onetrading.com/fast/v1/account/orders",
                 "input": [
-                    "BTC/USDT",
+                    "BTC/USD:USD-310420",
                     "limit",
                     "sell",
                     0.0008379,
                     100000
                 ],
-                "output": { "instrument_code": "BTC_USDT", "type": "LIMIT", "side": "SELL", "amount": "0.00083", "price": "100000", "time_in_force": "GOOD_TILL_CANCELLED" }
+                "output": { "instrument_code": "BTC_USD_P", "type": "LIMIT", "side": "SELL", "amount": "0.00083", "price": "100000", "time_in_force": "GOOD_TILL_CANCELLED" }
+            },
+            {
+                "description": "limit sell order on a spot market",
+                "method": "createOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders",
+                "input": [
+                    "BTC/USDC",
+                    "limit",
+                    "sell",
+                    0.0008379,
+                    100000
+                ],
+                "output": { "instrument_code": "BTC_USDC", "type": "LIMIT", "side": "SELL", "amount": "0.00083", "price": "100000", "time_in_force": "GOOD_TILL_CANCELLED" }
+            },
+            {
+                "description": "postOnly maps to POST_ONLY",
+                "method": "createOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders",
+                "input": [
+                    "BTC/USD:USD-310420",
+                    "limit",
+                    "sell",
+                    0.0008379,
+                    100000,
+                    {
+                        "postOnly": true
+                    }
+                ],
+                "output": {
+                    "instrument_code": "BTC_USD_P",
+                    "type": "LIMIT",
+                    "side": "SELL",
+                    "amount": "0.00083",
+                    "price": "100000",
+                    "time_in_force": "POST_ONLY"
+                }
+            },
+            {
+                "description": "timeInForce PO maps to POST_ONLY",
+                "method": "createOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders",
+                "input": [
+                    "BTC/USD:USD-310420",
+                    "limit",
+                    "sell",
+                    0.0008379,
+                    100000,
+                    {
+                        "timeInForce": "PO"
+                    }
+                ],
+                "output": {
+                    "instrument_code": "BTC_USD_P",
+                    "type": "LIMIT",
+                    "side": "SELL",
+                    "amount": "0.00083",
+                    "price": "100000",
+                    "time_in_force": "POST_ONLY"
+                }
+            },
+            {
+                "description": "timeInForce IOC",
+                "method": "createOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders",
+                "input": [
+                    "BTC/USD:USD-310420",
+                    "limit",
+                    "sell",
+                    0.0008379,
+                    100000,
+                    {
+                        "timeInForce": "IOC"
+                    }
+                ],
+                "output": {
+                    "instrument_code": "BTC_USD_P",
+                    "type": "LIMIT",
+                    "side": "SELL",
+                    "amount": "0.00083",
+                    "price": "100000",
+                    "time_in_force": "IMMEDIATE_OR_CANCELLED"
+                }
+            },
+            {
+                "description": "timeInForce FOK",
+                "method": "createOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders",
+                "input": [
+                    "BTC/USD:USD-310420",
+                    "limit",
+                    "sell",
+                    0.0008379,
+                    100000,
+                    {
+                        "timeInForce": "FOK"
+                    }
+                ],
+                "output": {
+                    "instrument_code": "BTC_USD_P",
+                    "type": "LIMIT",
+                    "side": "SELL",
+                    "amount": "0.00083",
+                    "price": "100000",
+                    "time_in_force": "FILL_OR_KILL"
+                }
+            },
+            {
+                "description": "exchange specific timeInForce",
+                "method": "createOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders",
+                "input": [
+                    "BTC/USD:USD-310420",
+                    "limit",
+                    "sell",
+                    0.0008379,
+                    100000,
+                    {
+                        "timeInForce": "IMMEDIATE_OR_CANCELLED"
+                    }
+                ],
+                "output": {
+                    "instrument_code": "BTC_USD_P",
+                    "type": "LIMIT",
+                    "side": "SELL",
+                    "amount": "0.00083",
+                    "price": "100000",
+                    "time_in_force": "IMMEDIATE_OR_CANCELLED"
+                }
+            },
+            {
+                "description": "false flags are not sent",
+                "method": "createOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders",
+                "input": [
+                    "BTC/USD:USD-310420",
+                    "limit",
+                    "sell",
+                    0.0008379,
+                    100000,
+                    {
+                        "postOnly": false,
+                        "reduceOnly": false
+                    }
+                ],
+                "output": {
+                    "instrument_code": "BTC_USD_P",
+                    "type": "LIMIT",
+                    "side": "SELL",
+                    "amount": "0.00083",
+                    "price": "100000",
+                    "time_in_force": "GOOD_TILL_CANCELLED"
+                }
+            },
+            {
+                "description": "clientOrderId",
+                "method": "createOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders",
+                "input": [
+                    "BTC/USD:USD-310420",
+                    "limit",
+                    "sell",
+                    0.0008379,
+                    100000,
+                    {
+                        "clientOrderId": "d75fb03b-b599-49e9-b926-3f0b6d103206"
+                    }
+                ],
+                "output": {
+                    "instrument_code": "BTC_USD_P",
+                    "type": "LIMIT",
+                    "side": "SELL",
+                    "amount": "0.00083",
+                    "price": "100000",
+                    "time_in_force": "GOOD_TILL_CANCELLED",
+                    "client_id": "d75fb03b-b599-49e9-b926-3f0b6d103206"
+                }
+            },
+            {
+                "description": "is_post_only maps to POST_ONLY",
+                "method": "createOrder",
+                "url": "https://api.onetrading.com/fast/v1/account/orders",
+                "input": [
+                    "BTC/USD:USD-310420",
+                    "limit",
+                    "sell",
+                    0.0008379,
+                    100000,
+                    {
+                        "is_post_only": true
+                    }
+                ],
+                "output": {
+                    "instrument_code": "BTC_USD_P",
+                    "type": "LIMIT",
+                    "side": "SELL",
+                    "amount": "0.00083",
+                    "price": "100000",
+                    "time_in_force": "POST_ONLY"
+                }
             }
         ],
         "fetchCurrencies": [
@@ -60,9 +300,9 @@
             {
                 "description": "fetch my trades",
                 "method": "fetchMyTrades",
-                "url": "https://api.onetrading.com/fast/v1/account/trades?instrument_code=BTC_USDT",
+                "url": "https://api.onetrading.com/fast/v1/account/trades?instrument_code=BTC_USD_P",
                 "input": [
-                  "BTC/USDT"
+                  "BTC/USD:USD-310420"
                 ]
             },
             {
@@ -90,9 +330,9 @@
             {
                 "description": "since and until together with a symbol",
                 "method": "fetchMyTrades",
-                "url": "https://api.onetrading.com/fast/v1/account/trades?instrument_code=BTC_USDT&from=2026-08-01T00%3A00%3A00.000Z&to=2026-08-15T00%3A00%3A00.000Z",
+                "url": "https://api.onetrading.com/fast/v1/account/trades?instrument_code=BTC_USD_P&from=2026-08-01T00%3A00%3A00.000Z&to=2026-08-15T00%3A00%3A00.000Z",
                 "input": [
-                    "BTC/USDT",
+                    "BTC/USD:USD-310420",
                     1785542400000,
                     null,
                     {
@@ -127,9 +367,9 @@
             {
                 "description": "since and until together with a symbol",
                 "method": "fetchOpenOrders",
-                "url": "https://api.onetrading.com/fast/v1/account/orders?instrument_code=BTC_USDT&from=2026-08-01T00%3A00%3A00.000Z&to=2026-08-15T00%3A00%3A00.000Z",
+                "url": "https://api.onetrading.com/fast/v1/account/orders?instrument_code=BTC_USD_P&from=2026-08-01T00%3A00%3A00.000Z&to=2026-08-15T00%3A00%3A00.000Z",
                 "input": [
-                    "BTC/USDT",
+                    "BTC/USD:USD-310420",
                     1785542400000,
                     null,
                     {
@@ -159,7 +399,11 @@
                 "method": "fetchBalance",
                 "url": "https://api.onetrading.com/fast/v1/account/balances",
                 "input": [],
-                "output": null
+                "output": null,
+                "headers": {
+                    "X-1T-Key": "1t_api_production_01J6X0K2M9XQ4ZT1C8VP3RWJ6B",
+                    "X-1T-Content-SHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                }
             },
             {
                 "description": "Fetch spot Balance",
