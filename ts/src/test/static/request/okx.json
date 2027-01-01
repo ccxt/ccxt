@@ -969,6 +969,62 @@
                         "trigger": true
                     }
                 ]
+            },
+            {
+                "description": "Fetch open conditional and OCO orders with the legacy algo method param",
+                "method": "fetchOpenOrders",
+                "url": "https://www.okx.com/api/v5/trade/orders-algo-pending?ordType=conditional%2Coco",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "method": "privateGetTradeOrdersAlgoPending",
+                        "ordType": "conditional,oco"
+                    }
+                ]
+            },
+            {
+                "description": "Fetch open chase orders by order type alone",
+                "method": "fetchOpenOrders",
+                "url": "https://www.okx.com/api/v5/trade/orders-algo-pending?ordType=chase",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "ordType": "chase"
+                    }
+                ]
+            },
+            {
+                "description": "Fetch open orders with the legacy regular method option",
+                "method": "fetchOpenOrders",
+                "url": "https://www.okx.com/api/v5/trade/orders-pending",
+                "options": {
+                    "fetchOpenOrders": {
+                        "method": "privateGetTradeOrdersPending"
+                    }
+                },
+                "input": []
+            },
+            {
+                "description": "Fetch open trigger orders with the legacy algo method option",
+                "method": "fetchOpenOrders",
+                "url": "https://www.okx.com/api/v5/trade/orders-algo-pending?ordType=trigger",
+                "options": {
+                    "fetchOpenOrders": {
+                        "method": "privateGetTradeOrdersAlgoPending"
+                    }
+                },
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "trigger": true
+                    }
+                ]
             }
         ],
         "fetchCanceledOrders": [
