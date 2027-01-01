@@ -1405,7 +1405,7 @@ export class CSharpPrinter implements IRPrinter {
             pt = this.parameterTypes.get(p) ?? pt;
             // These private conversion helpers receive parsed rows, not their wire dictionaries.
             if (this.isPrediction && m.name === 'orderToTrade' && p.name === 'order') pt = 'ccxt.PredictionOrder';
-            if (m.name === 'filterTransfersByType' && p.name === 'transfers') pt = 'List<ccxt.TransferEntry>';
+            if (p.type.kind === 'array' && p.type.elem.kind === 'struct' && p.type.elem.name === 'TransferEntry') pt = 'List<ccxt.TransferEntry>';
             // A typed transaction filter accepts the rows returned by the
             // pagination delegate, rather than a second list of boxed copies.
             if (p.type.kind === 'array' && p.type.elem.kind === 'struct' && p.type.elem.name === 'Transaction'
