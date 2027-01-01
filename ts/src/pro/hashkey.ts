@@ -111,7 +111,8 @@ export default class hashkey extends hashkeyRest {
         // remove a new watch started during a best-effort cancel.
         if (isSubscribed || !(subHash in client.subscriptions)) {
             this.cleanCache (subscription);
-            this.cleanUnsubscription (client, subHash, 'unsubscribe:' + subHash);
+            const unsubHash = 'unsubscribe:' + subHash;
+            this.cleanUnsubscription (client, subHash, unsubHash);
         }
         return true;
     }
