@@ -33,6 +33,7 @@ import {
     UNIFIED_TYPED_MAP_CLASSES,
     capitalizeJava,
     escapeJavaString,
+    isJavaBaseClass,
     javaTypeOf,
     parsePairTypeArgs,
 } from './types.js';
@@ -664,10 +665,15 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             ? coerceExpr(ctx, s.init, jType, printBody)
             : defaultZeroForType(jType);
         flushPrelude(ctx.popPreludeFrame(), ind, out);
+        const init = s.isConst ? s.init : undefined;
+        const boxedLong = init && jType === 'Long' && exprJavaType(ctx, init) === 'long';
         const binding = ctx.declareVar(s.name, jType, s.varType);
-        if (s.isConst && (s.init?.kind === 'arrayLit' || s.init?.kind === 'dictLit'
-            || (s.init?.kind === 'methodCall' && s.init.receiver.kind === 'thisRef' && s.init.method === 'safeList'
-                && !ctx.ownMethods.has('safeList') && s.init.args[2]?.kind === 'arrayLit'))) binding.nonNull = true;
+        binding.nonNull = boxedLong || init?.kind === 'arrayLit' || init?.kind === 'dictLit';
+        if (init?.kind === 'methodCall' && init.receiver.kind === 'thisRef' && !ctx.ownMethods.has(init.method)
+            && (!init.calleeSig?.declaringClass || isJavaBaseClass(init.calleeSig.declaringClass))) {
+            binding.nonNull = (init.method === 'safeList' && init.args[2]?.kind === 'arrayLit')
+                || (init.method === 'safeInteger' && init.args[2]?.kind === 'intLit');
+        }
         if (clientAlias) {
             binding.clientMapAlias = clientAlias;
         }

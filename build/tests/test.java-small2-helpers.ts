@@ -52,6 +52,24 @@ test('Java divides bounded lengths as integers and preserves already rounded res
     assert.ok(out.includes('Long rounded = Long.valueOf((long) Math.floor('));
 });
 
+test('Java recognizes non-null initializers but not reads without a default', () => {
+    const out = print(`
+        const micros = this.safeInteger(raw, 'ts', 0);
+        const optional = this.safeInteger(raw, 'ts');
+        const total = rows.length * 1000;
+        const fees = this.safeList(raw, 'fees', []);
+        const seconds = this.parseToInt(micros / 1000);
+        const minutes = this.parseToInt(total / 60);
+        const absent = this.parseToInt(optional / 1000);
+        return (rows !== undefined) && !this.isEmpty(rows) && !this.isEmpty(fees);
+    `);
+    assert.ok(out.includes('absent = this.parseToInt('));
+    assert.ok(out.includes('seconds = Long.valueOf((long) (micros / 1000.0));'));
+    assert.ok(out.includes('minutes = Long.valueOf((long) (total / 60.0));'));
+    assert.ok(out.includes('(!rows.isEmpty())'));
+    assert.ok(out.includes('(!fees.isEmpty())'));
+});
+
 test('Java tests fresh collections directly and null-checks only plain collection bindings', () => {
     const out = print(`
         const items: any[] = [];
