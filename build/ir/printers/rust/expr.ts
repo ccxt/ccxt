@@ -572,14 +572,10 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
         if ((l.ty === 'i64' || l.ty === 'f64') && (r.ty === 'i64' || r.ty === 'f64')) {
             return typed(`(((${l.code}) as f64) + ((${r.code}) as f64))`, 'f64');
         }
-        if (l.ty === 'OptI64' && r.ty === 'i64') {
-            return typed(`((${l.code}).unwrap_or(0) + (${r.code}))`, 'i64');
-        }
-        if (l.ty === 'i64' && r.ty === 'OptI64') {
-            return typed(`((${l.code}) + (${r.code}).unwrap_or(0))`, 'i64');
-        }
-        if (l.ty === 'OptI64' && r.ty === 'OptI64') {
-            return typed(`((${l.code}).unwrap_or(0) + (${r.code}).unwrap_or(0))`, 'i64');
+        if ((l.ty === 'OptI64' || l.ty === 'i64') && (r.ty === 'OptI64' || r.ty === 'i64')) {
+            const left = l.ty === 'i64' ? `(${l.code})` : coerce(l, 'i64', ctx);
+            const right = r.ty === 'i64' ? `(${r.code})` : coerce(r, 'i64', ctx);
+            return typed(`(${left} + ${right})`, 'i64');
         }
         return typed(`((${coerce(l, 'f64', ctx)}) + (${coerce(r, 'f64', ctx)}))`, 'f64');
     }
@@ -1534,7 +1530,15 @@ function printArithExpr(ctx: RustMethodContext, op: string, leftExpr: IRExpr, ri
         return typed(`(${coerce(l, 'f64', ctx)}).powf(${coerce(r, 'f64', ctx)})`, 'f64');
     }
     if (op === 'div') {
-        return typed(`((${coerce(l, 'f64', ctx)}) / (${coerce(r, 'f64', ctx)}))`, 'f64');
+        const quotient = typed(`((${coerce(l, 'f64', ctx)}) / (${coerce(r, 'f64', ctx)}))`, 'f64');
+        // Preserve float division. Below 2^54 an integral f64 prints its exact integer:
+        // even at spacing 2, no adjacent odd integer can have fewer decimal digits.
+        if ((l.ty === 'i64' || l.ty === 'OptI64') && rightExpr?.kind === 'intLit' && rightExpr.value > 512 && Number.isSafeInteger(rightExpr.value)) {
+            const n = l.varName ? l.code : `(${l.code})`;
+            const value = l.ty === 'OptI64' ? `${n}.unwrap_or(0)` : n;
+            quotient.parsedI64 = `(${value} as f64 / ${rightExpr.value}.0) as i64`;
+        }
+        return quotient;
     }
     if (op === 'sub' || op === 'mul' || op === 'mod') {
         const sym = op === 'sub' ? '-' : op === 'mul' ? '*' : '%';
@@ -3032,6 +3036,17 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
         if (m !== 'binaryConcat' || expr.args.every(arg => normalizedBytes(ctx, arg))) {
             const native = nativeSequenceCall(m, expr.args, args);
             if (native) return native;
+        }
+        if (m === 'isEmpty' && args.length === 1 && ['Dict', 'DictRef', 'IndexMap', 'List', 'ListRef', 'VecValue', 'VecString'].includes(args[0].ty)) {
+            const a = args[0];
+            return typed(`${a.varName ? a.code : `(${a.code})`}.is_empty()`, 'bool');
+        }
+        if (m === 'parseToInt' && args.length === 1) {
+            const arg = expr.args[0];
+            const bounded = (arg.kind === 'intLit' && Number.isSafeInteger(arg.value))
+                || (arg.kind === 'arith' && arg.op === 'mod' && arg.right?.kind === 'intLit' && arg.right.value > 0 && Number.isSafeInteger(arg.right.value));
+            const parsedI64 = bounded && args[0].ty === 'i64' ? args[0].code : args[0].parsedI64;
+            if (parsedI64) return { code: `Some(${parsedI64})`, ty: 'OptI64', parsedI64 };
         }
         const tryHelper = (ctx.inTrySync || ctx.fallible) && spec.tryHelper;
         const rustFn = (tryHelper ? 'try_' : '') + (spec.rustName ?? snake);
