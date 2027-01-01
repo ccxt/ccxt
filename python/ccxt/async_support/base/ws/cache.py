@@ -237,7 +237,12 @@ class ArrayCacheBySymbolById(ArrayCache):
             if reference is not item:
                 reference.update(item)
             item = reference
-            index = self._index.index(token)
+            # updates mostly hit recent orders, which sit at the end of the deque,
+            # so probe the tail before scanning everything from the front
+            try:
+                index = self._index.index(token, -64)
+            except ValueError:
+                index = self._index.index(token)
             # move the order to the end of the deque
             del self._deque[index]
             del self._index[index]

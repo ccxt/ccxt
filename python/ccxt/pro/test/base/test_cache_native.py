@@ -426,6 +426,25 @@ def test_eviction_drops_the_empty_outer_bucket():
     assert sorted(list(multi.hashmap['BTC/USDT'].keys())) == ['1', '3']
 
 
+def test_update_moves_any_position_to_the_end():
+    # the move-to-end lookup probes the newest rows first, cover both sides of that window
+    for size in (1, 2, 63, 64, 65, 200):
+        for max_size in (None, size):
+            for position in range(size):
+                cache = ArrayCacheBySymbolById(max_size)
+                for i in range(size):
+                    # every id exists for two symbols, only the exact pair may move
+                    cache.append({'symbol': 'AB'[i % 2], 'id': str(i // 2), 'status': 'open'})
+                expected = list(cache)
+                row = expected.pop(position)
+                expected.append(row)
+                cache.append({'symbol': row['symbol'], 'id': row['id'], 'status': 'closed'})
+                assert len(cache) == size
+                assert all(a is b for a, b in zip(cache, expected))
+                assert cache[-1]['status'] == 'closed'
+                assert list(cache._index) == [(o['symbol'], o['id']) for o in cache]
+
+
 def test_slices_match_lists():
     # Exercise forward/reverse/strided slices against Python's own list rules,
     # including clipped bounds, empty caches and steps larger than Py_ssize_t.
@@ -474,6 +493,7 @@ def test_slice_bounds_can_mutate_cache():
 
 
 def test_ws_cache_python_regressions():
+    test_update_moves_any_position_to_the_end()
     test_slices_match_lists()
     test_slice_bounds_can_mutate_cache()
     test_max_size_zero_is_unbounded()
