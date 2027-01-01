@@ -9,12 +9,36 @@ import (
 )
 
 type PreciseStruct struct {
-	Decimals   int
-	integer    *big.Int
-	baseNumber int64
+	Decimals int
+	integer  *big.Int
 }
 
 var Precise = &PreciseStruct{}
+
+// powers of ten up to 10^128, shared between goroutines: never written after init
+var precisePow10Table = func() []*big.Int {
+	table := make([]*big.Int, 129)
+	table[0] = big.NewInt(1)
+	for i := 1; i < len(table); i++ {
+		table[i] = new(big.Int).Mul(table[i-1], big.NewInt(10))
+	}
+	return table
+}()
+
+func precisePow10(exponent int) *big.Int {
+	if exponent >= 0 && exponent < len(precisePow10Table) {
+		return precisePow10Table[exponent]
+	}
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(exponent)), nil)
+}
+
+// newPrecise is NewPrecise(integer.String(), decimals) without the round trip through text
+func newPrecise(integer *big.Int, decimals int) *PreciseStruct {
+	if decimals == math.MinInt32 {
+		decimals = 0 // NewPrecise reads this value as "not given"
+	}
+	return &PreciseStruct{Decimals: decimals, integer: integer}
+}
 
 func NewPrecise(number2 any, dec2 ...int) *PreciseStruct {
 	var dec int
@@ -26,10 +50,11 @@ func NewPrecise(number2 any, dec2 ...int) *PreciseStruct {
 
 	// a maybe-undefined operand may arrive as a pointer; format the pointed-at value
 	number2 = derefScalar(number2)
-	number := fmt.Sprintf("%v", number2)
-	p := &PreciseStruct{
-		baseNumber: 10,
+	number, isString := number2.(string)
+	if !isString {
+		number = fmt.Sprintf("%v", number2)
 	}
+	p := &PreciseStruct{}
 
 	if dec == math.MinInt32 {
 		modified := 0
@@ -63,7 +88,7 @@ func NewPrecise(number2 any, dec2 ...int) *PreciseStruct {
 func (p *PreciseStruct) Mul(other *PreciseStruct) *PreciseStruct {
 	integer := new(big.Int).Mul(p.integer, other.integer)
 	decimals := p.Decimals + other.Decimals
-	return NewPrecise(integer.String(), decimals)
+	return newPrecise(integer, decimals)
 }
 
 func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...int) *PreciseStruct {
@@ -77,21 +102,21 @@ func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...int) *PreciseStr
 	if distance == 0 {
 		numerator = p.integer
 	} else if distance < 0 {
-		exponent := new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(-distance)), nil)
+		exponent := precisePow10(-distance)
 		// Quo truncates toward zero, matching JS BigInt division (big.Int.Div is Euclidean and rounds toward -inf for negatives)
 		numerator = new(big.Int).Quo(p.integer, exponent)
 	} else {
-		exponent := new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(distance)), nil)
+		exponent := precisePow10(distance)
 		numerator = new(big.Int).Mul(p.integer, exponent)
 	}
 	result := new(big.Int).Quo(numerator, other.integer)
-	return NewPrecise(result.String(), precision)
+	return newPrecise(result, precision)
 }
 
 func (p *PreciseStruct) Add(other *PreciseStruct) *PreciseStruct {
 	if p.Decimals == other.Decimals {
 		integerResult := new(big.Int).Add(p.integer, other.integer)
-		return NewPrecise(integerResult.String(), p.Decimals)
+		return newPrecise(integerResult, p.Decimals)
 	} else {
 		var smaller, bigger *PreciseStruct
 		if p.Decimals < other.Decimals {
@@ -102,34 +127,34 @@ func (p *PreciseStruct) Add(other *PreciseStruct) *PreciseStruct {
 			bigger = p
 		}
 		exponent := bigger.Decimals - smaller.Decimals
-		normalized := new(big.Int).Mul(smaller.integer, new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(exponent)), nil))
+		normalized := new(big.Int).Mul(smaller.integer, precisePow10(exponent))
 		result := new(big.Int).Add(normalized, bigger.integer)
-		return NewPrecise(result.String(), bigger.Decimals)
+		return newPrecise(result, bigger.Decimals)
 	}
 }
 
 func (p *PreciseStruct) Mod(other *PreciseStruct) *PreciseStruct {
 	rationizerNumerator := int(math.Max(float64(-p.Decimals+other.Decimals), 0))
-	numerator := new(big.Int).Mul(p.integer, new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(rationizerNumerator)), nil))
+	numerator := new(big.Int).Mul(p.integer, precisePow10(rationizerNumerator))
 	rationizerDenominator := int(math.Max(float64(-other.Decimals+p.Decimals), 0))
-	denominator := new(big.Int).Mul(other.integer, new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(rationizerDenominator)), nil))
+	denominator := new(big.Int).Mul(other.integer, precisePow10(rationizerDenominator))
 	result := new(big.Int).Mod(numerator, denominator)
-	return NewPrecise(result.String(), rationizerDenominator+other.Decimals)
+	return newPrecise(result, rationizerDenominator+other.Decimals)
 }
 
 func (p *PreciseStruct) Sub(other *PreciseStruct) *PreciseStruct {
-	negative := NewPrecise(new(big.Int).Neg(other.integer).String(), other.Decimals)
+	negative := newPrecise(new(big.Int).Neg(other.integer), other.Decimals)
 	return p.Add(negative)
 }
 
 func (p *PreciseStruct) Or(other *PreciseStruct) *PreciseStruct {
 	integer := new(big.Int).Or(p.integer, other.integer)
 	decimals := p.Decimals + other.Decimals
-	return NewPrecise(integer.String(), decimals)
+	return newPrecise(integer, decimals)
 }
 
 func (p *PreciseStruct) Neg() *PreciseStruct {
-	return NewPrecise(new(big.Int).Neg(p.integer).String(), p.Decimals)
+	return newPrecise(new(big.Int).Neg(p.integer), p.Decimals)
 }
 
 func (p *PreciseStruct) Min(other *PreciseStruct) *PreciseStruct {
@@ -171,7 +196,7 @@ func (p *PreciseStruct) Abs() *PreciseStruct {
 	} else {
 		result = p.integer
 	}
-	return NewPrecise(result.String(), p.Decimals)
+	return newPrecise(result, p.Decimals)
 }
 
 func (p *PreciseStruct) Reduce() *PreciseStruct {
@@ -215,30 +240,14 @@ func (p *PreciseStruct) String() string {
 	} else {
 		abs = p.integer
 	}
-	absParsed := abs.String()
-	intDecimals := p.Decimals
-	padSize := intDecimals
-	if padSize < 0 {
-		padSize = 0
+	digits := fmt.Sprintf("%0*s", max(p.Decimals, 0), abs.String())
+	index := len(digits) - p.Decimals
+	if p.Decimals <= 0 {
+		return sign + digits + strings.Repeat("0", -p.Decimals)
+	} else if index == 0 {
+		return sign + "0." + digits
 	}
-	integerArray := strings.Split(fmt.Sprintf("%0*s", padSize, absParsed), "")
-	index := len(integerArray) - intDecimals
-	item := ""
-	if index == 0 {
-		item = "0."
-	} else if intDecimals < 0 {
-		item = strings.Repeat("0", -intDecimals)
-	} else if intDecimals == 0 {
-		item = ""
-	} else {
-		item = "."
-	}
-	arrayIndex := index
-	if arrayIndex > len(integerArray) {
-		arrayIndex = len(integerArray)
-	}
-	integerArray = append(integerArray[:arrayIndex], append([]string{item}, integerArray[arrayIndex:]...)...)
-	return sign + strings.Join(integerArray, "")
+	return sign + digits[:index] + "." + digits[index:]
 }
 
 func preciseSingle(a any) *PreciseStruct {
@@ -257,6 +266,9 @@ func precisePair(a, b any) (*PreciseStruct, *PreciseStruct) {
 }
 
 func StringMul(string1, string2 any) *string {
+	if x, y, ok := parseSmallPair(string1, string2); ok {
+		return x.mul(y).text()
+	}
 	pa, pb := precisePair(string1, string2)
 	if pa == nil {
 		return nil
@@ -266,6 +278,18 @@ func StringMul(string1, string2 any) *string {
 }
 
 func StringDiv(string1, string2 any, precision ...int) *string {
+	if x, y, ok := parseSmallPair(string1, string2); ok {
+		if y.lo == 0 {
+			return nil
+		}
+		places := 18
+		if len(precision) > 0 {
+			places = precision[0]
+		}
+		if res, ok := x.div(y, places); ok {
+			return res.text()
+		}
+	}
 	pa, pb := precisePair(string1, string2)
 	if pa == nil || pb.integer.Cmp(big.NewInt(0)) == 0 {
 		return nil
@@ -275,6 +299,9 @@ func StringDiv(string1, string2 any, precision ...int) *string {
 }
 
 func StringSub(string1, string2 any) *string {
+	if x, y, ok := parseSmallPair(string1, string2); ok {
+		return x.sub(y).text()
+	}
 	pa, pb := precisePair(string1, string2)
 	if pa == nil {
 		return nil
@@ -288,6 +315,9 @@ func StringSub(string1, string2 any) *string {
 // }
 
 func StringAdd(string1, string2 any) *string {
+	if x, y, ok := parseSmallPair(string1, string2); ok {
+		return x.add(y).text()
+	}
 	pa, pb := precisePair(string1, string2)
 	if pa == nil {
 		return nil
@@ -306,6 +336,9 @@ func StringOr(string1, string2 any) *string {
 }
 
 func StringGt(a, b any) bool {
+	if order, ok := compareSmall(a, b); ok {
+		return order > 0
+	}
 	pa, pb := precisePair(a, b)
 	if pa == nil {
 		return false
@@ -314,6 +347,9 @@ func StringGt(a, b any) bool {
 }
 
 func StringEq(a, b any) bool {
+	if order, ok := compareSmall(a, b); ok {
+		return order == 0
+	}
 	pa, pb := precisePair(a, b)
 	if pa == nil {
 		return false
@@ -322,6 +358,12 @@ func StringEq(a, b any) bool {
 }
 
 func StringMax(a, b any) *string {
+	if x, y, ok := parseSmallPair(a, b); ok {
+		if x.sub(y).sign() > 0 {
+			return x.text()
+		}
+		return y.text()
+	}
 	pa, pb := precisePair(a, b)
 	if pa == nil {
 		return nil
@@ -331,6 +373,9 @@ func StringMax(a, b any) *string {
 }
 
 func StringEquals(a, b any) bool {
+	if order, ok := compareSmall(a, b); ok {
+		return order == 0
+	}
 	pa, pb := precisePair(a, b)
 	if pa == nil {
 		return false
@@ -339,6 +384,12 @@ func StringEquals(a, b any) bool {
 }
 
 func StringMin(string1, string2 any) *string {
+	if x, y, ok := parseSmallPair(string1, string2); ok {
+		if x.sub(y).sign() < 0 {
+			return x.text()
+		}
+		return y.text()
+	}
 	pa, pb := precisePair(string1, string2)
 	if pa == nil {
 		return nil
@@ -348,6 +399,9 @@ func StringMin(string1, string2 any) *string {
 }
 
 func StringLt(a, b any) bool {
+	if order, ok := compareSmall(a, b); ok {
+		return order < 0
+	}
 	pa, pb := precisePair(a, b)
 	if pa == nil {
 		return false
@@ -356,6 +410,10 @@ func StringLt(a, b any) bool {
 }
 
 func StringAbs(a any) *string {
+	if x, ok := parseSmall(a); ok {
+		x.neg = false
+		return x.text()
+	}
 	pa := preciseSingle(a)
 	if pa == nil {
 		return nil
@@ -365,6 +423,10 @@ func StringAbs(a any) *string {
 }
 
 func StringNeg(a any) *string {
+	if x, ok := parseSmall(a); ok {
+		x.neg = !x.neg
+		return x.text()
+	}
 	pa := preciseSingle(a)
 	if pa == nil {
 		return nil
@@ -374,6 +436,9 @@ func StringNeg(a any) *string {
 }
 
 func StringLe(a, b any) bool {
+	if order, ok := compareSmall(a, b); ok {
+		return order <= 0
+	}
 	pa, pb := precisePair(a, b)
 	if pa == nil {
 		return false
@@ -382,6 +447,9 @@ func StringLe(a, b any) bool {
 }
 
 func StringGe(a, b any) bool {
+	if order, ok := compareSmall(a, b); ok {
+		return order >= 0
+	}
 	pa, pb := precisePair(a, b)
 	if pa == nil {
 		return false
