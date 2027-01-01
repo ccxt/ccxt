@@ -7,6 +7,26 @@
     ],
     "outputType": "json",
     "methods": {
+        "fetchClosedAndCanceledOrder": [
+            {
+                "description": "canceled order id",
+                "method": "fetchClosedAndCanceledOrder",
+                "url": "https://api.bybit.com/v5/order/history?category=linear&orderId=f1050d8c-f348-4c7a-8329-61a2603a202e",
+                "input": [
+                    "f1050d8c-f348-4c7a-8329-61a2603a202e"
+                ],
+                "output": null
+            },
+            {
+                "description": "closed order id",
+                "method": "fetchClosedAndCanceledOrder",
+                "url": "https://api.bybit.com/v5/order/history?category=linear&orderId=fc7c7293-7084-4d10-a57f-4d2a568eecbf",
+                "input": [
+                    "fc7c7293-7084-4d10-a57f-4d2a568eecbf"
+                ],
+                "output": null
+            }
+        ],
         "fetchFundingRateHistory": [
             {
                 "description": "contract with a funding interval different from 8h",
