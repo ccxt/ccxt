@@ -93,7 +93,7 @@ export default class upbit extends Exchange {
                 '1M': 'months',
                 '1y': 'years',
             },
-            'hostname': 'api.upbit.com', // 'api.upbit.com' for KR, '{countryCode}-api.upbit.com' for ID, SG, TH
+            'hostname': 'api.upbit.com', // 'api.upbit.com' for KR, 'api.upbit.co.id' for ID, 'sg-api.upbit.com' for SG, 'th-api.upbit.com' for TH
             'urls': {
                 'logo': 'https://user-images.githubusercontent.com/1294454/49245610-eeaabe00-f423-11e8-9cba-4b0aed794799.jpg',
                 'api': {

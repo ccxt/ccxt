@@ -1,0 +1,64 @@
+---
+title: "Show average execution prices for historical spot orders — Bybit with CCXT in Go"
+description: "Use CCXT FetchCanceledAndClosedOrders in Go on Bybit. Leave the average empty for an unfilled cancellation."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, orders]
+---
+
+Leave the average empty for an unfilled cancellation. It prints as `<nil>`. The requested limit price is only a constraint and can differ from actual executions.
+
+In CCXT, `FetchCanceledAndClosedOrders` returns filled and cancelled orders for the requested market. On Bybit, `FetchClosedOrders` returns filled orders only.
+
+## Run the example
+
+Save the code as `main.go`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BYBIT_API_KEY"), "secret": os.Getenv("BYBIT_SECRET")})
+	s := "BTC/USDT"
+	for _, o := range must(e.FetchCanceledAndClosedOrders(ccxt.WithFetchCanceledAndClosedOrdersSymbol(s))) {
+		fmt.Println(val(o.Id), val(o.Status), val(o.Average), val(o.Filled))
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

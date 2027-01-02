@@ -1,0 +1,51 @@
+---
+title: "Calculate rolling BTC volatility with pandas — OKX with CCXT in Python"
+description: "Use CCXT fetch_ohlcv in Python on OKX. Use hourly log returns so a move from 100 to 101 has the same scale as one from 1,000 to 1,010."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, okx, ohlcv, analytics]
+---
+
+Use hourly log returns so a move from 100 to 101 has the same scale as one from 1,000 to 1,010. Each result estimates hourly volatility over a trailing day.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt pandas numpy
+```
+
+```python
+import ccxt
+import numpy as np
+import pandas as pd
+
+exchange = ccxt.okx({})
+symbol = "BTC/USDT"
+bars = exchange.fetch_ohlcv(symbol, "1h", limit=100)
+p = pd.Series(
+    {
+        pd.to_datetime(t, unit="ms", utc=True): c
+        for t, _, _, _, c, _ in bars
+        if t + 3600000 <= exchange.milliseconds()
+    }
+)
+print(np.log(p.asfreq("h")).diff().rolling(24).std().dropna())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An hourly estimate of 0.012 corresponds to 1.2% volatility per hour over the sample. Missing hours invalidate affected windows until enough consecutive observations return.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

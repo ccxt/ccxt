@@ -1,0 +1,62 @@
+---
+title: "How to check a KuCoin order status and partial fills in TypeScript"
+description: "Look up a KuCoin spot order by ID with CCXT and interpret filled quantity, remaining size and average execution price after cancellation."
+author: CCXT Team
+date: 2026-12-28T15:47:00Z
+tags: [tutorials, typescript, kucoin, orders]
+---
+
+Your order disappears from the open-orders screen. Did it sell all
+your DOGE or did someone cancel the rest? Either event removes the
+order from that list. Query the order itself with `fetchOrder` and read
+the filled amount alongside the status.
+
+## Look up one spot order
+
+Use a read-only KuCoin API key. Set `KUCOIN_KEY`, `KUCOIN_SECRET`
+and `KUCOIN_PASSPHRASE` in the environment. Use the same account that
+placed the order. The script accepts the exchange order ID as a string,
+so JavaScript won't round a long numeric identifier.
+
+Install `npm install ccxt` and `npm install -D tsx`, save as `status.mts`
+and run `npx tsx status.mts DOGE/USDT YOUR_ORDER_ID`.
+
+```typescript
+import ccxt from 'ccxt'
+
+const [symbol, id] = process.argv.slice(2)
+if (!symbol || !id) throw new Error('Pass the spot symbol and exchange order ID')
+const exchange = new ccxt.kucoin({
+    apiKey: process.env.KUCOIN_KEY,
+    secret: process.env.KUCOIN_SECRET,
+    password: process.env.KUCOIN_PASSPHRASE,
+})
+
+try {
+    const order = await exchange.fetchOrder(id, symbol)
+    const { status, amount, filled, remaining, average } = order
+    console.log({ symbol, status, amount, filled, remaining, average })
+    if (filled != null && amount != null && amount > 0) {
+        console.log('Filled', (100 * filled / amount).toFixed(2) + '%')
+    }
+    if (status === 'canceled' && filled != null && filled > 0) {
+        console.log('Canceled after execution. Check fills before replacing.')
+    }
+} finally {
+    await exchange.close()
+}
+```
+
+## Interpret a canceled order
+
+Suppose you submitted a sell for 75 DOGE and 25 traded before cancellation.
+The script prints 33.33% filled. The canceled portion is 50 DOGE. A new
+order for the original 75 would repeat the quantity already sold.
+
+The average refers to executed trades. It can be absent when nothing
+has traded. If the lookup fails, verify the symbol, account and order
+ID before deciding whether to submit another order. A client-generated
+reference and an exchange order ID can look similar.
+
+For the balance check before a sell, see
+[reading available DOGE on KuCoin](/blog/kucoin-spot-balance-sell-doge-typescript).

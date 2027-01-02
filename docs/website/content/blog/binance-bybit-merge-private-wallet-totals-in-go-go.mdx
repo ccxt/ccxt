@@ -1,0 +1,65 @@
+---
+title: "Merge private wallet totals — Binance and Bybit with CCXT in Go"
+description: "Use CCXT FetchBalance in Go on Binance and Bybit. Add totals once per account."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, bybit, balances, rest-api]
+---
+
+Add totals once per account. Do not add reserved balances a second time because total already includes them.
+
+In CCXT, `FetchBalance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `main.go`. Set `BINANCE_API_KEY`, `BINANCE_SECRET`, `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BINANCE_API_KEY"), "secret": os.Getenv("BINANCE_SECRET")})
+	a := ccxt.NewBybit(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BYBIT_API_KEY"), "secret": os.Getenv("BYBIT_SECRET")})
+	sum := map[string]float64{}
+	for _, account := range []ccxt.Balances{must(e.FetchBalance()), must(a.FetchBalance())} {
+		for k, v := range account.Total {
+			if v != nil {
+				sum[k] += *v
+			}
+		}
+	}
+	fmt.Println(sum)
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+For a simple cash balance, 0.2 BTC available and 0.1 BTC reserved gives 0.3 BTC total. Margin accounts may also include debt and collateral adjustments.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

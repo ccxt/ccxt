@@ -1,0 +1,51 @@
+---
+title: "Read a unified wallet with V5 request signing — Bybit with CCXT in Python"
+description: "Use CCXT fetch_balance in Python on Bybit. Use a key and secret for the HMAC flow."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, security, signing]
+---
+
+Use a key and secret for the HMAC flow. CCXT prepares a fresh signature for every wallet read, so there is no bearer token to cache.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+
+
+def account(client):
+    client.check_required_credentials()
+    return client.fetch_balance({"accountType": "UNIFIED"})
+
+
+print("Currencies returned", len(account(exchange)["total"]))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A wallet read confirms only that the key can access that account. The same key can remain restricted to read-only operations.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

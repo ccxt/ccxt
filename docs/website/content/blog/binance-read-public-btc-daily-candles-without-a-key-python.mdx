@@ -1,0 +1,43 @@
+---
+title: "Read public BTC daily candles without a key — Binance with CCXT in Python"
+description: "Use CCXT fetch_ohlcv in Python on Binance. Use the UTC opening time to label each day."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, ohlcv, rest-api]
+---
+
+Use the UTC opening time to label each day. Keep only complete days for close-to-close comparisons.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+exchange = ccxt.binance({})
+symbol = "BTC/USDT"
+for t, op, high, low, close, volume in exchange.fetch_ohlcv(symbol, "1d", limit=31):
+    if t + 86400000 <= exchange.milliseconds():
+        print(exchange.iso8601(t), op, high, low, close, volume)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

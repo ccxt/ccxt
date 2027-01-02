@@ -1,0 +1,71 @@
+---
+title: "Simulate the 12/26 BTC EMA crossover on closed candles — Binance with CCXT in Python"
+description: "Use CCXT fetch_ohlcv in Python on Binance. A moving average can cross intrabar and reverse before the hour ends."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, strategies, ohlcv, backtesting]
+---
+
+A moving average can cross intrabar and reverse before the hour ends. Compare consecutive closed bars and record the time of each change. The first 26 bars only warm up the averages.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Set `SIZE` in the environment or keep the defaults shown in the code. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+python -m pip install ccxt pandas
+```
+
+```python
+import os
+
+import ccxt
+import pandas as pd
+
+exchange = ccxt.binance({})
+symbol = "BTC/USDT"
+frame = "1h"
+bars = exchange.fetch_ohlcv(symbol, frame, limit=250)
+df = pd.DataFrame(bars, columns=["ms", "open", "high", "low", "close", "volume"])
+c = df.close
+step = exchange.parse_timeframe(frame) * 1000
+if not df.ms.diff().dropna().eq(step).all():
+    raise ValueError("Missing candles")
+fast = c.ewm(span=12, adjust=False).mean()
+slow = c.ewm(span=26, adjust=False).mean()
+enter = fast > slow
+exit_ = fast < slow
+held = False
+size = float(os.getenv("SIZE", "0.01"))
+for j in range(26, len(c)):
+    if df.ms[j] + step > exchange.milliseconds():
+        break
+    if not held and enter[j] and not enter[j - 1]:
+        held = True
+    elif held and exit_[j]:
+        held = False
+    else:
+        continue
+    print(
+        exchange.iso8601(int(df.ms[j])),
+        "paper buy" if held else "paper sell",
+        size,
+        c[j],
+    )
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Use the signal time to check the decision against the input prices. A simulated fill at a candle close assumes that price was still available after the signal. Include fees and slippage before interpreting returns.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

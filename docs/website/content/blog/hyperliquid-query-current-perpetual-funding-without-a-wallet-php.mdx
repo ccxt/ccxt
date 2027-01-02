@@ -1,0 +1,45 @@
+---
+title: "Query current perpetual funding without a wallet — Hyperliquid with CCXT in PHP"
+description: "Use CCXT fetch_funding_rates in PHP on Hyperliquid. The public contract snapshot includes a decimal rate."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, hyperliquid, funding, derivatives]
+---
+
+The public contract snapshot includes a decimal rate. Multiply by 100 once when displaying percent and keep the contract name beside it.
+
+In CCXT, `fetch_funding_rates` retrieves funding quotes for multiple contracts.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\hyperliquid([]);
+$rows = $e->fetch_funding_rates();
+foreach ($rows as $r) {
+    if (isset($r['fundingRate'])) {
+        printf("%s %.6f%%\n", $r['symbol'], 100 * $r['fundingRate']);
+    }
+}
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+A funding rate of 0.0001 equals 0.01% per interval. Multiply by position notional and check the position side to estimate the transfer. Actual cash flows come from account history.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -161,10 +161,9 @@ export default class htx extends Exchange {
                 // },
                 'logo': 'https://user-images.githubusercontent.com/1294454/76137448-22748a80-604e-11ea-8069-6e389271911d.jpg',
                 'hostnames': {
-                    'contract': 'api.hbdm.vn', // alternatively use api.hbdm.com
+                    'contract': 'api.hbdm.com',
                     'spot': 'api.huobi.pro',
                     // recommended for AWS
-                    // 'contract': 'api.hbdm.vn',
                     // 'spot': 'api-aws.huobi.pro',
                 },
                 'api': {

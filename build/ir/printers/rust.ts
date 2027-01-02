@@ -771,6 +771,13 @@ export class RustPrinter implements IRPrinter {
             lines.push(`        ${name}::handle_delta(self, bookside, delta);`);
             lines.push('    }');
         }
+        // the base trait method takes &self, so an override that needs &mut self can't be reached from it
+        if (this.ownMethods.has('handleBookDelta') && !this.mutatingMethods.has('handleBookDelta')) {
+            const delta = (this.ownMethodSigs.get('handleBookDelta')!.paramTys[1] === 'ValRef') ? '&delta' : 'delta';
+            lines.push('    fn handle_book_delta(&self, orderbook: &mut Option<Book>, delta: Value) {');
+            lines.push(`        ${name}::handle_book_delta(self, orderbook.clone(), ${delta});`);
+            lines.push('    }');
+        }
         lines.push('}');
         lines.push('');
     }

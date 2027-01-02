@@ -2149,17 +2149,18 @@ func (this *Hyperliquid) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 /**
  * @method
  * @name hyperliquid#fetchTrades
- * @description get the list of most recent trades for a particular symbol
+ * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trades structures to retrieve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest trade
+ * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
  * @param {string} [params.address] wallet address that made trades
  * @param {string} [params.user] wallet address that made trades
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
 func (this *Hyperliquid) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
@@ -2173,7 +2174,24 @@ func (this *Hyperliquid) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol st
 	if params == nil {
 		params = map[string]any{}
 	}
-	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchTrades", params)
+	userAddress, paramsPublicAddress := this.HandleOptionalPublicAddress("fetchTrades", params)
+	var tern1 string
+	if userAddress == nil {
+		tern1 = "recentTrades"
+	} else {
+		tern1 = "userFills"
+	}
+	var defaultMethod string = tern1
+	option2, _ := this.HandleOptionStringAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod)
+	var method *string = option2
+	_, params3 := this.HandleOptionStringAndParams(paramsPublicAddress, "fetchTrades", "method", defaultMethod)
+	if params3 == nil {
+		params3 = map[string]any{}
+	}
+	var paramsMethod map[string]any = params3
+	if (method == nil || *method != "recentTrades") && (userAddress == nil) {
+		panic(ArgumentsRequired(this.Id + " fetchTrades() requires a user parameter inside 'params' or the wallet address set"))
+	}
 	if SafeMapIsNil(this.Markets) {
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2184,6 +2202,59 @@ func (this *Hyperliquid) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol st
 	if symbol != "" {
 		market = this.Market(&symbol)
 	}
+	if method != nil && *method == "recentTrades" {
+		if market == nil {
+			panic(ArgumentsRequired(this.Id + " fetchTrades() requires a symbol argument for the market's public trades"))
+		}
+		var tern4 *string
+		if *this.SafeBool(market, "swap", false) {
+			tern4 = this.SafeString(market, "baseName")
+		} else {
+			tern4 = this.SafeString(market, "id")
+		}
+		var coin *string = tern4
+		var recentRequest map[string]any = map[string]any{
+			"type": "recentTrades",
+			"coin": coin,
+		}
+		r1 := <-this.PublicPostInfo(this.Extend(recentRequest, paramsMethod))
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var recentResponse any = r1.Value
+		var recentTrades []any = this.InfoList(recentResponse)
+		//
+		//     [
+		//         {
+		//             "coin": "ETH",
+		//             "side": "B",
+		//             "px": "1589.3",
+		//             "sz": "0.0157",
+		//             "time": 1798358636076,
+		//             "hash": "0xf571ec38731fbadff6eb044bdeb8fa01cf00041e0e12d9b2993a978b321394ca",
+		//             "tid": 14781995055106,
+		//             "users": [ "0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222" ]
+		//         }
+		//     ]
+		//
+		// newest first, trades of one timestamp in reverse execution order and trade ids are not sequential,
+		// so the order is kept by parsing in reverse instead of sorting by timestamp and id
+		var recentLength int64 = int64(len(recentTrades))
+		var result []any = []any{}
+		for i := int64(0); i < recentLength; i++ {
+			var index5 int64 = recentLength - 1 - i
+			var recentTrade map[string]any
+			if index5 >= 0 && index5 < int64(len(recentTrades)) {
+				recentTrade, _ = recentTrades[index5].(map[string]any)
+			}
+			if recentTrade == nil {
+				recentTrade = map[string]any{}
+			}
+			result = append(result, TradeToMap(this.ParseTrade(recentTrade, market)))
+		}
+		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.FilterBySymbolSinceLimit(result, this.ForceString(market["symbol"]), since, limit, false))}
+		return
+	}
 	var request map[string]any = map[string]any{
 		"user": userAddress,
 	}
@@ -2193,16 +2264,16 @@ func (this *Hyperliquid) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol st
 	} else {
 		request["type"] = "userFills"
 	}
-	var until *int64 = this.SafeInteger(paramsPublicAddress, "until")
-	var paramsOmitted map[string]any = this.OmitDict(paramsPublicAddress, "until")
+	var until *int64 = this.SafeInteger(paramsMethod, "until")
+	var paramsOmitted map[string]any = this.OmitDict(paramsMethod, "until")
 	if until != nil {
 		request["endTime"] = *until
 	}
-	r1 := <-this.PublicPostInfo(this.Extend(request, paramsOmitted))
-	if r1.Err != nil {
-		panic(r1.Err)
+	r2 := <-this.PublicPostInfo(this.Extend(request, paramsOmitted))
+	if r2.Err != nil {
+		panic(r2.Err)
 	}
-	var fillsResponse any = r1.Value
+	var fillsResponse any = r2.Value
 	var fills []any = this.InfoList(fillsResponse)
 	//
 	//     [
@@ -7323,7 +7394,22 @@ func (this *Hyperliquid) ParseIncome(income map[string]any, optionalArgs ...any)
 	if coin != nil {
 		marketId = this.CoinToMarketId(coin)
 	}
-	var marketResolved map[string]any = this.SafeMarket(marketId, market)
+	var marketResolved map[string]any = this.SafeMarket(marketId)
+	if marketId == nil {
+		marketResolved = this.SafeMarket(nil, market)
+	} else {
+		cond4 := false
+		if !SafeMapIsNil(this.Markets) {
+			var ok3 bool
+			if this.Markets != nil && marketId != nil {
+				_, ok3 = this.Markets.Load(*marketId)
+			}
+			cond4 = (ok3)
+		}
+		if cond4 {
+			marketResolved = this.Market(marketId)
+		}
+	}
 	var amount *string = this.SafeString(delta, "usdc")
 	var code *string = this.SafeString(marketResolved, "settle", "USDC")
 	var rate *float64 = this.SafeNumber(delta, "fundingRate")
@@ -8740,6 +8826,26 @@ func (this *Hyperliquid) FormatVaultAddress(optionalArgs ...any) *string {
 }
 
 func (this *Hyperliquid) HandlePublicAddress(methodName string, params map[string]any) (*string, map[string]any) {
+	user, paramsAddress := this.HandleOptionalPublicAddress(methodName, params)
+	if user == nil {
+		panic(ArgumentsRequired(this.Id + " " + methodName + "() requires a user parameter inside 'params' or the wallet address set"))
+	}
+	return user, paramsAddress
+}
+
+/**
+ * @method
+ * @ignore
+ * @name hyperliquid#handleOptionalPublicAddress
+ * @description resolves the user address from params, the method's options or the wallet address, like handlePublicAddress, but returns undefined instead of throwing when none is set
+ * @param {string} methodName the unified method whose options are read
+ * @param {object} params extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address
+ * @param {string} [params.subAccountAddress] sub account user address
+ * @param {string} [params.address] user address
+ * @returns {Array} the user address or undefined, and the params without the address keys that were read
+ */
+func (this *Hyperliquid) HandleOptionalPublicAddress(methodName string, params map[string]any) (*string, map[string]any) {
 	userAux, paramsUser := this.HandleOptionStringAndParams2(params, methodName, "user", "subAccountAddress")
 	user, paramsAddress := this.HandleOptionStringAndParams(paramsUser, methodName, "address", userAux)
 	if (user != nil) && (*user != "") {
@@ -8749,7 +8855,7 @@ func (this *Hyperliquid) HandlePublicAddress(methodName string, params map[strin
 		var ptr1 string = this.WalletAddress
 		return &ptr1, paramsAddress
 	}
-	panic(ArgumentsRequired(this.Id + " " + methodName + "() requires a user parameter inside 'params' or the wallet address set"))
+	return nil, paramsAddress
 }
 
 func (this *Hyperliquid) CoinToMarketId(coin *string) *string {
@@ -9236,17 +9342,18 @@ func (this *Hyperliquid) FetchOHLCV(symbol string, options ...FetchOHLCVOptions)
 /**
  * @method
  * @name hyperliquid#fetchTrades
- * @description get the list of most recent trades for a particular symbol
+ * @description get the list of most recent trades for a particular symbol, the trades of a user address if one is given or set as the wallet address, otherwise the market's public trades
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trades structures to retrieve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest trade
+ * @param {int} [params.until] timestamp in ms of the latest trade, user trades only
  * @param {string} [params.address] wallet address that made trades
  * @param {string} [params.user] wallet address that made trades
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {string} [params.method] 'userFills' (the default with a user address) or 'recentTrades' (the default without one), recentTrades returns the market's last trades of all users, since and limit are applied to them on the client side
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
 func (this *Hyperliquid) FetchTrades(symbol string, options ...FetchTradesOptions) ([]Trade, error) {

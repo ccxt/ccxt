@@ -9477,6 +9477,12 @@ These issues can arise for several reasons:
 Your device’s system clock may not be properly synchronized with global time standards, leading to timestamp discrepancies.
 To resolve this, ensure your system clock is accurate to the millisecond. This should not be a one-time adjustment — configure your operating system to synchronize time periodically (e.g., every hour) to maintain accuracy.
 
+Below are OS-specific one-liner commands to fix this problem by enabling automatic time synchronization through Cloudflare NTP server (*you can check the referenced file & run those commands yourself*):
+
+- **Fix for Linux** (requires `chrony` or `systemd-timesyncd`): `curl -fsSL https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-linux.sh | bash`
+- **Fix for Mac**: `sudo systemsetup -setusingnetworktime on && sudo systemsetup -setnetworktimeserver time.cloudflare.com && sudo sntp -sS time.cloudflare.com`
+- **Fix for Windows** (Run in *Powershell* as admin): `irm https://raw.githubusercontent.com/ccxt/ccxt/master/build/utils/time-sync/auto-time-sync-windows.ps1 | iex`
+
 #### 2. Network Latency or Delayed Requests
 If your device’s clock is correctly synchronized but network delays cause requests to take longer than the exchange’s accepted window (commonly around `5` seconds, though this varies by exchange), your request may be rejected.
 

@@ -1,0 +1,67 @@
+---
+title: "Compare fresh ETH perpetual quotes — Bybit and Hyperliquid with CCXT in Go"
+description: "Use CCXT FetchOrderBook in Go on Bybit and Hyperliquid. Require two recent timestamps before printing prices."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, hyperliquid, order-books, derivatives]
+---
+
+Require two recent timestamps before printing prices. Missing timestamps make a freshness comparison inconclusive. Load both market lists first so that the two snapshots are requested back to back.
+
+In CCXT, `FetchOrderBook` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000})
+	a := ccxt.NewHyperliquid(map[string]any{"timeout": 10000})
+	must(e.LoadMarkets())
+	must(a.LoadMarkets())
+	x := must(e.FetchOrderBook("ETH/USDT:USDT"))
+	y := must(a.FetchOrderBook("ETH/USDC:USDC"))
+	for _, book := range []ccxt.OrderBook{x, y} {
+		if book.Timestamp == nil || time.Now().UnixMilli()-*book.Timestamp > 5000 || len(book.Bids)*len(book.Asks) == 0 {
+			fmt.Println("stale or empty")
+			return
+		}
+	}
+	fmt.Println("USDT", x.Bids[0][0], x.Asks[0][0], "USDC", y.Bids[0][0], y.Asks[0][0])
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+If either side is empty, skip that observation. A missing ask cannot be substituted with zero when calculating a spread.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -1,0 +1,64 @@
+---
+title: "Reduce half of an existing BTC perpetual — Hyperliquid with CCXT in Python"
+description: "Use CCXT create_order in Python on Hyperliquid. Read the actual side and size immediately before the order."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, derivatives, orders]
+---
+
+Read the actual side and size immediately before the order. The reduce-only flag also protects against a reversal if another process closes first.
+
+In CCXT, `create_order` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `example.py`. Set `HL_ADDRESS` and `HL_AGENT_KEY` in the process environment. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.hyperliquid(
+    {
+        "walletAddress": os.environ["HL_ADDRESS"],
+        "privateKey": os.environ["HL_AGENT_KEY"],
+    }
+)
+symbol = "BTC/USDC:USDC"
+for p in exchange.fetch_positions([symbol]):
+    if not p["contracts"]:
+        continue
+    side = "sell" if p["side"] == "long" else "buy"
+    size = float(exchange.amount_to_precision(symbol, p["contracts"] / 2))
+    print(
+        exchange.create_order(
+            symbol,
+            "market",
+            side,
+            size,
+            exchange.fetch_ticker(symbol)["last"],
+            {"reduceOnly": True},
+        )["id"]
+    )
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

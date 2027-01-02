@@ -1,0 +1,77 @@
+---
+title: "How to stream live cryptocurrency prices using WebSockets"
+description: "Stream BTC/USDT and ETH/USDT prices from Binance with CCXT Pro in Python, timestamp updates and handle quiet or interrupted WebSocket feeds."
+author: CCXT Team
+date: 2026-12-28T14:00:00Z
+tags: [tutorials, python, websockets, market-data]
+---
+
+A price widget needs two pieces of information. What was the last trade
+price, and when did the widget last receive an update? A frozen connection
+and a flat market can look identical if you only display the price.
+
+Use `ccxt.pro` and await `watch_ticker` for each symbol. The first call
+subscribes to the exchange feed. Keep the same exchange instance and await
+the next update in a loop. CCXT manages the underlying WebSocket connections.
+
+## Stream two Binance spot tickers
+
+Use Python 3.11 or newer and install `python -m pip install ccxt`.
+The package includes `ccxt.pro`. Save the code as `prices.py` and run
+`python prices.py`. This public feed works without credentials.
+
+```python
+import asyncio
+from datetime import datetime, timezone
+import ccxt.pro as ccxt
+
+async def stream(exchange, symbol):
+    delay = 1
+    while True:
+        try:
+            ticker = await asyncio.wait_for(exchange.watch_ticker(symbol), 30)
+        except (TimeoutError, ccxt.NetworkError) as error:
+            print(symbol, "stale", type(error).__name__, "retry in", delay)
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 30)
+            continue
+
+        delay = 1
+        received = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+        if ticker.get("last") is None:
+            print(received, symbol, "last price unavailable")
+            continue
+        print(received, symbol, ticker["last"], "USDT")
+
+async def main():
+    exchange = ccxt.binance()
+    try:
+        await exchange.load_markets()
+        async with asyncio.TaskGroup() as group:
+            for symbol in ("BTC/USDT", "ETH/USDT"):
+                group.create_task(stream(exchange, symbol))
+    finally:
+        await exchange.close()
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+Press Ctrl+C to stop. The task group cancels the watchers before the
+`finally` block closes the client. A bad symbol raises an error so you can
+fix the subscription instead of retrying it forever.
+
+## Choose a timeout and a price
+
+The timestamp on the left records when Python received the update. The
+trade may have happened earlier. The 30-second timeout marks a quiet
+subscription as stale. It cannot tell you whether the network failed or
+the market was simply quiet. Tune it for the instrument and feed.
+
+For a chart label, `last` gives you the price of the latest reported trade.
+For a buy quote, use `watch_order_book` and inspect the lowest ask and
+its size. To process individual executions, use `watch_trades` and account
+for possible gaps after reconnecting.
+
+See [Stop polling](/blog/realtime-market-data-with-websockets) for order
+books, private order updates and examples in other languages.

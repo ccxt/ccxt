@@ -473,7 +473,7 @@ func (this *BaseExchange) HandleDelta(bookside IOrderBookSide, delta any) {
 
 func (this *BaseExchange) HandleBookDeltas(orderbook OrderBookInterface, deltas []any) {
 	for i := int64(0); i < int64(len(deltas)); i++ {
-		this.HandleBookDelta(orderbook, deltas[i])
+		this.DerivedExchange.HandleBookDelta(orderbook, deltas[i])
 	}
 }
 

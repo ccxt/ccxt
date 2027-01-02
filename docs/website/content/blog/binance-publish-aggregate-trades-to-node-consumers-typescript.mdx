@@ -1,0 +1,58 @@
+---
+title: "Publish aggregate trades to Node consumers — Binance with CCXT in TypeScript"
+description: "Use CCXT watchTrades in TypeScript on Binance. Select the aggregate stream before subscribing."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, websockets]
+---
+
+Select the aggregate stream before subscribing. Use the aggregate ID for downstream deduplication within this market.
+
+In CCXT, `watchTrades` streams batches of public trade events.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { EventEmitter } from 'node:events'
+const e = new ccxt.pro.binance({})
+const s = 'BTC/USDT'
+try {
+  const bus = new EventEmitter()
+  bus.on('trade', console.log)
+  while (true)
+    for (const t of await e.watchTrades(s, undefined, undefined, {
+      name: 'aggTrade',
+    }))
+      bus.emit('trade', {
+        symbol: t.symbol,
+        id: t.id,
+        price: t.price,
+        amount: t.amount,
+        ms: t.timestamp,
+      })
+} finally {
+  await e.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

@@ -1599,12 +1599,12 @@ func (this *Kucoin) UtaGetMarketCollateralDiscountRatio(args ...any) <-chan Endp
 
 // UtaGetMarketIndexPrice returns a channel that yields a JSON object.
 func (this *Kucoin) UtaGetMarketIndexPrice(args ...any) <-chan EndpointResult[map[string]any] {
-	return EndpointTyped[map[string]any](this.RequestAsync("market/index-price", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+	return EndpointTyped[map[string]any](this.RequestAsync("market/index-price", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
 // UtaGetMarketPositionTiers returns a channel that yields a JSON object.
 func (this *Kucoin) UtaGetMarketPositionTiers(args ...any) <-chan EndpointResult[map[string]any] {
-	return EndpointTyped[map[string]any](this.RequestAsync("market/position-tiers", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
+	return EndpointTyped[map[string]any](this.RequestAsync("market/position-tiers", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
 // UtaGetMarketOpenInterest returns a channel that yields a JSON object.
@@ -1747,6 +1747,11 @@ func (this *Kucoin) UtaPrivateGetDcpQuery(args ...any) <-chan EndpointResult[map
 	return EndpointTyped[map[string]any](this.RequestAsync("dcp/query", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
+// UtaPrivateGetAccountGetDcp returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountGetDcp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/get-dcp", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
 // UtaPrivateGetUnifiedAccountLeverage returns a channel that yields a JSON object.
 func (this *Kucoin) UtaPrivateGetUnifiedAccountLeverage(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.RequestAsync("unified/account/leverage", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
@@ -1804,12 +1809,17 @@ func (this *Kucoin) UtaPrivatePostAccountModeOrderCancelAll(args ...any) <-chan 
 
 // UtaPrivatePostSubAccountCanTransferOut returns a channel that yields a JSON object.
 func (this *Kucoin) UtaPrivatePostSubAccountCanTransferOut(args ...any) <-chan EndpointResult[map[string]any] {
-	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/canTransferOut", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/canTransferOut", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
 // UtaPrivatePostDcpSet returns a channel that yields a JSON object.
 func (this *Kucoin) UtaPrivatePostDcpSet(args ...any) <-chan EndpointResult[map[string]any] {
 	return EndpointTyped[map[string]any](this.RequestAsync("dcp/set", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// UtaPrivatePostAccountSetDcp returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountSetDcp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/set-dcp", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
 // UtaPrivatePostAccountModeAccountModifyLeverageMarginCross returns a channel that yields a JSON object.

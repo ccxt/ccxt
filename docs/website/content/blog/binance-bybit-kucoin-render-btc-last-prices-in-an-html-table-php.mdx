@@ -1,0 +1,54 @@
+---
+title: "Render BTC last prices in an HTML table — Binance, Bybit and KuCoin with CCXT in PHP"
+description: "Use CCXT fetch_ticker in PHP on Binance, Bybit and KuCoin. Escape every cell before embedding it."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, binance, bybit, kucoin, market-data]
+---
+
+Escape every cell before embedding it. Last trades can occur at different times on each venue.
+
+In CCXT, `fetch_ticker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\binance([]);
+$a = new \ccxt\bybit([]);
+$b = new \ccxt\kucoin([]);
+$s = 'BTC/USDT';
+echo '<table><tr><th>Exchange</th><th>BTC in USDT</th></tr>';
+foreach ([$e, $a, $b] as $v) {
+    $t = $v->fetch_ticker($s);
+    echo '<tr><td>',
+        htmlspecialchars($v->id),
+        '</td><td>',
+        htmlspecialchars((string) ($t['last'] ?? 'unknown')),
+        '</td></tr>';
+}
+echo '</table>';
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

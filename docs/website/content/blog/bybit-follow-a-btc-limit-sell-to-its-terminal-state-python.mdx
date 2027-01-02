@@ -1,0 +1,56 @@
+---
+title: "Follow a BTC limit sell to its terminal state — Bybit with CCXT in Python"
+description: "Use CCXT create_limit_sell_order in Python on Bybit. The recent-order lookup has limited retention."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, orders]
+---
+
+The recent-order lookup has limited retention. Stop polling at a deadline and check the account manually if the order remains open.
+
+In CCXT, `create_limit_sell_order` submits a sell with an explicit price floor.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. `PRICE` is required and has no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+import time
+
+import ccxt
+
+if os.getenv("SUBMIT") != "yes":
+    raise SystemExit("Set SUBMIT=yes to proceed")
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+symbol = "BTC/USDT"
+order = exchange.create_limit_sell_order(symbol, 0.001, float(os.environ["PRICE"]))
+for _ in range(60):
+    row = exchange.fetch_order(order["id"], symbol, {"acknowledged": True})
+    print(row["status"], row["filled"])
+    if row["status"] in ("closed", "canceled", "rejected", "expired"):
+        break
+    time.sleep(2)
+else:
+    print("Check open order", order["id"])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

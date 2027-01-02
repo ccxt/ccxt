@@ -1,0 +1,57 @@
+---
+title: "Model a passive bid on a decentralized exchange — Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_order_book in Python on Hyperliquid. A passive bid should stay below the best ask."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, market-making]
+---
+
+A passive bid should stay below the best ask. Set the inventory ceiling before producing the next quote so a string of simulated purchases cannot grow indefinitely.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Set `SIZE` and `CAP` in the environment or keep the defaults shown in the code. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import time, os
+import ccxt
+
+exchange = ccxt.hyperliquid()
+symbol = "BTC/USDC:USDC"
+size = float(os.getenv("SIZE", "0.001"))
+cap = float(os.getenv("CAP", "0.01"))
+if not 0 < size <= cap:
+    raise ValueError("Check size and cap")
+max_lots = round(cap / size)
+lots = 0
+bid = None
+while lots < max_lots:
+    book = exchange.fetch_order_book(symbol)
+    best_bid, ask = book["bids"][0][0], book["asks"][0][0]
+    if bid is not None and ask <= bid:
+        lots += 1
+        print("Paper fill", bid, round(lots * size, 8))
+    bid = best_bid if best_bid < ask and lots < max_lots else None
+    print("Next paper bid", bid)
+    time.sleep(2)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+These quotes live only in memory. A book crossing a simulated price is a fill assumption. Queue position, fees, latency and partial executions can all change the result on a live market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -1,0 +1,56 @@
+---
+title: "Produce a daily USD portfolio snapshot — Binance with CCXT in TypeScript"
+description: "Use CCXT fetchBalance in TypeScript on Binance. Use a supplied USDT-to-USD conversion for the observation time."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, portfolio]
+---
+
+Use a supplied USDT-to-USD conversion for the observation time. Persist the conversion beside the subtotal so the file can be audited later.
+
+In CCXT, `fetchBalance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key. `USDT_USD` is required. It is the USDT-to-USD rate to apply and has no default.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { writeFile } from 'node:fs/promises'
+const e = new ccxt.binance({
+  apiKey: process.env.BINANCE_API_KEY,
+  secret: process.env.BINANCE_SECRET,
+})
+const fx = Number(process.env.USDT_USD)
+if (!(fx > 0)) throw Error('Supply USDT_USD')
+const wallet = await e.fetchBalance({ type: 'spot' }),
+  quotes = await e.fetchTickers(undefined, { type: 'spot' })
+const values = Object.entries(wallet.total ?? {}).map(([coin, q]) => {
+  const p = coin === 'USDT' ? 1 : quotes[coin + '/USDT']?.last
+  return { coin, usd: p && q != null ? Number(q) * p * fx : null }
+})
+const at = new Date().toISOString()
+await writeFile(at.slice(0, 10) + '.json', JSON.stringify({ at, fx, values }), {
+  flag: 'wx',
+  mode: 0o600,
+})
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

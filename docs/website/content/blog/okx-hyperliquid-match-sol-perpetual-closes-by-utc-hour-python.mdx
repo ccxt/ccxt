@@ -1,0 +1,51 @@
+---
+title: "Match SOL perpetual closes by UTC hour — OKX and Hyperliquid with CCXT in Python"
+description: "Use CCXT fetch_ohlcv in Python on OKX and Hyperliquid. Use the intersection of timestamps and discard the unfinished candle."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, okx, hyperliquid, ohlcv, derivatives]
+---
+
+Use the intersection of timestamps and discard the unfinished candle. Keep prices in their native USDT and USDC units until you supply a conversion.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+okx = ccxt.okx({})
+hyperliquid = ccxt.hyperliquid({})
+
+
+def closes(x, pair):
+    return {r[0]: r[4] for r in x.fetch_ohlcv(pair, "1h", limit=100)[:-1]}
+
+
+l = closes(okx, "SOL/USDT:USDT")
+r = closes(hyperliquid, "SOL/USDC:USDC")
+for t in sorted(l.keys() & r.keys()):
+    print(okx.iso8601(t), l[t], r[t])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

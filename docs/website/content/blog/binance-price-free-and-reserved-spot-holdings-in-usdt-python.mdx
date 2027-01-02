@@ -1,0 +1,50 @@
+---
+title: "Price free and reserved spot holdings in USDT — Binance with CCXT in Python"
+description: "Use CCXT fetch_balance in Python on Binance. Mark available and locked quantities separately."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, balances, portfolio]
+---
+
+Mark available and locked quantities separately. A coin without a direct USDT pair should stay visible in the report rather than being valued at zero.
+
+In CCXT, `fetch_balance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.py`. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.binance(
+    {"apiKey": os.environ["BINANCE_API_KEY"], "secret": os.environ["BINANCE_SECRET"]}
+)
+wallet = exchange.fetch_balance({"type": "spot"})
+quotes = exchange.fetch_tickers(params={"type": "spot"})
+for coin, total in wallet["total"].items():
+    if not total:
+        continue
+    p = 1 if coin == "USDT" else quotes.get(coin + "/USDT", {}).get("last")
+    print(coin, [(k, wallet[k][coin] * p if p else None) for k in ("free", "used")])
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+For a simple cash balance, 0.2 BTC available and 0.1 BTC reserved gives 0.3 BTC total. Margin accounts may also include debt and collateral adjustments.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

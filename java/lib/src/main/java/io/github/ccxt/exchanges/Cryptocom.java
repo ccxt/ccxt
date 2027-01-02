@@ -2590,7 +2590,7 @@ public class Cryptocom extends CryptocomApi {
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", ((market) == null ? null : (market).get("id")));
-        request.put("valuation_type", "estimated_funding_rate");
+        request.put("valuation_type", "funding_rate");
         request.put("count", 1L);
         Map<String, Object> response = (this.v1PublicGetPublicGetValuations(this.extend(request, params))).join();
         //

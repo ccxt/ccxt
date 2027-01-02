@@ -1,0 +1,50 @@
+---
+title: "Verify V5 wallet request headers — Bybit with CCXT in Python"
+description: "Use CCXT sign in Python on Bybit. The V5 signer supplies a timestamp, receive window and signature."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, bybit, security, signing]
+---
+
+The V5 signer supplies a timestamp, receive window and signature. Inspect header names locally and issue a fresh signed read through the same adapter.
+
+In CCXT, `sign` constructs the authenticated request locally.
+
+## Run the example
+
+Save the code as `example.py`. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.bybit(
+    {"apiKey": os.environ["BYBIT_API_KEY"], "secret": os.environ["BYBIT_SECRET"]}
+)
+req = exchange.sign(
+    "v5/account/wallet-balance", ["private"], "GET", {"accountType": "UNIFIED"}
+)
+for name in ["API-KEY", "TIMESTAMP", "RECV-WINDOW", "SIGN"]:
+    assert req["headers"]["X-BAPI-" + name]
+exchange.fetch_balance({"accountType": "UNIFIED"})
+print("Wallet readable")
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

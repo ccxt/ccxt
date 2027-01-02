@@ -1,0 +1,96 @@
+---
+title: "How to handle rate limits, precision and trading errors"
+description: "Use Python and CCXT to retry public reads, validate a limit order against market rules and recover safely when an order request times out."
+author: CCXT Team
+date: 2026-12-28T14:15:00Z
+tags: [tutorials, python, orders, error-handling]
+---
+
+A ticker request times out. You can ask for the price again. A buy request
+times out. Asking to buy again can leave you with two orders. Start by
+separating the operations that only read data from those that change the
+account.
+
+## Retry a public read and validate an order locally
+
+Install `python -m pip install ccxt`, save this as `preview.py` and run
+`python preview.py`. The script reads Binance spot data and prints a
+limit order preview. It never submits the order or uses an API key.
+
+```python
+from decimal import Decimal
+import random
+import time
+import ccxt
+
+exchange = ccxt.binance({"enableRateLimit": True})
+symbol = "BTC/USDT"
+
+def read_with_retry(method, *args):
+    for attempt in range(4):
+        try:
+            return method(*args)
+        except (ccxt.RateLimitExceeded, ccxt.RequestTimeout,
+                ccxt.ExchangeNotAvailable) as error:
+            if attempt == 3:
+                raise
+            delay = 2 ** attempt + random.random()
+            print(type(error).__name__, "waiting", round(delay, 2), "seconds")
+            time.sleep(delay)
+
+read_with_retry(exchange.load_markets)
+market = exchange.market(symbol)
+ticker = read_with_retry(exchange.fetch_ticker, symbol)
+if ticker.get("last") is None or ticker["last"] <= 0:
+    raise ValueError("Missing or invalid last price")
+
+budget = Decimal("50")
+target = Decimal(str(ticker["last"])) * Decimal("0.99")
+price = Decimal(exchange.price_to_precision(symbol, str(target)))
+if price <= 0:
+    raise ValueError("Price rounded to zero")
+amount = Decimal(exchange.amount_to_precision(symbol, str(budget / price)))
+cost = price * amount
+if amount <= 0 or cost > budget:
+    raise ValueError("Invalid size for budget")
+
+for field, value in (("price", price), ("amount", amount), ("cost", cost)):
+    bounds = market["limits"].get(field) or {}
+    low, high = bounds.get("min"), bounds.get("max")
+    if low is not None and value < Decimal(str(low)):
+        raise ValueError(f"{field} below {low}")
+    if high is not None and value > Decimal(str(high)):
+        raise ValueError(f"{field} above {high}")
+
+print(symbol, "buy", amount, "at", price, "cost before fees", cost)
+```
+
+Reuse the exchange instance so its rate limiter can keep track of requests.
+Separate processes sharing a key or IP can still exceed an exchange quota.
+If the exchange gives you a retry time, respect that delay before resuming.
+The short backoff above illustrates the fallback for transient failures.
+
+## Why a correctly formatted order can fail
+
+Suppose a market accepts multiples of 0.001 units and requires a minimum
+cost of 10 USDT. At 3,100 USDT per unit, a 10 USDT budget buys about
+0.003226 units. Truncating to 0.003 leaves a cost of 9.30 USDT.
+Check the limits **after** formatting. Rounding up to 0.004 would spend
+12.40 USDT and exceed the budget.
+
+## Decide what to do after a private request fails
+
+| Error | Next step |
+| --- | --- |
+| `InvalidOrder` | Check the formatted values, market type and exchange-specific order parameters. |
+| `InsufficientFunds` | Check the free balance in the correct wallet, open orders and fees. |
+| `AuthenticationError` | Verify credentials, permissions and the selected environment before trying again. |
+| `RequestTimeout` during order creation | Treat the outcome as unknown. Look up the order and recent fills before considering another submission. |
+
+Where supported, assign and store a client order ID before submitting.
+Use it to match the request against the exchange's records. An empty
+open-orders list alone cannot rule out an immediate fill. If you cannot
+establish the outcome, pause the strategy for review.
+
+For an example with order monitoring, see [Binance Spot Testnet in TypeScript](/blog/binance-spot-trading-typescript).
+For related failure modes, see [seven common trading bot mistakes](/blog/seven-mistakes-crypto-exchange-api-developers-make).

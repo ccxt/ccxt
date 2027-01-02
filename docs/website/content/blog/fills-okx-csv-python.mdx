@@ -1,0 +1,61 @@
+---
+title: "How to export OKX spot trade fills and fees to CSV in Python"
+description: "Download recent BTC/USDT executions from OKX with CCXT and preserve order IDs, trade IDs, fee amounts and currencies in a CSV file."
+author: CCXT Team
+date: 2026-12-28T15:43:00Z
+tags: [tutorials, python, okx, account-history]
+---
+
+A single order can produce three fills at different prices. An order
+history row tells you how much filled overall. For reconciliation, you
+usually want each execution and the currency charged for its fee.
+
+Use `fetch_my_trades` for your own fills. The similarly named
+`fetch_trades` reads public market activity and cannot tell you which
+trades belong to your account.
+
+## Export one page of recent BTC/USDT fills
+
+Create an OKX key with read access only. Set `OKX_KEY`, `OKX_SECRET`
+and `OKX_PASSPHRASE` in your environment. CCXT takes the passphrase in
+the `password` field. Install `python -m pip install ccxt`, save as
+`fills.py` and run `python fills.py` in a private directory.
+
+```python
+import csv
+import os
+import ccxt
+
+exchange = ccxt.okx({
+    "apiKey": os.environ["OKX_KEY"],
+    "secret": os.environ["OKX_SECRET"],
+    "password": os.environ["OKX_PASSPHRASE"],
+})
+fills = exchange.fetch_my_trades("BTC/USDT", limit=100)
+with open("okx-fills.csv", "x", newline="", encoding="utf-8") as file:
+    writer = csv.writer(file)
+    writer.writerow(["utc", "symbol", "order_id", "trade_id", "side",
+                     "amount", "price", "cost", "fee", "fee_currency"])
+    for fill in fills:
+        fee = fill.get("fee") or {}
+        writer.writerow([fill["datetime"], fill["symbol"], fill["order"],
+                         fill["id"], fill["side"], fill["amount"], fill["price"],
+                         fill["cost"], fee.get("cost"), fee.get("currency")])
+print("Rows exported", len(fills))
+```
+
+The exclusive file mode prevents a rerun from replacing an earlier
+export. Rename the file before running again. Import the ID columns as
+text in a spreadsheet so it preserves long numeric identifiers.
+
+## Reconcile a partially filled order
+
+Group rows by order ID. If 0.01 BTC filled at 60,000 and 0.02 BTC at
+60,300, the combined cost is 1,806 USDT. Divide by 0.03 BTC for an
+average of 60,200 USDT. A simple average of the two prices would give
+60,150 and understate the cost.
+
+Keep fee totals separate by currency. A blank fee is unknown. This
+example exports up to 100 recent fills. For a longer ledger, page
+through older results and deduplicate by symbol and trade ID before
+adding up amounts. Deduplicating by order ID would discard partial fills.
