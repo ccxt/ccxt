@@ -132,7 +132,7 @@ export default class bitfinex extends Exchange {
                 '6h': '6h',
                 '12h': '12h',
                 '1d': '1D',
-                '1w': '7D',
+                '1w': '1W',
                 '2w': '14D',
                 '1M': '1M',
             },
