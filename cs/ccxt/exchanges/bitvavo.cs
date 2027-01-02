@@ -617,7 +617,7 @@ public partial class bitvavo : Exchange
     * @param {int} [since] timestamp in ms of the earliest candle to fetch
     * @param {int} [limit] the maximum amount of candles to fetch
     * @param {object} [params] extra parameters specific to the exchange API endpoint
-    * @param {int} [params.until] the latest time in ms to fetch entries for
+    * @param {int} [params.until] latest time in ms. With pagination, only candles ending at or before this time are requested
     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
     */
@@ -633,9 +633,34 @@ public partial class bitvavo : Exchange
         (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         if ((paginate == true))
         {
-            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1440);
+            Dictionary<string, object> pageParams = this.extend(paramsPaginate, new Dictionary<string, object>() { { "isPaginated", true } });
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, pageParams, 1440);
         }
-        Dictionary<string, object> request = this.fetchOHLCVRequest(symbol, timeframe, since, limit, paramsPaginate);
+        (bool? isPaginated, IDictionary<string, object> paramsOmitted) = this.handleOptionBoolAndParams(paramsPaginate, "fetchOHLCV", "isPaginated", false);
+        Dictionary<string, object> request = this.fetchOHLCVRequest(symbol, timeframe, since, limit, paramsOmitted);
+        if (((isPaginated == true) && ((since != null))))
+        {
+            // The paginator overlaps pages by 1 ms. Bitvavo requires candle boundaries.
+            Int64 duration = (this.parseTimeframe(timeframe) * 1000L);
+            Int64 pageStart = (this.parseToInt(Math.Ceiling((((double)(since ?? 0L)) / ((double)duration)))) * duration);
+            // Bitvavo returns the newest candles in a range. Use until as a ceiling for each page.
+            Int64? pageLimit = this.safeInteger(request, "limit", 1440);
+            Int64 pageEnd = this.sum(pageStart, ((pageLimit ?? 0L) * duration));
+            Int64? until = this.safeInteger2(paramsOmitted, "until", "till", pageEnd);
+            // Intersect each page with any narrower Bitvavo bounds before sending it.
+            Int64? startTime = this.safeInteger(paramsOmitted, "start", pageStart);
+            Int64 endTime = Math.Min((until ?? 0L), (this.safeInteger(paramsOmitted, "end", until) ?? 0L));
+            Int64 alignedStart = (this.parseToInt(Math.Ceiling((((double)(startTime ?? 0L)) / ((double)duration)))) * duration);
+            Int64 alignedEnd = (this.parseToInt(Math.Floor((((double)endTime) / ((double)duration)))) * duration);
+            Int64 requestStart = Math.Max(pageStart, alignedStart);
+            Int64 requestEnd = Math.Min(pageEnd, alignedEnd);
+            if ((requestStart >= requestEnd))
+            {
+                return new List<ccxt.OHLCV>();
+            }
+            request["start"] = requestStart;
+            request["end"] = requestEnd;
+        }
         List<object> response = await this.publicGetMarketCandles(request);
         //
         //     [

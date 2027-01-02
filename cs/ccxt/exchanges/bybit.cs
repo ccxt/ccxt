@@ -978,8 +978,10 @@ public partial class bybit : Exchange
         string open = this.safeString(ticker, "prevPrice24h");
         string percentage = this.safeString(ticker, "price24hPcnt");
         percentage = Precise.stringMul(percentage, "100");
-        string quoteVolume = this.safeString(ticker, "turnover24h");
-        string baseVolume = this.safeString(ticker, "volume24h");
+        // inverse contracts report volume24h in the quote currency and turnover24h in the base currency
+        bool? isInverse = this.safeBool(marketResolved, "inverse", false);
+        string baseVolume = (((isInverse == true)) ? this.safeString(ticker, "turnover24h") : this.safeString(ticker, "volume24h"));
+        string quoteVolume = (((isInverse == true)) ? this.safeString(ticker, "volume24h") : this.safeString(ticker, "turnover24h"));
         string bid = this.safeString(ticker, "bid1Price");
         string ask = this.safeString(ticker, "ask1Price");
         string high = this.safeString(ticker, "highPrice24h");
@@ -5605,7 +5607,13 @@ public partial class bybit : Exchange
             notional = this.safeString2(position, "positionValue", "cumExitValue");
         }
         string unrealisedPnl = this.omitZero(this.safeString(position, "unrealisedPnl"));
-        string initialMarginString = this.safeString2(position, "positionIM", "cumEntryValue");
+        string initialMarginString = this.safeString(position, "positionIM");
+        if ((((initialMarginString == null)) && isHistory))
+        {
+            // cumEntryValue is the entry notional (qty * avgEntryPrice), not the
+            // margin locked up, so the margin is that value over the leverage
+            initialMarginString = Precise.stringDiv(this.safeString(position, "cumEntryValue"), this.safeString(position, "leverage"));
+        }
         string maintenanceMarginString = this.safeString(position, "positionMM");
         Int64? timestamp = this.safeInteger2(position, "createdTime", "createdAt");
         Int64? lastUpdateTimestamp = this.parse8601(this.safeString(position, "updated_at"));

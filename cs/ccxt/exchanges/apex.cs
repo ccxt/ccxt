@@ -371,7 +371,7 @@ public partial class apex : ZklinkExchange
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         string symbol = this.safeSymbol(marketId, marketResolved);
         string last = this.safeString(ticker, "lastPrice");
-        string percentage = this.safeString(ticker, "price24hPcnt");
+        string percentage = Precise.stringMul(this.safeString(ticker, "price24hPcnt"), "100");
         string quoteVolume = this.safeString(ticker, "turnover24h");
         string baseVolume = this.safeString(ticker, "volume24h");
         string high = this.safeString(ticker, "highPrice24h");

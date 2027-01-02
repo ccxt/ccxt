@@ -279,9 +279,13 @@ public partial class upbit : ccxt.upbit
                 asksSnapshot.Add(new List<object>() { askPrice, askSize });
             }
         }
-        ccxt.OrderBook snapshot = this.parseOrderBook(new Dictionary<string, object>() { { "bids", bidsSnapshot }, { "asks", asksSnapshot } }, symbol, timestamp);
-        ccxt.pro.IOrderBook orderbook = this.orderBook(ccxt.BaseExchange.FromOrderBook(snapshot), limit);
-        this.orderbooks[symbol] = orderbook;
+        Dictionary<string, object> snapshot = new Dictionary<string, object>() { { "symbol", symbol }, { "bids", this.sortBy(bidsSnapshot, 0, true) }, { "asks", this.sortBy(asksSnapshot, 0) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "nonce", null } };
+        if (!(((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        {
+            this.orderbooks[symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
+        }
+        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
+        orderbook.reset(snapshot);
         string messageHash = ("orderbook:" + symbol);
         client.resolve(orderbook, messageHash);
     }

@@ -1030,22 +1030,30 @@ public partial class kraken : ccxt.kraken
             // reset in place so that references held by users keep receiving
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
-            orderbook.reset(new Dictionary<string, object>() {});
-            ccxt.pro.IOrderBookSide snapshotStoredAsks = ((ccxt.pro.IOrderBookSide)orderbook["asks"]);
-            ccxt.pro.IOrderBookSide snapshotStoredBids = ((ccxt.pro.IOrderBookSide)orderbook["bids"]);
-            List<object> snapshotAsks = this.safeList(first, "asks", new List<object>() {});
-            Int64 snapshotAsksLength = (snapshotAsks).Count;
-            if ((snapshotAsksLength > 0L))
+            List<object> snapshotBids = new List<object>();
+            for (int i = 0; i < (b).Count; i++)
             {
-                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+                IDictionary<string, object> bid = this.safeDict(b, i);
+                double? price = this.safeNumber(bid, "price");
+                double? amount = this.safeNumber(bid, "qty");
+                if ((((price != null)) && ((amount != null))))
+                {
+                    snapshotBids.Add(new List<object>() { price, amount });
+                }
             }
-            List<object> snapshotBids = this.safeList(first, "bids", new List<object>() {});
-            Int64 snapshotBidsLength = (snapshotBids).Count;
-            if ((snapshotBidsLength > 0L))
+            List<object> snapshotAsks = new List<object>();
+            for (int i = 0; i < (a).Count; i++)
             {
-                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
+                IDictionary<string, object> ask = this.safeDict(a, i);
+                double? price = this.safeNumber(ask, "price");
+                double? amount = this.safeNumber(ask, "qty");
+                if ((((price != null)) && ((amount != null))))
+                {
+                    snapshotAsks.Add(new List<object>() { price, amount });
+                }
             }
-            orderbook["symbol"] = symbol;
+            Dictionary<string, object> snapshot = new Dictionary<string, object>() { { "symbol", symbol }, { "bids", this.sortBy(snapshotBids, 0, true) }, { "asks", this.sortBy(snapshotAsks, 0) }, { "timestamp", null }, { "datetime", null }, { "nonce", null } };
+            orderbook.reset(snapshot);
         }
         orderbook.limit();
         // checksum temporarily disabled because the exchange checksum was not reliable

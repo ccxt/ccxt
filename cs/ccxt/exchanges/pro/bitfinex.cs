@@ -200,7 +200,8 @@ public partial class bitfinex : ccxt.bitfinex
         string key = this.safeString(subscription, "key", "");
         List<object> keyParts = new List<object>((key).Split(new string[] { ":" }, StringSplitOptions.None));
         string interval = this.safeString(keyParts, 1, "");
-        string marketId = this.safeString(keyParts, 2, "");
+        // the id itself may have a colon: 'trade:1m:tBTCF0:USTF0', 'trade:1m:tLINK:USD'
+        string marketId = (key).Replace((("trade:" + interval) + ":"), "");
         Dictionary<string, object> market = this.safeMarket(marketId);
         string timeframe = this.findTimeframe(interval);
         string symbol = this.safeString(market, "symbol", "");

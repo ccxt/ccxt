@@ -766,12 +766,51 @@ public partial class deribit : ccxt.deribit
         ccxt.pro.IOrderBook storedOrderBook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
         List<object> asks = this.safeList(data, "asks", new List<object>() {});
         List<object> bids = this.safeList(data, "bids", new List<object>() {});
-        this.handleDeltas(((ccxt.pro.IOrderBookSide)storedOrderBook["asks"]), asks);
-        this.handleDeltas(((ccxt.pro.IOrderBookSide)storedOrderBook["bids"]), bids);
-        storedOrderBook["nonce"] = timestamp;
-        storedOrderBook["timestamp"] = timestamp;
-        storedOrderBook["datetime"] = this.iso8601(timestamp);
-        storedOrderBook["symbol"] = symbol;
+        string frameType = this.safeString(data, "type");
+        if ((frameType == "snapshot"))
+        {
+            List<object> bidsSnapshot = new List<object>();
+            for (int i = 0; i < (bids).Count; i++)
+            {
+                List<object> bid = this.safeList(bids, i, new List<object>() {});
+                string action = this.safeString(bid, 0);
+                if ((((action == "new")) || ((action == "change"))))
+                {
+                    double? price = this.safeNumber(bid, 1);
+                    double? amount = this.safeNumber(bid, 2);
+                    if ((((price != null)) && ((amount != null))))
+                    {
+                        bidsSnapshot.Add(new List<object>() { price, amount, 1 });
+                    }
+                }
+            }
+            List<object> asksSnapshot = new List<object>();
+            for (int i = 0; i < (asks).Count; i++)
+            {
+                List<object> ask = this.safeList(asks, i, new List<object>() {});
+                string action = this.safeString(ask, 0);
+                if ((((action == "new")) || ((action == "change"))))
+                {
+                    double? price = this.safeNumber(ask, 1);
+                    double? amount = this.safeNumber(ask, 2);
+                    if ((((price != null)) && ((amount != null))))
+                    {
+                        asksSnapshot.Add(new List<object>() { price, amount, 1 });
+                    }
+                }
+            }
+            Dictionary<string, object> snapshot = new Dictionary<string, object>() { { "symbol", symbol }, { "bids", this.sortBy(bidsSnapshot, 0, true) }, { "asks", this.sortBy(asksSnapshot, 0) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "nonce", timestamp } };
+            storedOrderBook.reset(snapshot);
+        }
+        else
+        {
+            this.handleDeltas(((ccxt.pro.IOrderBookSide)storedOrderBook["asks"]), asks);
+            this.handleDeltas(((ccxt.pro.IOrderBookSide)storedOrderBook["bids"]), bids);
+            storedOrderBook["nonce"] = timestamp;
+            storedOrderBook["timestamp"] = timestamp;
+            storedOrderBook["datetime"] = this.iso8601(timestamp);
+            storedOrderBook["symbol"] = symbol;
+        }
         string messageHash = ((("book|" + symbol) + "|") + descriptor);
         client.resolve(storedOrderBook, messageHash);
     }

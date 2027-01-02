@@ -561,8 +561,7 @@ public partial class pacifica : ccxt.pacifica
         string messageHash = ("orderbook:" + symbol);
         if (!(((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
         {
-            ccxt.pro.IOrderBook ob = this.orderBook(ccxt.BaseExchange.FromOrderBook(snapshot));
-            this.orderbooks[symbol] = ob;
+            this.orderbooks[symbol] = this.orderBook(new Dictionary<string, object>() {});
         }
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
         orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));

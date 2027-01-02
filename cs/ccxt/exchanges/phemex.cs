@@ -845,11 +845,18 @@ public partial class phemex : Exchange
         Int64? timestamp = this.safeIntegerProduct(ticker, "timestamp", 0.000001);
         string last = this.fromEp(this.safeString2(ticker, "lastEp", "closeRp"), marketResolved);
         string quoteVolume = this.fromEr(this.safeString2(ticker, "turnoverEv", "turnoverRv"), marketResolved);
-        string volume = this.safeString(ticker, "volume");
-        string baseVolume = volume;
-        if ((volume == null))
+        // only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+        string baseVolume = this.safeString2(ticker, "volume", "volumeRq");
+        if ((baseVolume == null))
         {
-            baseVolume = this.fromEv(this.safeString2(ticker, "volumeEv", "volumeRq"), marketResolved);
+            baseVolume = this.fromEv(this.safeString(ticker, "volumeEv"), marketResolved);
+        }
+        if ((this.safeBool(marketResolved, "inverse", false) == true))
+        {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            string contracts = baseVolume;
+            baseVolume = quoteVolume;
+            quoteVolume = Precise.stringMul(contracts, this.safeString(marketResolved, "contractSize"));
         }
         string open = this.fromEp(this.safeString(ticker, "openEp"), marketResolved);
         return this.safeTicker(new Dictionary<string, object>() { { "symbol", symbol }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", this.fromEp(this.safeString2(ticker, "highEp", "highRp"), marketResolved) }, { "low", this.fromEp(this.safeString2(ticker, "lowEp", "lowRp"), marketResolved) }, { "bid", this.fromEp(this.safeString(ticker, "bidEp"), marketResolved) }, { "bidVolume", null }, { "ask", this.fromEp(this.safeString(ticker, "askEp"), marketResolved) }, { "askVolume", null }, { "vwap", null }, { "open", open }, { "close", last }, { "last", last }, { "previousClose", null }, { "change", null }, { "percentage", null }, { "average", null }, { "baseVolume", baseVolume }, { "quoteVolume", quoteVolume }, { "info", ticker } }, marketResolved);

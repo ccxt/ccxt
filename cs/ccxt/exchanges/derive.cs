@@ -596,7 +596,7 @@ public partial class derive : Exchange
         {
             percentage = Precise.stringMul(change, "100");
         }
-        return new Dictionary<string, object>() { { "info", chain }, { "currency", this.safeString(market, "base") }, { "symbol", this.safeSymbol(null, market) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "impliedVolatility", this.safeNumber(pricing, "i") }, { "openInterest", this.safeNumber(stats, "oi") }, { "bidPrice", this.safeNumber(chain, "b") }, { "askPrice", this.safeNumber(chain, "a") }, { "midPrice", null }, { "markPrice", this.safeNumber(chain, "M") }, { "lastPrice", null }, { "underlyingPrice", this.safeNumber(chain, "I") }, { "change", null }, { "percentage", this.parseNumber(percentage) }, { "baseVolume", this.safeNumber(stats, "c") }, { "quoteVolume", this.safeNumber(stats, "v") } };
+        return new Dictionary<string, object>() { { "info", chain }, { "currency", this.safeString(market, "base") }, { "symbol", this.safeSymbol(null, market) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "impliedVolatility", this.safeNumber(pricing, "i") }, { "openInterest", this.safeNumber(stats, "oi") }, { "bidPrice", this.safeNumber(chain, "b") }, { "askPrice", this.safeNumber(chain, "a") }, { "midPrice", null }, { "markPrice", this.safeNumber(chain, "M") }, { "lastPrice", null }, { "underlyingPrice", this.safeNumber(chain, "I") }, { "change", null }, { "percentage", this.parseNumber(percentage) }, { "baseVolume", this.safeNumber(stats, "c") }, { "quoteVolume", this.safeNumber(stats, "pr") } };
     }
 
     /**
@@ -781,7 +781,7 @@ public partial class derive : Exchange
         {
             percentage = Precise.stringMul(change, "100");
         }
-        return this.safeTicker(new Dictionary<string, object>() { { "symbol", this.safeSymbol(null, market) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", this.safeString(stats, "h") }, { "low", this.safeString(stats, "l") }, { "bid", this.safeString(ticker, "b") }, { "bidVolume", this.safeString(ticker, "B") }, { "ask", this.safeString(ticker, "a") }, { "askVolume", this.safeString(ticker, "A") }, { "vwap", null }, { "open", null }, { "close", null }, { "last", null }, { "previousClose", null }, { "change", null }, { "percentage", percentage }, { "average", null }, { "baseVolume", this.safeString(stats, "c") }, { "quoteVolume", this.safeString(stats, "v") }, { "indexPrice", this.safeString(ticker, "I") }, { "markPrice", this.safeString(ticker, "M") }, { "info", ticker } }, market);
+        return this.safeTicker(new Dictionary<string, object>() { { "symbol", this.safeSymbol(null, market) }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "high", this.safeString(stats, "h") }, { "low", this.safeString(stats, "l") }, { "bid", this.safeString(ticker, "b") }, { "bidVolume", this.safeString(ticker, "B") }, { "ask", this.safeString(ticker, "a") }, { "askVolume", this.safeString(ticker, "A") }, { "vwap", null }, { "open", null }, { "close", null }, { "last", null }, { "previousClose", null }, { "change", null }, { "percentage", percentage }, { "average", null }, { "baseVolume", this.safeString(stats, "c") }, { "quoteVolume", this.safeString(stats, "pr") }, { "indexPrice", this.safeString(ticker, "I") }, { "markPrice", this.safeString(ticker, "M") }, { "info", ticker } }, market);
     }
 
     /**

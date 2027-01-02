@@ -59,8 +59,16 @@ public partial class phemex : ccxt.phemex
         Int64? timestamp = this.safeIntegerProduct(ticker, "timestamp", 0.000001);
         string lastString = this.fromEp(this.safeString(ticker, "close"), marketValue);
         double? last = this.parseNumber(lastString);
-        double? quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, "turnover"), marketValue));
-        double? baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, "volume"), marketValue));
+        string turnover = this.safeString(ticker, "turnover");
+        string volume = this.safeString(ticker, "volume");
+        double? quoteVolume = this.parseNumber(this.fromEv(turnover, marketValue));
+        double? baseVolume = this.parseNumber(this.fromEv(volume, marketValue));
+        if ((this.safeBool(marketValue, "inverse", false) == true))
+        {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            baseVolume = this.parseNumber(this.fromEr(turnover, marketValue));
+            quoteVolume = this.parseNumber(Precise.stringMul(volume, this.safeString(marketValue, "contractSize")));
+        }
         double? change = null;
         double? percentage = null;
         double? average = null;
@@ -99,8 +107,8 @@ public partial class phemex : ccxt.phemex
         string symbol = this.safeString(marketResolved, "symbol");
         string lastString = this.fromEp(this.safeString(ticker, 4), marketValue);
         double? last = this.parseNumber(lastString);
-        double? quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 6), marketValue));
-        double? baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 5), marketValue));
+        double? quoteVolume = this.safeNumber(ticker, 6);
+        double? baseVolume = this.safeNumber(ticker, 5);
         double? change = null;
         double? percentage = null;
         double? average = null;
