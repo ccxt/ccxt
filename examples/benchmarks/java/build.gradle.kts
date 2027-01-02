@@ -3,6 +3,9 @@ plugins {
     java
 }
 
+// run.mjs keeps one build directory per measured checkout
+System.getenv("BENCH_JAVA_BUILD_DIR")?.let { layout.buildDirectory.set(file(it)) }
+
 repositories {
     mavenCentral()
 }
