@@ -77,6 +77,7 @@ import calendar
 import collections
 import datetime
 from email.utils import parsedate
+import functools
 import hashlib
 import hmac
 import tempfile
@@ -109,6 +110,27 @@ import uuid
 from decimal import Decimal
 import urllib.parse as _urlencode
 from typing import Any
+
+# -----------------------------------------------------------------------------
+
+# parsing a PEM key (OpenSSL validates it) costs far more than signing with it
+# module-level because the signing methods are static; errors are not cached
+# the parameter is named secret because error reporters redact locals by name
+@functools.lru_cache(maxsize=128)
+def load_cached_private_key(secret):
+    return load_pem_private_key(secret, None, backends.default_backend())
+
+
+# a key locked by another thread during a fork would stay locked in the child
+if hasattr(os, 'register_at_fork'):
+    os.register_at_fork(after_in_child=load_cached_private_key.cache_clear)
+
+
+def load_private_key(secret):
+    # only immutable bytes can be a cache key, other types are parsed each time
+    if type(secret) is bytes:
+        return load_cached_private_key(secret)
+    return load_pem_private_key(secret, None, backends.default_backend())
 
 # -----------------------------------------------------------------------------
 
@@ -1564,7 +1586,7 @@ class BaseExchange(object):
             "sha512": hashes.SHA512(),
         }
         algorithm = algorithms[alg]
-        priv_key = load_pem_private_key(Exchange.encode(secret), None, backends.default_backend())
+        priv_key = load_private_key(Exchange.encode(secret))
         if padding_mode == 'pss':
             pad = padding.PSS(mgf=padding.MGF1(algorithm), salt_length=padding.PSS.DIGEST_LENGTH)
         else:
@@ -1685,7 +1707,7 @@ class BaseExchange(object):
         if isinstance(secret, str):
             secret = Exchange.encode(secret)
         if secret.find(b'-----BEGIN') > -1:
-            key = load_pem_private_key(secret, None, backends.default_backend())
+            key = load_private_key(secret)
         else:
             private_value = int.from_bytes(base64.b16decode(secret, casefold=True), 'big')
             key = ec.derive_private_key(private_value, curve_class())
@@ -1703,7 +1725,7 @@ class BaseExchange(object):
         # recover v without any hand-written curve arithmetic:
         # k = s^-1 * (e + r * d) mod n, then R = k * G
         d = key.private_numbers().private_value
-        k = (pow(s_int, order - 2, order) * (e + r_int * d)) % order  # order is prime, Fermat inverse
+        k = (pow(s_int, -1, order) * (e + r_int * d)) % order
         r_point = ec.derive_private_key(k, curve_class()).public_key().public_numbers()
         v = (r_point.y & 1) | (0 if (r_point.x % order) == r_int else 2)
         # canonicalize to the low-s form
@@ -1775,7 +1797,7 @@ class BaseExchange(object):
     def eddsa(request, secret, curve='ed25519', url_encode=False):
         if isinstance(secret, str):
             secret = Exchange.encode(secret)
-        private_key = ed25519.Ed25519PrivateKey.from_private_bytes(secret) if len(secret) == 32 else load_pem_private_key(secret, None)
+        private_key = ed25519.Ed25519PrivateKey.from_private_bytes(secret) if len(secret) == 32 else load_private_key(secret)
         signature = private_key.sign(request)
         if url_encode:
             return Exchange.binary_to_urlencoded_base64(signature)
