@@ -759,6 +759,23 @@ export default class extended extends extendedRest {
             'symbol': market['symbol'],
             'limit': limit,
         }) as ADLEvent[];
+        //
+        //     {
+        //         "data": [
+        //             {
+        //                 "i": "2139108915177066496",
+        //                 "m": "CRV-USD",
+        //                 "S": "SELL",
+        //                 "tT": "DELEVERAGE",
+        //                 "T": 1798838282757,
+        //                 "p": "0.12271",
+        //                 "q": "23131"
+        //             }
+        //         ],
+        //         "ts": 1798877236452,
+        //         "seq": 1
+        //     }
+        //
         return this.filterBySinceLimit (events, since, limit, 'timestamp', true);
     }
 

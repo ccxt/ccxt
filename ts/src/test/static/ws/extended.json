@@ -1,0 +1,161 @@
+{
+    "exchange": "extended",
+    "skipKeys": [],
+    "options": {},
+    "methods": {
+        "watchADLEvent": [
+            {
+                "description": "live extended testnet deleverage trade",
+                "input": [
+                    "CRV/USDC:USDC"
+                ],
+                "url": "wss://api.starknet.extended.exchange/stream.extended.exchange/v1/publicTrades/CRV-USD",
+                "messages": [
+                    {
+                        "data": [
+                            {
+                                "i": "2135344538804293632",
+                                "m": "CRV-USD",
+                                "S": "BUY",
+                                "tT": "TRADE",
+                                "T": 1797940785491,
+                                "p": "0.12921",
+                                "q": "23131"
+                            },
+                            {
+                                "i": "2136824664071081984",
+                                "m": "CRV-USD",
+                                "S": "BUY",
+                                "tT": "DELEVERAGE",
+                                "T": 1798293674854,
+                                "p": "0.14141",
+                                "q": "80226"
+                            },
+                            {
+                                "i": "2139108915177066496",
+                                "m": "CRV-USD",
+                                "S": "SELL",
+                                "tT": "DELEVERAGE",
+                                "T": 1798838282757,
+                                "p": "0.12271",
+                                "q": "23131"
+                            }
+                        ],
+                        "ts": 1798877249214,
+                        "seq": 1
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "id": "2136824664071081984",
+                        "timestamp": 1798293674854,
+                        "datetime": "2026-12-26T14:01:14.854Z",
+                        "side": "buy",
+                        "price": 0.14141,
+                        "amount": 80226,
+                        "rating": null,
+                        "info": {
+                            "i": "2136824664071081984",
+                            "m": "CRV-USD",
+                            "S": "BUY",
+                            "tT": "DELEVERAGE",
+                            "T": 1798293674854,
+                            "p": "0.14141",
+                            "q": "80226"
+                        },
+                        "type": "execution",
+                        "symbol": "CRV/USDC:USDC"
+                    }
+                ]
+            }
+        ],
+        "watchADLEvents": [
+            {
+                "description": "live extended testnet deleverage trades",
+                "input": [
+                    "CRV/USDC:USDC"
+                ],
+                "url": "wss://api.starknet.extended.exchange/stream.extended.exchange/v1/publicTrades/CRV-USD",
+                "messages": [
+                    {
+                        "data": [
+                            {
+                                "i": "2135344538804293632",
+                                "m": "CRV-USD",
+                                "S": "BUY",
+                                "tT": "TRADE",
+                                "T": 1797940785491,
+                                "p": "0.12921",
+                                "q": "23131"
+                            },
+                            {
+                                "i": "2136824664071081984",
+                                "m": "CRV-USD",
+                                "S": "BUY",
+                                "tT": "DELEVERAGE",
+                                "T": 1798293674854,
+                                "p": "0.14141",
+                                "q": "80226"
+                            },
+                            {
+                                "i": "2139108915177066496",
+                                "m": "CRV-USD",
+                                "S": "SELL",
+                                "tT": "DELEVERAGE",
+                                "T": 1798838282757,
+                                "p": "0.12271",
+                                "q": "23131"
+                            }
+                        ],
+                        "ts": 1798877236452,
+                        "seq": 1
+                    }
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "id": "2136824664071081984",
+                            "timestamp": 1798293674854,
+                            "datetime": "2026-12-26T14:01:14.854Z",
+                            "side": "buy",
+                            "price": 0.14141,
+                            "amount": 80226,
+                            "rating": null,
+                            "info": {
+                                "i": "2136824664071081984",
+                                "m": "CRV-USD",
+                                "S": "BUY",
+                                "tT": "DELEVERAGE",
+                                "T": 1798293674854,
+                                "p": "0.14141",
+                                "q": "80226"
+                            },
+                            "type": "execution",
+                            "symbol": "CRV/USDC:USDC"
+                        },
+                        {
+                            "id": "2139108915177066496",
+                            "timestamp": 1798838282757,
+                            "datetime": "2027-01-01T21:18:02.757Z",
+                            "side": "sell",
+                            "price": 0.12271,
+                            "amount": 23131,
+                            "rating": null,
+                            "info": {
+                                "i": "2139108915177066496",
+                                "m": "CRV-USD",
+                                "S": "SELL",
+                                "tT": "DELEVERAGE",
+                                "T": 1798838282757,
+                                "p": "0.12271",
+                                "q": "23131"
+                            },
+                            "type": "execution",
+                            "symbol": "CRV/USDC:USDC"
+                        }
+                    ]
+                ]
+            }
+        ]
+    }
+}

@@ -3,6 +3,278 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "watchADLRank": [
+            {
+                "description": "live OKX demo ADL warning rating",
+                "input": [
+                    "AAPL/USDT:USDT"
+                ],
+                "url": "wss://ws.okx.com:443/ws/v5/public",
+                "messages": [
+                    {
+                        "id": "1798877207821817",
+                        "event": "subscribe",
+                        "arg": {
+                            "channel": "adl-warning",
+                            "instType": "SWAP",
+                            "instFamily": "AAPL-USDT"
+                        },
+                        "connId": "bb1f6199"
+                    },
+                    {
+                        "arg": {
+                            "channel": "adl-warning",
+                            "instType": "SWAP",
+                            "instFamily": "AAPL-USDT"
+                        },
+                        "data": [
+                            {
+                                "decRate": "",
+                                "maxBal": "",
+                                "adlRecRate": "",
+                                "adlRecBal": "",
+                                "bal": "-144761581.0210509468543831",
+                                "instType": "SWAP",
+                                "adlRate": "",
+                                "instFamily": "AAPL-USDT",
+                                "ccy": "USDT",
+                                "maxBalTs": "",
+                                "adlType": "",
+                                "state": "adl",
+                                "adlBal": "",
+                                "ts": "1798877208652"
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "id": "1798877207821817",
+                        "op": "subscribe",
+                        "args": [
+                            {
+                                "channel": "adl-warning",
+                                "instType": "SWAP",
+                                "instFamily": "AAPL-USDT"
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "info": {
+                            "decRate": "",
+                            "maxBal": "",
+                            "adlRecRate": "",
+                            "adlRecBal": "",
+                            "bal": "-144761581.0210509468543831",
+                            "instType": "SWAP",
+                            "adlRate": "",
+                            "instFamily": "AAPL-USDT",
+                            "ccy": "USDT",
+                            "maxBalTs": "",
+                            "adlType": "",
+                            "state": "adl",
+                            "adlBal": "",
+                            "ts": "1798877208652"
+                        },
+                        "symbol": "AAPL/USDT:USDT",
+                        "rank": null,
+                        "rating": "adl",
+                        "percentage": null,
+                        "timestamp": 1798877208652,
+                        "datetime": "2027-01-02T08:06:48.652Z"
+                    }
+                ],
+                "sentSkipKeys": [
+                    "id"
+                ]
+            }
+        ],
+        "watchADLEvent": [
+            {
+                "description": "live OKX demo ADL warning event",
+                "input": [
+                    "AAPL/USDT:USDT"
+                ],
+                "url": "wss://ws.okx.com:443/ws/v5/public",
+                "messages": [
+                    {
+                        "id": "1798877197850296",
+                        "event": "subscribe",
+                        "arg": {
+                            "channel": "adl-warning",
+                            "instType": "SWAP",
+                            "instFamily": "AAPL-USDT"
+                        },
+                        "connId": "e1180354"
+                    },
+                    {
+                        "arg": {
+                            "channel": "adl-warning",
+                            "instType": "SWAP",
+                            "instFamily": "AAPL-USDT"
+                        },
+                        "data": [
+                            {
+                                "decRate": "",
+                                "maxBal": "",
+                                "adlRecRate": "",
+                                "adlRecBal": "",
+                                "bal": "-144761581.0210509468543831",
+                                "instType": "SWAP",
+                                "adlRate": "",
+                                "instFamily": "AAPL-USDT",
+                                "ccy": "USDT",
+                                "maxBalTs": "",
+                                "adlType": "",
+                                "state": "adl",
+                                "adlBal": "",
+                                "ts": "1798877198599"
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "id": "1798877197850296",
+                        "op": "subscribe",
+                        "args": [
+                            {
+                                "channel": "adl-warning",
+                                "instType": "SWAP",
+                                "instFamily": "AAPL-USDT"
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "id": null,
+                        "timestamp": 1798877198599,
+                        "datetime": "2027-01-02T08:06:38.599Z",
+                        "side": null,
+                        "price": null,
+                        "amount": null,
+                        "rating": "adl",
+                        "info": {
+                            "decRate": "",
+                            "maxBal": "",
+                            "adlRecRate": "",
+                            "adlRecBal": "",
+                            "bal": "-144761581.0210509468543831",
+                            "instType": "SWAP",
+                            "adlRate": "",
+                            "instFamily": "AAPL-USDT",
+                            "ccy": "USDT",
+                            "maxBalTs": "",
+                            "adlType": "",
+                            "state": "adl",
+                            "adlBal": "",
+                            "ts": "1798877198599"
+                        },
+                        "type": "warning",
+                        "symbol": "AAPL/USDT:USDT"
+                    }
+                ],
+                "sentSkipKeys": [
+                    "id"
+                ]
+            }
+        ],
+        "watchADLEvents": [
+            {
+                "description": "live OKX demo ADL warning events",
+                "input": [
+                    "AAPL/USDT:USDT"
+                ],
+                "url": "wss://ws.okx.com:443/ws/v5/public",
+                "messages": [
+                    {
+                        "id": "1798877189027191",
+                        "event": "subscribe",
+                        "arg": {
+                            "channel": "adl-warning",
+                            "instType": "SWAP",
+                            "instFamily": "AAPL-USDT"
+                        },
+                        "connId": "a5748864"
+                    },
+                    {
+                        "arg": {
+                            "channel": "adl-warning",
+                            "instType": "SWAP",
+                            "instFamily": "AAPL-USDT"
+                        },
+                        "data": [
+                            {
+                                "decRate": "",
+                                "maxBal": "",
+                                "adlRecRate": "",
+                                "adlRecBal": "",
+                                "bal": "-144761581.0210509468543831",
+                                "instType": "SWAP",
+                                "adlRate": "",
+                                "instFamily": "AAPL-USDT",
+                                "ccy": "USDT",
+                                "maxBalTs": "",
+                                "adlType": "",
+                                "state": "adl",
+                                "adlBal": "",
+                                "ts": "1798877189552"
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "id": "1798877189027191",
+                        "op": "subscribe",
+                        "args": [
+                            {
+                                "channel": "adl-warning",
+                                "instType": "SWAP",
+                                "instFamily": "AAPL-USDT"
+                            }
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "id": null,
+                            "timestamp": 1798877189552,
+                            "datetime": "2027-01-02T08:06:29.552Z",
+                            "side": null,
+                            "price": null,
+                            "amount": null,
+                            "rating": "adl",
+                            "info": {
+                                "decRate": "",
+                                "maxBal": "",
+                                "adlRecRate": "",
+                                "adlRecBal": "",
+                                "bal": "-144761581.0210509468543831",
+                                "instType": "SWAP",
+                                "adlRate": "",
+                                "instFamily": "AAPL-USDT",
+                                "ccy": "USDT",
+                                "maxBalTs": "",
+                                "adlType": "",
+                                "state": "adl",
+                                "adlBal": "",
+                                "ts": "1798877189552"
+                            },
+                            "type": "warning",
+                            "symbol": "AAPL/USDT:USDT"
+                        }
+                    ]
+                ],
+                "sentSkipKeys": [
+                    "id"
+                ]
+            }
+        ],
         "watchPositionsADLRank": [
             {
                 "description": "live OKX swap position ADL rank",

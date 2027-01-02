@@ -924,6 +924,29 @@ export default class okx extends okxRest {
     }
 
     handleADLWarning (client: Client, message: Dict): void {
+        //
+        //     {
+        //         "arg": { "channel": "adl-warning", "instType": "SWAP", "instFamily": "AAPL-USDT" },
+        //         "data": [
+        //             {
+        //                 "decRate": "",
+        //                 "maxBal": "",
+        //                 "adlRecRate": "",
+        //                 "adlRecBal": "",
+        //                 "bal": "-144761581.0210509468543831",
+        //                 "instType": "SWAP",
+        //                 "adlRate": "",
+        //                 "instFamily": "AAPL-USDT",
+        //                 "ccy": "USDT",
+        //                 "maxBalTs": "",
+        //                 "adlType": "",
+        //                 "state": "adl",
+        //                 "adlBal": "",
+        //                 "ts": "1798877189552"
+        //             }
+        //         ]
+        //     }
+        //
         const rows: Dict[] = this.safeList (message, 'data', []);
         const arg = this.safeDict (message, 'arg', {});
         const events: ADLEvent[] = [];

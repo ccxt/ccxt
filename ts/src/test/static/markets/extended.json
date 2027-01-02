@@ -114,5 +114,230 @@
             "visibleOnUi": true,
             "createdAt": 1752829532673
         }
+    },
+    "CRV/USDC:USDC": {
+        "id": "CRV-USD",
+        "lowercaseId": null,
+        "symbol": "CRV/USDC:USDC",
+        "base": "CRV",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "CRV",
+        "quoteId": "USD",
+        "settleId": "USD",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.00025,
+        "maker": 0,
+        "contractSize": 1,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 1,
+            "price": 0.00001
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 20
+            },
+            "amount": {
+                "min": 10,
+                "max": null
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": 1000000
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": 1797859853874,
+        "info": {
+            "name": "CRV-USD",
+            "type": "PERPETUAL",
+            "uiName": "CRV-USD",
+            "category": "Crypto",
+            "subCategory": "DeFi",
+            "assetName": "CRV",
+            "assetPrecision": 0,
+            "collateralAssetName": "USD",
+            "collateralAssetPrecision": 6,
+            "description": "Curve DAO",
+            "active": true,
+            "isRfq": false,
+            "isOffHours": false,
+            "status": "ACTIVE",
+            "tradingHours": "CONTINUOUS",
+            "marketStats": {
+                "dailyVolume": "5676.501776",
+                "dailyVolumeBase": "46262",
+                "dailyPriceChange": "0.00000",
+                "dailyPriceChangePercentage": "0.0000",
+                "dailyLow": "0.12271",
+                "dailyHigh": "0.12271",
+                "lastPrice": "0.12271",
+                "askPrice": "0",
+                "bidPrice": "0",
+                "markPrice": "0.12169585975",
+                "indexPrice": "0.121800726925",
+                "fundingRate": "0.000000",
+                "nextFundingRate": 1798880400000,
+                "openInterest": "0.000000",
+                "openInterestBase": "0",
+                "deleverageLevels": {
+                    "shortPositions": [
+                        {
+                            "level": 1,
+                            "rankingLowerBound": "0.0026"
+                        }
+                    ],
+                    "longPositions": [
+                        {
+                            "level": 1,
+                            "rankingLowerBound": "-0.0142"
+                        }
+                    ]
+                }
+            },
+            "tradingConfig": {
+                "minOrderSize": "10",
+                "minOrderSizeChange": "1",
+                "minPriceChange": "0.00001",
+                "maxMarketOrderValue": "200000",
+                "maxLimitOrderValue": "1000000",
+                "maxPositionValue": "2100000",
+                "maxLeverage": "20.00",
+                "hourlyFundingRateCap": "3",
+                "openInterestLimit": "100000",
+                "maxNumOrders": "200",
+                "limitPriceCap": "0.15",
+                "limitPriceFloor": "0.15",
+                "riskFactorConfig": [
+                    {
+                        "upperBound": "100000",
+                        "riskFactor": "0.05",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "225000",
+                        "riskFactor": "0.08",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "350000",
+                        "riskFactor": "0.11",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "475000",
+                        "riskFactor": "0.14",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "600000",
+                        "riskFactor": "0.17",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "725000",
+                        "riskFactor": "0.2",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "850000",
+                        "riskFactor": "0.23",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "975000",
+                        "riskFactor": "0.26",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "1100000",
+                        "riskFactor": "0.29",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "1225000",
+                        "riskFactor": "0.32",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "1350000",
+                        "riskFactor": "0.35",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "1475000",
+                        "riskFactor": "0.38",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "1600000",
+                        "riskFactor": "0.41",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "1725000",
+                        "riskFactor": "0.44",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "1850000",
+                        "riskFactor": "0.47",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "1975000",
+                        "riskFactor": "0.5",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "2100000",
+                        "riskFactor": "0.53",
+                        "isAvailableForUsers": true
+                    },
+                    {
+                        "upperBound": "1000000000",
+                        "riskFactor": "1",
+                        "isAvailableForUsers": true
+                    }
+                ],
+                "uPnlWithdrawable": false,
+                "postWithdrawalMarginFactor": "0"
+            },
+            "l2Config": {
+                "type": "STARKX",
+                "collateralId": "0x1",
+                "syntheticId": "0x4352562d3100000000000000000000",
+                "syntheticResolution": 10,
+                "collateralResolution": 1000000
+            },
+            "visibleOnUi": true,
+            "referenceMarket": "null",
+            "createdAt": 1797859853874
+        },
+        "tierBased": null,
+        "percentage": null
     }
 }
