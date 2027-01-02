@@ -132,7 +132,8 @@ export default class gemini extends geminiRest {
         //    }
         //
         const timestamp = this.safeInteger (trade, 'timestamp');
-        const id = this.safeString2 (trade, 'event_id', 'tid');
+        // event_id belongs to the taker order and is shared by all of its fills, tid is the trade's own id
+        const id = this.safeString2 (trade, 'tid', 'event_id');
         const priceString = this.safeString (trade, 'price');
         const amountString = this.safeString2 (trade, 'quantity', 'amount');
         let side = this.safeStringLower (trade, 'side');
