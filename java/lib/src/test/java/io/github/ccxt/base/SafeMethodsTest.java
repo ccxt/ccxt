@@ -1,365 +1,109 @@
 package io.github.ccxt.base;
 
+import static io.github.ccxt.TestSupport.*;
 import static org.junit.jupiter.api.Assertions.*;
-import org.junit.jupiter.api.Test;
 
 import io.github.ccxt.ws.WsOrderBook;
-
 import java.util.*;
+import org.junit.jupiter.api.Test;
 
-/**
- * Tests for SafeMethods: safeValue, safeInteger, safeFloat, safeString
- * across all supported source types (Map, List, Java objects).
- */
+/** Tests for SafeMethods across Map, List, and Java object sources. */
 class SafeMethodsTest {
-
-    // ==========================================
-    // SafeValue — Map
-    // ==========================================
-
-    @Test
-    void safeValueFromMap() {
-        Map<String, Object> map = Map.of("key", "hello", "num", 42);
-        assertEquals("hello", SafeMethods.SafeValue(map, "key"));
-        assertEquals(42, SafeMethods.SafeValue(map, "num"));
+    private static WsOrderBook ob(String sym, Long nonce, Long ts, String dt) {
+        var b = new WsOrderBook();
+        b.symbol = sym;
+        b.nonce = nonce;
+        b.timestamp = ts;
+        b.datetime = dt;
+        return b;
     }
 
-    @Test
-    void safeValueFromMapMissing() {
-        Map<String, Object> map = Map.of("key", "hello");
-        assertNull(SafeMethods.SafeValue(map, "missing"));
-    }
+    @Test void safeValueAcrossSources() {
+        var inner = Map.of("a", 1);
+        var items = List.of(1, 2, 3);
+        var m = map("key", "hello", "num", 42, "nil", null, "empty", "", "items", items, "nested", inner);
+        assertEquals("hello", SafeMethods.SafeValue(m, "key"));
+        assertEquals(42, SafeMethods.SafeValue(m, "num"));
+        assertNull(SafeMethods.SafeValue(m, "missing"));
+        assertEquals("fallback", SafeMethods.SafeValue(m, "missing", "fallback"));
+        assertNull(SafeMethods.SafeValue(m, "nil"));
+        assertNull(SafeMethods.SafeValue(m, "empty"));
+        assertEquals(items, SafeMethods.SafeValue(m, "items"));
+        assertEquals(inner, SafeMethods.SafeValue(m, "nested"));
 
-    @Test
-    void safeValueFromMapWithDefault() {
-        Map<String, Object> map = Map.of("key", "hello");
-        assertEquals("fallback", SafeMethods.SafeValue(map, "missing", "fallback"));
-    }
+        var l = list("zero", "one", "two");
+        assertEquals("zero", SafeMethods.SafeValue(l, 0));
+        assertEquals("two", SafeMethods.SafeValue(l, 2));
+        assertNull(SafeMethods.SafeValue(list("zero"), 5));
 
-    @Test
-    void safeValueFromMapNullValue() {
-        Map<String, Object> map = new HashMap<>();
-        map.put("key", null);
-        assertNull(SafeMethods.SafeValue(map, "key"));
-    }
+        var b = ob("BTC/USDT", 12345L, 9999L, null);
+        assertEquals("BTC/USDT", SafeMethods.SafeValue(b, "symbol"));
+        assertEquals(12345L, SafeMethods.SafeValue(b, "nonce"));
+        assertEquals(9999L, SafeMethods.SafeValue(b, "timestamp"));
+        assertNull(SafeMethods.SafeValue(b, "nonExistentField"));
+        assertNull(SafeMethods.SafeValue(new WsOrderBook(), "symbol"));
+        assertEquals("fallback", SafeMethods.SafeValue(new WsOrderBook(), "nonExistentField", "fallback"));
 
-    @Test
-    void safeValueFromMapEmptyString() {
-        Map<String, Object> map = new HashMap<>();
-        map.put("key", "");
-        // Empty strings are skipped, so should return default (null)
-        assertNull(SafeMethods.SafeValue(map, "key"));
-    }
-
-    @Test
-    void safeValueFromMapListValue() {
-        List<Object> list = List.of(1, 2, 3);
-        Map<String, Object> map = Map.of("items", list);
-        assertEquals(list, SafeMethods.SafeValue(map, "items"));
-    }
-
-    @Test
-    void safeValueFromMapMapValue() {
-        Map<String, Object> inner = Map.of("a", 1);
-        Map<String, Object> map = Map.of("nested", inner);
-        assertEquals(inner, SafeMethods.SafeValue(map, "nested"));
-    }
-
-    // ==========================================
-    // SafeValue — List
-    // ==========================================
-
-    @Test
-    void safeValueFromList() {
-        List<Object> list = new ArrayList<>(List.of("zero", "one", "two"));
-        assertEquals("zero", SafeMethods.SafeValue(list, 0));
-        assertEquals("two", SafeMethods.SafeValue(list, 2));
-    }
-
-    @Test
-    void safeValueFromListOutOfBounds() {
-        List<Object> list = new ArrayList<>(List.of("zero"));
-        assertNull(SafeMethods.SafeValue(list, 5));
-    }
-
-    // ==========================================
-    // SafeValue — Java object (reflection)
-    // ==========================================
-
-    @Test
-    void safeValueFromObject() {
-        WsOrderBook ob = new WsOrderBook();
-        ob.symbol = "BTC/USDT";
-        ob.nonce = 12345L;
-        ob.timestamp = 9999L;
-        assertEquals("BTC/USDT", SafeMethods.SafeValue(ob, "symbol"));
-        assertEquals(12345L, SafeMethods.SafeValue(ob, "nonce"));
-        assertEquals(9999L, SafeMethods.SafeValue(ob, "timestamp"));
-    }
-
-    @Test
-    void safeValueFromObjectMissing() {
-        WsOrderBook ob = new WsOrderBook();
-        ob.symbol = "BTC/USDT";
-        assertNull(SafeMethods.SafeValue(ob, "nonExistentField"));
-    }
-
-    @Test
-    void safeValueFromObjectNullField() {
-        WsOrderBook ob = new WsOrderBook();
-        // symbol is null by default
-        assertNull(SafeMethods.SafeValue(ob, "symbol"));
-    }
-
-    @Test
-    void safeValueFromObjectWithDefault() {
-        WsOrderBook ob = new WsOrderBook();
-        assertEquals("fallback", SafeMethods.SafeValue(ob, "nonExistentField", "fallback"));
-    }
-
-    // ==========================================
-    // SafeValue — null input
-    // ==========================================
-
-    @Test
-    void safeValueFromNull() {
         assertNull(SafeMethods.SafeValue(null, "key"));
-    }
-
-    @Test
-    void safeValueFromNullWithDefault() {
         assertEquals("default", SafeMethods.SafeValue(null, "key", "default"));
     }
 
-    // ==========================================
-    // SafeValueN — multi-key fallback
-    // ==========================================
-
-    @Test
-    void safeValueNFirstKeyHit() {
-        Map<String, Object> map = Map.of("a", 1, "b", 2);
-        assertEquals(1, SafeMethods.SafeValueN(map, List.of("a", "b")));
+    @Test void safeValueNAndMultiKeyFallbacks() {
+        assertEquals(1, SafeMethods.SafeValueN(Map.of("a", 1, "b", 2), List.of("a", "b")));
+        assertEquals(2, SafeMethods.SafeValueN(Map.of("b", 2), List.of("a", "b")));
+        assertNull(SafeMethods.SafeValueN(Map.of("c", 3), List.of("a", "b")));
+        assertEquals("ETH/USDT", SafeMethods.SafeValueN(ob("ETH/USDT", null, null, null), List.of("missing", "symbol")));
+        assertEquals(100L, SafeMethods.SafeInteger2(Map.of("U", 100L, "u", 200L), "U", "u"));
+        assertEquals(200L, SafeMethods.SafeInteger2(Map.of("u", 200L), "U", "u"));
+        assertEquals("Binance", SafeMethods.safeString2(Map.of("name", "Binance"), "title", "name"));
     }
 
-    @Test
-    void safeValueNFallsToSecondKey() {
-        Map<String, Object> map = Map.of("b", 2);
-        assertEquals(2, SafeMethods.SafeValueN(map, List.of("a", "b")));
-    }
-
-    @Test
-    void safeValueNNoKeyMatches() {
-        Map<String, Object> map = Map.of("c", 3);
-        assertNull(SafeMethods.SafeValueN(map, List.of("a", "b")));
-    }
-
-    @Test
-    void safeValueNOnObjectFallsToSecondKey() {
-        WsOrderBook ob = new WsOrderBook();
-        ob.symbol = "ETH/USDT";
-        // "missing" doesn't exist, falls through to "symbol"
-        assertEquals("ETH/USDT", SafeMethods.SafeValueN(ob, List.of("missing", "symbol")));
-    }
-
-    // ==========================================
-    // SafeInteger
-    // ==========================================
-
-    @Test
-    void safeIntegerFromMap() {
-        Map<String, Object> map = Map.of("ts", 1700000000000L, "count", 42);
-        assertEquals(1700000000000L, SafeMethods.SafeInteger(map, "ts"));
-        assertEquals(42L, SafeMethods.SafeInteger(map, "count"));
-    }
-
-    @Test
-    void safeIntegerFromMapMissing() {
-        Map<String, Object> map = Map.of("ts", 100L);
-        assertNull(SafeMethods.SafeInteger(map, "missing"));
-    }
-
-    @Test
-    void safeIntegerFromMapStringValue() {
-        Map<String, Object> map = Map.of("num", "12345");
-        assertEquals(12345L, SafeMethods.SafeInteger(map, "num"));
-    }
-
-    @Test
-    void safeIntegerFromMapDoubleValue() {
-        Map<String, Object> map = Map.of("num", 99.7);
-        assertEquals(99L, SafeMethods.SafeInteger(map, "num"));
-    }
-
-    @Test
-    void safeIntegerFromObject() {
-        WsOrderBook ob = new WsOrderBook();
-        ob.nonce = 54321L;
-        ob.timestamp = 1700000000000L;
-        assertEquals(54321L, SafeMethods.SafeInteger(ob, "nonce"));
-        assertEquals(1700000000000L, SafeMethods.SafeInteger(ob, "timestamp"));
-    }
-
-    @Test
-    void safeIntegerFromObjectMissing() {
-        WsOrderBook ob = new WsOrderBook();
-        assertNull(SafeMethods.SafeInteger(ob, "nonExistentField"));
-    }
-
-    @Test
-    void safeIntegerFromObjectNullField() {
-        WsOrderBook ob = new WsOrderBook();
-        // nonce is null by default
-        assertNull(SafeMethods.SafeInteger(ob, "nonce"));
-    }
-
-    @Test
-    void safeIntegerFromNull() {
+    @Test void safeIntegerFloatAndString() {
+        var m = map("ts", 1700000000000L, "count", 42, "strInt", "12345", "dbl", 99.7,
+                "price", 37000.5, "qty", 1, "strFlt", "42.5", "symbol", "BTC/USDT", "side", "buy", "id", 12345L);
+        assertEquals(1700000000000L, SafeMethods.SafeInteger(m, "ts"));
+        assertEquals(42L, SafeMethods.SafeInteger(m, "count"));
+        assertEquals(12345L, SafeMethods.SafeInteger(m, "strInt"));
+        assertEquals(99L, SafeMethods.SafeInteger(m, "dbl"));
+        assertNull(SafeMethods.SafeInteger(m, "missing"));
         assertNull(SafeMethods.SafeInteger(null, "key"));
-    }
 
-    // ==========================================
-    // SafeFloat
-    // ==========================================
+        var b = ob("ETH/USDT", 54321L, 1700000000000L, null);
+        assertEquals(54321L, SafeMethods.SafeInteger(b, "nonce"));
+        assertEquals(1700000000000L, SafeMethods.SafeInteger(b, "timestamp"));
+        assertNull(SafeMethods.SafeInteger(new WsOrderBook(), "nonExistentField"));
+        assertNull(SafeMethods.SafeInteger(new WsOrderBook(), "nonce"));
 
-    @Test
-    void safeFloatFromMap() {
-        Map<String, Object> map = Map.of("price", 37000.5, "qty", 1);
-        assertEquals(37000.5, SafeMethods.SafeFloat(map, "price"));
-        assertEquals(1.0, SafeMethods.SafeFloat(map, "qty"));
-    }
-
-    @Test
-    void safeFloatFromMapMissing() {
-        Map<String, Object> map = Map.of("price", 100.0);
-        assertNull(SafeMethods.SafeFloat(map, "missing"));
-    }
-
-    @Test
-    void safeFloatFromMapStringValue() {
-        Map<String, Object> map = Map.of("price", "42.5");
-        assertEquals(42.5, SafeMethods.SafeFloat(map, "price"));
-    }
-
-    @Test
-    void safeFloatFromObject() {
-        WsOrderBook ob = new WsOrderBook();
-        ob.nonce = 100L;
-        // nonce is Long, SafeFloat should convert to Double
-        assertEquals(100.0, SafeMethods.SafeFloat(ob, "nonce"));
-    }
-
-    @Test
-    void safeFloatFromObjectMissing() {
-        WsOrderBook ob = new WsOrderBook();
-        assertNull(SafeMethods.SafeFloat(ob, "nonExistentField"));
-    }
-
-    @Test
-    void safeFloatFromNull() {
+        assertEquals(37000.5, SafeMethods.SafeFloat(m, "price"));
+        assertEquals(1.0, SafeMethods.SafeFloat(m, "qty"));
+        assertEquals(42.5, SafeMethods.SafeFloat(m, "strFlt"));
+        assertNull(SafeMethods.SafeFloat(m, "missing"));
+        assertEquals(100.0, SafeMethods.SafeFloat(ob(null, 100L, null, null), "nonce"));
+        assertNull(SafeMethods.SafeFloat(new WsOrderBook(), "nonExistentField"));
         assertNull(SafeMethods.SafeFloat(null, "key"));
-    }
 
-    // ==========================================
-    // SafeString
-    // ==========================================
-
-    @Test
-    void safeStringFromMap() {
-        Map<String, Object> map = Map.of("symbol", "BTC/USDT", "side", "buy");
-        assertEquals("BTC/USDT", SafeMethods.SafeString(map, "symbol"));
-        assertEquals("buy", SafeMethods.SafeString(map, "side"));
-    }
-
-    @Test
-    void safeStringFromMapMissing() {
-        Map<String, Object> map = Map.of("symbol", "BTC/USDT");
-        assertNull(SafeMethods.SafeString(map, "missing"));
-    }
-
-    @Test
-    void safeStringFromMapNumberValue() {
-        Map<String, Object> map = Map.of("id", 12345L);
-        assertEquals("12345", SafeMethods.SafeString(map, "id"));
-    }
-
-    @Test
-    void safeStringFromObject() {
-        WsOrderBook ob = new WsOrderBook();
-        ob.symbol = "ETH/USDT";
-        assertEquals("ETH/USDT", SafeMethods.SafeString(ob, "symbol"));
-    }
-
-    @Test
-    void safeStringFromObjectMissing() {
-        WsOrderBook ob = new WsOrderBook();
-        assertNull(SafeMethods.SafeString(ob, "nonExistentField"));
-    }
-
-    @Test
-    void safeStringFromObjectNullField() {
-        WsOrderBook ob = new WsOrderBook();
-        // symbol is null by default
-        assertNull(SafeMethods.SafeString(ob, "symbol"));
-    }
-
-    @Test
-    void safeStringFromNull() {
+        assertEquals("BTC/USDT", SafeMethods.SafeString(m, "symbol"));
+        assertEquals("buy", SafeMethods.SafeString(m, "side"));
+        assertEquals("12345", SafeMethods.SafeString(m, "id"));
+        assertNull(SafeMethods.SafeString(m, "missing"));
+        assertEquals("ETH/USDT", SafeMethods.SafeString(b, "symbol"));
+        assertNull(SafeMethods.SafeString(new WsOrderBook(), "nonExistentField"));
+        assertNull(SafeMethods.SafeString(new WsOrderBook(), "symbol"));
         assertNull(SafeMethods.SafeString(null, "key"));
     }
 
-    // ==========================================
-    // SafeInteger2 / safeString2 (multi-key)
-    // ==========================================
-
-    @Test
-    void safeInteger2FirstKeyHit() {
-        Map<String, Object> map = Map.of("U", 100L, "u", 200L);
-        assertEquals(100L, SafeMethods.SafeInteger2(map, "U", "u"));
-    }
-
-    @Test
-    void safeInteger2FallsToSecondKey() {
-        Map<String, Object> map = Map.of("u", 200L);
-        assertEquals(200L, SafeMethods.SafeInteger2(map, "U", "u"));
-    }
-
-    @Test
-    void safeString2FallsToSecondKey() {
-        Map<String, Object> map = Map.of("name", "Binance");
-        assertEquals("Binance", SafeMethods.safeString2(map, "title", "name"));
-    }
-
-    // ==========================================
-    // Consistency: Map vs Object return same results
-    // ==========================================
-
-    @Test
-    void consistencyMapVsObject() {
-        // Same data in a Map and a WsOrderBook
-        Map<String, Object> map = new HashMap<>();
-        map.put("nonce", 12345L);
-        map.put("timestamp", 9999L);
-        map.put("symbol", "BTC/USDT");
-        map.put("datetime", "2026-04-06T12:00:00Z");
-
-        WsOrderBook ob = new WsOrderBook();
-        ob.nonce = 12345L;
-        ob.timestamp = 9999L;
-        ob.symbol = "BTC/USDT";
-        ob.datetime = "2026-04-06T12:00:00Z";
-
-        // All safe* methods should return the same result
-        assertEquals(SafeMethods.SafeValue(map, "nonce"), SafeMethods.SafeValue(ob, "nonce"));
-        assertEquals(SafeMethods.SafeInteger(map, "nonce"), SafeMethods.SafeInteger(ob, "nonce"));
-        assertEquals(SafeMethods.SafeInteger(map, "timestamp"), SafeMethods.SafeInteger(ob, "timestamp"));
-        assertEquals(SafeMethods.SafeString(map, "symbol"), SafeMethods.SafeString(ob, "symbol"));
-        assertEquals(SafeMethods.SafeString(map, "datetime"), SafeMethods.SafeString(ob, "datetime"));
-        assertEquals(SafeMethods.SafeFloat(map, "nonce"), SafeMethods.SafeFloat(ob, "nonce"));
-
-        // Missing keys
-        assertEquals(SafeMethods.SafeValue(map, "missing"), SafeMethods.SafeValue(ob, "missing"));
-        assertEquals(SafeMethods.SafeInteger(map, "missing"), SafeMethods.SafeInteger(ob, "missing"));
-        assertEquals(SafeMethods.SafeString(map, "missing"), SafeMethods.SafeString(ob, "missing"));
-        assertEquals(SafeMethods.SafeFloat(map, "missing"), SafeMethods.SafeFloat(ob, "missing"));
+    @Test void consistencyMapVsObject() {
+        var m = map("nonce", 12345L, "timestamp", 9999L, "symbol", "BTC/USDT", "datetime", "2026-04-06T12:00:00Z");
+        var b = ob("BTC/USDT", 12345L, 9999L, "2026-04-06T12:00:00Z");
+        for (String k : List.of("nonce", "missing")) {
+            assertEquals(SafeMethods.SafeValue(m, k), SafeMethods.SafeValue(b, k));
+            assertEquals(SafeMethods.SafeFloat(m, k), SafeMethods.SafeFloat(b, k));
+        }
+        for (String k : List.of("nonce", "timestamp", "missing")) {
+            assertEquals(SafeMethods.SafeInteger(m, k), SafeMethods.SafeInteger(b, k));
+        }
+        for (String k : List.of("symbol", "datetime", "missing")) {
+            assertEquals(SafeMethods.SafeString(m, k), SafeMethods.SafeString(b, k));
+        }
     }
 }

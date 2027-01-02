@@ -10,9 +10,8 @@ public final class TestReflect {
     private TestReflect() {}
 
     public static Object callDynamically(Object obj, Object methodName, Object[] args) {
-        if (args == null) args = new Object[]{};
-        String name = (String) methodName;
-        Method m = findMethod(obj.getClass(), name, args.length);
+        if (args == null) args = new Object[0];
+        Method m = findMethod(obj.getClass(), (String) methodName, args.length);
         try {
             m.setAccessible(true);
             Object[] invokeArgs = m.isVarArgs() ? adaptForVarArgs(m, args) : padArgs(m, args);
@@ -27,73 +26,55 @@ public final class TestReflect {
         int n = m.getParameterCount();
         if (args.length == n) return args;
         Object[] out = Arrays.copyOf(args, n);
-        Class<?>[] ptypes = m.getParameterTypes();
-        for (int i = args.length; i < n; i++) {
-            if (ptypes[i] == Map.class) out[i] = new HashMap<String, Object>();
-        }
+        Class<?>[] pt = m.getParameterTypes();
+        for (int i = args.length; i < n; i++) if (pt[i] == Map.class) out[i] = new HashMap<String, Object>();
         return out;
     }
 
     private static void coerceArgs(Method m, Object[] args) {
-        Class<?>[] ptypes = m.getParameterTypes();
-        int count = Math.min(args.length, ptypes.length);
-        for (int i = 0; i < count; i++) {
-            if (args[i] == null) continue;
-            Class<?> expected = ptypes[i];
-            if (expected == Object.class || expected == Object[].class) continue;
-            if (expected.isInstance(args[i])) continue;
-            if (args[i] instanceof Number n) {
-                if (expected == Long.class || expected == long.class) args[i] = n.longValue();
-                else if (expected == Double.class || expected == double.class) args[i] = n.doubleValue();
-                else if (expected == Integer.class || expected == int.class) args[i] = n.intValue();
-                else if (expected == Float.class || expected == float.class) args[i] = n.floatValue();
-            } else if (args[i] instanceof String s && (expected == Long.class || expected == Double.class)) {
-                try {
-                    if (expected == Long.class) args[i] = Long.parseLong(s);
-                    else args[i] = Double.parseDouble(s);
-                } catch (NumberFormatException ignored) {}
+        Class<?>[] pt = m.getParameterTypes();
+        for (int i = 0, len = Math.min(args.length, pt.length); i < len; i++) {
+            Object a = args[i];
+            Class<?> exp = pt[i];
+            if (a == null || exp == Object.class || exp == Object[].class || exp.isInstance(a)) continue;
+            if (a instanceof Number n) {
+                if (exp == Long.class || exp == long.class) a = n.longValue();
+                else if (exp == Double.class || exp == double.class) a = n.doubleValue();
+                else if (exp == Integer.class || exp == int.class) a = n.intValue();
+                else if (exp == Float.class || exp == float.class) a = n.floatValue();
+            } else if (a instanceof String s && (exp == Long.class || exp == Double.class)) {
+                try { if (exp == Long.class) a = Long.parseLong(s); else a = Double.parseDouble(s); } catch (NumberFormatException ignored) {}
             }
-            if (expected == String.class && !(args[i] instanceof String)) {
-                args[i] = args[i] == null ? null : String.valueOf(args[i]);
-            } else if (expected == List.class && args[i] instanceof Object[] arr) {
-                args[i] = new ArrayList<>(Arrays.asList(arr));
-            }
+            if (exp == String.class && !(a instanceof String)) a = String.valueOf(a);
+            else if (exp == List.class && a instanceof Object[] arr) a = new ArrayList<>(Arrays.asList(arr));
+            args[i] = a;
         }
     }
 
     private static Object[] adaptForVarArgs(Method m, Object[] args) {
-        if (!m.isVarArgs()) return args;
-        Class<?>[] ptypes = m.getParameterTypes();
-        int fixedCount = ptypes.length - 1;
-        Class<?> componentType = ptypes[ptypes.length - 1].getComponentType();
-        Object[] invokeArgs = new Object[ptypes.length];
-        for (int i = 0; i < fixedCount; i++) {
-            invokeArgs[i] = (i < args.length) ? args[i] : null;
+        Class<?>[] pt = m.getParameterTypes();
+        int fixed = pt.length - 1;
+        Object[] out = new Object[pt.length];
+        for (int i = 0; i < fixed; i++) out[i] = i < args.length ? args[i] : null;
+        if (args.length == pt.length && args[fixed] != null && args[fixed].getClass().isArray()) {
+            out[fixed] = args[fixed];
+            return out;
         }
-        if (args.length == ptypes.length && args[fixedCount] != null && args[fixedCount].getClass().isArray()) {
-            invokeArgs[fixedCount] = args[fixedCount];
-            return invokeArgs;
-        }
-        int varCount = Math.max(0, args.length - fixedCount);
-        Object varArray = Array.newInstance(componentType, varCount);
-        for (int j = 0; j < varCount; j++) {
-            Array.set(varArray, j, args[fixedCount + j]);
-        }
-        invokeArgs[fixedCount] = varArray;
-        return invokeArgs;
+        int vc = Math.max(0, args.length - fixed);
+        Object arr = Array.newInstance(pt[fixed].getComponentType(), vc);
+        for (int j = 0; j < vc; j++) Array.set(arr, j, args[fixed + j]);
+        out[fixed] = arr;
+        return out;
     }
 
     private static Method findMethod(Class<?> cls, String name, int argCount) {
         Method best = null;
-        for (Class<?> cur = cls; cur != null && best == null; cur = cur.getSuperclass()) {
-            for (Method m : cur.getDeclaredMethods()) {
+        for (Class<?> c = cls; c != null && best == null; c = c.getSuperclass()) {
+            for (Method m : c.getDeclaredMethods()) {
                 if (!m.getName().equals(name) || m.isBridge() || m.isSynthetic()) continue;
                 int n = m.getParameterCount();
-                boolean fits = m.isVarArgs() ? argCount >= n - 1 : n >= argCount;
-                if (!fits) continue;
-                if (best == null || n < best.getParameterCount() || (n == best.getParameterCount() && isLooser(m, best))) {
-                    best = m;
-                }
+                if (!(m.isVarArgs() ? argCount >= n - 1 : n >= argCount)) continue;
+                if (best == null || n < best.getParameterCount() || (n == best.getParameterCount() && objectParams(m) > objectParams(best))) best = m;
             }
         }
         if (best != null) return best;
@@ -103,10 +84,9 @@ public final class TestReflect {
         throw new RuntimeException("Method not found: " + name + " with " + argCount + " args on " + cls.getName());
     }
 
-    private static boolean isLooser(Method a, Method b) {
-        int objectsA = 0, objectsB = 0;
-        for (Class<?> t : a.getParameterTypes()) if (t == Object.class) objectsA++;
-        for (Class<?> t : b.getParameterTypes()) if (t == Object.class) objectsB++;
-        return objectsA > objectsB;
+    private static int objectParams(Method m) {
+        int n = 0;
+        for (Class<?> t : m.getParameterTypes()) if (t == Object.class) n++;
+        return n;
     }
 }

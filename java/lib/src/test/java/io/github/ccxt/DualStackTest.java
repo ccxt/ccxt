@@ -1,94 +1,42 @@
 package io.github.ccxt;
 
+import static io.github.ccxt.TestSupport.map;
 import static org.junit.jupiter.api.Assertions.*;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+
+import java.net.StandardProtocolFamily;
+import java.nio.channels.SocketChannel;
+import java.util.Map;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.parallel.Isolated;
 
-import java.util.HashMap;
-import java.util.Map;
-
-/** Offline dual-stack regression: construction must not set preferIPv4Stack. */
-// Mutates java.net.* system properties; must not overlap other classes.
+/** Offline dual-stack regression: construction must not set preferIPv4Stack or preferIPv6Addresses. */
 @Isolated
 class DualStackTest {
+    private static final String PROP_V4 = "java.net.preferIPv4Stack", PROP_V6 = "java.net.preferIPv6Addresses";
+    private static String savedV4;
 
-    private static final String PROP = "java.net.preferIPv4Stack";
-    private static String savedProperty;
+    @BeforeAll static void clearProp() { savedV4 = System.getProperty(PROP_V4); System.clearProperty(PROP_V4); }
+    @AfterAll static void restoreProp() { if (savedV4 != null) System.setProperty(PROP_V4, savedV4); else System.clearProperty(PROP_V4); }
+    private static Exchange createExchange(Map<String, Object> cfg) { return (Exchange) Exchange.dynamicallyCreateInstance("binance", cfg); }
 
-    @BeforeAll
-    static void clearIPv4StackPreference() {
-        // Clear preferIPv4Stack so we can detect if construction re-sets it.
-        savedProperty = System.getProperty(PROP);
-        System.clearProperty(PROP);
-    }
-
-    @AfterAll
-    static void restoreIPv4StackPreference() {
-        // Restore JVM property for other tests in this fork.
-        if (savedProperty != null) {
-            System.setProperty(PROP, savedProperty);
-        } else {
-            System.clearProperty(PROP);
-        }
-    }
-
-    private Exchange createExchange(Map<String, Object> config) {
-        return (Exchange) Exchange.dynamicallyCreateInstance("binance", config);
-    }
-
-    @Test
-    void constructionDoesNotForceIPv4Stack() {
-        Exchange ex = createExchange(null);
-        assertNotNull(ex);
-        String value = System.getProperty(PROP);
-        assertNotEquals("true", value, "construction must not set preferIPv4Stack=true");
-    }
-
-    @Test
-    void constructionWithConfigDoesNotForceIPv4Stack() {
-        Map<String, Object> config = new HashMap<>();
-        config.put("enableRateLimit", true);
-        Exchange ex = createExchange(config);
-        assertNotNull(ex);
-        String value = System.getProperty(PROP);
-        assertNotEquals("true", value, "construction with config must not set preferIPv4Stack=true");
-    }
-
-    @Test
-    void constructionDoesNotForceAddressFamilyPreference() {
-        // Construction must not set preferIPv4Stack or preferIPv6Addresses.
-        String savedV6 = System.getProperty("java.net.preferIPv6Addresses");
-        System.clearProperty("java.net.preferIPv6Addresses");
+    @Test void constructionDoesNotForceAddressFamilyOrBreakHttpClient() {
+        String savedV6 = System.getProperty(PROP_V6);
+        System.clearProperty(PROP_V6);
         try {
-            Exchange ex = createExchange(null);
-            assertNotNull(ex);
-            assertNull(System.getProperty(PROP),
-                    "construction must not set java.net.preferIPv4Stack at all");
-            assertNull(System.getProperty("java.net.preferIPv6Addresses"),
-                    "construction must not set preferIPv6Addresses");
+            Exchange direct = createExchange(null);
+            assertNotNull(direct.httpClient, "httpClient should be initialized");
+            assertNull(System.getProperty(PROP_V4), "must not set preferIPv4Stack");
+            assertNull(System.getProperty(PROP_V6), "must not set preferIPv6Addresses");
+            assertNotNull(createExchange(map("enableRateLimit", true)));
+            assertNotEquals("true", System.getProperty(PROP_V4));
         } finally {
-            if (savedV6 != null) {
-                System.setProperty("java.net.preferIPv6Addresses", savedV6);
-            }
+            if (savedV6 != null) System.setProperty(PROP_V6, savedV6);
         }
     }
 
-    @Test
-    void jvmCanOpenIPv6Sockets() throws Exception {
-        // With preferIPv4Stack cleared, an INET6 socket must be creatable.
-        try (java.nio.channels.SocketChannel ch =
-                     java.nio.channels.SocketChannel.open(
-                             java.net.StandardProtocolFamily.INET6)) {
+    @Test void jvmCanOpenIPv6Sockets() throws Exception {
+        try (SocketChannel ch = SocketChannel.open(StandardProtocolFamily.INET6)) {
             assertTrue(ch.isOpen(), "JVM should be able to open an IPv6 socket");
         }
-    }
-
-    @Test
-    void httpClientIsConstructed() {
-        Exchange ex = createExchange(null);
-        assertNotNull(ex.httpClient,
-                "httpClient should be initialized after exchange construction");
     }
 }

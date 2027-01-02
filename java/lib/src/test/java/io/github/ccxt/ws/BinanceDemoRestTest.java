@@ -1,197 +1,95 @@
 package io.github.ccxt.ws;
 
-import io.github.ccxt.Exchange;
-import io.github.ccxt.BaseExchange;
+import static io.github.ccxt.TestSupport.*;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
+import io.github.ccxt.*;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
-/**
- * Comprehensive Binance REST test against demo/sandbox.
- * Run with: BINANCE_APIKEY=xxx BINANCE_SECRET=yyy ./gradlew :lib:restTest
- */
+/** Comprehensive Binance REST smoke runner against demo/sandbox. */
 public class BinanceDemoRestTest {
-
     static BaseExchange exchange;
     static final String SYMBOL = "BTC/USDT";
     static final int TIMEOUT_SEC = 30;
-    static int passed = 0;
-    static int failed = 0;
-    static int skipped = 0;
+    static int passed, failed, skipped;
 
     public static void main(String[] args) throws Exception {
-        String apiKey = System.getenv("BINANCE_APIKEY");
-        String secret = System.getenv("BINANCE_SECRET");
-
+        String apiKey = System.getenv("BINANCE_APIKEY"), secret = System.getenv("BINANCE_SECRET");
         if (apiKey == null || apiKey.isEmpty() || secret == null || secret.isEmpty()) {
             System.err.println("BINANCE_APIKEY and BINANCE_SECRET must be set");
             System.exit(1);
         }
-
-        Map<String, Object> config = new HashMap<>();
-        config.put("apiKey", apiKey);
-        config.put("secret", secret);
-        config.put("verbose", false);
-
-        exchange = Exchange.dynamicallyCreateInstance("binance", config);
+        exchange = Exchange.dynamicallyCreateInstance("binance", map("apiKey", apiKey, "secret", secret, "verbose", false));
         exchange.enableDemoTrading(true);
-        System.out.println("Demo trading enabled");
-        System.out.println("Loading markets...\n");
-        exchange.loadMarkets(false, new java.util.HashMap<String, Object>()).join();
+        exchange.loadMarkets(false, new HashMap<>()).join();
 
-        // ── Public endpoints (no auth needed) ──
-        section("PUBLIC ENDPOINTS");
-        test("fetchTime");
-        test("fetchStatus");
-        test("fetchMarkets");
-        test("fetchCurrencies");
-        test("fetchTicker", SYMBOL);
-        test("fetchTickers", new Object[]{List.of(SYMBOL, "ETH/USDT")});
-        test("fetchOrderBook", SYMBOL);
-        test("fetchTrades", SYMBOL);
-        test("fetchOHLCV", SYMBOL, "1m");
-        test("fetchBidsAsks", new Object[]{List.of(SYMBOL)});
-        test("fetchLastPrices", new Object[]{List.of(SYMBOL)});
-
-        // ── Private endpoints (auth required) ──
-        section("PRIVATE ENDPOINTS");
-        test("fetchBalance");
-        test("fetchOpenOrders", SYMBOL);
-        test("fetchClosedOrders", SYMBOL);
-        test("fetchCanceledOrders", SYMBOL);
-        test("fetchMyTrades", SYMBOL);
-        test("fetchTradingFee", SYMBOL);
-        test("fetchTradingFees");
-        test("fetchDepositAddress", "USDT");
-        test("fetchDeposits");
-        test("fetchWithdrawals");
-        test("fetchLedger");
-        test("fetchDepositWithdrawFees");
-
-        // ── Trading (create + cancel) ──
-        section("TRADING");
+        Object[][] calls = {
+            { "fetchTime" }, { "fetchStatus" }, { "fetchMarkets" }, { "fetchCurrencies" },
+            { "fetchTicker", SYMBOL }, { "fetchTickers", List.of(SYMBOL, "ETH/USDT") }, { "fetchOrderBook", SYMBOL },
+            { "fetchTrades", SYMBOL }, { "fetchOHLCV", SYMBOL, "1m" }, { "fetchBidsAsks", List.of(SYMBOL) },
+            { "fetchLastPrices", List.of(SYMBOL) }, { "fetchBalance" }, { "fetchOpenOrders", SYMBOL },
+            { "fetchClosedOrders", SYMBOL }, { "fetchCanceledOrders", SYMBOL }, { "fetchMyTrades", SYMBOL },
+            { "fetchTradingFee", SYMBOL }, { "fetchTradingFees" }, { "fetchDepositAddress", "USDT" },
+            { "fetchDeposits" }, { "fetchWithdrawals" }, { "fetchLedger" }, { "fetchDepositWithdrawFees" },
+        };
+        for (Object[] c : calls) test((String) c[0], Arrays.copyOfRange(c, 1, c.length));
         testCreateAndCancelOrder();
-
-        // ── Summary ──
-        System.out.println("\n══════════════════════════════════════");
-        System.out.printf("Results: %d passed, %d failed, %d skipped%n", passed, failed, skipped);
-        System.out.println("══════════════════════════════════════");
-
+        System.out.printf("%nResults: %d passed, %d failed, %d skipped%n", passed, failed, skipped);
         System.exit(failed > 0 ? 1 : 0);
     }
 
-    static void section(String name) {
-        System.out.println("\n── " + name + " ──");
-    }
-
     static void test(String method, Object... args) {
-        System.out.printf("  %-40s ", method + "(" + argsStr(args) + ")");
+        String a = Arrays.stream(args).map(x -> shorten(String.valueOf(x), 30)).collect(Collectors.joining(", "));
+        System.out.printf("  %-40s ", method + "(" + a + ")");
         try {
-            CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, method, args);
-            Object result = future.get(TIMEOUT_SEC, TimeUnit.SECONDS);
-            System.out.println("PASS  " + describe(result));
+            System.out.println("PASS  " + describe(callAsync(exchange, method, args).get(TIMEOUT_SEC, TimeUnit.SECONDS)));
             passed++;
-        } catch (Exception e) {
-            String msg = root(e);
-            if (msg.contains("not supported") || msg.contains("Not supported") || msg.contains("not available")
-                    || msg.contains("not allowed") || msg.contains("does not have")
-                    || msg.contains("contract wallets only")) {
-                System.out.println("SKIP  " + shorten(msg));
-                skipped++;
-            } else if (msg.contains("IP") || msg.contains("permissions") || msg.contains("-2015")
-                    || msg.contains("not whitelisted") || msg.contains("API-key")) {
-                System.out.println("SKIP  (sandbox key limitation) " + shorten(msg));
-                skipped++;
-            } else {
-                System.out.println("FAIL  " + shorten(msg));
-                e.printStackTrace(System.err);
-                failed++;
-            }
-        }
+        } catch (Exception e) { handleError(e, true); }
     }
 
     @SuppressWarnings("unchecked")
     static void testCreateAndCancelOrder() {
         System.out.printf("  %-40s ", "createOrder(BTC/USDT limit buy)");
         try {
-            // Get current price and place limit buy ~20% below to avoid fill but within PERCENT_PRICE filter
-            Map<String, Object> ticker = (Map<String, Object>) ((CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, "fetchTicker", new Object[]{SYMBOL})).get(TIMEOUT_SEC, TimeUnit.SECONDS);
-            double lastPrice = ((Number) ticker.get("last")).doubleValue();
-            double buyPrice = Math.floor(lastPrice * 0.80); // 20% below market
-
-            CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, "createOrder",
-                    new Object[]{SYMBOL, "limit", "buy", 0.001, buyPrice});
-            Object result = future.get(TIMEOUT_SEC, TimeUnit.SECONDS);
-            Map<String, Object> order = (Map<String, Object>) result;
+            var ticker = (Map<String, Object>) callAsync(exchange, "fetchTicker", SYMBOL).get(TIMEOUT_SEC, TimeUnit.SECONDS);
+            double buyPrice = Math.floor(((Number) ticker.get("last")).doubleValue() * 0.80);
+            var order = (Map<String, Object>) callAsync(exchange, "createOrder", SYMBOL, "limit", "buy", 0.001, buyPrice).get(TIMEOUT_SEC, TimeUnit.SECONDS);
             String orderId = String.valueOf(order.get("id"));
             System.out.println("PASS  id=" + orderId + " status=" + order.get("status"));
             passed++;
-
-            // Cancel it
             System.out.printf("  %-40s ", "cancelOrder(" + orderId + ")");
-            CompletableFuture<Object> cancelFuture = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, "cancelOrder",
-                    new Object[]{orderId, SYMBOL});
-            Object cancelResult = cancelFuture.get(TIMEOUT_SEC, TimeUnit.SECONDS);
-            Map<String, Object> canceled = (Map<String, Object>) cancelResult;
+            var canceled = (Map<String, Object>) callAsync(exchange, "cancelOrder", orderId, SYMBOL).get(TIMEOUT_SEC, TimeUnit.SECONDS);
             System.out.println("PASS  status=" + canceled.get("status"));
             passed++;
-        } catch (Exception e) {
-            String msg = root(e);
-            if (msg.contains("permissions") || msg.contains("-2015") || msg.contains("API-key")) {
-                System.out.println("SKIP  (sandbox key limitation) " + shorten(msg));
-                skipped++;
-            } else {
-                System.out.println("FAIL  " + shorten(msg));
-                e.printStackTrace(System.err);
-                failed++;
-            }
+        } catch (Exception e) { handleError(e, false); }
+    }
+
+    static void handleError(Exception e, boolean checkUnsupported) {
+        String msg = rootMessage(e);
+        if (checkUnsupported && (msg.contains("not supported") || msg.contains("Not supported") || msg.contains("not available")
+                || msg.contains("not allowed") || msg.contains("does not have") || msg.contains("contract wallets only"))) {
+            System.out.println("SKIP  " + shorten(msg, 120)); skipped++;
+        } else if (msg.contains("IP") || msg.contains("permissions") || msg.contains("-2015")
+                || msg.contains("not whitelisted") || msg.contains("API-key")) {
+            System.out.println("SKIP  (sandbox key limitation) " + shorten(msg, 120)); skipped++;
+        } else {
+            System.out.println("FAIL  " + shorten(msg, 120)); e.printStackTrace(System.err); failed++;
         }
     }
 
-    @SuppressWarnings("unchecked")
     static String describe(Object r) {
         if (r == null) return "null";
-        if (r instanceof Map) {
-            Map<String, Object> m = (Map<String, Object>) r;
-            if (m.containsKey("symbol")) return "symbol=" + m.get("symbol") + " keys=" + m.keySet().size();
+        if (r instanceof Map<?, ?> m) {
+            if (m.containsKey("symbol")) return "symbol=" + m.get("symbol") + " keys=" + m.size();
             if (m.containsKey("asks")) return "ob asks=" + ((List<?>) m.get("asks")).size() + " bids=" + ((List<?>) m.get("bids")).size();
-            if (m.size() <= 5) return "Map" + m.keySet();
-            return "Map keys=" + m.keySet().size();
+            return m.size() <= 5 ? "Map" + m.keySet() : "Map keys=" + m.size();
         }
-        if (r instanceof List) {
-            List<?> l = (List<?>) r;
-            if (l.isEmpty()) return "List[]";
-            Object first = l.get(0);
-            if (first instanceof Map && ((Map<?,?>) first).containsKey("symbol"))
-                return "List[" + l.size() + "] first.symbol=" + ((Map<?,?>) first).get("symbol");
+        if (r instanceof List<?> l) {
+            if (!l.isEmpty() && l.get(0) instanceof Map<?, ?> m && m.containsKey("symbol"))
+                return "List[" + l.size() + "] first.symbol=" + m.get("symbol");
             return "List[" + l.size() + "]";
         }
-        String s = String.valueOf(r);
-        return s.length() > 80 ? s.substring(0, 80) + "..." : s;
-    }
-
-    static String argsStr(Object[] a) {
-        if (a == null || a.length == 0) return "";
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < a.length; i++) {
-            if (i > 0) sb.append(", ");
-            String s = String.valueOf(a[i]);
-            sb.append(s.length() > 30 ? s.substring(0, 30) + "..." : s);
-        }
-        return sb.toString();
-    }
-
-    static String root(Exception e) {
-        Throwable c = e;
-        while (c.getCause() != null) c = c.getCause();
-        String m = c.getMessage();
-        return m != null ? m : c.getClass().getSimpleName();
-    }
-
-    static String shorten(String s) {
-        return s.length() > 120 ? s.substring(0, 120) + "..." : s;
+        return shorten(String.valueOf(r), 80);
     }
 }

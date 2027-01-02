@@ -1,276 +1,121 @@
 package io.github.ccxt.types;
 
 import static org.junit.jupiter.api.Assertions.*;
-
-import io.github.ccxt.Exchange;
-import io.github.ccxt.exchanges.Binance;
-import io.github.ccxt.errors.*;
-
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import io.github.ccxt.errors.*;
+import io.github.ccxt.exchanges.Binance;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import org.junit.jupiter.api.*;
 
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
-
-/**
- * Tests for ExchangeTyped wrapper: exception propagation, concurrent access,
- * authenticated endpoint errors, rate limiting under load.
- *
- * These are live tests that hit Binance public/private endpoints.
- */
+/** Live tests for ExchangeTyped wrapper: exceptions, concurrency, rate limiting, and typed payloads. */
 class ExchangeTypedTest {
-
     static Binance exchange;
 
-    @BeforeAll
-    static void setup() {
+    @BeforeAll static void setup() {
         exchange = new Binance();
         exchange.verbose = false;
         String proxy = System.getenv("CCXT_HTTPS_PROXY");
-        if (proxy != null && !proxy.isEmpty()) {
-            exchange.httpsProxy = proxy;
-        }
-        try {
-            exchange.loadMarkets(false);
-        } catch (Exception e) {
-            assumeTrue(false, "Skipping: exchange not reachable (" + e.getMessage() + ")");
-        }
+        if (proxy != null && !proxy.isEmpty()) exchange.httpsProxy = proxy;
+        try { exchange.loadMarkets(false); }
+        catch (Exception e) { assumeTrue(false, "Skipping: exchange not reachable (" + e.getMessage() + ")"); }
     }
 
-    // ==========================================
-    // Exception propagation
-    // ==========================================
+    @Test void testExceptionPropagation() throws Exception {
+        var badSym = assertThrows(ExchangeError.class, () -> exchange.fetchTicker("INVALID/NOTEXIST"));
+        assertTrue(badSym instanceof BadSymbol || badSym instanceof BadRequest || badSym instanceof ExchangeError,
+                "Expected exchange error, got: " + badSym.getClass().getSimpleName() + ": " + badSym.getMessage());
 
-    @Test
-    void testBadSymbolThrowsThroughTypedWrapper() {
-        // fetchTicker with an invalid symbol throws BadSymbol directly
-        // (typed wrappers unwrap CompletionException — see BaseExchange.joinUnwrapped)
-        ExchangeError ex = assertThrows(ExchangeError.class, () -> {
-            exchange.fetchTicker("INVALID/NOTEXIST");
-        });
-        assertTrue(ex instanceof BadSymbol || ex instanceof BadRequest || ex instanceof ExchangeError,
-                "Expected BadSymbol/BadRequest/ExchangeError, got: " + ex.getClass().getSimpleName() + ": " + ex.getMessage());
+        var exec = assertThrows(ExecutionException.class,
+                () -> exchange.fetchTickerAsync("INVALID/NOTEXIST", null).get(30, TimeUnit.SECONDS));
+        Throwable cause = unwrap(exec);
+        assertTrue(cause instanceof BadSymbol || cause instanceof BadRequest || cause instanceof ExchangeError,
+                "Expected exchange error, got: " + cause.getClass().getSimpleName());
+
+        var auth = assertThrows(ExchangeError.class, () -> exchange.fetchBalance());
+        assertTrue(auth instanceof AuthenticationError || auth instanceof ExchangeError,
+                "Expected AuthenticationError, got: " + auth.getClass().getSimpleName() + ": " + auth.getMessage());
+
+        var bogus = assertThrows(ExchangeError.class, () -> exchange.fetchTicker("TOTALLY/BOGUS"));
+        assertTrue(bogus.getMessage() != null && !bogus.getMessage().isEmpty(), "Error message should not be empty");
     }
 
-    @Test
-    void testAsyncBadSymbolThrows() throws Exception {
-        CompletableFuture<Ticker> future = exchange.fetchTickerAsync("INVALID/NOTEXIST", null);
-        try {
-            future.get(30, TimeUnit.SECONDS);
-            fail("Should have thrown");
-        } catch (java.util.concurrent.ExecutionException ex) {
-            Throwable cause = unwrap(ex);
-            assertTrue(cause instanceof BadSymbol || cause instanceof BadRequest || cause instanceof ExchangeError,
-                    "Expected exchange error, got: " + cause.getClass().getSimpleName());
-        }
-    }
-
-    @Test
-    void testAuthenticationErrorOnPrivateEndpoint() {
-        // Private endpoint without credentials throws AuthenticationError directly
-        // (typed wrappers unwrap CompletionException — see BaseExchange.joinUnwrapped)
-        ExchangeError ex = assertThrows(ExchangeError.class, () -> {
-            exchange.fetchBalance();
-        });
-        assertTrue(ex instanceof AuthenticationError || ex instanceof ExchangeError,
-                "Expected AuthenticationError, got: " + ex.getClass().getSimpleName() + ": " + ex.getMessage());
-    }
-
-    @Test
-    void testExceptionPreservesMessage() {
-        // Typed wrappers unwrap CompletionException — caller catches the
-        // ccxt error directly (see BaseExchange.joinUnwrapped).
-        try {
-            exchange.fetchTicker("TOTALLY/BOGUS");
-            fail("Should have thrown");
-        } catch (ExchangeError ex) {
-            assertNotNull(ex.getMessage());
-            assertTrue(ex.getMessage().length() > 0, "Error message should not be empty");
-        }
-    }
-
-    // ==========================================
-    // Concurrent access
-    // ==========================================
-
-    @Test
-    void testConcurrentFetchTickers() throws Exception {
-        int threadCount = 5;
-        CountDownLatch latch = new CountDownLatch(threadCount);
-        AtomicInteger successes = new AtomicInteger(0);
-        AtomicReference<Throwable> firstError = new AtomicReference<>(null);
-
+    @Test void testConcurrentFetchTickers() throws Exception {
         String[] symbols = {"BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT", "XRP/USDT"};
-
-        for (int i = 0; i < threadCount; i++) {
-            final String symbol = symbols[i];
+        var latch = new CountDownLatch(symbols.length);
+        var successes = new AtomicInteger();
+        var firstError = new AtomicReference<Throwable>();
+        for (String symbol : symbols) {
             Thread.ofVirtual().start(() -> {
                 try {
                     Ticker t = exchange.fetchTicker(symbol);
-                    assertNotNull(t.symbol);
-                    assertNotNull(t.last);
-                    assertTrue(t.last > 0);
+                    assertTrue(t.symbol != null && t.last != null && t.last > 0);
                     successes.incrementAndGet();
-                } catch (Throwable e) {
-                    firstError.compareAndSet(null, e);
-                } finally {
-                    latch.countDown();
-                }
+                } catch (Throwable e) { firstError.compareAndSet(null, e); }
+                finally { latch.countDown(); }
             });
         }
-
         assertTrue(latch.await(60, TimeUnit.SECONDS), "All threads should complete within 60s");
-        if (firstError.get() != null) {
-            fail("Concurrent fetch failed: " + firstError.get().getMessage());
+        if (firstError.get() != null) fail("Concurrent fetch failed: " + firstError.get().getMessage());
+        assertEquals(symbols.length, successes.get(), "All concurrent fetches should succeed");
+    }
+
+    @Test void testConcurrentAsyncFetches() throws Exception {
+        var symbols = List.of("BTC/USDT", "ETH/USDT", "BNB/USDT");
+        var futures = symbols.stream().map(s -> exchange.fetchTickerAsync(s, null)).toList();
+        CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0])).get(30, TimeUnit.SECONDS);
+        for (int i = 0; i < symbols.size(); i++) {
+            Ticker t = futures.get(i).get();
+            assertEquals(symbols.get(i), t.symbol);
+            assertTrue(t.last > 0);
         }
-        assertEquals(threadCount, successes.get(), "All concurrent fetches should succeed");
     }
 
-    @Test
-    void testConcurrentAsyncFetches() throws Exception {
-        // Fire multiple async requests simultaneously
-        CompletableFuture<Ticker> f1 = exchange.fetchTickerAsync("BTC/USDT", null);
-        CompletableFuture<Ticker> f2 = exchange.fetchTickerAsync("ETH/USDT", null);
-        CompletableFuture<Ticker> f3 = exchange.fetchTickerAsync("BNB/USDT", null);
-
-        CompletableFuture.allOf(f1, f2, f3).get(30, TimeUnit.SECONDS);
-
-        assertEquals("BTC/USDT", f1.get().symbol);
-        assertEquals("ETH/USDT", f2.get().symbol);
-        assertEquals("BNB/USDT", f3.get().symbol);
-        assertTrue(f1.get().last > 0);
-        assertTrue(f2.get().last > 0);
-        assertTrue(f3.get().last > 0);
-    }
-
-    // ==========================================
-    // Rate limiter under real load
-    // ==========================================
-
-    @Test
-    void testRateLimiterThrottlesRealRequests() throws Exception {
-        // Binance rateLimit is 50ms. Fire 10 rapid requests and verify they don't all complete instantly.
+    @Test void testRateLimiterThrottlesRealRequests() throws Exception {
         assertTrue(exchange.enableRateLimit, "Rate limiting should be enabled");
-
         long start = System.currentTimeMillis();
-        int requestCount = 10;
-        CompletableFuture<?>[] futures = new CompletableFuture[requestCount];
-
-        for (int i = 0; i < requestCount; i++) {
-            futures[i] = exchange.fetchTickerAsync("BTC/USDT", null);
-        }
-
+        var futures = new CompletableFuture<?>[10];
+        for (int i = 0; i < futures.length; i++) futures[i] = exchange.fetchTickerAsync("BTC/USDT", null);
         CompletableFuture.allOf(futures).get(120, TimeUnit.SECONDS);
         long elapsed = System.currentTimeMillis() - start;
-
-        // With rateLimit=50ms and 10 requests, should take at least ~400ms (first is free)
-        // Be generous with the lower bound since network latency dominates
-        assertTrue(elapsed >= 200,
-                "10 requests with rate limiting should take at least 200ms, took " + elapsed + "ms");
-
-        // Verify all completed successfully
-        for (CompletableFuture<?> f : futures) {
-            assertTrue(f.isDone());
-            assertFalse(f.isCompletedExceptionally());
-        }
+        assertTrue(elapsed >= 200, "10 requests with rate limiting should take at least 200ms, took " + elapsed + "ms");
+        for (var f : futures) assertTrue(f.isDone() && !f.isCompletedExceptionally());
     }
 
-    // ==========================================
-    // Type correctness on real data
-    // ==========================================
-
-    @Test
-    void testFetchTradesReturnsTypedList() {
-        List<Trade> trades = exchange.fetchTrades("BTC/USDT");
-        assertNotNull(trades);
-        assertFalse(trades.isEmpty());
-        Trade first = trades.get(0);
-        assertNotNull(first.price);
-        assertNotNull(first.amount);
-        assertNotNull(first.side);
-        assertTrue("buy".equals(first.side) || "sell".equals(first.side),
+    @Test void testTypedResponses() {
+        var trades = exchange.fetchTrades("BTC/USDT");
+        assertTrue(trades != null && !trades.isEmpty());
+        var first = trades.get(0);
+        assertTrue(first.price != null && first.amount != null && ("buy".equals(first.side) || "sell".equals(first.side)),
                 "side should be buy or sell, got: " + first.side);
-    }
 
-    @Test
-    void testFetchOrderBookStructure() {
-        OrderBook ob = exchange.fetchOrderBook("BTC/USDT");
-        assertNotNull(ob.bids);
-        assertNotNull(ob.asks);
-        assertFalse(ob.bids.isEmpty());
-        assertFalse(ob.asks.isEmpty());
-        // Each entry should be [price, amount]
-        List<Double> bestBid = ob.bids.get(0);
+        var ob = exchange.fetchOrderBook("BTC/USDT");
+        assertTrue(ob.bids != null && !ob.bids.isEmpty() && ob.asks != null && !ob.asks.isEmpty());
+        var bestBid = ob.bids.get(0);
         assertEquals(2, bestBid.size(), "Order book entry should have [price, amount]");
-        assertTrue(bestBid.get(0) > 0, "Bid price should be > 0");
-        assertTrue(bestBid.get(1) > 0, "Bid amount should be > 0");
-        // Bids should be descending, asks ascending
-        if (ob.bids.size() > 1) {
-            assertTrue(ob.bids.get(0).get(0) >= ob.bids.get(1).get(0),
-                    "Bids should be in descending price order");
-        }
-        if (ob.asks.size() > 1) {
-            assertTrue(ob.asks.get(0).get(0) <= ob.asks.get(1).get(0),
-                    "Asks should be in ascending price order");
-        }
-    }
+        assertTrue(bestBid.get(0) > 0 && bestBid.get(1) > 0);
+        if (ob.bids.size() > 1) assertTrue(ob.bids.get(0).get(0) >= ob.bids.get(1).get(0));
+        if (ob.asks.size() > 1) assertTrue(ob.asks.get(0).get(0) <= ob.asks.get(1).get(0));
 
-    @Test
-    void testFetchOHLCVWithTimeframe() {
-        List<OHLCV> candles = exchange.fetchOHLCVAsync("BTC/USDT", "1h", null, 5L, null).join();
-        assertNotNull(candles);
-        assertFalse(candles.isEmpty());
-        assertTrue(candles.size() <= 5, "Should respect limit");
-        OHLCV c = candles.get(0);
-        assertNotNull(c.timestamp);
-        assertNotNull(c.open);
-        assertNotNull(c.high);
-        assertNotNull(c.low);
-        assertNotNull(c.close);
-        assertNotNull(c.volume);
-        assertTrue(c.high >= c.low, "High should be >= Low");
-        assertTrue(c.high >= c.open, "High should be >= Open");
-        assertTrue(c.high >= c.close, "High should be >= Close");
-    }
+        var candles = exchange.fetchOHLCVAsync("BTC/USDT", "1h", null, 5L, null).join();
+        assertTrue(candles != null && !candles.isEmpty() && candles.size() <= 5);
+        var c = candles.get(0);
+        for (Object v : new Object[]{ c.timestamp, c.open, c.high, c.low, c.close, c.volume }) assertNotNull(v);
+        assertTrue(c.high >= c.low && c.high >= c.open && c.high >= c.close);
 
-    @Test
-    void testMarketFieldsFromLoadMarkets() {
-        Map<String, MarketInterface> markets = exchange.loadMarkets(false);
-        MarketInterface btc = markets.get("BTC/USDT");
+        var btc = exchange.loadMarkets(false).get("BTC/USDT");
         assertNotNull(btc);
         assertEquals("BTC/USDT", btc.symbol);
-        assertNotNull(btc.id);
-        assertNotNull(btc.base);
-        assertNotNull(btc.quote);
         assertEquals("BTC", btc.base);
         assertEquals("USDT", btc.quote);
-        assertNotNull(btc.type);
-        assertNotNull(btc.precision);
-        assertNotNull(btc.limits);
+        for (Object v : new Object[]{ btc.id, btc.type, btc.precision, btc.limits }) assertNotNull(v);
     }
 
-    // ==========================================
-    // Helper
-    // ==========================================
-
     private static Throwable unwrap(Throwable t) {
-        while ((t instanceof CompletionException || t instanceof java.util.concurrent.ExecutionException)
-                && t.getCause() != null) {
-            t = t.getCause();
-        }
-        // Also unwrap RuntimeException wrapping
-        while (t instanceof RuntimeException && t.getCause() != null
-                && !(t instanceof BaseError)) {
-            t = t.getCause();
-        }
+        while ((t instanceof CompletionException || t instanceof ExecutionException) && t.getCause() != null) t = t.getCause();
+        while (t instanceof RuntimeException && t.getCause() != null && !(t instanceof BaseError)) t = t.getCause();
         return t;
     }
 }

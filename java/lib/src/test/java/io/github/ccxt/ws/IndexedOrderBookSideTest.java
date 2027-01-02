@@ -1,217 +1,121 @@
 package io.github.ccxt.ws;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static io.github.ccxt.TestSupport.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
+import java.util.*;
 import org.junit.jupiter.api.Test;
 
-// Regression battery for IndexedOrderBookSide, the java lane of the
-// indexed-orderbook audit behind https://github.com/ccxt/ccxt/pull/29749
-// (ts/php/py/cs) and https://github.com/ccxt/ccxt/pull/29751 (go). Before the
-// class existed, IndexedOrderBook fell back to price-keyed sides: same-price
-// orders collapsed, single-order cancels deleted whole levels, and bitmex's
-// price-less updates/deletes were silently dropped.
+/** Regression battery for IndexedOrderBookSide (same-price orders, price-less deltas, limits, reset/copy). */
 public class IndexedOrderBookSideTest {
-
-    private static List<Object> row(Object price, Object size, Object id) {
-        return new ArrayList<>(Arrays.asList(price, size, id));
-    }
-
     private static IndexedOrderBookSide seedAsks(int n, Object depth) {
-        IndexedOrderBookSide asks = new IndexedOrderBookSide(null, depth, false);
-        for (int i = 1; i <= n; i++) {
-            asks.storeArray(row(i * 10.0, 1.0, "id" + i));
-        }
+        var asks = new IndexedOrderBookSide(null, depth, false);
+        for (int i = 1; i <= n; i++) asks.storeArray(list(i * 10.0, 1.0, "id" + i));
         return asks;
     }
 
     private static BigDecimal num(Object v) {
-        if (v instanceof BigDecimal bd) return bd;
-        return BigDecimal.valueOf(((Number) v).doubleValue());
+        return v instanceof BigDecimal bd ? bd : BigDecimal.valueOf(((Number) v).doubleValue());
     }
 
-    private static String idAt(OrderBookSide side, int i) {
-        return String.valueOf(((List<?>) side.get(i)).get(2));
+    private static String idAt(OrderBookSide side, int i) { return String.valueOf(((List<?>) side.get(i)).get(2)); }
+    private static void assertSizes(IndexedOrderBookSide s, int n) { assertEquals(n, s.size()); assertEquals(n, s.hashmap.size()); }
+
+    @Test public void limitTrimDeleteAndReinsert() {
+        var asks = seedAsks(6, 3);
+        asks.limit(); assertSizes(asks, 3);
+        asks.limit(); assertSizes(asks, 3);
+        assertDoesNotThrow(() -> asks.storeArray(list(60.0, 0.0, "id6"))); assertSizes(asks, 3);
+        assertDoesNotThrow(() -> asks.storeArray(list(60.0, 2.0, "id6"))); assertSizes(asks, 4);
     }
 
-    @Test
-    public void limitCleansHashmapAndIsIdempotent() {
-        IndexedOrderBookSide asks = seedAsks(6, 3);
-        asks.limit();
-        assertEquals(3, asks.size());
-        assertEquals(3, asks.hashmap.size());
-        asks.limit();
-        assertEquals(3, asks.size());
-        assertEquals(3, asks.hashmap.size());
+    @Test public void staleHashmapEntryDegradesGracefully() {
+        double[][] cases = { { 15.0, 2.0, 3 }, { 17.0, 2.0, 3 }, { 15.0, 0.0, 2 } };
+        for (double[] c : cases) {
+            var s = seedAsks(2, null);
+            s.hashmap.put("ghost", BigDecimal.valueOf(15.0));
+            assertDoesNotThrow(() -> s.storeArray(list(c[0], c[1], "ghost")));
+            assertSizes(s, (int) c[2]);
+        }
     }
 
-    @Test
-    public void trimmedIdDeleteIsNoOp() {
-        IndexedOrderBookSide asks = seedAsks(6, 3);
-        asks.limit();
-        assertDoesNotThrow(() -> asks.storeArray(row(60.0, 0.0, "id6")));
-        assertEquals(3, asks.size());
-        assertEquals(3, asks.hashmap.size());
+    @Test public void crossTypeAndSamePriceIds() {
+        var a = new IndexedOrderBookSide(null, null, false);
+        a.storeArray(list(10.0, 1.0, 7));
+        a.storeArray(list(10.0, 0.0, "7"));
+        assertSizes(a, 0);
+
+        a.storeArray(list(10.0, 1.0, "a"));
+        a.storeArray(list(10.0, 2.0, "b"));
+        assertEquals(2, a.size());
+        a.storeArray(list(10.0, 0.0, "a"));
+        assertEquals(1, a.size());
+        assertEquals("b", idAt(a, 0));
     }
 
-    @Test
-    public void trimmedIdReinsertsCleanly() {
-        IndexedOrderBookSide asks = seedAsks(6, 3);
-        asks.limit();
-        assertDoesNotThrow(() -> asks.storeArray(row(60.0, 2.0, "id6")));
-        assertEquals(4, asks.size());
-        assertEquals(4, asks.hashmap.size());
-    }
+    @Test public void nullPriceDeltasAreBitmexSafe() {
+        var a = new IndexedOrderBookSide(null, null, false);
+        a.storeArray(list(10.0, 1.0, "8791115"));
+        assertDoesNotThrow(() -> a.storeArray(list(null, 0.0, "8791115")));
+        assertSizes(a, 0);
 
-    @Test
-    public void staleHashmapEntryDegradesGracefully() {
-        // same-price update of a mapped-but-rowless id reinserts
-        IndexedOrderBookSide a = seedAsks(2, null);
-        a.hashmap.put("ghost", BigDecimal.valueOf(15.0));
-        assertDoesNotThrow(() -> a.storeArray(row(15.0, 2.0, "ghost")));
-        assertEquals(3, a.size());
-        // moved-price update reinserts
-        IndexedOrderBookSide b = seedAsks(2, null);
-        b.hashmap.put("ghost", BigDecimal.valueOf(15.0));
-        assertDoesNotThrow(() -> b.storeArray(row(17.0, 2.0, "ghost")));
-        assertEquals(3, b.size());
-        // delete just heals the map
-        IndexedOrderBookSide c = seedAsks(2, null);
-        c.hashmap.put("ghost", BigDecimal.valueOf(15.0));
-        assertDoesNotThrow(() -> c.storeArray(row(15.0, 0.0, "ghost")));
-        assertEquals(2, c.size());
-        assertEquals(2, c.hashmap.size());
-    }
-
-    @Test
-    public void crossTypeIdsUnify() {
-        IndexedOrderBookSide asks = new IndexedOrderBookSide(null, null, false);
-        asks.storeArray(row(10.0, 1.0, 7));      // id as boxed number
-        asks.storeArray(row(10.0, 0.0, "7"));    // delete as string
-        assertEquals(0, asks.size());
-        assertEquals(0, asks.hashmap.size());
-    }
-
-    @Test
-    public void nullPriceDeltasAreBitmexSafe() {
-        // deletes arrive with no price: must remove by id
-        IndexedOrderBookSide a = new IndexedOrderBookSide(null, null, false);
-        a.storeArray(row(10.0, 1.0, "8791115"));
-        assertDoesNotThrow(() -> a.storeArray(row(null, 0.0, "8791115")));
-        assertEquals(0, a.size());
-        assertEquals(0, a.hashmap.size());
-        // updates arrive with no price: recover it from the hashmap
-        IndexedOrderBookSide b = new IndexedOrderBookSide(null, null, false);
-        b.storeArray(row(10.0, 1.0, "8791115"));
-        assertDoesNotThrow(() -> b.storeArray(row(null, 5.0, "8791115")));
+        var b = new IndexedOrderBookSide(null, null, false);
+        b.storeArray(list(10.0, 1.0, "8791115"));
+        assertDoesNotThrow(() -> b.storeArray(list(null, 5.0, "8791115")));
         assertEquals(1, b.size());
-        List<?> r = (List<?>) b.get(0);
-        // rows keep the delta's raw values (ts parity), only the recovered
-        // price is materialized as a BigDecimal — compare numerically
+        var r = (List<?>) b.get(0);
         assertEquals(0, BigDecimal.valueOf(10.0).compareTo(num(r.get(0))));
         assertEquals(0, BigDecimal.valueOf(5.0).compareTo(num(r.get(1))));
-        // unknown id with no price is dropped, not misplaced
-        IndexedOrderBookSide c = new IndexedOrderBookSide(null, null, false);
-        c.storeArray(row(10.0, 1.0, "a"));
-        assertDoesNotThrow(() -> {
-            c.storeArray(row(null, 0.0, "ghost"));
-            c.storeArray(row(null, 5.0, "ghost2"));
-        });
+
+        var c = new IndexedOrderBookSide(null, null, false);
+        c.storeArray(list(10.0, 1.0, "a"));
+        assertDoesNotThrow(() -> { c.storeArray(list(null, 0.0, "ghost")); c.storeArray(list(null, 5.0, "ghost2")); });
         assertEquals(1, c.size());
     }
 
-    @Test
-    public void samePriceOrdersCoexistAndDeleteIndividually() {
-        IndexedOrderBookSide asks = new IndexedOrderBookSide(null, null, false);
-        asks.storeArray(row(10.0, 1.0, "a"));
-        asks.storeArray(row(10.0, 2.0, "b"));
-        assertEquals(2, asks.size());
-        asks.storeArray(row(10.0, 0.0, "a"));
-        assertEquals(1, asks.size());
-        assertEquals("b", idAt(asks, 0));
-    }
-
-    @Test
-    public void bidsLifecycle() {
-        IndexedOrderBookSide bids = new IndexedOrderBookSide(null, 3, true);
-        for (int i = 1; i <= 5; i++) {
-            bids.storeArray(row(i * 10.0, 1.0, "b" + i));
-        }
-        bids.limit();                          // keeps 50,40,30; trims b2,b1
-        bids.storeArray(row(10.0, 2.0, "b1")); // re-add trimmed
-        bids.storeArray(row(45.0, 3.0, "b3")); // move live
-        bids.storeArray(row(50.0, 0.0, "b5")); // delete live top
+    @Test public void bidsLifecycle() {
+        var bids = new IndexedOrderBookSide(null, 3, true);
+        for (int i = 1; i <= 5; i++) bids.storeArray(list(i * 10.0, 1.0, "b" + i));
         bids.limit();
-        assertEquals(3, bids.size());
-        assertEquals(3, bids.hashmap.size());
-        assertEquals("b3", idAt(bids, 0));
-        assertEquals("b4", idAt(bids, 1));
-        assertEquals("b1", idAt(bids, 2));
+        bids.storeArray(list(10.0, 2.0, "b1"));
+        bids.storeArray(list(45.0, 3.0, "b3"));
+        bids.storeArray(list(50.0, 0.0, "b5"));
+        bids.limit();
+        assertSizes(bids, 3);
+        assertEquals(List.of("b3", "b4", "b1"), List.of(idAt(bids, 0), idAt(bids, 1), idAt(bids, 2)));
     }
 
-    @Test
-    public void standaloneClearIsSelfContained() {
-        // rows, price index and id map must clear in lockstep even outside
-        // WsOrderBook.reset(), which used to compensate with its own
-        // index.clear(), see https://github.com/ccxt/ccxt/pull/29753 review
-        IndexedOrderBookSide asks = seedAsks(3, null);
+    @Test public void standaloneClearIsSelfContained() {
+        var asks = seedAsks(3, null);
         asks.clear();
-        assertEquals(0, asks.size());
+        assertSizes(asks, 0);
         assertEquals(0, asks.index.size());
-        assertEquals(0, asks.hashmap.size());
-        assertDoesNotThrow(() -> asks.storeArray(row(10.0, 1.0, "fresh")));
-        assertEquals(1, asks.size());
-        assertEquals(1, asks.index.size());
-        // plain sides too: the base override keeps rows and index together
-        OrderBookSide plain = new OrderBookSide.Asks(null, null);
-        plain.storeArray(new ArrayList<>(Arrays.asList(10.0, 1.0)));
-        plain.storeArray(new ArrayList<>(Arrays.asList(11.0, 2.0)));
+        assertDoesNotThrow(() -> asks.storeArray(list(10.0, 1.0, "fresh")));
+        assertEquals(1, asks.size()); assertEquals(1, asks.index.size());
+
+        var plain = new OrderBookSide.Asks(null, null);
+        plain.storeArray(list(10.0, 1.0)); plain.storeArray(list(11.0, 2.0));
         plain.clear();
-        assertEquals(0, plain.size());
-        assertEquals(0, plain.index.size());
-        assertDoesNotThrow(() -> plain.storeArray(new ArrayList<>(Arrays.asList(12.0, 3.0))));
+        assertEquals(0, plain.size()); assertEquals(0, plain.index.size());
+        assertDoesNotThrow(() -> plain.storeArray(list(12.0, 3.0)));
         assertEquals(1, plain.size());
     }
 
-    @Test
-    public void indexedOrderBookSeedsResetsAndCopies() {
-        Map<String, Object> snapshot = new HashMap<>();
-        snapshot.put("asks", new ArrayList<>(Arrays.asList(
-                row(11.0, 1.0, "a"), row(12.0, 1.0, "b"), row(13.0, 1.0, "c"),
-                row(14.0, 1.0, "d"), row(15.0, 1.0, "e"))));
-        snapshot.put("bids", new ArrayList<>(Arrays.asList(
-                row(10.0, 1.0, "x"), row(9.0, 1.0, "y"),
-                row(8.0, 1.0, "z"), row(7.0, 1.0, "w"))));
-        snapshot.put("timestamp", 1574827239000L);
-        snapshot.put("nonce", 70);
-        WsOrderBook.IndexedOrderBook book = new WsOrderBook.IndexedOrderBook(snapshot, 3);
-        book.limit();
-        assertEquals(3, book.asks.size());
-        assertEquals(3, book.bids.size());
-        IndexedOrderBookSide asks = (IndexedOrderBookSide) book.asks;
-        IndexedOrderBookSide bids = (IndexedOrderBookSide) book.bids;
-        assertEquals(3, asks.hashmap.size());
-        assertEquals(3, bids.hashmap.size());
-        // trimmed-id delete is a no-op, reinsert works, re-limit re-trims
-        asks.storeArray(row(14.0, 0.0, "d"));
-        bids.storeArray(row(7.0, 2.0, "w"));
-        book.limit();
-        assertEquals(3, asks.size());
-        assertEquals(3, bids.size());
-        assertEquals(3, bids.hashmap.size());
-        // reset clears rows and the id map together
-        book.reset(snapshot);
-        assertEquals(5, book.asks.size());
-        assertEquals(5, ((IndexedOrderBookSide) book.asks).hashmap.size());
-        // copy preserves the indexed runtime type and the map
-        WsOrderBook copy = book.copy();
+    @Test public void indexedOrderBookSeedsResetsAndCopies() {
+        var snapshot = map(
+            "asks", list(list(11.0, 1.0, "a"), list(12.0, 1.0, "b"), list(13.0, 1.0, "c"), list(14.0, 1.0, "d"), list(15.0, 1.0, "e")),
+            "bids", list(list(10.0, 1.0, "x"), list(9.0, 1.0, "y"), list(8.0, 1.0, "z"), list(7.0, 1.0, "w")),
+            "timestamp", 1574827239000L, "nonce", 70);
+        var book = new WsOrderBook.IndexedOrderBook(snapshot, 3);
+        var asks = (IndexedOrderBookSide) book.asks;
+        var bids = (IndexedOrderBookSide) book.bids;
+        book.limit(); assertSizes(asks, 3); assertSizes(bids, 3);
+        asks.storeArray(list(14.0, 0.0, "d"));
+        bids.storeArray(list(7.0, 2.0, "w"));
+        book.limit(); assertSizes(asks, 3); assertSizes(bids, 3);
+        book.reset(snapshot); assertSizes(asks, 5);
+        var copy = book.copy();
         assertEquals(IndexedOrderBookSide.IndexedAsks.class, copy.asks.getClass());
         assertEquals(5, ((IndexedOrderBookSide) copy.asks).hashmap.size());
     }
