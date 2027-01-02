@@ -530,7 +530,6 @@ create a trade order
 **See**
 
 - https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-- https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
 - https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
 
 
@@ -880,7 +879,7 @@ fetches information on multiple closed orders made by the user
 | params.algoId | <code>string</code> | No | Algo ID "'433845797218942976'" |
 | params.until | <code>int</code> | No | timestamp in ms to fetch orders for |
 | params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
-| params.method | <code>string</code> | No | method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory' |
+| params.method | <code>string</code> | No | method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory' |
 | params.trailing | <code>boolean</code> | No | set to true if you want to fetch trailing orders |
 
 

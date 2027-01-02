@@ -761,15 +761,13 @@ export default class deepcoin extends deepcoinRest {
         }
         const orderbook = orderbooks[symbol];
         const type = this.safeString(message, 't');
-        if (this.safeInteger(orderbook, 'timestamp') === undefined) {
-            if (type === 'f') {
-                // snapshot
-                this.handleOrderBookSnapshot(client, message);
-            }
-            else {
-                // cache the updates until the snapshot is received
-                orderbook.cache.push(message);
-            }
+        if (type === 'f') {
+            // a snapshot replaces the book, also the one kept from before a reconnect
+            this.handleOrderBookSnapshot(client, message);
+        }
+        else if (this.safeInteger(orderbook, 'timestamp') === undefined) {
+            // cache the updates until the snapshot is received
+            orderbook.cache.push(message);
         }
         else {
             this.handleOrderBookMessage(client, message, orderbook);

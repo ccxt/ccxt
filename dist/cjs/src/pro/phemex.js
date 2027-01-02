@@ -90,8 +90,15 @@ class phemex extends phemex$1["default"] {
         const timestamp = this.safeIntegerProduct(ticker, 'timestamp', 0.000001);
         const lastString = this.fromEp(this.safeString(ticker, 'close'), marketValue);
         const last = this.parseNumber(lastString);
-        const quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 'turnover'), marketValue));
-        const baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 'volume'), marketValue));
+        const turnover = this.safeString(ticker, 'turnover');
+        const volume = this.safeString(ticker, 'volume');
+        let quoteVolume = this.parseNumber(this.fromEv(turnover, marketValue));
+        let baseVolume = this.parseNumber(this.fromEv(volume, marketValue));
+        if (this.safeBool(marketValue, 'inverse', false)) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            baseVolume = this.parseNumber(this.fromEr(turnover, marketValue));
+            quoteVolume = this.parseNumber(Precise["default"].stringMul(volume, this.safeString(marketValue, 'contractSize')));
+        }
         let change = undefined;
         let percentage = undefined;
         let average = undefined;
@@ -150,8 +157,8 @@ class phemex extends phemex$1["default"] {
         const symbol = this.safeString(marketResolved, 'symbol');
         const lastString = this.fromEp(this.safeString(ticker, 4), marketValue);
         const last = this.parseNumber(lastString);
-        const quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 6), marketValue));
-        const baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 5), marketValue));
+        const quoteVolume = this.safeNumber(ticker, 6);
+        const baseVolume = this.safeNumber(ticker, 5);
         let change = undefined;
         let percentage = undefined;
         let average = undefined;

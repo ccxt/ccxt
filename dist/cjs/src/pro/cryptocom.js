@@ -273,16 +273,13 @@ class cryptocom extends cryptocom$1["default"] {
         const orderbook = this.orderbooks[symbol];
         const channel = this.safeString(message, 'channel');
         const nonce = this.safeInteger2(data, 'u', 's');
-        let books = data;
         if (channel === 'book') { // snapshot
-            orderbook.reset({});
-            orderbook['symbol'] = symbol;
-            orderbook['timestamp'] = timestamp;
-            orderbook['datetime'] = this.iso8601(timestamp);
-            orderbook['nonce'] = nonce;
+            const snapshot = this.parseOrderBook(data, symbol, timestamp);
+            snapshot['nonce'] = nonce;
+            orderbook.reset(snapshot);
         }
         else {
-            books = this.safeDict(data, 'update', {});
+            const books = this.safeDict(data, 'update', {});
             const previousNonce = this.safeInteger(data, 'pu');
             const currentNonce = this.safeInteger(orderbook, 'nonce');
             if (currentNonce !== previousNonce) {
@@ -291,11 +288,10 @@ class cryptocom extends cryptocom$1["default"] {
                     throw new errors.ChecksumError(this.id + ' ' + this.orderbookChecksumMessage(symbol));
                 }
             }
+            this.handleDeltas(orderbook['asks'], this.safeList(books, 'asks', []));
+            this.handleDeltas(orderbook['bids'], this.safeList(books, 'bids', []));
+            orderbook['nonce'] = nonce;
         }
-        this.handleDeltas(orderbook['asks'], this.safeList(books, 'asks', []));
-        this.handleDeltas(orderbook['bids'], this.safeList(books, 'bids', []));
-        orderbook['nonce'] = nonce;
-        this.orderbooks[symbol] = orderbook;
         const messageHash = 'orderbook:' + symbol;
         client.resolve(orderbook, messageHash);
     }

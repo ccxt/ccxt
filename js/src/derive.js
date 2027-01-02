@@ -1173,7 +1173,7 @@ export default class derive extends Exchange {
             'change': undefined,
             'percentage': this.parseNumber(percentage),
             'baseVolume': this.safeNumber(stats, 'c'),
-            'quoteVolume': this.safeNumber(stats, 'v'),
+            'quoteVolume': this.safeNumber(stats, 'pr'), // v is the notional, amount * underlying price
         };
     }
     /**
@@ -1369,7 +1369,7 @@ export default class derive extends Exchange {
             'percentage': percentage,
             'average': undefined,
             'baseVolume': this.safeString(stats, 'c'),
-            'quoteVolume': this.safeString(stats, 'v'),
+            'quoteVolume': this.safeString(stats, 'pr'), // v is the notional, for options that is amount * underlying price
             'indexPrice': this.safeString(ticker, 'I'),
             'markPrice': this.safeString(ticker, 'M'),
             'info': ticker,

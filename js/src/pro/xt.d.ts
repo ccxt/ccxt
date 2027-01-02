@@ -167,7 +167,7 @@ export default class xt extends xtRest {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] not used by xt watchOrderBook
      * @param {object} params extra parameters specific to the exchange API endpoint
-     * @param {int} [params.levels] 5, 10, 20, or 50
+     * @param {int} [params.levels] 5, 10, 20, or 50, every update is then a full book of that many levels, do not combine it with a subscription without levels for the same symbol
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;

@@ -505,7 +505,7 @@ class xt extends xt$1["default"] {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] not used by xt watchOrderBook
      * @param {object} params extra parameters specific to the exchange API endpoint
-     * @param {int} [params.levels] 5, 10, 20, or 50
+     * @param {int} [params.levels] 5, 10, 20, or 50, every update is then a full book of that many levels, do not combine it with a subscription without levels for the same symbol
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async watchOrderBook(symbol, limit = undefined, params = {}) {
@@ -519,6 +519,24 @@ class xt extends xt$1["default"] {
         let name = 'depth_update@' + marketId;
         if (levels !== undefined) {
             name = 'depth@' + marketId + ',' + levels;
+        }
+        else {
+            const tradeType = market['spot'] ? 'spot' : 'contract';
+            const tail = market['spot'] ? 'public' : 'market';
+            const url = this.safeString(this.urls['api']['ws'], tradeType, '') + '/' + tail;
+            const messageHash = name + '::' + tradeType;
+            const symbolValue = market['symbol'];
+            let subscriptions = {};
+            if (url in this.clients) {
+                const client = this.client(url);
+                subscriptions = client.subscriptions;
+            }
+            if ((symbolValue in this.orderbooks) && !(messageHash in subscriptions)) {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                const stored = this.orderbooks[symbolValue];
+                stored['nonce'] = undefined;
+                stored.cache = [];
+            }
         }
         const orderbook = await this.subscribe(name, 'public', 'watchOrderBook', market, undefined, paramsOmitted);
         return orderbook.limit();
@@ -1179,11 +1197,16 @@ class xt extends xt$1["default"] {
         const data = this.safeDict(message, 'data', {});
         const marketId = this.safeString(data, 's');
         if (marketId !== undefined) {
+            const isLimitedDepth = this.safeString(message, 'topic') === 'depth';
             let event = this.safeString(message, 'event', '');
-            const splitEvent = event.split(',');
-            event = this.safeString(splitEvent, 0, '');
+            if (!isLimitedDepth) {
+                // contract updates have a suffix that is not in the subscription: depth_update@btc_usdt,100ms
+                const splitEvent = event.split(',');
+                event = this.safeString(splitEvent, 0, '');
+            }
+            const contractUrl = this.safeString(this.urls['api']['ws'], 'contract', '');
             let tradeType = 'spot';
-            if ((data !== undefined) && ('fu' in data)) {
+            if (client.url.indexOf(contractUrl) >= 0) {
                 tradeType = 'contract';
             }
             const market = this.safeMarket(marketId, undefined, undefined, tradeType);
@@ -1197,6 +1220,14 @@ class xt extends xt$1["default"] {
                 this.orderbooks[symbol] = this.orderBook({}, limit);
             }
             const orderbook = this.orderbooks[symbol];
+            if (isLimitedDepth) {
+                // every frame of the limited depth stream is the whole book of the subscribed levels
+                const snapshot = this.parseOrderBook(data, symbol, this.safeInteger(data, 't'), 'b', 'a');
+                snapshot['nonce'] = this.safeIntegerN(data, ['i', 'u', 'id']);
+                orderbook.reset(snapshot);
+                client.resolve(orderbook, messageHash);
+                return;
+            }
             const nonce = this.safeInteger(orderbook, 'nonce');
             if (nonce === undefined) {
                 const cache = orderbook.cache;

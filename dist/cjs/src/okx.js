@@ -1318,7 +1318,7 @@ class okx extends okx$1["default"] {
                 'fetchPositions': {
                     'method': 'privateGetAccountPositions', // privateGetAccountPositions or privateGetAccountPositionsHistory
                 },
-                'createOrder': 'privatePostTradeBatchOrders', // or 'privatePostTradeOrder' or 'privatePostTradeOrderAlgo'
+                'createOrder': 'privatePostTradeOrder', // or 'privatePostTradeOrderAlgo'
                 'createMarketBuyOrderRequiresPrice': false,
                 'fetchMarkets': {
                     'types': ['spot', 'future', 'swap', 'option'], // spot, future, swap, option
@@ -1336,9 +1336,6 @@ class okx extends okx$1["default"] {
                 'fetchOrder': {
                     'method': 'privateGetTradeOrder', // privateGetTradeOrdersAlgoHistory
                 },
-                'fetchOpenOrders': {
-                    'method': 'privateGetTradeOrdersPending', // privateGetTradeOrdersAlgoPending
-                },
                 'cancelOrders': {
                     'method': 'privatePostTradeCancelBatchOrders', // privatePostTradeCancelAlgos
                 },
@@ -1347,7 +1344,7 @@ class okx extends okx$1["default"] {
                     'paginationDirection': 'forward',
                 },
                 'fetchClosedOrders': {
-                    'method': 'privateGetTradeOrdersHistory', // privateGetTradeOrdersAlgoHistory
+                    'method': 'privateGetTradeOrdersHistory', // privateGetTradeOrdersHistoryArchive
                     'paginationDirection': 'forward',
                 },
                 'withdraw': {
@@ -3568,7 +3565,6 @@ class okx extends okx$1["default"] {
      * @name okx#createOrder
      * @description create a trade order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-     * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit', or 'rpi' for a retail price improvement maker order
@@ -3603,7 +3599,7 @@ class okx extends okx$1["default"] {
         }
         const market = this.market(symbol);
         const request = this.createOrderRequest(symbol, type, side, amount, price, params);
-        let method = this.safeString(this.options, 'createOrder', 'privatePostTradeBatchOrders');
+        let method = this.safeString(this.options, 'createOrder', 'privatePostTradeOrder');
         const requestOrdType = this.safeString(request, 'ordType');
         if ((requestOrdType === 'trigger') || (requestOrdType === 'conditional') || (requestOrdType === 'move_order_stop') || (requestOrdType === 'oco') || (type === 'move_order_stop') || (type === 'oco') || (type === 'iceberg') || (type === 'twap')) {
             method = 'privatePostTradeOrderAlgo';
@@ -3624,7 +3620,6 @@ class okx extends okx$1["default"] {
             return await this.privatePostTradeOrderAlgo(request);
         }
         if (method === 'privatePostTradeBatchOrders') {
-            // Submit a single order in an array to the batch endpoint for the lower rate limit.
             return await this.privatePostTradeBatchOrders([request]);
         }
         throw new errors.ExchangeError(this.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo');
@@ -4766,16 +4761,18 @@ class okx extends okx$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, maxLimit); // default 100, max 100
         }
-        const options = this.options['fetchOpenOrders'];
         const algoOrderTypes = this.options['algoOrderTypes'];
-        const defaultMethod = this.safeString(options, 'method', 'privateGetTradeOrdersPending');
-        let method = this.safeString(paramsPaginate, 'method', defaultMethod);
         const ordType = this.safeString(paramsPaginate, 'ordType');
         const trigger = this.safeBool2(paramsPaginate, 'stop', 'trigger');
         const trailing = this.safeBool(paramsPaginate, 'trailing', false);
         const isTrigger = (trigger === true);
-        if ((trailing) || isTrigger || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
-            method = 'privateGetTradeOrdersAlgoPending';
+        const isCombinedStop = (ordType === 'conditional,oco') || (ordType === 'oco,conditional');
+        const isAlgoType = (ordType !== undefined) && ((ordType in algoOrderTypes) || (ordType === 'chase') || (ordType === 'smart_iceberg') || isCombinedStop);
+        const isAlgoEndpoint = trailing || isTrigger || isAlgoType;
+        const legacyMethod = this.safeString(paramsPaginate, 'method', this.safeString(this.safeDict(this.options, 'fetchOpenOrders'), 'method'));
+        const matchesAlgo = isAlgoEndpoint && (legacyMethod === 'privateGetTradeOrdersAlgoPending');
+        if ((legacyMethod !== undefined) && (legacyMethod !== 'privateGetTradeOrdersPending') && !matchesAlgo) {
+            throw new errors.BadRequest(this.id + ' fetchOpenOrders no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true');
         }
         if (trailing) {
             request['ordType'] = 'move_order_stop';
@@ -4785,7 +4782,7 @@ class okx extends okx$1["default"] {
         }
         const query = this.omit(paramsPaginate, ['method', 'stop', 'trigger', 'trailing']);
         const payload = this.extend(request, query);
-        const response = (method === 'privateGetTradeOrdersAlgoPending') ? await this.privateGetTradeOrdersAlgoPending(payload) : await this.privateGetTradeOrdersPending(payload);
+        const response = isAlgoEndpoint ? await this.privateGetTradeOrdersAlgoPending(payload) : await this.privateGetTradeOrdersPending(payload);
         //
         //     {
         //         "code": "0",
@@ -5083,7 +5080,7 @@ class okx extends okx$1["default"] {
      * @param {string} [params.algoId] Algo ID "'433845797218942976'"
      * @param {int} [params.until] timestamp in ms to fetch orders for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
+     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory'
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -5119,17 +5116,18 @@ class okx extends okx$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, maxLimit); // default 100, max 100
         }
-        const options = this.options['fetchClosedOrders'];
         const algoOrderTypes = this.options['algoOrderTypes'];
-        const defaultMethod = this.safeString(options, 'method', 'privateGetTradeOrdersHistory');
-        let method = this.safeString(paramsPaginate, 'method', defaultMethod);
+        const methodString = this.safeString(paramsPaginate, 'method', this.safeString(this.options['fetchClosedOrders'], 'method'));
         const ordType = this.safeString(paramsPaginate, 'ordType');
         const trigger = this.safeBool2(paramsPaginate, 'stop', 'trigger');
         const trailing = this.safeBool(paramsPaginate, 'trailing', false);
-        if ((trailing) || (trigger === true) || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
-            method = 'privateGetTradeOrdersAlgoHistory';
-            request['state'] = 'effective';
+        const isAlgoType = ((ordType !== undefined) && (ordType in algoOrderTypes)) || (ordType === 'chase') || (ordType === 'smart_iceberg');
+        const isCombinedType = (ordType === 'conditional,oco') || (ordType === 'oco,conditional');
+        const isAlgoEndpoint = trailing || (trigger === true) || isAlgoType || isCombinedType;
+        if (!isAlgoEndpoint && (methodString === 'privateGetTradeOrdersAlgoHistory')) {
+            throw new errors.BadRequest(this.id + ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true');
         }
+        request['state'] = isAlgoEndpoint ? 'effective' : 'filled';
         if (trailing) {
             request['ordType'] = 'move_order_stop';
         }
@@ -5147,10 +5145,21 @@ class okx extends okx$1["default"] {
                 request['end'] = until;
                 query = this.omit(query, ['until']);
             }
-            request['state'] = 'filled';
         }
         const send = this.omit(query, ['method', 'stop', 'trigger', 'trailing']);
-        const response = await this.fetchOrderHistoryByMethod(method, this.extend(request, send), true);
+        let responseData = {};
+        if (isAlgoEndpoint) {
+            const response = await this.privateGetTradeOrdersAlgoHistory(this.extend(request, send));
+            responseData = response;
+        }
+        else if (methodString === 'privateGetTradeOrdersHistoryArchive') {
+            const response = await this.privateGetTradeOrdersHistoryArchive(this.extend(request, send));
+            responseData = response;
+        }
+        else {
+            const response = await this.privateGetTradeOrdersHistory(this.extend(request, send));
+            responseData = response;
+        }
         //
         //     {
         //         "code": "0",
@@ -5246,7 +5255,7 @@ class okx extends okx$1["default"] {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList(response, 'data', []);
+        const data = this.safeList(responseData, 'data', []);
         return this.parseOrders(data, market, since, limit);
     }
     async fetchOrderHistoryByMethod(method, request, allowArchive) {

@@ -167592,7 +167592,7 @@ class apex extends _abstract_apex_js__rspack_import_0/* ["default"] */.A {
         const marketResolved = this.safeMarket(marketId, market);
         const symbol = this.safeSymbol(marketId, marketResolved);
         const last = this.safeString(ticker, 'lastPrice');
-        const percentage = this.safeString(ticker, 'price24hPcnt');
+        const percentage = _base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(this.safeString(ticker, 'price24hPcnt'), '100');
         const quoteVolume = this.safeString(ticker, 'turnover24h');
         const baseVolume = this.safeString(ticker, 'volume24h');
         const high = this.safeString(ticker, 'highPrice24h');
@@ -199467,19 +199467,13 @@ class OrderBook {
         return this.reset(snapshot);
     }
     reset(snapshot = {}) {
-        this.asks.index.fill(Number.MAX_VALUE);
-        this.asks.length = 0;
+        this.asks.clear();
         if (snapshot.asks) {
-            for(let i = 0; i < snapshot.asks.length; i++){
-                this.asks.storeArray(snapshot.asks[i]);
-            }
+            this.asks.storeArrays(snapshot.asks);
         }
-        this.bids.index.fill(Number.MAX_VALUE);
-        this.bids.length = 0;
+        this.bids.clear();
         if (snapshot.bids) {
-            for(let i = 0; i < snapshot.bids.length; i++){
-                this.bids.storeArray(snapshot.bids[i]);
-            }
+            this.bids.storeArrays(snapshot.bids);
         }
         this.nonce = snapshot.nonce;
         this.timestamp = snapshot.timestamp;
@@ -199656,9 +199650,60 @@ __webpack_require__.d(__webpack_exports__, {
     }
     self.pop();
 }
+// Copy the index into a larger Float64Array and fill the unused tail with MAX_VALUE.
+function growIndex(index, size) {
+    const existing = Array.from(index);
+    existing.length = size;
+    existing.fill(Number.MAX_VALUE, index.length);
+    return new Float64Array(existing);
+}
+// Load a strictly sorted prefix of finite numeric levels directly into an empty side;
+// return the next index for storeArray to finish from on any non-monotonic/special row.
+function storeSorted(self, deltas, copy, counted) {
+    const n = deltas.length;
+    const side = self.side;
+    let idx = self.index;
+    let limit = idx.length - 1;
+    let prev = -Infinity;
+    let i = 0;
+    for(; i < n; i++){
+        const delta = copy ? deltas[i].slice() : deltas[i];
+        const price = delta[0];
+        if (!delta[1] || counted && !delta[2] || typeof price !== 'number') {
+            self.storeArray(delta);
+            return i + 1;
+        }
+        const index_price = side ? -price : price;
+        if (!(index_price > prev && index_price < Number.MAX_VALUE)) {
+            self.storeArray(delta);
+            return i + 1;
+        }
+        idx[i] = index_price;
+        self.push(delta);
+        prev = index_price;
+        if (i >= limit) {
+            idx = growIndex(idx, (i + 1) * 2);
+            self.index = idx;
+            limit = idx.length - 1;
+        }
+    }
+    return i;
+}
+// every index slot past the live rows holds Number.MAX_VALUE, that is why the
+// index moves below can stop at the row count instead of the end of the buffer
 const SIZE = 1024;
 const SEED = new Float64Array(new Array(SIZE).fill(Number.MAX_VALUE));
 class OrderBookSide extends Array {
+    storeArrays(deltas, copy = false) {
+        const n = deltas.length;
+        let i = 0;
+        if (this.length === 0 && n > 0 && this.storeArray === OrderBookSide.prototype.storeArray) {
+            i = storeSorted(this, deltas, copy, false);
+        }
+        for(; i < n; i++){
+            this.storeArray(copy ? deltas[i].slice() : deltas[i]);
+        }
+    }
     storeArray(delta) {
         const price = delta[0];
         const size = delta[1];
@@ -199668,20 +199713,17 @@ class OrderBookSide extends Array {
             if (this.index[index] === index_price) {
                 this[index][1] = size;
             } else {
-                this.index.copyWithin(index + 1, index, this.index.length);
+                this.index.copyWithin(index + 1, index, this.length);
                 this.index[index] = index_price;
                 shiftRowsUp(this, index);
                 this[index] = delta;
                 // in the rare case of very large orderbooks being sent
                 if (this.length > this.index.length - 1) {
-                    const existing = Array.from(this.index);
-                    existing.length = this.length * 2;
-                    existing.fill(Number.MAX_VALUE, this.index.length);
-                    this.index = new Float64Array(existing);
+                    this.index = growIndex(this.index, this.length * 2);
                 }
             }
         } else if (this.index[index] === index_price) {
-            this.index.copyWithin(index, index + 1, this.index.length);
+            this.index.copyWithin(index, index + 1, this.length);
             this.index[this.length - 1] = Number.MAX_VALUE;
             shiftRowsDown(this, index);
         }
@@ -199702,12 +199744,12 @@ class OrderBookSide extends Array {
             this.length = this.depth;
         }
     }
+    clear() {
+        this.index.fill(Number.MAX_VALUE, 0, this.length);
+        this.length = 0;
+    }
     copy() {
-        const copy = new this.constructor([], this.depth);
-        for(let i = 0; i < this.length; i++){
-            copy.storeArray(this[i].slice());
-        }
-        return copy;
+        return new this.constructor(this, this.depth);
     }
     constructor(deltas = [], depth = undefined){
         super();
@@ -199724,9 +199766,7 @@ class OrderBookSide extends Array {
         });
         // sort upon initiation
         this.length = 0;
-        for(let i = 0; i < deltas.length; i++){
-            this.storeArray(deltas[i].slice()); // slice is muy importante
-        }
+        this.storeArrays(deltas, true); // copy=true: slice is muy importante
     }
 }
 // ----------------------------------------------------------------------------
@@ -199734,6 +199774,16 @@ class OrderBookSide extends Array {
 // or deletes price levels based on order counts (3rd value in a bidask delta)
 // this class stores vector arrays of values indexed by price
 class CountedOrderBookSide extends OrderBookSide {
+    storeArrays(deltas, copy = false) {
+        const n = deltas.length;
+        let i = 0;
+        if (this.length === 0 && n > 0 && this.storeArray === CountedOrderBookSide.prototype.storeArray) {
+            i = storeSorted(this, deltas, copy, true);
+        }
+        for(; i < n; i++){
+            this.storeArray(copy ? deltas[i].slice() : deltas[i]);
+        }
+    }
     store(price, size) {
         throw new Error('CountedOrderBookSide.store() is not supported, use storeArray([price, size, count]) instead');
     }
@@ -199749,20 +199799,17 @@ class CountedOrderBookSide extends OrderBookSide {
                 entry[1] = size;
                 entry[2] = count;
             } else {
-                this.index.copyWithin(index + 1, index, this.index.length);
+                this.index.copyWithin(index + 1, index, this.length);
                 this.index[index] = index_price;
                 shiftRowsUp(this, index);
                 this[index] = delta;
                 // in the rare case of very large orderbooks being sent
                 if (this.length > this.index.length - 1) {
-                    const existing = Array.from(this.index);
-                    existing.length = this.length * 2;
-                    existing.fill(Number.MAX_VALUE, this.index.length);
-                    this.index = new Float64Array(existing);
+                    this.index = growIndex(this.index, this.length * 2);
                 }
             }
         } else if (this.index[index] === index_price) {
-            this.index.copyWithin(index, index + 1, this.index.length);
+            this.index.copyWithin(index, index + 1, this.length);
             this.index[this.length - 1] = Number.MAX_VALUE;
             shiftRowsDown(this, index);
         }
@@ -199771,6 +199818,48 @@ class CountedOrderBookSide extends OrderBookSide {
 // ----------------------------------------------------------------------------
 // stores vector arrays indexed by id (3rd value in a bidask delta array)
 class IndexedOrderBookSide extends Array {
+    storeArrays(deltas, copy = false) {
+        const n = deltas.length;
+        let i = 0;
+        if (this.length === 0 && n > 0 && this.hashmap.size === 0 && this.storeArray === IndexedOrderBookSide.prototype.storeArray) {
+            const side = this.side;
+            const hashmap = this.hashmap;
+            let idx = this.index;
+            let limit = idx.length - 1;
+            let prev = -Infinity;
+            let prevId = undefined;
+            for(; i < n; i++){
+                const delta = copy ? deltas[i].slice() : deltas[i];
+                const price = delta[0];
+                const id = delta[2];
+                if (!delta[1] || typeof price !== 'number' || hashmap.has(id)) {
+                    this.storeArray(delta);
+                    i++;
+                    break;
+                }
+                const index_price = side ? -price : price;
+                const ordered = index_price < Number.MAX_VALUE && (index_price > prev || index_price === prev && (typeof id === 'string' || typeof id === 'number') && typeof id === typeof prevId && prevId < id);
+                if (!ordered) {
+                    this.storeArray(delta);
+                    i++;
+                    break;
+                }
+                hashmap.set(id, index_price);
+                idx[i] = index_price;
+                this.push(delta);
+                prev = index_price;
+                prevId = id;
+                if (i >= limit) {
+                    idx = growIndex(idx, (i + 1) * 2);
+                    this.index = idx;
+                    limit = idx.length - 1;
+                }
+            }
+        }
+        for(; i < n; i++){
+            this.storeArray(copy ? deltas[i].slice() : deltas[i]);
+        }
+    }
     store(price, size) {
         throw new Error('IndexedOrderBook.store() is not supported, use storeArray([price, size, id]) instead');
     }
@@ -199812,7 +199901,7 @@ class IndexedOrderBookSide extends Array {
                         old_index++;
                     }
                     if (old_index < this.length) {
-                        this.index.copyWithin(old_index, old_index + 1, this.index.length);
+                        this.index.copyWithin(old_index, old_index + 1, this.length);
                         this.index[this.length - 1] = Number.MAX_VALUE;
                         shiftRowsDown(this, old_index);
                     }
@@ -199827,16 +199916,13 @@ class IndexedOrderBookSide extends Array {
                 index++;
             }
             // insert new price level into index
-            this.index.copyWithin(index + 1, index, this.index.length);
+            this.index.copyWithin(index + 1, index, this.length);
             this.index[index] = index_price;
             shiftRowsUp(this, index);
             this[index] = delta;
             // in the rare case of very large orderbooks being sent
             if (this.length > this.index.length - 1) {
-                const existing = Array.from(this.index);
-                existing.length = this.length * 2;
-                existing.fill(Number.MAX_VALUE, this.index.length);
-                this.index = new Float64Array(existing);
+                this.index = growIndex(this.index, this.length * 2);
             }
         } else if (this.hashmap.has(id)) {
             const old_price = this.hashmap.get(id);
@@ -199845,7 +199931,7 @@ class IndexedOrderBookSide extends Array {
                 index++;
             }
             if (index < this.length) {
-                this.index.copyWithin(index, index + 1, this.index.length);
+                this.index.copyWithin(index, index + 1, this.length);
                 this.index[this.length - 1] = Number.MAX_VALUE;
                 shiftRowsDown(this, index);
             }
@@ -199866,12 +199952,13 @@ class IndexedOrderBookSide extends Array {
             this.length = this.depth;
         }
     }
+    clear() {
+        this.index.fill(Number.MAX_VALUE, 0, this.length);
+        this.length = 0;
+        this.hashmap.clear();
+    }
     copy() {
-        const copy = new this.constructor([], this.depth);
-        for(let i = 0; i < this.length; i++){
-            copy.storeArray(this[i].slice());
-        }
-        return copy;
+        return new this.constructor(this, this.depth);
     }
     constructor(deltas = [], depth = Number.MAX_SAFE_INTEGER){
         super();
@@ -199896,9 +199983,7 @@ class IndexedOrderBookSide extends Array {
         // id that is not in the book) advance the length past the number of
         // rows actually stored, leaving a hole that limit() then dereferenced
         this.length = 0;
-        for(let i = 0; i < deltas.length; i++){
-            this.storeArray(deltas[i].slice()); // slice is muy importante
-        }
+        this.storeArrays(deltas, true); // copy=true: slice is muy importante
     }
 }
 // ----------------------------------------------------------------------------
@@ -268242,7 +268327,9 @@ class bitstamp extends _abstract_bitstamp_js__rspack_import_0/* ["default"] */.A
         //     "pair": "BTC/USD"
         // }
         //
-        const marketId = this.safeString(ticker, 'pair');
+        // the pair is BTC/USD or BTC/USD-PERP, the market ids are btcusd and btcusd-perp
+        const pair = this.safeStringLower(ticker, 'pair');
+        const marketId = pair === undefined ? undefined : pair.replace('/', '');
         const symbol = this.safeSymbol(marketId, market);
         const timestamp = this.safeTimestamp(ticker, 'timestamp');
         const vwap = this.safeString(ticker, 'vwap');
@@ -276333,7 +276420,7 @@ class bitvavo extends _abstract_bitvavo_js__rspack_import_0/* ["default"] */.A {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @param {int} [params.until] latest time in ms. With pagination, only candles ending at or before this time are requested
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */ async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
@@ -276343,9 +276430,34 @@ class bitvavo extends _abstract_bitvavo_js__rspack_import_0/* ["default"] */.A {
         const market = this.market(symbol);
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1440);
+            const pageParams = this.extend(paramsPaginate, {
+                'isPaginated': true
+            });
+            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, pageParams, 1440);
         }
-        const request = this.fetchOHLCVRequest(symbol, timeframe, since, limit, paramsPaginate);
+        const [isPaginated, paramsOmitted] = this.handleOptionBoolAndParams(paramsPaginate, 'fetchOHLCV', 'isPaginated', false);
+        const request = this.fetchOHLCVRequest(symbol, timeframe, since, limit, paramsOmitted);
+        if (isPaginated && since !== undefined) {
+            // The paginator overlaps pages by 1 ms. Bitvavo requires candle boundaries.
+            const duration = this.parseTimeframe(timeframe) * 1000;
+            const pageStart = this.parseToInt(Math.ceil(since / duration)) * duration;
+            // Bitvavo returns the newest candles in a range. Use until as a ceiling for each page.
+            const pageLimit = this.safeInteger(request, 'limit', 1440);
+            const pageEnd = this.sum(pageStart, pageLimit * duration);
+            const until = this.safeInteger2(paramsOmitted, 'until', 'till', pageEnd);
+            // Intersect each page with any narrower Bitvavo bounds before sending it.
+            const startTime = this.safeInteger(paramsOmitted, 'start', pageStart);
+            const endTime = Math.min(until, this.safeInteger(paramsOmitted, 'end', until));
+            const alignedStart = this.parseToInt(Math.ceil(startTime / duration)) * duration;
+            const alignedEnd = this.parseToInt(Math.floor(endTime / duration)) * duration;
+            const requestStart = Math.max(pageStart, alignedStart);
+            const requestEnd = Math.min(pageEnd, alignedEnd);
+            if (requestStart >= requestEnd) {
+                return [];
+            }
+            request['start'] = requestStart;
+            request['end'] = requestEnd;
+        }
         const response = await this.publicGetMarketCandles(request);
         //
         //     [
@@ -297867,8 +297979,10 @@ class bybit extends _abstract_bybit_js__rspack_import_0/* ["default"] */.A {
         const open = this.safeString(ticker, 'prevPrice24h');
         let percentage = this.safeString(ticker, 'price24hPcnt');
         percentage = _base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(percentage, '100');
-        const quoteVolume = this.safeString(ticker, 'turnover24h');
-        const baseVolume = this.safeString(ticker, 'volume24h');
+        // inverse contracts report volume24h in the quote currency and turnover24h in the base currency
+        const isInverse = this.safeBool(marketResolved, 'inverse', false);
+        const baseVolume = isInverse ? this.safeString(ticker, 'turnover24h') : this.safeString(ticker, 'volume24h');
+        const quoteVolume = isInverse ? this.safeString(ticker, 'volume24h') : this.safeString(ticker, 'turnover24h');
         const bid = this.safeString(ticker, 'bid1Price');
         const ask = this.safeString(ticker, 'ask1Price');
         const high = this.safeString(ticker, 'highPrice24h');
@@ -302306,7 +302420,12 @@ class bybit extends _abstract_bybit_js__rspack_import_0/* ["default"] */.A {
             notional = this.safeString2(position, 'positionValue', 'cumExitValue');
         }
         const unrealisedPnl = this.omitZero(this.safeString(position, 'unrealisedPnl'));
-        let initialMarginString = this.safeString2(position, 'positionIM', 'cumEntryValue');
+        let initialMarginString = this.safeString(position, 'positionIM');
+        if (initialMarginString === undefined && isHistory) {
+            // cumEntryValue is the entry notional (qty * avgEntryPrice), not the
+            // margin locked up, so the margin is that value over the leverage
+            initialMarginString = _base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(this.safeString(position, 'cumEntryValue'), this.safeString(position, 'leverage'));
+        }
         let maintenanceMarginString = this.safeString(position, 'positionMM');
         const timestamp = this.safeInteger2(position, 'createdTime', 'createdAt');
         let lastUpdateTimestamp = this.parse8601(this.safeString(position, 'updated_at'));
@@ -321031,6 +321150,7 @@ class coinmate extends _abstract_coinmate_js__rspack_import_0/* ["default"] */.A
                 }
             },
             'options': {
+                'createMarketBuyOrderRequiresPrice': true,
                 'withdraw': {
                     'fillResponsefromRequest': true,
                     'methods': {
@@ -321066,8 +321186,8 @@ class coinmate extends _abstract_coinmate_js__rspack_import_0/* ["default"] */.A
                         'hedged': false,
                         'trailing': true,
                         'leverage': false,
-                        'marketBuyByCost': false,
-                        'marketBuyRequiresPrice': false,
+                        'marketBuyByCost': true,
+                        'marketBuyRequiresPrice': true,
                         'selfTradePrevention': false,
                         'iceberg': true
                     },
@@ -321941,8 +322061,10 @@ class coinmate extends _abstract_coinmate_js__rspack_import_0/* ["default"] */.A
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, for market buy orders it is only used to calculate the cost (amount * price)
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.cost] *market buy only* the amount of quote currency to spend, used instead of amount * price
+     * @param {boolean} [params.createMarketBuyOrderRequiresPrice] *market buy only* default is true, set to false to pass the cost to spend in the amount argument
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -321953,11 +322075,26 @@ class coinmate extends _abstract_coinmate_js__rspack_import_0/* ["default"] */.A
         const request = {
             'currencyPair': market['id']
         };
+        let paramsRemaining = params;
         if (type === 'market') {
             if (side === 'buy') {
-                request['total'] = this.amountToPrecision(symbol, amount); // amount in fiat
+                // buyInstant takes the total amount of quote currency to spend
+                let createMarketBuyOrderRequiresPrice = true;
+                [createMarketBuyOrderRequiresPrice, paramsRemaining] = this.handleOptionBoolAndParams(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+                const cost = this.safeString(paramsRemaining, 'cost');
+                paramsRemaining = this.omit(paramsRemaining, 'cost');
+                let quoteAmount = this.numberToString(amount);
+                if (cost !== undefined) {
+                    quoteAmount = cost;
+                } else if (createMarketBuyOrderRequiresPrice) {
+                    if (price === undefined) {
+                        throw new _base_errors_js__rspack_import_1.InvalidOrder(this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively pass the cost param, or set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
+                    }
+                    quoteAmount = _base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(quoteAmount, this.numberToString(price));
+                }
+                request['total'] = this.costToPrecision(symbol, quoteAmount);
             } else {
-                request['amount'] = this.amountToPrecision(symbol, amount); // amount in fiat
+                request['amount'] = this.amountToPrecision(symbol, amount); // amount in crypto
             }
             method += 'Instant';
         } else {
@@ -321965,7 +322102,7 @@ class coinmate extends _abstract_coinmate_js__rspack_import_0/* ["default"] */.A
             request['price'] = this.priceToPrecision(symbol, price);
             method += this.capitalize(type);
         }
-        const response = await this.createOrderByMethod(method, type, this.extend(request, params));
+        const response = await this.createOrderByMethod(method, type, this.extend(request, paramsRemaining));
         const id = this.safeString(response, 'data');
         return this.safeOrder({
             'info': response,
@@ -345845,7 +345982,7 @@ class derive extends _abstract_derive_js__rspack_import_0/* ["default"] */.A {
             'change': undefined,
             'percentage': this.parseNumber(percentage),
             'baseVolume': this.safeNumber(stats, 'c'),
-            'quoteVolume': this.safeNumber(stats, 'v')
+            'quoteVolume': this.safeNumber(stats, 'pr')
         };
     }
     /**
@@ -346039,7 +346176,7 @@ class derive extends _abstract_derive_js__rspack_import_0/* ["default"] */.A {
             'percentage': percentage,
             'average': undefined,
             'baseVolume': this.safeString(stats, 'c'),
-            'quoteVolume': this.safeString(stats, 'v'),
+            'quoteVolume': this.safeString(stats, 'pr'),
             'indexPrice': this.safeString(ticker, 'I'),
             'markPrice': this.safeString(ticker, 'M'),
             'info': ticker
@@ -361509,44 +361646,49 @@ class foxbit extends _abstract_foxbit_js__rspack_import_0/* ["default"] */.A {
         return this.parseOrders(data);
     }
     /**
+     * @ignore
      * @method
-     * @name foxbit#createOrder
-     * @description Create an order with the specified characteristics
-     * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+     * @name foxbit#createOrderRequest
+     * @description helper function to build the request of an order
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
-     * @param {float} [params.triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
-     * @param {bool} [params.postOnly] true or false whether the order is post-only
-     * @param {string} [params.clientOrderId] a unique identifier for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */ async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
-        if (this.markets === undefined) {
-            await this.loadMarkets();
+     * @returns {object} request to be sent to the exchange
+     */ createOrderRequest(symbol, type, side, amount, price = undefined, params = {}) {
+        if (type === undefined) {
+            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() requires a type argument');
+        }
+        if (side === undefined) {
+            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() requires a side argument');
         }
         const market = this.market(symbol);
-        const typeValue = type.toUpperCase();
-        if (typeValue !== 'LIMIT' && typeValue !== 'MARKET' && typeValue !== 'STOP_MARKET' && typeValue !== 'STOP_LIMIT' && typeValue !== 'INSTANT') {
-            throw new _base_errors_js__rspack_import_2.InvalidOrder('Invalid order type: ' + typeValue + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
-        }
         const timeInForce = this.safeStringUpper(params, 'timeInForce');
         const postOnly = this.safeBool(params, 'postOnly', false);
-        const triggerPrice = this.safeNumber(params, 'triggerPrice');
-        this.checkRequiredArgument('createOrder', side, 'side');
+        const triggerPrice = this.safeNumber2(params, 'triggerPrice', 'stopPrice');
+        let uppercaseType = type.toUpperCase();
+        if (uppercaseType !== 'LIMIT' && uppercaseType !== 'MARKET' && uppercaseType !== 'STOP_MARKET' && uppercaseType !== 'STOP_LIMIT' && uppercaseType !== 'INSTANT') {
+            throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' createOrder() does not support ' + type + ' orders, the type must be one of limit, market, stop_market, stop_limit, instant');
+        }
+        if (triggerPrice !== undefined) {
+            if (uppercaseType === 'INSTANT') {
+                throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' createOrder() does not support a triggerPrice parameter for ' + type + ' orders');
+            }
+            if (uppercaseType === 'LIMIT') {
+                uppercaseType = 'STOP_LIMIT';
+            } else if (uppercaseType === 'MARKET') {
+                uppercaseType = 'STOP_MARKET';
+            }
+        } else if (uppercaseType === 'STOP_MARKET' || uppercaseType === 'STOP_LIMIT') {
+            throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' createOrder() requires a triggerPrice parameter for ' + type + ' orders');
+        }
         const request = {
             'market_symbol': market['id'],
             'side': side.toUpperCase(),
-            'type': typeValue
+            'type': uppercaseType
         };
-        if (typeValue === 'STOP_MARKET' || typeValue === 'STOP_LIMIT') {
-            if (triggerPrice === undefined) {
-                throw new _base_errors_js__rspack_import_2.InvalidOrder('Invalid order type: ' + typeValue + '. Must have triggerPrice.');
-            }
-        }
         if (timeInForce !== undefined) {
             if (timeInForce === 'PO') {
                 request['post_only'] = true;
@@ -361560,12 +361702,12 @@ class foxbit extends _abstract_foxbit_js__rspack_import_0/* ["default"] */.A {
         if (triggerPrice !== undefined) {
             request['stop_price'] = this.priceToPrecision(symbol, triggerPrice);
         }
-        if (typeValue === 'INSTANT') {
+        if (uppercaseType === 'INSTANT') {
             request['amount'] = this.priceToPrecision(symbol, amount);
         } else {
             request['quantity'] = this.amountToPrecision(symbol, amount);
         }
-        if (typeValue === 'LIMIT' || typeValue === 'STOP_LIMIT') {
+        if (uppercaseType === 'LIMIT' || uppercaseType === 'STOP_LIMIT') {
             request['price'] = this.priceToPrecision(symbol, price);
         }
         const clientOrderId = this.safeString(params, 'clientOrderId');
@@ -361576,9 +361718,34 @@ class foxbit extends _abstract_foxbit_js__rspack_import_0/* ["default"] */.A {
             'timeInForce',
             'postOnly',
             'triggerPrice',
+            'stopPrice',
             'clientOrderId'
         ]);
-        const response = await this.v3PrivatePostOrders(this.extend(request, paramsOmitted));
+        return this.extend(request, paramsOmitted);
+    }
+    /**
+     * @method
+     * @name foxbit#createOrder
+     * @description Create an order with the specified characteristics
+     * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant', a 'market' or 'limit' order with params.triggerPrice is sent as a stop order
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much you want to trade in units of the base currency
+     * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
+     * @param {float} [params.triggerPrice] the price at which a stop order is triggered, required for 'stop_market' and 'stop_limit', not supported for 'instant'
+     * @param {bool} [params.postOnly] true or false whether the order is post-only
+     * @param {string} [params.clientOrderId] a unique identifier for the order
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */ async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const request = this.createOrderRequest(symbol, type, side, amount, price, params);
+        const response = await this.v3PrivatePostOrders(request);
         // {
         //     "id": 1234567890,
         //     "sn": "OKMAKSDHRVVREK",
@@ -361602,50 +361769,13 @@ class foxbit extends _abstract_foxbit_js__rspack_import_0/* ["default"] */.A {
         for(let i = 0; i < orders.length; i++){
             const order = this.safeDict(orders, i);
             const symbol = this.safeString(order, 'symbol');
-            const market = this.market(symbol);
-            const type = this.safeStringUpper(order, 'type', '');
-            let orderParams = this.safeDict(order, 'params', {});
-            if (type !== 'LIMIT' && type !== 'MARKET' && type !== 'STOP_MARKET' && type !== 'STOP_LIMIT' && type !== 'INSTANT') {
-                throw new _base_errors_js__rspack_import_2.InvalidOrder('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
-            }
-            const timeInForce = this.safeStringUpper(orderParams, 'timeInForce');
-            const postOnly = this.safeBool(orderParams, 'postOnly', false);
-            const triggerPrice = this.safeNumber(orderParams, 'triggerPrice');
-            const request = {
-                'market_symbol': market['id'],
-                'side': this.safeStringUpper(order, 'side'),
-                'type': type
-            };
-            if (type === 'STOP_MARKET' || type === 'STOP_LIMIT') {
-                if (triggerPrice === undefined) {
-                    throw new _base_errors_js__rspack_import_2.InvalidOrder('Invalid order type: ' + type + '. Must have triggerPrice.');
-                }
-            }
-            if (timeInForce !== undefined) {
-                if (timeInForce === 'PO') {
-                    request['post_only'] = true;
-                } else {
-                    request['time_in_force'] = timeInForce;
-                }
-                orderParams = this.omit(orderParams, 'timeInForce');
-            }
-            if (postOnly) {
-                request['post_only'] = true;
-                orderParams = this.omit(orderParams, 'postOnly');
-            }
-            if (triggerPrice !== undefined) {
-                request['stop_price'] = this.priceToPrecision(symbol, triggerPrice);
-                orderParams = this.omit(orderParams, 'triggerPrice');
-            }
-            if (type === 'INSTANT') {
-                request['amount'] = this.priceToPrecision(symbol, this.safeString(order, 'amount'));
-            } else {
-                request['quantity'] = this.amountToPrecision(symbol, this.safeString(order, 'amount'));
-            }
-            if (type === 'LIMIT' || type === 'STOP_LIMIT') {
-                request['price'] = this.priceToPrecision(symbol, this.safeString(order, 'price'));
-            }
-            ordersRequests.push(this.extend(request, orderParams));
+            const type = this.safeString(order, 'type');
+            const side = this.safeString(order, 'side');
+            const amount = this.safeNumber(order, 'amount');
+            const price = this.safeNumber(order, 'price');
+            const orderParams = this.safeDict(order, 'params', {});
+            const orderRequest = this.createOrderRequest(symbol, type, side, amount, price, orderParams);
+            ordersRequests.push(orderRequest);
         }
         const createOrdersRequest = {
             'data': ordersRequests
@@ -362401,6 +362531,21 @@ class foxbit extends _abstract_foxbit_js__rspack_import_0/* ["default"] */.A {
         };
         return this.safeString(statuses, status, status);
     }
+    parseOrderType(orderType) {
+        if (orderType === undefined) {
+            return undefined;
+        }
+        const lowercaseType = orderType.toLowerCase();
+        const types = {
+            'instant': 'market',
+            'stop_limit': 'limit',
+            'stop_market': 'market',
+            'trailing_stop_limit': 'limit',
+            'trailing_stop_market': 'market',
+            'oco': 'limit'
+        };
+        return this.safeString(types, lowercaseType, lowercaseType);
+    }
     parseOrder(order, market = undefined) {
         let symbol = this.safeString(order, 'market_symbol');
         let marketResolved = market;
@@ -362434,7 +362579,7 @@ class foxbit extends _abstract_foxbit_js__rspack_import_0/* ["default"] */.A {
             'lastTradeTimestamp': undefined,
             'status': this.parseOrderStatus(this.safeString(order, 'state')),
             'symbol': this.safeString(marketResolved, 'symbol'),
-            'type': this.safeStringLower(order, 'type'),
+            'type': this.parseOrderType(this.safeString(order, 'type')),
             'timeInForce': this.safeString(order, 'time_in_force'),
             'postOnly': this.safeBool(order, 'post_only'),
             'reduceOnly': undefined,
@@ -377476,10 +377621,12 @@ class grvt extends _abstract_grvt_js__rspack_import_0/* ["default"] */.A {
         let fee = undefined;
         const feeString = this.safeString(trade, 'fee');
         if (feeString !== undefined) {
+            // fee_rate is a percentage (e.g. "0.045" for the 0.045% taker fee), unified rate is a fraction
+            const feeRateString = this.safeString(trade, 'fee_rate');
             fee = {
                 'cost': this.parseNumber(feeString),
                 'currency': marketResolved['quote'],
-                'rate': this.safeNumber(trade, 'fee_rate')
+                'rate': this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(feeRateString, '100'))
             };
         }
         return this.safeTrade({
@@ -377532,12 +377679,23 @@ class grvt extends _abstract_grvt_js__rspack_import_0/* ["default"] */.A {
         const selectedPriceType = this.safeString(paramsPaginate, 'priceType', 'last');
         request['type'] = this.safeString(priceTypeMap, selectedPriceType);
         if (limit !== undefined) {
-            request['limit'] = Math.min(limit, 1000);
+            request['limit'] = Math.min(limit, maxLimit);
         }
+        let paramsRange = paramsPaginate;
         if (since !== undefined) {
             request['start_time'] = this.numberToString(since * 1000000);
+            // the exchange returns the latest candles of the range, so the range has to end after limit candles
+            const unifiedTimeframe = timeframe in this.timeframes ? timeframe : this.findTimeframe(timeframe);
+            const duration = this.parseTimeframe(unifiedTimeframe) * 1000;
+            const requestLimit = this.safeInteger(request, 'limit', maxLimit);
+            request['limit'] = requestLimit;
+            const endByLimit = this.sum(since, duration * requestLimit - 1);
+            const until = this.safeInteger2(paramsPaginate, 'until', 'till', endByLimit);
+            paramsRange = this.extend(paramsPaginate, {
+                'until': Math.min(until, endByLimit)
+            });
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsRange, 1000000);
         const response = await this.publicMarketPostFullV1Kline(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -379656,7 +379814,7 @@ class grvt extends _abstract_grvt_js__rspack_import_0/* ["default"] */.A {
     handleUntilOptionString(key, request, params = {}, multiplier = 1) {
         const until = this.safeInteger2(params, 'until', 'till');
         if (until !== undefined) {
-            request[key] = this.numberToString(this.parseToInt(until * multiplier));
+            request[key] = _base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(this.numberToString(until), this.numberToString(multiplier)); // exact, nanoseconds do not fit into a float
             return [
                 request,
                 this.omit(params, [
@@ -475279,7 +475437,7 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
                 'fetchPositions': {
                     'method': 'privateGetAccountPositions'
                 },
-                'createOrder': 'privatePostTradeBatchOrders',
+                'createOrder': 'privatePostTradeOrder',
                 'createMarketBuyOrderRequiresPrice': false,
                 'fetchMarkets': {
                     'types': [
@@ -475301,9 +475459,6 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
                 // 6: Funding account, 18: Trading account
                 'fetchOrder': {
                     'method': 'privateGetTradeOrder'
-                },
-                'fetchOpenOrders': {
-                    'method': 'privateGetTradeOrdersPending'
                 },
                 'cancelOrders': {
                     'method': 'privatePostTradeCancelBatchOrders'
@@ -477546,7 +477701,6 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
      * @name okx#createOrder
      * @description create a trade order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-     * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit', or 'rpi' for a retail price improvement maker order
@@ -477580,7 +477734,7 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
         }
         const market = this.market(symbol);
         const request = this.createOrderRequest(symbol, type, side, amount, price, params);
-        let method = this.safeString(this.options, 'createOrder', 'privatePostTradeBatchOrders');
+        let method = this.safeString(this.options, 'createOrder', 'privatePostTradeOrder');
         const requestOrdType = this.safeString(request, 'ordType');
         if (requestOrdType === 'trigger' || requestOrdType === 'conditional' || requestOrdType === 'move_order_stop' || requestOrdType === 'oco' || type === 'move_order_stop' || type === 'oco' || type === 'iceberg' || type === 'twap') {
             method = 'privatePostTradeOrderAlgo';
@@ -477601,7 +477755,6 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
             return await this.privatePostTradeOrderAlgo(request);
         }
         if (method === 'privatePostTradeBatchOrders') {
-            // Submit a single order in an array to the batch endpoint for the lower rate limit.
             return await this.privatePostTradeBatchOrders([
                 request
             ]);
@@ -478744,16 +478897,18 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, maxLimit); // default 100, max 100
         }
-        const options = this.options['fetchOpenOrders'];
         const algoOrderTypes = this.options['algoOrderTypes'];
-        const defaultMethod = this.safeString(options, 'method', 'privateGetTradeOrdersPending');
-        let method = this.safeString(paramsPaginate, 'method', defaultMethod);
         const ordType = this.safeString(paramsPaginate, 'ordType');
         const trigger = this.safeBool2(paramsPaginate, 'stop', 'trigger');
         const trailing = this.safeBool(paramsPaginate, 'trailing', false);
         const isTrigger = trigger === true;
-        if (trailing || isTrigger || ordType !== undefined && ordType in algoOrderTypes) {
-            method = 'privateGetTradeOrdersAlgoPending';
+        const isCombinedStop = ordType === 'conditional,oco' || ordType === 'oco,conditional';
+        const isAlgoType = ordType !== undefined && (ordType in algoOrderTypes || ordType === 'chase' || ordType === 'smart_iceberg' || isCombinedStop);
+        const isAlgoEndpoint = trailing || isTrigger || isAlgoType;
+        const legacyMethod = this.safeString(paramsPaginate, 'method', this.safeString(this.safeDict(this.options, 'fetchOpenOrders'), 'method'));
+        const matchesAlgo = isAlgoEndpoint && legacyMethod === 'privateGetTradeOrdersAlgoPending';
+        if (legacyMethod !== undefined && legacyMethod !== 'privateGetTradeOrdersPending' && !matchesAlgo) {
+            throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' fetchOpenOrders no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true');
         }
         if (trailing) {
             request['ordType'] = 'move_order_stop';
@@ -478767,7 +478922,7 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
             'trailing'
         ]);
         const payload = this.extend(request, query);
-        const response = method === 'privateGetTradeOrdersAlgoPending' ? await this.privateGetTradeOrdersAlgoPending(payload) : await this.privateGetTradeOrdersPending(payload);
+        const response = isAlgoEndpoint ? await this.privateGetTradeOrdersAlgoPending(payload) : await this.privateGetTradeOrdersPending(payload);
         //
         //     {
         //         "code": "0",
@@ -479060,7 +479215,7 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
      * @param {string} [params.algoId] Algo ID "'433845797218942976'"
      * @param {int} [params.until] timestamp in ms to fetch orders for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
+     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory'
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */ async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
@@ -479086,17 +479241,18 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, maxLimit); // default 100, max 100
         }
-        const options = this.options['fetchClosedOrders'];
         const algoOrderTypes = this.options['algoOrderTypes'];
-        const defaultMethod = this.safeString(options, 'method', 'privateGetTradeOrdersHistory');
-        let method = this.safeString(paramsPaginate, 'method', defaultMethod);
+        const methodString = this.safeString(paramsPaginate, 'method', this.safeString(this.options['fetchClosedOrders'], 'method'));
         const ordType = this.safeString(paramsPaginate, 'ordType');
         const trigger = this.safeBool2(paramsPaginate, 'stop', 'trigger');
         const trailing = this.safeBool(paramsPaginate, 'trailing', false);
-        if (trailing || trigger === true || ordType !== undefined && ordType in algoOrderTypes) {
-            method = 'privateGetTradeOrdersAlgoHistory';
-            request['state'] = 'effective';
+        const isAlgoType = ordType !== undefined && ordType in algoOrderTypes || ordType === 'chase' || ordType === 'smart_iceberg';
+        const isCombinedType = ordType === 'conditional,oco' || ordType === 'oco,conditional';
+        const isAlgoEndpoint = trailing || trigger === true || isAlgoType || isCombinedType;
+        if (!isAlgoEndpoint && methodString === 'privateGetTradeOrdersAlgoHistory') {
+            throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true');
         }
+        request['state'] = isAlgoEndpoint ? 'effective' : 'filled';
         if (trailing) {
             request['ordType'] = 'move_order_stop';
         } else if (trigger === true) {
@@ -479114,7 +479270,6 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
                     'until'
                 ]);
             }
-            request['state'] = 'filled';
         }
         const send = this.omit(query, [
             'method',
@@ -479122,7 +479277,17 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
             'trigger',
             'trailing'
         ]);
-        const response = await this.fetchOrderHistoryByMethod(method, this.extend(request, send), true);
+        let responseData = {};
+        if (isAlgoEndpoint) {
+            const response = await this.privateGetTradeOrdersAlgoHistory(this.extend(request, send));
+            responseData = response;
+        } else if (methodString === 'privateGetTradeOrdersHistoryArchive') {
+            const response = await this.privateGetTradeOrdersHistoryArchive(this.extend(request, send));
+            responseData = response;
+        } else {
+            const response = await this.privateGetTradeOrdersHistory(this.extend(request, send));
+            responseData = response;
+        }
         //
         //     {
         //         "code": "0",
@@ -479218,7 +479383,7 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList(response, 'data', []);
+        const data = this.safeList(responseData, 'data', []);
         return this.parseOrders(data, market, since, limit);
     }
     async fetchOrderHistoryByMethod(method, request, allowArchive) {
@@ -498410,11 +498575,17 @@ class phemex extends _abstract_phemex_js__rspack_import_0/* ["default"] */.A {
         const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeIntegerProduct(ticker, 'timestamp', 0.000001);
         const last = this.fromEp(this.safeString2(ticker, 'lastEp', 'closeRp'), marketResolved);
-        const quoteVolume = this.fromEr(this.safeString2(ticker, 'turnoverEv', 'turnoverRv'), marketResolved);
-        const volume = this.safeString(ticker, 'volume');
-        let baseVolume = volume;
-        if (volume === undefined) {
-            baseVolume = this.fromEv(this.safeString2(ticker, 'volumeEv', 'volumeRq'), marketResolved);
+        let quoteVolume = this.fromEr(this.safeString2(ticker, 'turnoverEv', 'turnoverRv'), marketResolved);
+        // only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+        let baseVolume = this.safeString2(ticker, 'volume', 'volumeRq');
+        if (baseVolume === undefined) {
+            baseVolume = this.fromEv(this.safeString(ticker, 'volumeEv'), marketResolved);
+        }
+        if (this.safeBool(marketResolved, 'inverse', false)) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            const contracts = baseVolume;
+            baseVolume = quoteVolume;
+            quoteVolume = _base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(contracts, this.safeString(marketResolved, 'contractSize'));
         }
         const open = this.fromEp(this.safeString(ticker, 'openEp'), marketResolved);
         return this.safeTicker({
@@ -544818,6 +544989,12 @@ class backpack extends _backpack_js__rspack_import_0/* ["default"] */.A {
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const messageHashes = [];
         const topics = [];
+        const url = this.urls['api']['ws']['public'];
+        let subscriptions = {};
+        if (url in this.clients) {
+            const client = this.client(url);
+            subscriptions = client.subscriptions;
+        }
         for(let i = 0; i < symbolsNormalized.length; i++){
             const symbol = symbolsNormalized[i];
             messageHashes.push('orderbook:' + symbol);
@@ -544826,6 +545003,11 @@ class backpack extends _backpack_js__rspack_import_0/* ["default"] */.A {
             topics.push('depth.' + this.safeString(market, 'id', ''));
             if (!(symbol in this.orderbooks)) {
                 this.orderbooks[symbol] = this.orderBook({}, limit);
+            } else if (!('orderbook:' + symbol in subscriptions)) {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                const stored = this.orderbooks[symbol];
+                stored['nonce'] = undefined;
+                stored.cache = [];
             }
         }
         const orderbook = await this.watchPublic(topics, messageHashes, this.omit(query, [
@@ -555046,7 +555228,8 @@ class bitfinex extends _bitfinex_js__rspack_import_0/* ["default"] */.A {
         const key = this.safeString(subscription, 'key', '');
         const keyParts = key.split(':');
         const interval = this.safeString(keyParts, 1, '');
-        const marketId = this.safeString(keyParts, 2, '');
+        // the id itself may have a colon: 'trade:1m:tBTCF0:USTF0', 'trade:1m:tLINK:USD'
+        const marketId = key.replace('trade:' + interval + ':', '');
         const market = this.safeMarket(marketId);
         const timeframe = this.findTimeframe(interval);
         const symbol = this.safeString(market, 'symbol', '');
@@ -564410,6 +564593,26 @@ class bitvavo extends _bitvavo_js__rspack_import_0/* ["default"] */.A {
         return await this.unWatchChannels('ohlcv', channels, subMessageHashes, subscriptionArgs, params);
     }
     /**
+     * @ignore
+     * @method
+     * @name bitvavo#restartOrderBook
+     * @description makes a stored orderbook wait for a new snapshot when its market is not subscribed on the current connection, because the updates sent while disconnected are lost
+     * @param {string} url the websocket url
+     * @param {string} messageHash the message hash of the orderbook subscription
+     * @param {string} symbol unified market symbol
+     */ restartOrderBook(url, messageHash, symbol) {
+        let subscriptions = {};
+        if (url in this.clients) {
+            const client = this.client(url);
+            subscriptions = client.subscriptions;
+        }
+        if (symbol in this.orderbooks && !(messageHash in subscriptions)) {
+            const stored = this.orderbooks[symbol];
+            stored['nonce'] = undefined;
+            stored.cache = [];
+        }
+    }
+    /**
      * @method
      * @name bitvavo#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -564447,6 +564650,7 @@ class bitvavo extends _bitvavo_js__rspack_import_0/* ["default"] */.A {
             'params': params
         };
         const message = this.extend(request, params);
+        this.restartOrderBook(url, messageHash, symbolValue);
         const orderbook = await this.watch(url, messageHash, message, messageHash, subscription);
         return orderbook.limit();
     }
@@ -564491,6 +564695,9 @@ class bitvavo extends _bitvavo_js__rspack_import_0/* ["default"] */.A {
             'params': params
         };
         const message = this.extend(request, params);
+        for(let i = 0; i < symbolsNormalized.length; i++){
+            this.restartOrderBook(url, this.safeString(messageHashes, i, ''), symbolsNormalized[i]);
+        }
         const orderbook = await this.watchMultiple(url, messageHashes, message, messageHashes, subscription);
         return orderbook.limit();
     }
@@ -574452,6 +574659,7 @@ class coinbase extends _coinbase_js__rspack_import_0/* ["default"] */.A {
             return;
         }
         const datetime = this.safeString(message, 'timestamp');
+        const timestamp = this.parse8601(datetime);
         for(let i = 0; i < events.length; i++){
             const event = this.safeDict(events, i);
             const updates = this.safeList(event, 'updates', []);
@@ -574472,13 +574680,49 @@ class coinbase extends _coinbase_js__rspack_import_0/* ["default"] */.A {
             }
             const orderbook = this.orderbooks[symbol];
             if (type === 'snapshot') {
+                const bids = [];
+                const asks = [];
+                for(let j = 0; j < updates.length; j++){
+                    const trade = this.safeDict(updates, j);
+                    const sideId = this.safeString(trade, 'side');
+                    const side = this.safeString(this.options['sides'], sideId);
+                    const price = this.safeNumber(trade, 'price_level');
+                    const amount = this.safeNumber(trade, 'new_quantity');
+                    if (side === 'asks') {
+                        if (price !== undefined && amount !== undefined) {
+                            asks.push([
+                                price,
+                                amount
+                            ]);
+                        }
+                    } else if (side === 'bids') {
+                        if (price !== undefined && amount !== undefined) {
+                            bids.push([
+                                price,
+                                amount
+                            ]);
+                        }
+                    } else {
+                        throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' invalid order book side');
+                    }
+                }
+                const snapshot = {
+                    'symbol': symbol,
+                    'bids': this.sortBy(bids, 0, true),
+                    'asks': this.sortBy(asks, 0),
+                    'timestamp': timestamp,
+                    'datetime': datetime,
+                    'nonce': undefined
+                };
                 // reset in place so consumers holding a reference keep receiving updates after a resync
-                orderbook.reset({});
+                orderbook.reset(snapshot);
+                orderbook['datetime'] = datetime;
+            } else {
+                this.handleOrderBookHelper(orderbook, updates);
+                orderbook['timestamp'] = timestamp;
+                orderbook['datetime'] = datetime;
+                orderbook['symbol'] = symbol;
             }
-            this.handleOrderBookHelper(orderbook, updates);
-            orderbook['timestamp'] = this.parse8601(datetime);
-            orderbook['datetime'] = datetime;
-            orderbook['symbol'] = symbol;
             client.resolve(orderbook, messageHash);
             this.tryResolveUsdc(client, messageHash, orderbook);
         }
@@ -578625,15 +578869,12 @@ class cryptocom extends _cryptocom_js__rspack_import_0/* ["default"] */.A {
         const orderbook = this.orderbooks[symbol];
         const channel = this.safeString(message, 'channel');
         const nonce = this.safeInteger2(data, 'u', 's');
-        let books = data;
         if (channel === 'book') {
-            orderbook.reset({});
-            orderbook['symbol'] = symbol;
-            orderbook['timestamp'] = timestamp;
-            orderbook['datetime'] = this.iso8601(timestamp);
-            orderbook['nonce'] = nonce;
+            const snapshot = this.parseOrderBook(data, symbol, timestamp);
+            snapshot['nonce'] = nonce;
+            orderbook.reset(snapshot);
         } else {
-            books = this.safeDict(data, 'update', {});
+            const books = this.safeDict(data, 'update', {});
             const previousNonce = this.safeInteger(data, 'pu');
             const currentNonce = this.safeInteger(orderbook, 'nonce');
             if (currentNonce !== previousNonce) {
@@ -578642,11 +578883,10 @@ class cryptocom extends _cryptocom_js__rspack_import_0/* ["default"] */.A {
                     throw new _base_errors_js__rspack_import_1.ChecksumError(this.id + ' ' + this.orderbookChecksumMessage(symbol));
                 }
             }
+            this.handleDeltas(orderbook['asks'], this.safeList(books, 'asks', []));
+            this.handleDeltas(orderbook['bids'], this.safeList(books, 'bids', []));
+            orderbook['nonce'] = nonce;
         }
-        this.handleDeltas(orderbook['asks'], this.safeList(books, 'asks', []));
-        this.handleDeltas(orderbook['bids'], this.safeList(books, 'bids', []));
-        orderbook['nonce'] = nonce;
-        this.orderbooks[symbol] = orderbook;
         const messageHash = 'orderbook:' + symbol;
         client.resolve(orderbook, messageHash);
     }
@@ -580620,14 +580860,12 @@ class deepcoin extends _deepcoin_js__rspack_import_0/* ["default"] */.A {
         }
         const orderbook = orderbooks[symbol];
         const type = this.safeString(message, 't');
-        if (this.safeInteger(orderbook, 'timestamp') === undefined) {
-            if (type === 'f') {
-                // snapshot
-                this.handleOrderBookSnapshot(client, message);
-            } else {
-                // cache the updates until the snapshot is received
-                orderbook.cache.push(message);
-            }
+        if (type === 'f') {
+            // a snapshot replaces the book, also the one kept from before a reconnect
+            this.handleOrderBookSnapshot(client, message);
+        } else if (this.safeInteger(orderbook, 'timestamp') === undefined) {
+            // cache the updates until the snapshot is received
+            orderbook.cache.push(message);
         } else {
             this.handleOrderBookMessage(client, message, orderbook);
             const messageHash = 'orderbook' + '::' + symbol;
@@ -581985,12 +582223,57 @@ class deribit extends _deribit_js__rspack_import_0/* ["default"] */.A {
         const storedOrderBook = this.orderbooks[symbol];
         const asks = this.safeList(data, 'asks', []);
         const bids = this.safeList(data, 'bids', []);
-        this.handleDeltas(storedOrderBook['asks'], asks);
-        this.handleDeltas(storedOrderBook['bids'], bids);
-        storedOrderBook['nonce'] = timestamp;
-        storedOrderBook['timestamp'] = timestamp;
-        storedOrderBook['datetime'] = this.iso8601(timestamp);
-        storedOrderBook['symbol'] = symbol;
+        const frameType = this.safeString(data, 'type');
+        if (frameType === 'snapshot') {
+            const bidsSnapshot = [];
+            for(let i = 0; i < bids.length; i++){
+                const bid = this.safeList(bids, i, []);
+                const action = this.safeString(bid, 0);
+                if (action === 'new' || action === 'change') {
+                    const price = this.safeNumber(bid, 1);
+                    const amount = this.safeNumber(bid, 2);
+                    if (price !== undefined && amount !== undefined) {
+                        bidsSnapshot.push([
+                            price,
+                            amount,
+                            1
+                        ]);
+                    }
+                }
+            }
+            const asksSnapshot = [];
+            for(let i = 0; i < asks.length; i++){
+                const ask = this.safeList(asks, i, []);
+                const action = this.safeString(ask, 0);
+                if (action === 'new' || action === 'change') {
+                    const price = this.safeNumber(ask, 1);
+                    const amount = this.safeNumber(ask, 2);
+                    if (price !== undefined && amount !== undefined) {
+                        asksSnapshot.push([
+                            price,
+                            amount,
+                            1
+                        ]);
+                    }
+                }
+            }
+            const snapshot = {
+                'symbol': symbol,
+                'bids': this.sortBy(bidsSnapshot, 0, true),
+                'asks': this.sortBy(asksSnapshot, 0),
+                'timestamp': timestamp,
+                'datetime': this.iso8601(timestamp),
+                'nonce': timestamp
+            };
+            storedOrderBook.reset(snapshot);
+        } else {
+            this.handleDeltas(storedOrderBook['asks'], asks);
+            this.handleDeltas(storedOrderBook['bids'], bids);
+            storedOrderBook['nonce'] = timestamp;
+            storedOrderBook['timestamp'] = timestamp;
+            storedOrderBook['datetime'] = this.iso8601(timestamp);
+            storedOrderBook['symbol'] = symbol;
+        }
         const messageHash = 'book|' + symbol + '|' + descriptor;
         client.resolve(storedOrderBook, messageHash);
     }
@@ -584113,11 +584396,17 @@ class dydx extends _dydx_js__rspack_import_0/* ["default"] */.A {
             orderbook = this.orderBook();
         }
         const orderbookDict = orderbook;
+        if (this.safeString(message, 'type') === 'subscribed') {
+            // A subscription snapshot replaces any levels kept across a reconnect.
+            const snapshot = this.parseOrderBook(content, symbol, undefined, 'bids', 'asks', 'price', 'size');
+            orderbook.reset(snapshot);
+        } else {
+            const asks = this.safeList(content, 'asks', []);
+            const bids = this.safeList(content, 'bids', []);
+            this.handleDeltas(orderbookDict['asks'], asks);
+            this.handleDeltas(orderbookDict['bids'], bids);
+        }
         orderbookDict['symbol'] = symbol;
-        const asks = this.safeList(content, 'asks', []);
-        const bids = this.safeList(content, 'bids', []);
-        this.handleDeltas(orderbookDict['asks'], asks);
-        this.handleDeltas(orderbookDict['bids'], bids);
         orderbookDict['nonce'] = this.safeInteger(message, 'message_id');
         const messageHash = 'orderbook:' + symbol;
         orderbooks[symbol] = orderbook;
@@ -586375,7 +586664,7 @@ class foxbit extends _foxbit_js__rspack_import_0/* ["default"] */.A {
             'lastUpdateTimestamp': this.safeInteger(order, 'updated_at'),
             'status': status,
             'symbol': orderMarket['symbol'],
-            'type': this.safeStringLower(order, 'type'),
+            'type': this.parseOrderType(this.safeString(order, 'type')),
             'timeInForce': undefined,
             'postOnly': undefined,
             'reduceOnly': undefined,
@@ -603291,20 +603580,39 @@ class kraken extends _kraken_js__rspack_import_0/* ["default"] */.A {
             // reset in place so that references held by users keep receiving
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = this.orderbooks[symbol];
-            orderbook.reset({});
-            const snapshotStoredAsks = orderbook['asks'];
-            const snapshotStoredBids = orderbook['bids'];
-            const snapshotAsks = this.safeList(first, 'asks', []);
-            const snapshotAsksLength = snapshotAsks.length;
-            if (snapshotAsksLength > 0) {
-                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+            const snapshotBids = [];
+            for(let i = 0; i < b.length; i++){
+                const bid = this.safeDict(b, i);
+                const price = this.safeNumber(bid, 'price');
+                const amount = this.safeNumber(bid, 'qty');
+                if (price !== undefined && amount !== undefined) {
+                    snapshotBids.push([
+                        price,
+                        amount
+                    ]);
+                }
             }
-            const snapshotBids = this.safeList(first, 'bids', []);
-            const snapshotBidsLength = snapshotBids.length;
-            if (snapshotBidsLength > 0) {
-                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
+            const snapshotAsks = [];
+            for(let i = 0; i < a.length; i++){
+                const ask = this.safeDict(a, i);
+                const price = this.safeNumber(ask, 'price');
+                const amount = this.safeNumber(ask, 'qty');
+                if (price !== undefined && amount !== undefined) {
+                    snapshotAsks.push([
+                        price,
+                        amount
+                    ]);
+                }
             }
-            orderbook['symbol'] = symbol;
+            const snapshot = {
+                'symbol': symbol,
+                'bids': this.sortBy(snapshotBids, 0, true),
+                'asks': this.sortBy(snapshotAsks, 0),
+                'timestamp': undefined,
+                'datetime': undefined,
+                'nonce': undefined
+            };
+            orderbook.reset(snapshot);
         }
         orderbook.limit();
         // checksum temporarily disabled because the exchange checksum was not reliable
@@ -607585,8 +607893,21 @@ class kucoin extends _kucoin_js__rspack_import_0/* ["default"] */.A {
                 this.orderbooks[symbol] = this.orderBook();
             }
             const storedBook = this.orderbooks[symbol];
-            storedBook.reset();
-            storedBook['symbol'] = this.safeSymbol(marketId, undefined, '-');
+            let timestamp = this.safeIntegerProduct(data, 'M', 0.000001);
+            if (timestamp === undefined) {
+                timestamp = this.safeInteger2(data, 'time', 'timestamp');
+            }
+            const changes = this.safeDict(data, 'changes');
+            const bookData = changes !== undefined ? changes : data;
+            const snapshot = this.parseOrderBook(bookData, symbol, timestamp);
+            snapshot['nonce'] = this.safeIntegerN(data, [
+                'sequenceEnd',
+                'sequence',
+                'C'
+            ], timestamp);
+            storedBook.reset(snapshot);
+            client.resolve(storedBook, messageHash);
+            return;
         } else {
             if (!(symbol in this.orderbooks)) {
                 this.orderbooks[symbol] = this.orderBook();
@@ -624171,9 +624492,7 @@ class p2b extends _p2b_js__rspack_import_0/* ["default"] */.A {
         //
         const params = this.safeList(message, 'params', []);
         const isFullUpdate = this.safeBool(params, 0, false);
-        const data = this.safeDict(params, 1);
-        const asks = this.safeList(data, 'asks');
-        const bids = this.safeList(data, 'bids');
+        const data = this.safeDict(params, 1, {});
         const marketId = this.safeString(params, 2);
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
@@ -624191,26 +624510,28 @@ class p2b extends _p2b_js__rspack_import_0/* ["default"] */.A {
             // records or only the changed ones, a full set replaces the book,
             // otherwise stale levels that left the depth window would linger
             // and cross the book, see https://github.com/ccxt/ccxt/issues/24944
-            orderbook.reset({
-                'symbol': symbol
-            });
-        }
-        if (bids !== undefined) {
-            for(let i = 0; i < bids.length; i++){
-                const bid = this.safeList(bids, i);
-                const price = this.safeNumber(bid, 0);
-                const amount = this.safeNumber(bid, 1);
-                const bookSide = orderbook['bids'];
-                bookSide.store(price, amount);
+            const snapshot = this.parseOrderBook(data, symbol);
+            orderbook.reset(snapshot);
+        } else {
+            const asks = this.safeList(data, 'asks');
+            const bids = this.safeList(data, 'bids');
+            if (bids !== undefined) {
+                for(let i = 0; i < bids.length; i++){
+                    const bid = this.safeList(bids, i);
+                    const price = this.safeNumber(bid, 0);
+                    const amount = this.safeNumber(bid, 1);
+                    const bookSide = orderbook['bids'];
+                    bookSide.store(price, amount);
+                }
             }
-        }
-        if (asks !== undefined) {
-            for(let i = 0; i < asks.length; i++){
-                const ask = this.safeList(asks, i);
-                const price = this.safeNumber(ask, 0);
-                const amount = this.safeNumber(ask, 1);
-                const bookside = orderbook['asks'];
-                bookside.store(price, amount);
+            if (asks !== undefined) {
+                for(let i = 0; i < asks.length; i++){
+                    const ask = this.safeList(asks, i);
+                    const price = this.safeNumber(ask, 0);
+                    const amount = this.safeNumber(ask, 1);
+                    const bookside = orderbook['asks'];
+                    bookside.store(price, amount);
+                }
             }
         }
         client.resolve(orderbook, messageHash);
@@ -624869,8 +625190,7 @@ class pacifica extends _pacifica_js__rspack_import_0/* ["default"] */.A {
         }
         const messageHash = 'orderbook:' + symbol;
         if (!(symbol in this.orderbooks)) {
-            const ob = this.orderBook(snapshot);
-            this.orderbooks[symbol] = ob;
+            this.orderbooks[symbol] = this.orderBook({});
         }
         const orderbook = this.orderbooks[symbol];
         orderbook.reset(snapshot);
@@ -628789,8 +629109,15 @@ class phemex extends _phemex_js__rspack_import_0/* ["default"] */.A {
         const timestamp = this.safeIntegerProduct(ticker, 'timestamp', 0.000001);
         const lastString = this.fromEp(this.safeString(ticker, 'close'), marketValue);
         const last = this.parseNumber(lastString);
-        const quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 'turnover'), marketValue));
-        const baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 'volume'), marketValue));
+        const turnover = this.safeString(ticker, 'turnover');
+        const volume = this.safeString(ticker, 'volume');
+        let quoteVolume = this.parseNumber(this.fromEv(turnover, marketValue));
+        let baseVolume = this.parseNumber(this.fromEv(volume, marketValue));
+        if (this.safeBool(marketValue, 'inverse', false)) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            baseVolume = this.parseNumber(this.fromEr(turnover, marketValue));
+            quoteVolume = this.parseNumber(_base_Precise_js__rspack_import_1/* .Precise.stringMul */.Y.stringMul(volume, this.safeString(marketValue, 'contractSize')));
+        }
         let change = undefined;
         let percentage = undefined;
         let average = undefined;
@@ -628849,8 +629176,8 @@ class phemex extends _phemex_js__rspack_import_0/* ["default"] */.A {
         const symbol = this.safeString(marketResolved, 'symbol');
         const lastString = this.fromEp(this.safeString(ticker, 4), marketValue);
         const last = this.parseNumber(lastString);
-        const quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 6), marketValue));
-        const baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 5), marketValue));
+        const quoteVolume = this.safeNumber(ticker, 6);
+        const baseVolume = this.safeNumber(ticker, 5);
         let change = undefined;
         let percentage = undefined;
         let average = undefined;
@@ -631779,8 +632106,6 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
             const subscription = this.safeDict(client.subscriptions, messageHash, {});
             const limit = this.safeInteger(subscription, 'limit');
             const timestamp = this.safeInteger(item, 'ts');
-            const asks = this.safeList(item, 'asks', []);
-            const bids = this.safeList(item, 'bids', []);
             if (snapshot || update) {
                 if (!(symbol in this.orderbooks)) {
                     if (!snapshot) {
@@ -631794,11 +632119,11 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
                     // replacing it: a consumer awakened earlier keeps a
                     // reference to the old object and would be orphaned
                     // from later updates on a resync/reconnect otherwise
-                    orderbook.reset({
-                        'symbol': symbol
-                    });
-                }
-                if (bids !== undefined) {
+                    const parsedSnapshot = this.parseOrderBook(item, symbol, timestamp);
+                    orderbook.reset(parsedSnapshot);
+                } else {
+                    const asks = this.safeList(item, 'asks', []);
+                    const bids = this.safeList(item, 'bids', []);
                     for(let j = 0; j < bids.length; j++){
                         const bid = this.safeList(bids, j);
                         const price = this.safeNumber(bid, 0);
@@ -631806,8 +632131,6 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
                         const bidsSide = orderbook['bids'];
                         bidsSide.store(price, amount);
                     }
-                }
-                if (asks !== undefined) {
                     for(let j = 0; j < asks.length; j++){
                         const ask = this.safeList(asks, j);
                         const price = this.safeNumber(ask, 0);
@@ -631815,10 +632138,10 @@ class poloniex extends _poloniex_js__rspack_import_0/* ["default"] */.A {
                         const asksSide = orderbook['asks'];
                         asksSide.store(price, amount);
                     }
+                    const book = orderbook;
+                    book['timestamp'] = timestamp;
+                    book['datetime'] = this.iso8601(timestamp);
                 }
-                const book = orderbook;
-                book['timestamp'] = timestamp;
-                book['datetime'] = this.iso8601(timestamp);
                 client.resolve(orderbook, messageHash);
             }
         }
@@ -632274,8 +632597,7 @@ class polymarket extends _polymarket_js__rspack_import_0/* ["default"] */.A {
         const snapshot = this.parseOrderBook(data, symbol, timestamp, 'b', 'a');
         snapshot['nonce'] = this.safeInteger(message, 'sq');
         if (!(symbol in this.orderbooks)) {
-            const ob = this.orderBook(snapshot);
-            this.orderbooks[symbol] = ob;
+            this.orderbooks[symbol] = this.orderBook({});
         }
         const orderbook = this.orderbooks[symbol];
         orderbook.reset(snapshot);
@@ -635184,12 +635506,19 @@ class upbit extends _upbit_js__rspack_import_0/* ["default"] */.A {
                 ]);
             }
         }
-        const snapshot = this.parseOrderBook({
-            'bids': bidsSnapshot,
-            'asks': asksSnapshot
-        }, symbol, timestamp);
-        const orderbook = this.orderBook(snapshot, limit);
-        this.orderbooks[symbol] = orderbook;
+        const snapshot = {
+            'symbol': symbol,
+            'bids': this.sortBy(bidsSnapshot, 0, true),
+            'asks': this.sortBy(asksSnapshot, 0),
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'nonce': undefined
+        };
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook({}, limit);
+        }
+        const orderbook = this.orderbooks[symbol];
+        orderbook.reset(snapshot);
         const messageHash = 'orderbook:' + symbol;
         client.resolve(orderbook, messageHash);
     }
@@ -642455,7 +642784,7 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] not used by xt watchOrderBook
      * @param {object} params extra parameters specific to the exchange API endpoint
-     * @param {int} [params.levels] 5, 10, 20, or 50
+     * @param {int} [params.levels] 5, 10, 20, or 50, every update is then a full book of that many levels, do not combine it with a subscription without levels for the same symbol
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */ async watchOrderBook(symbol, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -642468,6 +642797,23 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
         let name = 'depth_update@' + marketId;
         if (levels !== undefined) {
             name = 'depth@' + marketId + ',' + levels;
+        } else {
+            const tradeType = market['spot'] ? 'spot' : 'contract';
+            const tail = market['spot'] ? 'public' : 'market';
+            const url = this.safeString(this.urls['api']['ws'], tradeType, '') + '/' + tail;
+            const messageHash = name + '::' + tradeType;
+            const symbolValue = market['symbol'];
+            let subscriptions = {};
+            if (url in this.clients) {
+                const client = this.client(url);
+                subscriptions = client.subscriptions;
+            }
+            if (symbolValue in this.orderbooks && !(messageHash in subscriptions)) {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                const stored = this.orderbooks[symbolValue];
+                stored['nonce'] = undefined;
+                stored.cache = [];
+            }
         }
         const orderbook = await this.subscribe(name, 'public', 'watchOrderBook', market, undefined, paramsOmitted);
         return orderbook.limit();
@@ -643127,11 +643473,16 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
         const data = this.safeDict(message, 'data', {});
         const marketId = this.safeString(data, 's');
         if (marketId !== undefined) {
+            const isLimitedDepth = this.safeString(message, 'topic') === 'depth';
             let event = this.safeString(message, 'event', '');
-            const splitEvent = event.split(',');
-            event = this.safeString(splitEvent, 0, '');
+            if (!isLimitedDepth) {
+                // contract updates have a suffix that is not in the subscription: depth_update@btc_usdt,100ms
+                const splitEvent = event.split(',');
+                event = this.safeString(splitEvent, 0, '');
+            }
+            const contractUrl = this.safeString(this.urls['api']['ws'], 'contract', '');
             let tradeType = 'spot';
-            if (data !== undefined && 'fu' in data) {
+            if (client.url.indexOf(contractUrl) >= 0) {
                 tradeType = 'contract';
             }
             const market = this.safeMarket(marketId, undefined, undefined, tradeType);
@@ -643145,6 +643496,18 @@ class xt extends _xt_js__rspack_import_0/* ["default"] */.A {
                 this.orderbooks[symbol] = this.orderBook({}, limit);
             }
             const orderbook = this.orderbooks[symbol];
+            if (isLimitedDepth) {
+                // every frame of the limited depth stream is the whole book of the subscribed levels
+                const snapshot = this.parseOrderBook(data, symbol, this.safeInteger(data, 't'), 'b', 'a');
+                snapshot['nonce'] = this.safeIntegerN(data, [
+                    'i',
+                    'u',
+                    'id'
+                ]);
+                orderbook.reset(snapshot);
+                client.resolve(orderbook, messageHash);
+                return;
+            }
             const nonce = this.safeInteger(orderbook, 'nonce');
             if (nonce === undefined) {
                 const cache = orderbook.cache;

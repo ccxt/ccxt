@@ -275,9 +275,19 @@ export default class upbit extends upbitRest {
                 asksSnapshot.push([askPrice, askSize]);
             }
         }
-        const snapshot = this.parseOrderBook({ 'bids': bidsSnapshot, 'asks': asksSnapshot }, symbol, timestamp);
-        const orderbook = this.orderBook(snapshot, limit);
-        this.orderbooks[symbol] = orderbook;
+        const snapshot = {
+            'symbol': symbol,
+            'bids': this.sortBy(bidsSnapshot, 0, true),
+            'asks': this.sortBy(asksSnapshot, 0),
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'nonce': undefined,
+        };
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook({}, limit);
+        }
+        const orderbook = this.orderbooks[symbol];
+        orderbook.reset(snapshot);
         const messageHash = 'orderbook:' + symbol;
         client.resolve(orderbook, messageHash);
     }

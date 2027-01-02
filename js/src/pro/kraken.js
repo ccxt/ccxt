@@ -1076,20 +1076,33 @@ export default class kraken extends krakenRest {
             // reset in place so that references held by users keep receiving
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = this.orderbooks[symbol];
-            orderbook.reset({});
-            const snapshotStoredAsks = orderbook['asks'];
-            const snapshotStoredBids = orderbook['bids'];
-            const snapshotAsks = this.safeList(first, 'asks', []);
-            const snapshotAsksLength = snapshotAsks.length;
-            if (snapshotAsksLength > 0) {
-                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+            const snapshotBids = [];
+            for (let i = 0; i < b.length; i++) {
+                const bid = this.safeDict(b, i);
+                const price = this.safeNumber(bid, 'price');
+                const amount = this.safeNumber(bid, 'qty');
+                if ((price !== undefined) && (amount !== undefined)) {
+                    snapshotBids.push([price, amount]);
+                }
             }
-            const snapshotBids = this.safeList(first, 'bids', []);
-            const snapshotBidsLength = snapshotBids.length;
-            if (snapshotBidsLength > 0) {
-                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
+            const snapshotAsks = [];
+            for (let i = 0; i < a.length; i++) {
+                const ask = this.safeDict(a, i);
+                const price = this.safeNumber(ask, 'price');
+                const amount = this.safeNumber(ask, 'qty');
+                if ((price !== undefined) && (amount !== undefined)) {
+                    snapshotAsks.push([price, amount]);
+                }
             }
-            orderbook['symbol'] = symbol;
+            const snapshot = {
+                'symbol': symbol,
+                'bids': this.sortBy(snapshotBids, 0, true),
+                'asks': this.sortBy(snapshotAsks, 0),
+                'timestamp': undefined,
+                'datetime': undefined,
+                'nonce': undefined,
+            };
+            orderbook.reset(snapshot);
         }
         orderbook.limit();
         // checksum temporarily disabled because the exchange checksum was not reliable

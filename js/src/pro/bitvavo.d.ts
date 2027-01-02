@@ -132,6 +132,16 @@ export default class bitvavo extends bitvavoRest {
      */
     unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<unknown>;
     /**
+     * @ignore
+     * @method
+     * @name bitvavo#restartOrderBook
+     * @description makes a stored orderbook wait for a new snapshot when its market is not subscribed on the current connection, because the updates sent while disconnected are lost
+     * @param {string} url the websocket url
+     * @param {string} messageHash the message hash of the orderbook subscription
+     * @param {string} symbol unified market symbol
+     */
+    restartOrderBook(url: string, messageHash: string, symbol: string): void;
+    /**
      * @method
      * @name bitvavo#watchOrderBook
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data

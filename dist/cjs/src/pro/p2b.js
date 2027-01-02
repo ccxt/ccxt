@@ -422,9 +422,7 @@ class p2b extends p2b$1["default"] {
         //
         const params = this.safeList(message, 'params', []);
         const isFullUpdate = this.safeBool(params, 0, false);
-        const data = this.safeDict(params, 1);
-        const asks = this.safeList(data, 'asks');
-        const bids = this.safeList(data, 'bids');
+        const data = this.safeDict(params, 1, {});
         const marketId = this.safeString(params, 2);
         const market = this.safeMarket(marketId);
         const symbol = this.safeString(market, 'symbol', '');
@@ -440,24 +438,29 @@ class p2b extends p2b$1["default"] {
             // records or only the changed ones, a full set replaces the book,
             // otherwise stale levels that left the depth window would linger
             // and cross the book, see https://github.com/ccxt/ccxt/issues/24944
-            orderbook.reset({ 'symbol': symbol });
+            const snapshot = this.parseOrderBook(data, symbol);
+            orderbook.reset(snapshot);
         }
-        if (bids !== undefined) {
-            for (let i = 0; i < bids.length; i++) {
-                const bid = this.safeList(bids, i);
-                const price = this.safeNumber(bid, 0);
-                const amount = this.safeNumber(bid, 1);
-                const bookSide = orderbook['bids'];
-                bookSide.store(price, amount);
+        else {
+            const asks = this.safeList(data, 'asks');
+            const bids = this.safeList(data, 'bids');
+            if (bids !== undefined) {
+                for (let i = 0; i < bids.length; i++) {
+                    const bid = this.safeList(bids, i);
+                    const price = this.safeNumber(bid, 0);
+                    const amount = this.safeNumber(bid, 1);
+                    const bookSide = orderbook['bids'];
+                    bookSide.store(price, amount);
+                }
             }
-        }
-        if (asks !== undefined) {
-            for (let i = 0; i < asks.length; i++) {
-                const ask = this.safeList(asks, i);
-                const price = this.safeNumber(ask, 0);
-                const amount = this.safeNumber(ask, 1);
-                const bookside = orderbook['asks'];
-                bookside.store(price, amount);
+            if (asks !== undefined) {
+                for (let i = 0; i < asks.length; i++) {
+                    const ask = this.safeList(asks, i);
+                    const price = this.safeNumber(ask, 0);
+                    const amount = this.safeNumber(ask, 1);
+                    const bookside = orderbook['asks'];
+                    bookside.store(price, amount);
+                }
             }
         }
         client.resolve(orderbook, messageHash);
