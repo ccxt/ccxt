@@ -352,6 +352,17 @@
                     "until": 1735869600000
                   }
                 ]
+            },
+            {
+                "description": "fetchOHLCV 3d",
+                "method": "fetchOHLCV",
+                "url": "https://www.bitstamp.net/api/v2/ohlc/btcusdt/?step=259200&limit=4",
+                "input": [
+                    "BTC/USDT",
+                    "3d",
+                    null,
+                    4
+                ]
             }
         ],
         "transfer": [
