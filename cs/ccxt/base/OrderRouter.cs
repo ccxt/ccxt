@@ -1839,9 +1839,9 @@ public class OrderRouter
         for (var i = 0; i < hops.Count; i++)
         {
             var hop = this.AsDict(hops[i]);
-            var side = this.StringAt(hop, "side", "").ToLower();
-            var baseCode = this.StringAt(hop, "base", "").ToUpper();
-            var quote = this.StringAt(hop, "quote", "").ToUpper();
+            var side = this.StringAt(hop, "side", "").ToLowerInvariant();
+            var baseCode = this.StringAt(hop, "base", "").ToUpperInvariant();
+            var quote = this.StringAt(hop, "quote", "").ToUpperInvariant();
             if (baseCode == "" || quote == "" || (side != "buy" && side != "sell"))
             {
                 throw new ExchangeError("OrderRouter: hop " + i.ToString() + " does not name a market and a side");
@@ -1893,7 +1893,7 @@ public class OrderRouter
         for (var i = 0; i < fees.Count; i++)
         {
             var entry = this.AsDict(fees[i]);
-            if (this.StringAt(entry, "currency", "").ToUpper() == asset.ToUpper())
+            if (this.StringAt(entry, "currency", "").ToUpperInvariant() == asset.ToUpperInvariant())
             {
                 total = total + this.NumberAt(entry, "cost", 0);
                 sawInList = true;
@@ -1902,7 +1902,7 @@ public class OrderRouter
         if (!sawInList)
         {
             var single = this.DictAt(order, "fee");
-            if (this.StringAt(single, "currency", "").ToUpper() == asset.ToUpper())
+            if (this.StringAt(single, "currency", "").ToUpperInvariant() == asset.ToUpperInvariant())
             {
                 total = total + this.NumberAt(single, "cost", 0);
                 sawInList = true;
@@ -1919,7 +1919,7 @@ public class OrderRouter
             for (var i = 0; i < trades.Count; i++)
             {
                 var tradeFee = this.DictAt(trades[i], "fee");
-                if (this.StringAt(tradeFee, "currency", "").ToUpper() == asset.ToUpper())
+                if (this.StringAt(tradeFee, "currency", "").ToUpperInvariant() == asset.ToUpperInvariant())
                 {
                     total = total + this.NumberAt(tradeFee, "cost", 0);
                 }
