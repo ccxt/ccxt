@@ -1102,4 +1102,1288 @@ function test_ws_cache() {
     )); // evicts id b
     $evict_global_count = $cache_evict_seen->get_limit(null, 100);
     assert($evict_global_count === 2); // ids c and d - the counts track distinct ids within the retained window in both scopes
+    // ----------------------------------------------------------------------------
+    // updating the newest (tail-most) order merges fields in place without reordering or double-counting
+    $cache_tail_update = new ArrayCacheBySymbolById(4);
+    $cache_tail_update->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'o1',
+        'status' => 'open',
+        'amount' => 1,
+        'fee' => 10,
+    ));
+    $cache_tail_update->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => 'o2',
+        'status' => 'open',
+        'amount' => 2,
+        'fee' => 20,
+    ));
+    $cache_tail_update->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'o3',
+        'status' => 'open',
+        'amount' => 3,
+        'fee' => 30,
+    ));
+    $cache_tail_update->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'o3',
+        'status' => 'partially_filled',
+        'filled' => 1,
+    ));
+    $tail_len_1 = count($cache_tail_update);
+    assert($tail_len_1 === 3);
+    assert(equals($cache_tail_update, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'o1',
+            'status' => 'open',
+            'amount' => 1,
+            'fee' => 10,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'o2',
+            'status' => 'open',
+            'amount' => 2,
+            'fee' => 20,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'o3',
+            'status' => 'partially_filled',
+            'amount' => 3,
+            'fee' => 30,
+            'filled' => 1,
+        ),
+    )));
+    $cache_tail_update->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'o3',
+        'status' => 'closed',
+        'filled' => 3,
+    ));
+    $tail_len_2 = count($cache_tail_update);
+    assert($tail_len_2 === 3);
+    assert(equals($cache_tail_update, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'o1',
+            'status' => 'open',
+            'amount' => 1,
+            'fee' => 10,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'o2',
+            'status' => 'open',
+            'amount' => 2,
+            'fee' => 20,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'o3',
+            'status' => 'closed',
+            'amount' => 3,
+            'fee' => 30,
+            'filled' => 3,
+        ),
+    )));
+    $tail_sym_limit_1 = $cache_tail_update->get_limit('BTC/USDT', null);
+    assert($tail_sym_limit_1 === 2);
+    $tail_all_limit_1 = $cache_tail_update->get_limit(null, null);
+    assert($tail_all_limit_1 === 3);
+    $cache_tail_update->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'o3',
+        'note' => 'final1',
+    ));
+    $cache_tail_update->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'o3',
+        'note' => 'final2',
+    ));
+    $tail_len_3 = count($cache_tail_update);
+    assert($tail_len_3 === 3);
+    assert(equals($cache_tail_update, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'o1',
+            'status' => 'open',
+            'amount' => 1,
+            'fee' => 10,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'o2',
+            'status' => 'open',
+            'amount' => 2,
+            'fee' => 20,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'o3',
+            'status' => 'closed',
+            'amount' => 3,
+            'fee' => 30,
+            'filled' => 3,
+            'note' => 'final2',
+        ),
+    )));
+    $tail_sym_limit_2 = $cache_tail_update->get_limit('BTC/USDT', null);
+    assert($tail_sym_limit_2 === 1);
+    $tail_all_limit_2 = $cache_tail_update->get_limit(null, null);
+    assert($tail_all_limit_2 === 1);
+    // tail-most update at maxSize must not evict the oldest row
+    $cache_tail_update->append(array(
+        'symbol' => 'XRP/USDT',
+        'id' => 'o4',
+        'status' => 'open',
+        'amount' => 4,
+    ));
+    $cache_tail_update->append(array(
+        'symbol' => 'XRP/USDT',
+        'id' => 'o4',
+        'status' => 'closed',
+    ));
+    $tail_len_at_max = count($cache_tail_update);
+    assert($tail_len_at_max === 4);
+    assert(equals($cache_tail_update, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'o1',
+            'status' => 'open',
+            'amount' => 1,
+            'fee' => 10,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'o2',
+            'status' => 'open',
+            'amount' => 2,
+            'fee' => 20,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'o3',
+            'status' => 'closed',
+            'amount' => 3,
+            'fee' => 30,
+            'filled' => 3,
+            'note' => 'final2',
+        ),
+        array(
+            'symbol' => 'XRP/USDT',
+            'id' => 'o4',
+            'status' => 'closed',
+            'amount' => 4,
+        ),
+    )));
+    // single-slot cache: update is simultaneously oldest and newest at maxSize=1
+    $cache_size_one = new ArrayCacheBySymbolById(1);
+    $cache_size_one->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'solo',
+        'status' => 'open',
+        'amount' => 5,
+    ));
+    $cache_size_one->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'solo',
+        'status' => 'closed',
+    ));
+    $size_one_len = count($cache_size_one);
+    assert($size_one_len === 1);
+    assert(equals($cache_size_one, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'solo',
+            'status' => 'closed',
+            'amount' => 5,
+        ),
+    )));
+    $size_one_sym_limit = $cache_size_one->get_limit('BTC/USDT', null);
+    assert($size_one_sym_limit === 1);
+    $size_one_all_limit = $cache_size_one->get_limit(null, null);
+    assert($size_one_all_limit === 1);
+    // ----------------------------------------------------------------------------
+    // updating middle and oldest orders moves only the updated row to the tail (below and at maxSize)
+    $cache_move_below_max = new ArrayCacheBySymbolById(6);
+    $cache_move_below_max->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '1',
+        'v' => 1,
+        'keep' => 'k1',
+    ));
+    $cache_move_below_max->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '2',
+        'v' => 2,
+        'keep' => 'k2',
+    ));
+    $cache_move_below_max->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => '3',
+        'v' => 3,
+        'keep' => 'k3',
+    ));
+    $cache_move_below_max->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '4',
+        'v' => 4,
+        'keep' => 'k4',
+    ));
+    $cache_move_below_max->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '2',
+        'v' => 20,
+    ));
+    $below_max_len_1 = count($cache_move_below_max);
+    assert($below_max_len_1 === 4);
+    assert(equals($cache_move_below_max, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '1',
+            'v' => 1,
+            'keep' => 'k1',
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '3',
+            'v' => 3,
+            'keep' => 'k3',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '4',
+            'v' => 4,
+            'keep' => 'k4',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '2',
+            'v' => 20,
+            'keep' => 'k2',
+        ),
+    )));
+    $cache_move_below_max->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '1',
+        'v' => 10,
+    ));
+    $below_max_len_2 = count($cache_move_below_max);
+    assert($below_max_len_2 === 4);
+    assert(equals($cache_move_below_max, array(
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '3',
+            'v' => 3,
+            'keep' => 'k3',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '4',
+            'v' => 4,
+            'keep' => 'k4',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '2',
+            'v' => 20,
+            'keep' => 'k2',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '1',
+            'v' => 10,
+            'keep' => 'k1',
+        ),
+    )));
+    $below_max_sym_limit = $cache_move_below_max->get_limit('BTC/USDT', null);
+    assert($below_max_sym_limit === 3);
+    $below_max_all_limit = $cache_move_below_max->get_limit(null, null);
+    assert($below_max_all_limit === 4);
+    // same transitions at maxSize: updates must never evict the oldest row
+    $cache_move_at_max = new ArrayCacheBySymbolById(4);
+    $cache_move_at_max->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '1',
+        'v' => 1,
+        'tag' => 't1',
+    ));
+    $cache_move_at_max->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => '2',
+        'v' => 2,
+        'tag' => 't2',
+    ));
+    $cache_move_at_max->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '3',
+        'v' => 3,
+        'tag' => 't3',
+    ));
+    $cache_move_at_max->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => '4',
+        'v' => 4,
+        'tag' => 't4',
+    ));
+    $cache_move_at_max->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => '4',
+        'v' => 40,
+    ));
+    $at_max_len_1 = count($cache_move_at_max);
+    assert($at_max_len_1 === 4);
+    assert(equals($cache_move_at_max, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '1',
+            'v' => 1,
+            'tag' => 't1',
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '2',
+            'v' => 2,
+            'tag' => 't2',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '3',
+            'v' => 3,
+            'tag' => 't3',
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '4',
+            'v' => 40,
+            'tag' => 't4',
+        ),
+    )));
+    $cache_move_at_max->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => '2',
+        'v' => 20,
+    ));
+    $at_max_len_2 = count($cache_move_at_max);
+    assert($at_max_len_2 === 4);
+    assert(equals($cache_move_at_max, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '1',
+            'v' => 1,
+            'tag' => 't1',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '3',
+            'v' => 3,
+            'tag' => 't3',
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '4',
+            'v' => 40,
+            'tag' => 't4',
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '2',
+            'v' => 20,
+            'tag' => 't2',
+        ),
+    )));
+    $cache_move_at_max->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '1',
+        'v' => 10,
+    ));
+    $at_max_len_3 = count($cache_move_at_max);
+    assert($at_max_len_3 === 4);
+    assert(equals($cache_move_at_max, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '3',
+            'v' => 3,
+            'tag' => 't3',
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '4',
+            'v' => 40,
+            'tag' => 't4',
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '2',
+            'v' => 20,
+            'tag' => 't2',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '1',
+            'v' => 10,
+            'tag' => 't1',
+        ),
+    )));
+    $at_max_btc_limit = $cache_move_at_max->get_limit('BTC/USDT', null);
+    assert($at_max_btc_limit === 2);
+    $at_max_eth_limit = $cache_move_at_max->get_limit('ETH/USDT', null);
+    assert($at_max_eth_limit === 2);
+    $at_max_all_limit = $cache_move_at_max->get_limit(null, null);
+    assert($at_max_all_limit === 4);
+    // ----------------------------------------------------------------------------
+    // full bounded lifecycle past maxSize: updates, wrap-around eviction, re-insert, bucket cleanup, scopes
+    $cache_lifecycle = new ArrayCacheBySymbolById(3);
+    $cache_lifecycle->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'b1',
+        'v' => 1,
+        'orig' => 'b1',
+    ));
+    $cache_lifecycle->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => 'e1',
+        'v' => 2,
+        'orig' => 'e1',
+    ));
+    $cache_lifecycle->append(array(
+        'symbol' => 'SOL/USDT',
+        'id' => 's1',
+        'v' => 3,
+        'orig' => 's1',
+    ));
+    $cache_lifecycle->append(array(
+        'symbol' => 'SOL/USDT',
+        'id' => 's1',
+        'v' => 30,
+    ));
+    $cache_lifecycle->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => 'e1',
+        'v' => 20,
+    ));
+    $cache_lifecycle->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'b1',
+        'v' => 10,
+    ));
+    assert(equals($cache_lifecycle, array(
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => 's1',
+            'v' => 30,
+            'orig' => 's1',
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'e1',
+            'v' => 20,
+            'orig' => 'e1',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'b1',
+            'v' => 10,
+            'orig' => 'b1',
+        ),
+    )));
+    $lc_btc_before_evict = $cache_lifecycle->get_limit('BTC/USDT', null);
+    assert($lc_btc_before_evict === 1);
+    // inserting a new symbol evicts oldest (SOL/USDT, s1) and drops its emptied outer bucket
+    $cache_lifecycle->append(array(
+        'symbol' => 'XRP/USDT',
+        'id' => 'x1',
+        'v' => 4,
+        'orig' => 'x1',
+    ));
+    $lc_len_1 = count($cache_lifecycle);
+    assert($lc_len_1 === 3);
+    assert(equals($cache_lifecycle, array(
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'e1',
+            'v' => 20,
+            'orig' => 'e1',
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'b1',
+            'v' => 10,
+            'orig' => 'b1',
+        ),
+        array(
+            'symbol' => 'XRP/USDT',
+            'id' => 'x1',
+            'v' => 4,
+            'orig' => 'x1',
+        ),
+    )));
+    $lc_keys_1 = (is_array($cache_lifecycle->hashmap) ? array_keys($cache_lifecycle->hashmap) : array());
+    $lc_bucket_count_1 = count($lc_keys_1);
+    assert($lc_bucket_count_1 === 3);
+    $lc_sol_after_evict = $cache_lifecycle->get_limit('SOL/USDT', null);
+    assert($lc_sol_after_evict === 0);
+    $lc_xrp_after_evict = $cache_lifecycle->get_limit('XRP/USDT', null);
+    assert($lc_xrp_after_evict === 1);
+    $lc_all_after_evict = $cache_lifecycle->get_limit(null, null);
+    assert($lc_all_after_evict === 3);
+    $lc_eth_before_reinsert = $cache_lifecycle->get_limit('ETH/USDT', null);
+    assert($lc_eth_before_reinsert === 1);
+    // re-inserting previously evicted (SOL/USDT, s1) creates a fresh row without stale fields and evicts ETH/USDT
+    $cache_lifecycle->append(array(
+        'symbol' => 'SOL/USDT',
+        'id' => 's1',
+        'v' => 300,
+    ));
+    $lc_len_2 = count($cache_lifecycle);
+    assert($lc_len_2 === 3);
+    assert(equals($cache_lifecycle, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'b1',
+            'v' => 10,
+            'orig' => 'b1',
+        ),
+        array(
+            'symbol' => 'XRP/USDT',
+            'id' => 'x1',
+            'v' => 4,
+            'orig' => 'x1',
+        ),
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => 's1',
+            'v' => 300,
+        ),
+    )));
+    $lc_keys_2 = (is_array($cache_lifecycle->hashmap) ? array_keys($cache_lifecycle->hashmap) : array());
+    $lc_bucket_count_2 = count($lc_keys_2);
+    assert($lc_bucket_count_2 === 3);
+    $lc_sol_reinserted = $cache_lifecycle->get_limit('SOL/USDT', null);
+    assert($lc_sol_reinserted === 1);
+    $lc_eth_evicted = $cache_lifecycle->get_limit('ETH/USDT', null);
+    assert($lc_eth_evicted === 0);
+    $lc_all_after_reinsert = $cache_lifecycle->get_limit(null, null);
+    assert($lc_all_after_reinsert === 1);
+    // updating surviving oldest row after wrap-around eviction moves it to tail without evicting
+    $cache_lifecycle->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'b1',
+        'v' => 100,
+    ));
+    $lc_len_3 = count($cache_lifecycle);
+    assert($lc_len_3 === 3);
+    assert(equals($cache_lifecycle, array(
+        array(
+            'symbol' => 'XRP/USDT',
+            'id' => 'x1',
+            'v' => 4,
+            'orig' => 'x1',
+        ),
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => 's1',
+            'v' => 300,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'b1',
+            'v' => 100,
+            'orig' => 'b1',
+        ),
+    )));
+    $lc_btc_final = $cache_lifecycle->get_limit('BTC/USDT', null);
+    assert($lc_btc_final === 1);
+    $lc_all_final = $cache_lifecycle->get_limit(null, null);
+    assert($lc_all_final === 1);
+    // evicting one of two ids for a symbol keeps the outer bucket and decrements symbol seen count
+    $cache_partial_bucket = new ArrayCacheBySymbolById(3);
+    $cache_partial_bucket->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'b1',
+        'v' => 1,
+    ));
+    $cache_partial_bucket->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'b2',
+        'v' => 2,
+    ));
+    $cache_partial_bucket->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => 'e1',
+        'v' => 3,
+    ));
+    $cache_partial_bucket->append(array(
+        'symbol' => 'SOL/USDT',
+        'id' => 's1',
+        'v' => 4,
+    ));
+    $pb_len_1 = count($cache_partial_bucket);
+    assert($pb_len_1 === 3);
+    $pb_keys_1 = (is_array($cache_partial_bucket->hashmap) ? array_keys($cache_partial_bucket->hashmap) : array());
+    $pb_bucket_count_1 = count($pb_keys_1);
+    assert($pb_bucket_count_1 === 3);
+    $pb_btc_limit = $cache_partial_bucket->get_limit('BTC/USDT', null);
+    assert($pb_btc_limit === 1);
+    $pb_all_limit = $cache_partial_bucket->get_limit(null, null);
+    assert($pb_all_limit === 3);
+    $cache_partial_bucket->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'b2',
+        'v' => 20,
+    ));
+    assert(equals($cache_partial_bucket, array(
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'e1',
+            'v' => 3,
+        ),
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => 's1',
+            'v' => 4,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'b2',
+            'v' => 20,
+        ),
+    )));
+    // ----------------------------------------------------------------------------
+    // shared order ids across symbols at newest, middle, and oldest positions
+    $cache_shared_positions = new ArrayCacheBySymbolById(4);
+    $cache_shared_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'same',
+        'tag' => 'btc',
+        'v' => 1,
+    ));
+    $cache_shared_positions->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => 'same',
+        'tag' => 'eth',
+        'v' => 2,
+    ));
+    $cache_shared_positions->append(array(
+        'symbol' => 'SOL/USDT',
+        'id' => 'same',
+        'tag' => 'sol',
+        'v' => 3,
+    ));
+    $cache_shared_positions->append(array(
+        'symbol' => 'XRP/USDT',
+        'id' => 'same',
+        'tag' => 'xrp',
+        'v' => 4,
+    ));
+    $cache_shared_positions->append(array(
+        'symbol' => 'XRP/USDT',
+        'id' => 'same',
+        'v' => 40,
+    ));
+    assert(equals($cache_shared_positions, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'same',
+            'tag' => 'btc',
+            'v' => 1,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'same',
+            'tag' => 'eth',
+            'v' => 2,
+        ),
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => 'same',
+            'tag' => 'sol',
+            'v' => 3,
+        ),
+        array(
+            'symbol' => 'XRP/USDT',
+            'id' => 'same',
+            'tag' => 'xrp',
+            'v' => 40,
+        ),
+    )));
+    $cache_shared_positions->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => 'same',
+        'v' => 20,
+    ));
+    assert(equals($cache_shared_positions, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'same',
+            'tag' => 'btc',
+            'v' => 1,
+        ),
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => 'same',
+            'tag' => 'sol',
+            'v' => 3,
+        ),
+        array(
+            'symbol' => 'XRP/USDT',
+            'id' => 'same',
+            'tag' => 'xrp',
+            'v' => 40,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'same',
+            'tag' => 'eth',
+            'v' => 20,
+        ),
+    )));
+    $cache_shared_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => 'same',
+        'v' => 10,
+    ));
+    $shared_pos_len = count($cache_shared_positions);
+    assert($shared_pos_len === 4);
+    assert(equals($cache_shared_positions, array(
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => 'same',
+            'tag' => 'sol',
+            'v' => 3,
+        ),
+        array(
+            'symbol' => 'XRP/USDT',
+            'id' => 'same',
+            'tag' => 'xrp',
+            'v' => 40,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => 'same',
+            'tag' => 'eth',
+            'v' => 20,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => 'same',
+            'tag' => 'btc',
+            'v' => 10,
+        ),
+    )));
+    $shared_btc_limit = $cache_shared_positions->get_limit('BTC/USDT', null);
+    assert($shared_btc_limit === 1);
+    $shared_eth_limit = $cache_shared_positions->get_limit('ETH/USDT', null);
+    assert($shared_eth_limit === 1);
+    $shared_all_limit = $cache_shared_positions->get_limit(null, null);
+    assert($shared_all_limit === 4);
+    // ----------------------------------------------------------------------------
+    // ArrayCacheByOutcomeById: shared order ids across outcomes at newest, middle, and oldest positions
+    $cache_outcome_positions = new ArrayCacheByOutcomeById(3);
+    $cache_outcome_positions->append(array(
+        'symbol' => 'ELECTION-2028',
+        'outcome' => 'yes',
+        'id' => 'ord1',
+        'tag' => 'y',
+        'v' => 1,
+    ));
+    $cache_outcome_positions->append(array(
+        'symbol' => 'ELECTION-2028',
+        'outcome' => 'no',
+        'id' => 'ord1',
+        'tag' => 'n',
+        'v' => 2,
+    ));
+    $cache_outcome_positions->append(array(
+        'symbol' => 'ELECTION-2028',
+        'outcome' => 'maybe',
+        'id' => 'ord1',
+        'tag' => 'm',
+        'v' => 3,
+    ));
+    $cache_outcome_positions->append(array(
+        'symbol' => 'ELECTION-2028',
+        'outcome' => 'maybe',
+        'id' => 'ord1',
+        'v' => 30,
+    ));
+    assert(equals($cache_outcome_positions, array(
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'yes',
+            'id' => 'ord1',
+            'tag' => 'y',
+            'v' => 1,
+        ),
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'no',
+            'id' => 'ord1',
+            'tag' => 'n',
+            'v' => 2,
+        ),
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'maybe',
+            'id' => 'ord1',
+            'tag' => 'm',
+            'v' => 30,
+        ),
+    )));
+    $cache_outcome_positions->append(array(
+        'symbol' => 'ELECTION-2028',
+        'outcome' => 'no',
+        'id' => 'ord1',
+        'v' => 20,
+    ));
+    assert(equals($cache_outcome_positions, array(
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'yes',
+            'id' => 'ord1',
+            'tag' => 'y',
+            'v' => 1,
+        ),
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'maybe',
+            'id' => 'ord1',
+            'tag' => 'm',
+            'v' => 30,
+        ),
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'no',
+            'id' => 'ord1',
+            'tag' => 'n',
+            'v' => 20,
+        ),
+    )));
+    $cache_outcome_positions->append(array(
+        'symbol' => 'ELECTION-2028',
+        'outcome' => 'yes',
+        'id' => 'ord1',
+        'v' => 10,
+    ));
+    $outcome_pos_len = count($cache_outcome_positions);
+    assert($outcome_pos_len === 3);
+    assert(equals($cache_outcome_positions, array(
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'maybe',
+            'id' => 'ord1',
+            'tag' => 'm',
+            'v' => 30,
+        ),
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'no',
+            'id' => 'ord1',
+            'tag' => 'n',
+            'v' => 20,
+        ),
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'yes',
+            'id' => 'ord1',
+            'tag' => 'y',
+            'v' => 10,
+        ),
+    )));
+    $outcome_yes_limit = $cache_outcome_positions->get_limit('yes', null);
+    assert($outcome_yes_limit === 1);
+    $outcome_no_limit = $cache_outcome_positions->get_limit('no', null);
+    assert($outcome_no_limit === 1);
+    $outcome_all_limit = $cache_outcome_positions->get_limit(null, null);
+    assert($outcome_all_limit === 3);
+    // bounded eviction and re-insertion on ArrayCacheByOutcomeById
+    $cache_outcome_positions->append(array(
+        'symbol' => 'ELECTION-2028',
+        'outcome' => 'other',
+        'id' => 'ord1',
+        'tag' => 'o',
+        'v' => 4,
+    ));
+    $outcome_keys_1 = (is_array($cache_outcome_positions->hashmap) ? array_keys($cache_outcome_positions->hashmap) : array());
+    $outcome_bucket_count_1 = count($outcome_keys_1);
+    assert($outcome_bucket_count_1 === 3);
+    $cache_outcome_positions->append(array(
+        'symbol' => 'ELECTION-2028',
+        'outcome' => 'maybe',
+        'id' => 'ord1',
+        'v' => 300,
+    ));
+    $outcome_len_final = count($cache_outcome_positions);
+    assert($outcome_len_final === 3);
+    assert(equals($cache_outcome_positions, array(
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'yes',
+            'id' => 'ord1',
+            'tag' => 'y',
+            'v' => 10,
+        ),
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'other',
+            'id' => 'ord1',
+            'tag' => 'o',
+            'v' => 4,
+        ),
+        array(
+            'symbol' => 'ELECTION-2028',
+            'outcome' => 'maybe',
+            'id' => 'ord1',
+            'v' => 300,
+        ),
+    )));
+    // ----------------------------------------------------------------------------
+    // clear () resets all positional, hashmap, and scope state before re-appending seen (symbol, id) pairs
+    $cache_clear_reuse = new ArrayCacheBySymbolById(3);
+    $cache_clear_reuse->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '1',
+        'v' => 1,
+        'old' => 'stale1',
+    ));
+    $cache_clear_reuse->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => '2',
+        'v' => 2,
+        'old' => 'stale2',
+    ));
+    $cache_clear_reuse->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '3',
+        'v' => 3,
+        'old' => 'stale3',
+    ));
+    $cache_clear_reuse->append(array(
+        'symbol' => 'SOL/USDT',
+        'id' => '4',
+        'v' => 4,
+        'old' => 'stale4',
+    ));
+    $cache_clear_reuse->get_limit('BTC/USDT', null);
+    $cache_clear_reuse->get_limit(null, null);
+    $cache_clear_reuse->clear();
+    $clear_reuse_len_0 = count($cache_clear_reuse);
+    assert($clear_reuse_len_0 === 0);
+    $clear_reuse_keys_0 = (is_array($cache_clear_reuse->hashmap) ? array_keys($cache_clear_reuse->hashmap) : array());
+    $clear_reuse_bucket_0 = count($clear_reuse_keys_0);
+    assert($clear_reuse_bucket_0 === 0);
+    $clear_reuse_all_0 = $cache_clear_reuse->get_limit(null, 10);
+    assert($clear_reuse_all_0 === 0);
+    $clear_reuse_sym_0 = $cache_clear_reuse->get_limit('BTC/USDT', 10);
+    assert($clear_reuse_sym_0 === 10);
+    $cache_clear_reuse->append(array(
+        'symbol' => 'SOL/USDT',
+        'id' => '4',
+        'v' => 40,
+    ));
+    $cache_clear_reuse->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '3',
+        'v' => 30,
+    ));
+    $cache_clear_reuse->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => '2',
+        'v' => 20,
+    ));
+    $clear_reuse_len_1 = count($cache_clear_reuse);
+    assert($clear_reuse_len_1 === 3);
+    assert(equals($cache_clear_reuse, array(
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => '4',
+            'v' => 40,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '3',
+            'v' => 30,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '2',
+            'v' => 20,
+        ),
+    )));
+    $cache_clear_reuse->append(array(
+        'symbol' => 'ETH/USDT',
+        'id' => '2',
+        'v' => 200,
+    ));
+    $cache_clear_reuse->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '3',
+        'v' => 300,
+    ));
+    $cache_clear_reuse->append(array(
+        'symbol' => 'SOL/USDT',
+        'id' => '4',
+        'v' => 400,
+    ));
+    $clear_reuse_len_2 = count($cache_clear_reuse);
+    assert($clear_reuse_len_2 === 3);
+    assert(equals($cache_clear_reuse, array(
+        array(
+            'symbol' => 'ETH/USDT',
+            'id' => '2',
+            'v' => 200,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '3',
+            'v' => 300,
+        ),
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => '4',
+            'v' => 400,
+        ),
+    )));
+    $clear_reuse_btc_limit = $cache_clear_reuse->get_limit('BTC/USDT', null);
+    assert($clear_reuse_btc_limit === 1);
+    $clear_reuse_all_limit = $cache_clear_reuse->get_limit(null, null);
+    assert($clear_reuse_all_limit === 3);
+    $cache_clear_reuse->append(array(
+        'symbol' => 'BTC/USDT',
+        'id' => '1',
+        'v' => 100,
+    ));
+    $clear_reuse_len_3 = count($cache_clear_reuse);
+    assert($clear_reuse_len_3 === 3);
+    assert(equals($cache_clear_reuse, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '3',
+            'v' => 300,
+        ),
+        array(
+            'symbol' => 'SOL/USDT',
+            'id' => '4',
+            'v' => 400,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'id' => '1',
+            'v' => 100,
+        ),
+    )));
+    $clear_reuse_keys_3 = (is_array($cache_clear_reuse->hashmap) ? array_keys($cache_clear_reuse->hashmap) : array());
+    $clear_reuse_bucket_3 = count($clear_reuse_keys_3);
+    assert($clear_reuse_bucket_3 === 2);
+    // ----------------------------------------------------------------------------
+    // ArrayCacheBySymbolBySide: updating newest, middle, and oldest (symbol, side) positions
+    $cache_side_positions = new ArrayCacheBySymbolBySide();
+    $cache_side_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'side' => 'long',
+        'contracts' => 1,
+        'entry' => 100,
+    ));
+    $cache_side_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'side' => 'short',
+        'contracts' => 2,
+        'entry' => 200,
+    ));
+    $cache_side_positions->append(array(
+        'symbol' => 'ETH/USDT',
+        'side' => 'long',
+        'contracts' => 3,
+        'entry' => 300,
+    ));
+    $cache_side_positions->append(array(
+        'symbol' => 'ETH/USDT',
+        'side' => 'short',
+        'contracts' => 4,
+        'entry' => 400,
+    ));
+    $cache_side_positions->append(array(
+        'symbol' => 'ETH/USDT',
+        'side' => 'short',
+        'contracts' => 40,
+    ));
+    $side_pos_len_1 = count($cache_side_positions);
+    assert($side_pos_len_1 === 4);
+    assert(equals($cache_side_positions, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'long',
+            'contracts' => 1,
+            'entry' => 100,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'short',
+            'contracts' => 2,
+            'entry' => 200,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'long',
+            'contracts' => 3,
+            'entry' => 300,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'short',
+            'contracts' => 40,
+            'entry' => 400,
+        ),
+    )));
+    $cache_side_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'side' => 'short',
+        'contracts' => 20,
+    ));
+    assert(equals($cache_side_positions, array(
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'long',
+            'contracts' => 1,
+            'entry' => 100,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'long',
+            'contracts' => 3,
+            'entry' => 300,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'short',
+            'contracts' => 40,
+            'entry' => 400,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'short',
+            'contracts' => 20,
+            'entry' => 200,
+        ),
+    )));
+    $cache_side_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'side' => 'long',
+        'contracts' => 10,
+    ));
+    $side_pos_len_2 = count($cache_side_positions);
+    assert($side_pos_len_2 === 4);
+    assert(equals($cache_side_positions, array(
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'long',
+            'contracts' => 3,
+            'entry' => 300,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'short',
+            'contracts' => 40,
+            'entry' => 400,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'short',
+            'contracts' => 20,
+            'entry' => 200,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'long',
+            'contracts' => 10,
+            'entry' => 100,
+        ),
+    )));
+    $side_pos_btc_limit = $cache_side_positions->get_limit('BTC/USDT', null);
+    assert($side_pos_btc_limit === 2);
+    $side_pos_eth_limit = $cache_side_positions->get_limit('ETH/USDT', null);
+    assert($side_pos_eth_limit === 2);
+    $side_pos_all_limit = $cache_side_positions->get_limit(null, null);
+    assert($side_pos_all_limit === 4);
+    $cache_side_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'side' => 'long',
+        'contracts' => 11,
+    ));
+    $cache_side_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'side' => 'long',
+        'contracts' => 12,
+    ));
+    $side_pos_len_3 = count($cache_side_positions);
+    assert($side_pos_len_3 === 4);
+    assert(equals($cache_side_positions, array(
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'long',
+            'contracts' => 3,
+            'entry' => 300,
+        ),
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'short',
+            'contracts' => 40,
+            'entry' => 400,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'short',
+            'contracts' => 20,
+            'entry' => 200,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'long',
+            'contracts' => 12,
+            'entry' => 100,
+        ),
+    )));
+    $side_pos_btc_limit_2 = $cache_side_positions->get_limit('BTC/USDT', null);
+    assert($side_pos_btc_limit_2 === 1);
+    $side_pos_all_limit_2 = $cache_side_positions->get_limit(null, null);
+    assert($side_pos_all_limit_2 === 1);
+    $cache_side_positions->clear();
+    $side_pos_cleared_len = count($cache_side_positions);
+    assert($side_pos_cleared_len === 0);
+    $side_pos_cleared_keys = (is_array($cache_side_positions->hashmap) ? array_keys($cache_side_positions->hashmap) : array());
+    $side_pos_cleared_buckets = count($side_pos_cleared_keys);
+    assert($side_pos_cleared_buckets === 0);
+    $cache_side_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'side' => 'long',
+        'contracts' => 5,
+    ));
+    $cache_side_positions->append(array(
+        'symbol' => 'ETH/USDT',
+        'side' => 'long',
+        'contracts' => 6,
+    ));
+    $cache_side_positions->append(array(
+        'symbol' => 'BTC/USDT',
+        'side' => 'long',
+        'contracts' => 50,
+    ));
+    $side_pos_reused_len = count($cache_side_positions);
+    assert($side_pos_reused_len === 2);
+    assert(equals($cache_side_positions, array(
+        array(
+            'symbol' => 'ETH/USDT',
+            'side' => 'long',
+            'contracts' => 6,
+        ),
+        array(
+            'symbol' => 'BTC/USDT',
+            'side' => 'long',
+            'contracts' => 50,
+        ),
+    )));
 }
