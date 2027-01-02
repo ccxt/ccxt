@@ -670,10 +670,10 @@ export default class apex extends Exchange {
         }
         const symbol = baseId + '/' + quote + ':' + settle;
         const expiry = 0;
-        const takerFee = this.parseNumber ('0.0002');
-        const makerFee = this.parseNumber ('0.0005');
+        const takerFee = this.parseNumber ('0.0005');
+        const makerFee = this.parseNumber ('0.0002');
         const active = this.safeBool (market, 'enableTrade');
-        const contractSize = this.safeNumber (market, 'minOrderSize');
+        const contractSize = this.parseNumber ('1');
         const expiryValue = (expiry === 0) ? undefined : expiry;
         const expiryDatetime = (expiry === 0) ? undefined : this.iso8601 (expiry);
         return this.safeMarketStructure ({
