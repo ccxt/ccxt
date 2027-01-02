@@ -28,7 +28,7 @@ function testBinanceRateLimitCosts () {
         assert.strictEqual (rateLimiterCost (binance, section, 'positionRisk'), 5, 'binance - ' + section + ' positionRisk must use Binance weight 5');
     }
 
-    // binanceus inherits the shared Binance spot rate-limit configuration
+    // binanceus defines its own spot costs
     const binanceus = new ccxt.binanceus ();
     assert.strictEqual (rateLimiterCost (binanceus, 'public', 'aggTrades'), 0.8, 'binanceus - aggTrades must use Binance weight 4');
     assert.strictEqual (rateLimiterCost (binanceus, 'public', 'trades'), 5, 'binanceus - trades must use Binance weight 25');
