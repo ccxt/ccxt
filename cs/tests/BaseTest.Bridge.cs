@@ -1,94 +1,89 @@
-namespace Tests;
-
+using System.Net;
+using System.Net.Sockets;
 using ccxt;
+
+namespace Tests;
 
 public class Helper
 {
     public static void Green(string message)
     {
-        System.Console.ForegroundColor = System.ConsoleColor.Green;
-        System.Console.WriteLine(message);
-        System.Console.ResetColor();
+        Console.ForegroundColor = ConsoleColor.Green;
+        Console.WriteLine(message);
+        Console.ResetColor();
     }
 }
 
 public partial class BaseTest
 {
+    public int TRUNCATE = Exchange.TRUNCATE, DECIMAL_PLACES = Exchange.DECIMAL_PLACES, ROUND = Exchange.ROUND,
+        ROUND_UP = Exchange.ROUND_UP, ROUND_DOWN = Exchange.ROUND_DOWN, SIGNIFICANT_DIGITS = Exchange.SIGNIFICANT_DIGITS,
+        TICK_SIZE = Exchange.TICK_SIZE, NO_PADDING = Exchange.NO_PADDING, PAD_WITH_ZERO = Exchange.PAD_WITH_ZERO;
+
     public static void Assert(object condition2, object message2 = null)
     {
-        var condition = true;
-        // var condition = (bool)condition2;
-        if (condition2 == null)
-        {
-            condition = false;
-        }
-        else if (condition2.GetType() == typeof(bool))
-        {
-            condition = (bool)condition2;
-        }
-        var message = message2?.ToString();
-        if (!condition)
-        {
-            var errorMessage = "Assertion failed";
-            if (message != null)
-            {
-                errorMessage += ": " + message;
-            }
-            throw new Exception(errorMessage);
-        }
+        if (!(condition2 is bool b ? b : condition2 != null))
+            throw new Exception(message2?.ToString() is { } msg ? "Assertion failed: " + msg : "Assertion failed");
     }
 
     public static void assert(object condition, object message) => Assert(condition, message);
-}
 
-public partial class BaseTest
-{
-    public int TRUNCATE = ccxt.Exchange.TRUNCATE;
-    public int DECIMAL_PLACES = ccxt.Exchange.DECIMAL_PLACES;
-    public int ROUND = ccxt.Exchange.ROUND;
-    public int ROUND_UP = ccxt.Exchange.ROUND_UP;
-    public int ROUND_DOWN = ccxt.Exchange.ROUND_DOWN;
-    public int SIGNIFICANT_DIGITS = ccxt.Exchange.SIGNIFICANT_DIGITS;
-    public int TICK_SIZE = ccxt.Exchange.TICK_SIZE;
-    public int NO_PADDING = ccxt.Exchange.NO_PADDING;
-    public int PAD_WITH_ZERO = ccxt.Exchange.PAD_WITH_ZERO;
-
-    // public ccxt.Precise Precise = ccxt.Precise;
-    // initialize methods used here; (improve this later)
-}
-
-public partial class BaseTest
-{
     public void AssertDeepEqual(Exchange exchange, object skippedProperties, object method, object a, object b)
     {
         a = testMainClass.detypeForComparison(a);
         b = testMainClass.detypeForComparison(b);
         assert(Exchange.Json(a) == Exchange.Json(b), "two dicts do not match: " + Exchange.Json(a) + " != " + Exchange.Json(b) + method);
     }
-}
 
-
-
-public partial class BaseTest
-{
     public async Task testLanguageSpecific()
     {
-        // hand-written C#-only: throttler lock under concurrent callers (offline, mocked fetch)
         await MultithreadTest();
-
-        // hand-written C#-only: an idle throttler holds no thread and restarts without losing requests or state (offline)
         await testThrottlerLifecycle();
-
-        // hand-written C#-only: dual-stack (IPv4 + IPv6) transport checks (offline)
         testDualStack();
-
-        // hand-written C#-only: the reflective await must rebox typed dict lists for the untyped pipeline (offline)
         await testFromTypedRebox();
-
-        // hand-written C#-only: a wrong-typed option throws BadRequest (offline)
         testOptionTypes();
-
-        // hand-written C#-only: typed markets keep every flag when converted back to dicts (offline)
         testMarketFlagsRoundTrip();
+    }
+
+    private static List<object> Row(params object[] items) => new(items);
+
+    private static Dictionary<string, object> Dict(params object[] kv)
+    {
+        var d = new Dictionary<string, object>();
+        for (var i = 0; i + 1 < kv.Length; i += 2) d[kv[i].ToString()] = kv[i + 1];
+        return d;
+    }
+
+    private static decimal PriceAt(ccxt.pro.IOrderBookSide side, int index) => Convert.ToDecimal(((IList<object>)side[index])[0]);
+
+    private static int FreePort()
+    {
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        return port;
+    }
+
+    private static async Task WaitUntil(Func<bool> condition, int timeoutMs, string what)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) throw new Exception("timed out waiting for: " + what);
+            await Task.Delay(20);
+        }
+    }
+
+    private static ccxt.pro.okx MakeMockOkxExchange()
+    {
+        var fixtures = testMainClass.ROOT_DIR + "ts/src/test/static/";
+        var exchange = new ccxt.pro.okx(Dict(
+            "markets", testMainClass.ioFileRead(fixtures + "markets/okx.json"),
+            "currencies", testMainClass.ioFileRead(fixtures + "currencies/okx.json")));
+        exchange.fetchResponse = Dict("code", "0", "msg", "", "data", Row(Dict(
+            "instType", "SPOT", "instId", "BTC-USDT", "last", "73384.8",
+            "askPx", "73384.8", "bidPx", "73384.7", "ts", "1710328243709")));
+        return exchange;
     }
 }

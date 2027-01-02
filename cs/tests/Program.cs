@@ -1,9 +1,6 @@
-using System;
-using System.Reflection;
-using System.Threading.Tasks;
-
 using ccxt;
-namespace Tests; // Note: actual namespace depends on the project name.
+
+namespace Tests;
 
 using dict = Dictionary<string, object>;
 using nestedDict = Dictionary<string, Dictionary<string, object>>;
@@ -11,262 +8,99 @@ using list = List<object>;
 
 public class Tests
 {
-    public static string ccxtBaseDir = System.AppDomain.CurrentDomain.BaseDirectory + "../../../../..";
-
+    public static string ccxtBaseDir = AppDomain.CurrentDomain.BaseDirectory + "../../../../..";
     public static List<string> exchangesId;
-
     public static string exchangesPath = ccxtBaseDir + "/exchanges.json";
-
     public static string skipTestsPath = ccxtBaseDir + "/skip-tests.json";
-
     public static string keysPath = ccxtBaseDir + "/keys.json";
-
-    public static nestedDict exchanges = new nestedDict();
-
+    public static nestedDict exchanges = new();
     public static Exchange exchange = null;
-
-    public static string exchangeId = null;
-    public static string symbol = null;
-    public static string methodName = null;
-    public static bool verbose = false;
-    public static bool sandbox = false;
-    public static bool privateTests = false;
-    public static bool privateOnly = false;
-    public static bool isWs = false;
-    public static bool isBaseTests = false;
-    public static bool isExchangeTests = false;
-    public static bool isReqResTests = false;
-    public static bool isAllTest = false;
-    public static bool info = false;
-    public static bool debug = false;
-    public static bool raceCondition = false;
-    public static bool orderRouterTests = false;
-
+    public static string exchangeId = null, symbol = null, methodName = null;
+    public static bool verbose = false, sandbox = false, privateTests = false, privateOnly = false, isWs = false,
+        isBaseTests = false, isExchangeTests = false, isReqResTests = false, isAllTest = false, info = false,
+        debug = false, raceCondition = false, orderRouterTests = false;
     public static string[] args;
-
-    public static BaseTest baseTestInstance = new BaseTest();
+    public static BaseTest baseTestInstance = new();
 
     static void InitOptions(string[] args)
     {
         isWs = args.Contains("--ws");
         isBaseTests = args.Contains("--baseTests");
         isExchangeTests = args.Contains("--exchangeTests");
-        isReqResTests = args.Contains("--requestTests") || args.Contains("--request") || args.Contains("--responseTests") || args.Contains("--response") || args.Contains("--wsTests");
-        isAllTest = !isReqResTests && !isBaseTests && !isExchangeTests && !args.Contains("--orderRouterTests"); // if neither was chosen
-
-        raceCondition = args.Contains("--race");
-        //  the offline OrderRouter suite. It runs as part of --baseTests too, so
-        //  `npm run test-base-rest-cs` covers it; this flag runs it on its own.
+        isReqResTests = args.Any(a => a is "--requestTests" or "--request" or "--responseTests" or "--response" or "--wsTests");
         orderRouterTests = args.Contains("--orderRouterTests");
-        var argsWithoutOptions = args.Where(arg => !arg.StartsWith("--")).ToList();
-        if (argsWithoutOptions.Count > 0)
+        isAllTest = !isReqResTests && !isBaseTests && !isExchangeTests && !orderRouterTests;
+        raceCondition = args.Contains("--race");
+        var positional = args.Where(a => !a.StartsWith("--")).ToList();
+        if (positional.Count > 0) exchangeId = positional[0];
+        if (positional.Count > 1)
         {
-            exchangeId = argsWithoutOptions[0];
-        }
-        else if (false && !isBaseTests)
-        {
-            throw new Exception("Exchange name is required");
-        }
-        if (argsWithoutOptions.Count > 1)
-        {
-            string value = argsWithoutOptions[1];
-            // similar to PYTHON version arguments, we check method & symbol though same argument
-            if (value.Contains("/"))
-            {
-                symbol = value;
-            }
-            else
-            {
-                methodName = value;
-            }
+            if (positional[1].Contains("/")) symbol = positional[1]; else methodName = positional[1];
         }
     }
 
     static void ReadConfig()
     {
-        var file = File.ReadAllText(exchangesPath);
-        var converted = (dict)JsonHelper.Deserialize(file);
-        var ids = (list)converted["ids"];
-        List<string> strings = ids.Select(s => (string)s).ToList();
-        exchangesId = strings;
-
-        var keysFile = File.ReadAllText(keysPath);
-        dict keys = JsonHelper.Deserialize(keysFile) as dict;
-        nestedDict parsedKey = new nestedDict();
-        foreach (var key in keys)
-        {
-            var exchangeId = key.Key;
-            var exchangeKeys = (dict)key.Value;
-            parsedKey[exchangeId] = exchangeKeys;
-        }
-        exchanges = parsedKey;
+        var converted = (dict)JsonHelper.Deserialize(File.ReadAllText(exchangesPath));
+        exchangesId = ((list)converted["ids"]).Select(s => (string)s).ToList();
+        var keys = JsonHelper.Deserialize(File.ReadAllText(keysPath)) as dict;
+        exchanges = keys.ToDictionary(k => k.Key, k => (dict)k.Value);
     }
 
-    static void Main(string[] args)
-    {
-        MainAsync(args).GetAwaiter().GetResult();
-    }
+    static void Main(string[] args) => MainAsync(args).GetAwaiter().GetResult();
 
     static async Task MainAsync(string[] args)
     {
-        Console.WriteLine("C# version: " + Environment.Version.ToString());
+        Console.WriteLine("C# version: " + Environment.Version);
         try
         {
             Tests.args = args;
             InitOptions(args);
-
-            if (orderRouterTests)
-            {
-                //  before ReadConfig on purpose: the OrderRouter suite is offline
-                //  and reads nothing but ts/src/test/base/fixtures/orderRouter.json,
-                //  so it must not need exchanges.json or keys.json to run
-                OrderRouterTests();
-                return;
-            }
-
+            if (orderRouterTests) { OrderRouterTests(); return; } // offline: needs no exchanges.json or keys.json
             ReadConfig();
-
             await RunBaseTests();
-
-            if (raceCondition)
-            {
-                RaceConditionTests();
-                return;
-            }
-
-            if (isExchangeTests || isReqResTests || isAllTest)
-            {
-                var testClass = new testMainClass();
-                await testClass.init(exchangeId, symbol, methodName);
-            }
+            if (raceCondition) { RunSuite("RaceCondition", () => baseTestInstance.RaceTest().Wait()); return; }
+            if (isExchangeTests || isReqResTests || isAllTest) await new testMainClass().init(exchangeId, symbol, methodName);
         }
         catch (Exception ex)
         {
-            testMainClass.dump("[TEST_FAILURE] " + ex.ToString()); // tell the wrapper this is failure
+            testMainClass.dump("[TEST_FAILURE] " + ex);
             testMainClass.exitScript(1);
         }
     }
 
-    static async Task<Task> RunBaseTests()
+    static async Task RunBaseTests()
     {
-
-        if (isBaseTests)
+        if (!isBaseTests) return;
+        if (isWs)
         {
-            if (isWs)
-            {
-                WsCacheTests();
-                WsCacheRegressionTests();
-                WsOrderBookTests();
-                WsOrderBookDefaultsTests();
-                WsOrderBookCopyAtomicityTests();
-                // the client suites are timer-bound (keepalive windows, settle delays) and touch
-                // only their own WebSocketClient instances, so they overlap instead of serializing
-                await Task.WhenAll(WsClientKeepAliveLivenessTests(), WsClientKeepAliveTimeoutTests(), WsClientRetirementRaceTests(), baseTestInstance.testWsBackoffLifecycle(), WsDispatchOrderTests());
-                Helper.Green("[C#] base WS tests passed");
-            }
-            else
-            {
-                await baseTestInstance.baseTestsInit();
-                //  hand-written, not transpiled, and therefore invisible to
-                //  baseTestsInit's generated import list — so it is called here.
-                //  Without this line the C# OrderRouter suite has no caller at
-                //  all and a C#-only divergence ships green.
-                OrderRouterTests();
-                Helper.Green("[C#] base REST tests passed");
-            }
+            RunSuite("ArrayCache", () => baseTestInstance.testWsCache());
+            RunSuite("ArrayCache regression", () => { baseTestInstance.testWsCacheRegressions(); baseTestInstance.testWsCacheSnapshotReads(); });
+            RunSuite("OrderBook", () => baseTestInstance.testWsOrderBook());
+            RunSuite("OrderBook null-snapshot defaults", () => baseTestInstance.testWsOrderBookNullSnapshotDefaults());
+            RunSuite("OrderBook Copy() atomicity", () => { baseTestInstance.testWsOrderBookCopyAtomicity(); baseTestInstance.testWsOrderBookSingleStore(); baseTestInstance.testWsOrderBookSideCopyFidelity(); });
+            await Task.WhenAll(
+                RunSuiteAsync("WebSocketClient keepalive liveness", baseTestInstance.testWsClientKeepAliveLiveness),
+                RunSuiteAsync("WebSocketClient keepalive timeout closes the socket", baseTestInstance.testWsClientKeepAliveTimeout),
+                RunSuiteAsync("WebSocketClient retirement race", baseTestInstance.testWsClientRetirementRace),
+                baseTestInstance.testWsBackoffLifecycle(),
+                RunSuiteAsync("WebSocketClient dispatch settle order", baseTestInstance.testWsDispatchSettlesAfterHandlerReturns));
+            Helper.Green("[C#] base WS tests passed");
         }
-        return Task.CompletedTask;
+        else
+        {
+            await baseTestInstance.baseTestsInit();
+            OrderRouterTests();
+            Helper.Green("[C#] base REST tests passed");
+        }
     }
 
-    // static async Task RunAutoTranspiledBaseTests(object testsInstance)
-    // {
-    //     MethodInfo[] methods = testsInstance.GetType()
-    //                     .GetMethods(BindingFlags.Instance | BindingFlags.Public)
-    //                     .Where(m => m.Name.StartsWith("test") && m.ReturnType == typeof(void))
-    //                     .ToArray();
-    //     // 2. Invoke Each Method
-    //     foreach (MethodInfo method in methods)
-    //     {
-    //         var res = method.Invoke(testsInstance, null);
-    //         if (res is Task)
-    //         {
-    //             await (Task)res;
-    //         }
-    //         Helper.Green(" [C#] " + method.ToString() + " tests passed");
-    //     }
-    // }
+    static void RunSuite(string label, Action body) { body(); Helper.Green($" [C#] {label} tests passed"); }
+    static async Task RunSuiteAsync(string label, Func<Task> body) { await body(); Helper.Green($" [C#] {label} tests passed"); }
 
-    static void WsCacheTests()
-    {
-        baseTestInstance.testWsCache();
-        Helper.Green(" [C#] ArrayCache tests passed");
-    }
-
-    static void WsCacheRegressionTests()
-    {
-        baseTestInstance.testWsCacheRegressions();
-        baseTestInstance.testWsCacheSnapshotReads();
-        Helper.Green(" [C#] ArrayCache regression tests passed");
-    }
-
-    static void WsOrderBookDefaultsTests()
-    {
-        baseTestInstance.testWsOrderBookNullSnapshotDefaults();
-        Helper.Green(" [C#] OrderBook null-snapshot defaults tests passed");
-    }
-
-    static void WsOrderBookCopyAtomicityTests()
-    {
-        baseTestInstance.testWsOrderBookCopyAtomicity();
-        baseTestInstance.testWsOrderBookSingleStore();
-        baseTestInstance.testWsOrderBookSideCopyFidelity();
-        Helper.Green(" [C#] OrderBook Copy() atomicity tests passed");
-    }
-
-    static async Task WsClientKeepAliveLivenessTests()
-    {
-        await baseTestInstance.testWsClientKeepAliveLiveness();
-        Helper.Green(" [C#] WebSocketClient keepalive liveness tests passed");
-    }
-
-    static async Task WsClientKeepAliveTimeoutTests()
-    {
-        await baseTestInstance.testWsClientKeepAliveTimeout();
-        Helper.Green(" [C#] WebSocketClient keepalive timeout closes the socket tests passed");
-    }
-
-    static void WsOrderBookTests()
-    {
-        baseTestInstance.testWsOrderBook();
-        Helper.Green(" [C#] OrderBook tests passed");
-    }
-
-    static void OrderRouterTests()
+    static void OrderRouterTests() => RunSuite("OrderRouter", () =>
     {
         var failed = OrderRouterTest.RunAll();
-        if (failed > 0)
-        {
-            throw new Exception("[C#] " + failed.ToString() + " OrderRouter tests failed");
-        }
-        Helper.Green(" [C#] OrderRouter tests passed");
-    }
-
-    static async Task WsDispatchOrderTests()
-    {
-        await baseTestInstance.testWsDispatchSettlesAfterHandlerReturns();
-        Helper.Green(" [C#] WebSocketClient dispatch settle order tests passed");
-    }
-
-    static async Task WsClientRetirementRaceTests()
-    {
-        await baseTestInstance.testWsClientRetirementRace();
-        Helper.Green(" [C#] WebSocketClient retirement race tests passed");
-    }
-
-    static void RaceConditionTests()
-    {
-        var res = baseTestInstance.RaceTest();
-        res.Wait();
-        Helper.Green(" [C#] RaceCondition tests passed");
-    }
+        if (failed > 0) throw new Exception($"[C#] {failed} OrderRouter tests failed");
+    });
 }
