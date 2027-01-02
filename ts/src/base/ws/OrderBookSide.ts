@@ -57,6 +57,47 @@ function shiftRowsDown (self: Array<any>, index: Int): void {
     self.pop ();
 }
 
+// Copy the index into a larger Float64Array and fill the unused tail with MAX_VALUE.
+function growIndex (index: Float64Array, size: number): Float64Array {
+    const existing = Array.from (index);
+    existing.length = size;
+    existing.fill (Number.MAX_VALUE, index.length);
+    return new Float64Array (existing);
+}
+
+// Load a strictly sorted prefix of finite numeric levels directly into an empty side;
+// return the next index for storeArray to finish from on any non-monotonic/special row.
+function storeSorted (self: OrderBookSide, deltas: Array<(IndexType | undefined)[]>, copy: boolean, counted: boolean): number {
+    const n = deltas.length;
+    const side = self.side;
+    let idx = self.index;
+    let limit = idx.length - 1;
+    let prev = -Infinity;
+    let i = 0;
+    for (; i < n; i++) {
+        const delta = copy ? deltas[i].slice () : deltas[i];
+        const price = delta[0];
+        if (!delta[1] || (counted && !delta[2]) || typeof price !== 'number') {
+            self.storeArray (delta);
+            return i + 1;
+        }
+        const index_price = side ? -price : price;
+        if (!(index_price > prev && index_price < Number.MAX_VALUE)) {
+            self.storeArray (delta);
+            return i + 1;
+        }
+        idx[i] = index_price;
+        self.push (delta);
+        prev = index_price;
+        if (i >= limit) {
+            idx = growIndex (idx, (i + 1) * 2);
+            self.index = idx;
+            limit = idx.length - 1;
+        }
+    }
+    return i;
+}
+
 // every index slot past the live rows holds Number.MAX_VALUE, that is why the
 // index moves below can stop at the row count instead of the end of the buffer
 const SIZE = 1024
@@ -91,8 +132,17 @@ class OrderBookSide extends Array implements IOrderBookSide<any> {
         })
         // sort upon initiation
         this.length = 0
-        for (let i = 0; i < deltas.length; i++) {
-            this.storeArray (deltas[i].slice ())  // slice is muy importante
+        this.storeArrays (deltas, true)  // copy=true: slice is muy importante
+    }
+
+    storeArrays (deltas: Array<(IndexType | undefined)[]>, copy: boolean = false): void {
+        const n = deltas.length
+        let i = 0
+        if (this.length === 0 && n > 0 && this.storeArray === OrderBookSide.prototype.storeArray) {
+            i = storeSorted (this, deltas, copy, false)
+        }
+        for (; i < n; i++) {
+            this.storeArray (copy ? deltas[i].slice () : deltas[i])
         }
     }
 
@@ -111,10 +161,7 @@ class OrderBookSide extends Array implements IOrderBookSide<any> {
                 this[index] = delta
                 // in the rare case of very large orderbooks being sent
                 if (this.length > this.index.length - 1) {
-                    const existing = Array.from (this.index)
-                    existing.length = this.length * 2
-                    existing.fill (Number.MAX_VALUE, this.index.length)
-                    this.index = new Float64Array (existing)
+                    this.index = growIndex (this.index, this.length * 2)
                 }
             }
         } else if (this.index[index] === index_price) {
@@ -140,11 +187,7 @@ class OrderBookSide extends Array implements IOrderBookSide<any> {
     }
 
     copy (): OrderBookSide {
-        const copy = new (this.constructor as any)([], this.depth)
-        for (let i = 0; i < this.length; i++) {
-            copy.storeArray (this[i].slice ())
-        }
-        return copy
+        return new (this.constructor as any) (this, this.depth)
     }
 }
 
@@ -154,6 +197,17 @@ class OrderBookSide extends Array implements IOrderBookSide<any> {
 // this class stores vector arrays of values indexed by price
 
 class CountedOrderBookSide extends OrderBookSide {
+
+    storeArrays (deltas: Array<(IndexType | undefined)[]>, copy: boolean = false): void {
+        const n = deltas.length
+        let i = 0
+        if (this.length === 0 && n > 0 && this.storeArray === CountedOrderBookSide.prototype.storeArray) {
+            i = storeSorted (this, deltas, copy, true)
+        }
+        for (; i < n; i++) {
+            this.storeArray (copy ? deltas[i].slice () : deltas[i])
+        }
+    }
 
     store (price: IndexType | undefined, size: IndexType | undefined): void {
         throw new Error ('CountedOrderBookSide.store() is not supported, use storeArray([price, size, count]) instead')
@@ -177,10 +231,7 @@ class CountedOrderBookSide extends OrderBookSide {
                 this[index] = delta
                 // in the rare case of very large orderbooks being sent
                 if (this.length > this.index.length - 1) {
-                    const existing = Array.from (this.index)
-                    existing.length = this.length * 2
-                    existing.fill (Number.MAX_VALUE, this.index.length)
-                    this.index = new Float64Array (existing)
+                    this.index = growIndex (this.index, this.length * 2)
                 }
             }
         } else if (this.index[index] === index_price) {
@@ -227,8 +278,52 @@ class IndexedOrderBookSide extends Array implements IOrderBookSide<any> {
         // id that is not in the book) advance the length past the number of
         // rows actually stored, leaving a hole that limit() then dereferenced
         this.length = 0
-        for (let i = 0; i < deltas.length; i++) {
-            this.storeArray (deltas[i].slice ())  // slice is muy importante
+        this.storeArrays (deltas, true)  // copy=true: slice is muy importante
+    }
+
+    storeArrays (deltas: Array<(IndexType | undefined)[]>, copy: boolean = false): void {
+        const n = deltas.length
+        let i = 0
+        if (this.length === 0 && n > 0 && this.hashmap.size === 0 && this.storeArray === IndexedOrderBookSide.prototype.storeArray) {
+            const side = this.side
+            const hashmap = this.hashmap
+            let idx = this.index
+            let limit = idx.length - 1
+            let prev = -Infinity
+            let prevId: any = undefined
+            for (; i < n; i++) {
+                const delta = copy ? deltas[i].slice () : deltas[i]
+                const price = delta[0]
+                const id = delta[2]
+                if (!delta[1] || typeof price !== 'number' || hashmap.has (id)) {
+                    this.storeArray (delta)
+                    i++
+                    break
+                }
+                const index_price = side ? -price : price
+                const ordered = index_price < Number.MAX_VALUE && (
+                    index_price > prev ||
+                    (index_price === prev && (typeof id === 'string' || typeof id === 'number') && typeof id === typeof prevId && prevId < id)
+                )
+                if (!ordered) {
+                    this.storeArray (delta)
+                    i++
+                    break
+                }
+                hashmap.set (id, index_price)
+                idx[i] = index_price
+                this.push (delta)
+                prev = index_price
+                prevId = id
+                if (i >= limit) {
+                    idx = growIndex (idx, (i + 1) * 2)
+                    this.index = idx
+                    limit = idx.length - 1
+                }
+            }
+        }
+        for (; i < n; i++) {
+            this.storeArray (copy ? deltas[i].slice () : deltas[i])
         }
     }
 
@@ -295,10 +390,7 @@ class IndexedOrderBookSide extends Array implements IOrderBookSide<any> {
             this[index] = delta
             // in the rare case of very large orderbooks being sent
             if (this.length > this.index.length - 1) {
-                const existing = Array.from (this.index)
-                existing.length = this.length * 2
-                existing.fill (Number.MAX_VALUE, this.index.length)
-                this.index = new Float64Array (existing)
+                this.index = growIndex (this.index, this.length * 2)
             }
         } else if (this.hashmap.has (id)) {
             const old_price = this.hashmap.get (id)
@@ -331,11 +423,7 @@ class IndexedOrderBookSide extends Array implements IOrderBookSide<any> {
     }
 
     copy (): OrderBookSide {
-        const copy = new (this.constructor as any)([], this.depth)
-        for (let i = 0; i < this.length; i++) {
-            copy.storeArray (this[i].slice ())
-        }
-        return copy
+        return new (this.constructor as any) (this, this.depth)
     }
 }
 

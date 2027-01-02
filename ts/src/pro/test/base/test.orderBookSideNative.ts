@@ -1,6 +1,7 @@
 // NO_AUTO_TRANSPILE
 import assert from 'assert';
 import { Asks, Bids, CountedAsks, CountedBids, IndexedAsks, IndexedBids } from '../../../base/ws/OrderBookSide.js';
+import { OrderBook, CountedOrderBook, IndexedOrderBook } from '../../../base/ws/OrderBook.js';
 
 // native ts test, intentionally not transpiled: the js order book sides move only the
 // live part of the price index and skip the slots past it. ReferenceSide moves the whole
@@ -140,6 +141,12 @@ const SIDES: any[] = [
     [ 'indexed', IndexedAsks, IndexedBids ],
 ];
 
+const BOOKS: any[] = [
+    [ 'plain', OrderBook ],
+    [ 'counted', CountedOrderBook ],
+    [ 'indexed', IndexedOrderBook ],
+];
+
 function attempt (action: () => void): string {
     try {
         action ();
@@ -180,6 +187,79 @@ function checkAllSides (name: string, deltas: any[][], depth: number = Number.MA
     }
 }
 
+function checkBulkAndCopy (name: string, deltas: any[][], depth: number = Number.MAX_SAFE_INTEGER) {
+    for (const [ kind, AsksClass, BidsClass ] of SIDES) {
+        for (const SideClass of [ AsksClass, BidsClass ]) {
+            const message = 'bulk ' + name + ' ' + SideClass.name;
+            const isBid = SideClass === BidsClass;
+            const reference = new ReferenceSide (kind, isBid, depth);
+            let expected = '';
+            for (let i = 0; i < deltas.length; i++) {
+                expected = attempt (() => reference.storeArray (deltas[i].slice ()));
+                if (expected) {
+                    break;
+                }
+            }
+            let side: any;
+            const error = attempt (() => {
+                side = new SideClass (deltas.map ((d) => d.slice ()), depth);
+            });
+            assert.strictEqual (error, expected, message);
+            if (!expected) {
+                assertSame (side, reference, message);
+                const copied = side.copy ();
+                const copyRef = new ReferenceSide (kind, isBid, depth);
+                for (let i = 0; i < side.length; i++) {
+                    copyRef.storeArray (side[i].slice ());
+                }
+                assertSame (copied, copyRef, message + ' copy');
+            }
+        }
+    }
+}
+
+function checkOrderBookResets () {
+    const bigAsks = Array.from ({ 'length': 1200 }, (_, i) => [ 2000 + i * 0.5, 1 + (i % 5), 1 + i ]);
+    const bigBids = Array.from ({ 'length': 1200 }, (_, i) => [ 1999 - i * 0.5, 1 + (i % 5), 1 + i ]);
+    const smallAsks = Array.from ({ 'length': 20 }, (_, i) => [ 3000 + i, 2, 1 + i ]);
+    const smallBids = Array.from ({ 'length': 20 }, (_, i) => [ 2999 - i, 2, 1 + i ]);
+    for (const [ kind, BookClass ] of BOOKS) {
+        const book = new BookClass ({ 'asks': bigAsks, 'bids': bigBids });
+        assert.strictEqual (book.asks.index.length, 2048, kind + ' grown asks cap');
+        // reset a grown book to a smaller sorted snapshot, then verify sentinel tail and #31766 id cleanup
+        const aliasAsk = [ 3000, 7, 1 ];
+        const aliasBid = [ 2999, 7, 1 ];
+        book.reset ({
+            'asks': [ aliasAsk ].concat (smallAsks.slice (1)),
+            'bids': [ aliasBid ].concat (smallBids.slice (1)),
+        });
+        assert.strictEqual (book.asks[0], aliasAsk, kind + ' reset preserves ask row reference');
+        assert.strictEqual (book.bids[0], aliasBid, kind + ' reset preserves bid row reference');
+        assert.strictEqual (book.asks.length, 20, kind + ' reset asks length');
+        assert.strictEqual (book.bids.length, 20, kind + ' reset bids length');
+        for (let i = 20; i < book.asks.index.length; i++) {
+            assert.strictEqual (book.asks.index[i], MAX, kind + ' asks sentinel tail');
+            assert.strictEqual (book.bids.index[i], MAX, kind + ' bids sentinel tail');
+        }
+        if (kind === 'indexed') {
+            assert.strictEqual (book.asks.hashmap.size, 20, 'indexed reset clears old ask ids');
+            assert.strictEqual (book.bids.hashmap.size, 20, 'indexed reset clears old bid ids');
+            // omitted price on a dropped id from the earlier 1200-row snapshot must not resurrect it
+            book.asks.storeArray ([ undefined, 5, 500 ]);
+            assert.strictEqual (book.asks.hashmap.get (500), undefined);
+        }
+        // per-instance storeArray override must still run on reset
+        let calls = 0;
+        const orig = book.asks.storeArray.bind (book.asks);
+        book.asks.storeArray = (d: any) => {
+            calls++;
+            orig (d);
+        };
+        book.reset ({ 'asks': smallAsks, 'bids': smallBids });
+        assert.strictEqual (calls, smallAsks.length, kind + ' storeArray override');
+    }
+}
+
 function testWsOrderBookSideNative () {
 
     // a fixed seed keeps a failure reproducible
@@ -200,6 +280,31 @@ function testWsOrderBookSideNative () {
     checkAllSides ('reversed', sorted.slice ().reverse (), undefined, 100);
     checkAllSides ('grown then random', sorted.concat (randomDeltas (300, 4200)), undefined, 100);
     checkAllSides ('limited to the initial buffer', sorted, 1023, 100);
+
+    // bulk constructor + copy paths: sorted, reversed, boundary, fallback mid/end, zero-heavy, mixed same-price ids
+    checkBulkAndCopy ('sorted 2100', sorted);
+    checkBulkAndCopy ('reversed 2100', sorted.slice ().reverse ());
+    checkBulkAndCopy ('exact 1024', sorted.slice (0, 1024));
+    checkBulkAndCopy ('zero heavy 2000', Array.from ({ 'length': 2000 }, (_, i) => [ 1 + i, (i % 4 === 0) ? 1 : 0, 1 + i ]));
+    const dupAtEnd = sorted.slice (0, 1200).map ((r) => r.slice ());
+    dupAtEnd[1199][0] = dupAtEnd[1198][0];
+    checkBulkAndCopy ('dup at end', dupAtEnd);
+    const zeroMid = sorted.slice (0, 1200).map ((r) => r.slice ());
+    zeroMid[600][1] = 0;
+    checkBulkAndCopy ('zero mid', zeroMid);
+    checkBulkAndCopy ('zero count mid', [
+        [ 10, 1, 1 ], [ 11, 1, 0 ], [ 12, 1, 1 ],
+    ]);
+    checkBulkAndCopy ('reused id higher price', [
+        [ 10, 1, 'a' ], [ 11, 2, 'a' ], [ 12, 3, 'b' ],
+    ]);
+    checkBulkAndCopy ('same price mixed ids', [
+        [ 100, 1, 1 ], [ 100, 2, 2 ], [ 100, 3, '10' ], [ 100, 4, 'a' ], [ 100, 5, 'b' ], [ 100, 6, 1 ],
+    ]);
+    checkBulkAndCopy ('special prices', [
+        [ -1, 1, 'a' ], [ -0, 1, 'b' ], [ 0, 1, 'c' ], [ '10', 1, 'd' ], [ NaN, 1, 'e' ], [ 20, 1, 'f' ],
+    ]);
+    checkOrderBookResets ();
 
     // few distinct prices: duplicates, updates, deletes and ids that change price
     for (const prices of [ 4, 40, 400 ]) {
