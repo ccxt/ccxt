@@ -884,7 +884,7 @@ export default class binance extends Exchange {
                         'premiumIndexKlines': { 'cost': 1, 'byLimit': [ [ 99, 1 ], [ 499, 2 ], [ 1000, 5 ], [ 10000, 10 ] ] } as Endpoint<List>,
                         'fundingRate': { 'cost': 1 } as Endpoint<List>,
                         'fundingInfo': { 'cost': 1 } as Endpoint<List>,
-                        'premiumIndex': { 'cost': 1 } as Endpoint<List>,
+                        'premiumIndex': { 'cost': 1, 'noSymbol': 10 } as Endpoint<List>,
                         'ticker/24hr': { 'cost': 1, 'noSymbol': 40 } as Endpoint<Dict | List>,
                         'ticker/price': { 'cost': 1, 'noSymbol': 2 } as Endpoint<Dict | List>,
                         'ticker/bookTicker': { 'cost': 2, 'noSymbol': 5 } as Endpoint<Dict | List>,
@@ -1000,9 +1000,9 @@ export default class binance extends Exchange {
                 },
                 'fapiPrivateV2': {
                     'get': {
-                        'account': { 'cost': 1 } as Endpoint<Dict>,
-                        'balance': { 'cost': 1 } as Endpoint<List>,
-                        'positionRisk': { 'cost': 1 } as Endpoint<List>,
+                        'account': { 'cost': 5 } as Endpoint<Dict>,
+                        'balance': { 'cost': 5 } as Endpoint<List>,
+                        'positionRisk': { 'cost': 5 } as Endpoint<List>,
                     },
                 },
                 'fapiPublicV3': {
@@ -1010,9 +1010,9 @@ export default class binance extends Exchange {
                 },
                 'fapiPrivateV3': {
                     'get': {
-                        'account': { 'cost': 1 } as Endpoint<Dict>,
-                        'balance': { 'cost': 1 } as Endpoint<List>,
-                        'positionRisk': { 'cost': 1 } as Endpoint<List>,
+                        'account': { 'cost': 5 } as Endpoint<Dict>,
+                        'balance': { 'cost': 5 } as Endpoint<List>,
+                        'positionRisk': { 'cost': 5 } as Endpoint<List>,
                     },
                 },
                 'eapiPublic': {
@@ -1084,9 +1084,9 @@ export default class binance extends Exchange {
                         'ping': { 'cost': 0.2 } as Endpoint<Dict>, // Weight(IP): 1 => cost = 0.2 * 1 = 0.2
                         'time': { 'cost': 0.2 } as Endpoint<Dict>,
                         'depth': { 'cost': 1, 'byLimit': [ [ 100, 1 ], [ 500, 5 ], [ 1000, 10 ], [ 5000, 50 ] ] } as Endpoint<Dict>,
-                        'trades': { 'cost': 2 } as Endpoint<List>, // Weight(IP): 10 => cost = 0.2 * 10 = 2
-                        'aggTrades': { 'cost': 0.4 } as Endpoint<List>,
-                        'historicalTrades': { 'cost': 2 } as Endpoint<List>, // Weight(IP): 10 => cost = 0.2 * 10 = 2
+                        'trades': { 'cost': 5 } as Endpoint<List>, // Weight(IP): 25 => cost = 0.2 * 25 = 5
+                        'aggTrades': { 'cost': 0.8 } as Endpoint<List>, // Weight(IP): 4 => cost = 0.2 * 4 = 0.8
+                        'historicalTrades': { 'cost': 5 } as Endpoint<List>, // Weight(IP): 25 => cost = 0.2 * 25 = 5
                         'klines': { 'cost': 0.4 } as Endpoint<List>,
                         'uiKlines': { 'cost': 0.4 } as Endpoint<List>,
                         'ticker/24hr': { 'cost': 0.4, 'noSymbol': 16 } as Endpoint<Dict | List>,
