@@ -19,6 +19,9 @@ const MARKETPLACE = 'ccxt/ccxt-plugins';
 // claude.ai's documented prefill link: opens "Add custom connector" with the name and URL
 // filled in; nothing is added until the user confirms
 const CLAUDE_ADD = 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=CCXT&connectorUrl=' + encodeURIComponent(MCP_URL);
+// CCXT's page in the ChatGPT plugin directory, where it is installed. The same link as the button in
+// the ccxt/ccxt-plugins README.
+const CHATGPT_PLUGIN = 'https://chatgpt.com/plugins/plugin_asdk_app_6b0ef7cb35bc8191a88d0ee7308f6980';
 // Cursor's and VS Code's install links: open the editor's "add MCP server" prompt with CCXT
 // filled in. The same links as the buttons in the ccxt/ccxt-plugins README.
 const CURSOR_ADD = 'https://cursor.com/install-mcp?name=CCXT&config=' + encodeURIComponent(btoa(JSON.stringify({ url: MCP_URL })));
@@ -27,13 +30,14 @@ const VSCODE_ADD = 'https://vscode.dev/redirect?url=' + encodeURIComponent('vsco
 const HERMES_INSTALL = 'hermes plugins install ccxt/ccxt-plugins/hermes/ccxt --enable';
 
 // "Add to ..." buttons above the tabs; cta is the analytics id (data-docs-cta). Claude has a
-// prefill link, so its button adds CCXT directly. ChatGPT and Grok have no such link: their
-// buttons copy the server URL and open the page where it is pasted, and say what to do there.
+// prefill link and ChatGPT has CCXT's directory page, so those buttons lead straight to adding it.
+// Grok has no such link: its button copies the server URL, opens the page where it is pasted, and
+// says what to do there.
 // Hermes is installed from a terminal: its button copies the command.
 type AddButton = { cta: string; label: Key; Logo: (p: SVGProps<SVGSVGElement>) => React.ReactElement; href?: string; copy?: string; note?: Key };
 const ADD_BUTTONS: AddButton[] = [
   { cta: 'oneclick_claude', label: 'mcpAddClaude', Logo: ClaudeLogo, href: CLAUDE_ADD },
-  { cta: 'oneclick_chatgpt', label: 'mcpAddChatgpt', Logo: OpenAILogo, href: 'https://chatgpt.com/plugins', copy: MCP_URL, note: 'mcpAddChatgptNote' },
+  { cta: 'oneclick_chatgpt', label: 'mcpAddChatgpt', Logo: OpenAILogo, href: CHATGPT_PLUGIN },
   { cta: 'oneclick_grok', label: 'mcpAddGrok', Logo: GrokLogo, href: 'https://grok.com/connectors', copy: MCP_URL, note: 'mcpAddGrokNote' },
   { cta: 'oneclick_hermes', label: 'mcpAddHermes', Logo: HermesLogo, copy: HERMES_INSTALL, note: 'mcpAddHermesNote' },
 ];
@@ -45,7 +49,6 @@ const FALLBACK = {
   mcpAddChatgpt: 'Add to ChatGPT',
   mcpAddGrok: 'Add to Grok',
   mcpAddHermes: 'Add to Hermes',
-  mcpAddChatgptNote: 'Server URL copied. In ChatGPT: + > Add custom MCP server, paste it, choose No authentication.',
   mcpAddGrokNote: 'Server URL copied. In Grok: New Connector > Custom, paste it, no authentication.',
   mcpAddHermesNote: 'Install command copied. Paste it in a terminal, then start a new Hermes chat.',
   mcpAlso: 'Also:',

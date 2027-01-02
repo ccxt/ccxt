@@ -101,6 +101,10 @@ The same marketplace also has the local server's plugin, `ccxt-local` ([below](#
 
 #### ChatGPT (web)
 
+Open the [CCXT plugin page](https://chatgpt.com/plugins/plugin_asdk_app_6b0ef7cb35bc8191a88d0ee7308f6980) and install it. In a conversation, type `@` and select the plugin.
+
+If the page doesn't show CCXT, for example because the plugin isn't available on your plan, region or workspace, add the server yourself:
+
 1. Go to [ChatGPT Plugins](https://chatgpt.com/plugins).
 2. Select the plus button, then **Add custom MCP server**.
 3. Enter the name `CCXT`. Under **Connection**, enter the **Server URL** `https://mcp.ccxt.com/mcp`.
