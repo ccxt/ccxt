@@ -804,7 +804,7 @@ export default class phemex extends Exchange {
                 },
                 'cost': {
                     'min': undefined,
-                    'max': this.parseNumber (this.safeString (market, 'maxOrderQty')),
+                    'max': this.safeNumber (market, 'maxOrderQty'),
                 },
             },
             'created': undefined,
@@ -5818,9 +5818,12 @@ export default class phemex extends Exchange {
         const ranks: Dict[] = this.safeList (data, 'positions', []);
         const result: ADL[] = [];
         for (let i = 0; i < ranks.length; i++) {
-            result.push (this.parseADLRank (this.extend ({}, ranks[i])));
+            const rank = this.parseADLRank (this.extend ({}, ranks[i]));
+            if ((symbols === undefined) || this.inArray (rank['symbol'], symbols)) {
+                result.push (rank);
+            }
         }
-        return this.filterByArrayADLRanks (result, 'symbol', symbols);
+        return result;
     }
 
     override parseADLRank (info: Dict, market: Market = undefined): ADL {

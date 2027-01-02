@@ -1231,8 +1231,6 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     isEmpty: { fixedArgs: ['container_arg'], retTy: 'Value' },
     isEmptyString: { fixedArgs: ['ref_val'], retTy: 'Value' },
     getListFromArrayIndex: { fixedArgs: ['rows', 'val'], retTy: 'List' },
-    getListFromObjectValues: { fixedArgs: ['rows', 'val'], retTy: 'List' },
-    removeKeysFromDict: { fixedArgs: ['val', 'val'], retTy: 'Dict' },
     addKeyInArrayItems: { fixedArgs: ['val', 'val'], retTy: 'List' },
     sort: { fixedArgs: ['val'], restKind: 'slice_val', retTy: 'List' },
     indexBy: { fixedArgs: ['rows', 'val'], retTy: 'Dict' },
@@ -1250,10 +1248,8 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     filterByArray: { fixedArgs: ['rows', 'val', 'into_val'], restKind: 'slice_val', retTy: 'Value' },
     filterByArrayList: { fixedArgs: ['rows', 'val', 'into_val'], retTy: 'List' },
     filterByArrayDict: { fixedArgs: ['rows', 'val', 'into_val'], retTy: 'Dict' },
-    filterOutByArray: { fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
     filterByArrayTickers: { fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
     filterByArrayPositions: { fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
-    filterByArrayADLRanks: { rustName: 'filter_by_array_adl_ranks', fixedArgs: ['val', 'val'], restKind: 'slice_val', retTy: 'Value' },
     arrayConcat: { rustName: 'array_concat_t', fixedArgs: ['into_val', 'into_val'], retTy: 'List' },
     arraysConcat: { fixedArgs: ['val'], retTy: 'List' },
     arraySlice: { fixedArgs: ['rows', 'val'], restKind: 'slice_val', retTy: 'List' },
@@ -1429,7 +1425,6 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
     fetchPaginatedCallDeterministic: { fixedArgs: ['str', 'opt_str', 'opt_i64', 'opt_i64', 'opt_str'], restKind: 'slice_ref_val', isAsync: true, retTy: 'Value' },
     fetchPaginatedCallCursor: { fixedArgs: ['str'], restKind: 'slice_ref_val', isAsync: true, retTy: 'List' },
     fetchPaginatedCallIncremental: { fixedArgs: ['str'], restKind: 'slice_ref_val', isAsync: true, retTy: 'Value' },
-    checkRequiredMarginArgument: { fixedArgs: ['val', 'val', 'val'], retTy: 'Void' },
     safeNumberOmitZero: { fixedArgs: ['key_read', 'val'], restKind: 'slice_val', retTy: 'Value' },
     safeIntegerOmitZero: { fixedArgs: ['key_read', 'val'], restKind: 'slice_val', retTy: 'Value' },
     unWatch: { fixedArgs: ['val'], restKind: 'slice_val', isAsync: true, retTy: 'Value' },
@@ -1614,7 +1609,7 @@ export const BASE_CALL_SPECS: Record<string, BaseCallSpec> = {
 
 // ExchangeBase / PredictionBase definitions. The body sees the concrete RustTy
 // after binding an ABI operand (e.g. Into<Value>) or unpacking optional_args.
-export type BaseDefArgKind = BaseArgKind | 'borrow_val' | 'mut_book' | 'exchange' | 'exchange_base';
+export type BaseDefArgKind = BaseArgKind | 'borrow_val' | 'mut_book' | 'exchange';
 const BASE_DEF_ARGS: Partial<Record<BaseDefArgKind, { ty: RustTy; syntax?: string; mut?: boolean }>> = {
     val: { ty: 'Value', mut: true },
     dict: { ty: 'Dict', mut: true },
@@ -1655,10 +1650,8 @@ function baseFixedArgs({ name, params }: IRMethod, spec?: BaseCallSpec): BaseDef
     switch (name) {
     case 'handleBookDelta': return ['mut_book', 'val'];
     case 'setMarketsFromExchange': return ['exchange'];
-    case 'getDescribeForExtendedWsExchange': return ['exchange_base', 'exchange_base', 'val'];
     case 'calculateRateLimiterCost': return ['val', 'str', 'str', 'val'];
     case 'createSubAccount': return ['str'];
-    case 'parseWsOHLCVs': return ['into_val', 'opt_market'];
     case 'handleTriggerAndParams': return ['into_val'];
     case 'safeDict': return ['key_read', 'into_val'];
     }

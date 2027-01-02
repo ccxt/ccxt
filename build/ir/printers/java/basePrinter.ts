@@ -15,23 +15,23 @@ function dynamic(positions: number[], ...names: string[]): void {
 }
 dynamic([0],
     'arraysConcat', 'urlEncoderForProxyUrl', 'featureValue', 'featureValueByType', 'safeLedgerEntry',
-    'safeMarketStructure', 'safeBalance', 'parseOrders', 'safeTicker', 'marketIds', 'marketsForSymbols',
+    'safeMarketStructure', 'safeBalance', 'parseOrders', 'safeTicker', 'marketIds',
     'marketCodes', 'selectNetworkKeyFromNetworks', 'safeNumber2', 'parsePositions', 'parseADLRanks',
     'parseAccounts', 'parseTransactions', 'parseTransfers', 'symbol', 'getListFromArrayIndex',
     'fetchPartialBalance', 'commonCurrencyCode', 'parsePrecision', 'implodeHostname',
     'filterBySymbolSinceLimit', 'filterByCurrencySinceLimit', 'filterBySymbolsSinceLimit',
     'parseLastPricesList', 'parseTickersList', 'parseBorrowInterests', 'parseIsolatedBorrowRates',
     'parseFundingRateHistories', 'safeSymbol', 'parseFundingRates', 'parseLongShortRatioHistory',
-    'convertTypeToAccount', 'depositWithdrawFee', 'parseIncomes', 'getMarketFromSymbols', 'parseWsOHLCVs',
+    'convertTypeToAccount', 'depositWithdrawFee', 'parseIncomes', 'getMarketFromSymbols',
     'handleMaxEntriesPerRequestAndParams', 'removeRepeatedTradesFromArray', 'safeOpenInterest',
     'parseLiquidations', 'parseAllGreeksList', 'parseOptionChain', 'parseMarginModes', 'parseLeverages',
     'parseConversions', 'parseMarginModifications', 'cleanCache', 'editOrderWithClientOrderId',
     'fetchOrderWithClientOrderId', 'fetchUnifiedOrder', 'cancelOrderWithClientOrderId',
     'filterEventsByStatus', 'normalizeTagKey', 'setEvents', 'getEvent', 'outcomeSearchQuery',
     'parsePredictionTrades', 'parsePredictionOrders', 'parsePredictionPositions', 'filterByOutcomeSinceLimit', 'rlpEncodeList');
-dynamic([1], 'safeStringList', 'handleDeltasWithKeys', 'findTimeframe', 'fetchBorrowRate', 'removeKeysFromDict',
+dynamic([1], 'safeStringList', 'handleDeltasWithKeys', 'findTimeframe', 'fetchBorrowRate',
     'safePredictionTrade', 'safePredictionTicker', 'safePredictionOrderBook', 'sendEvmTransaction');
-dynamic([2], 'safeDict', 'safeList', 'getDescribeForExtendedWsExchange', 'isLeveragedCurrency', 'createMarketOrderWithCostWs');
+dynamic([2], 'safeDict', 'safeList', 'isLeveragedCurrency', 'createMarketOrderWithCostWs');
 dynamic([3], 'filterByLimit', 'fetch2');
 dynamic([5], 'createStopLossOrderWs', 'createStopOrderWs', 'createTakeProfitOrderWs', 'createTriggerOrderWs',
     'createTriggerOrder', 'createStopLossOrder', 'createTakeProfitOrder', 'createStopOrder');
@@ -48,7 +48,7 @@ dynamic([0, 1], 'marketSymbols', 'parseTradesHelper', 'handleParamString', 'hand
 dynamic([0, 3, 4], 'parseOrderBookL3');
 dynamic([0, 1, 2], 'handleParamString2', 'handleParamInteger2', 'handleParamBool', 'handleOptionAndParams', 'createOHLCVObject');
 dynamic([0, 1, 2, 3], 'handleParamBool2', 'handleOptionAndParams2', 'handleOptionIntegerAndParams2');
-dynamic([0, 2], 'handleOptionIntegerAndParams', 'checkRequiredMarginArgument', 'applyEventFetchParams');
+dynamic([0, 2], 'handleOptionIntegerAndParams', 'applyEventFetchParams');
 dynamic([0, 2, 3], 'checkRequiredArgument');
 
 const baseParameters: Record<string, string[]> = {
@@ -63,8 +63,8 @@ const baseParameters: Record<string, string[]> = {
 const baseReturns: Record<string, string> = {
     parseBorrowInterest: MAP, featuresMapper: MAP, parseFeeNumeric: MAP, invertFlatStringDictionary: MAP,
     setTakeProfitAndStopLossParams: MAP, reduceFeesByCurrency: LIST, parseTradesHelper: LIST,
-    removeRepeatedElementsFromArray: LIST, oath: 'String', timeframeFromMilliseconds: 'String',
-    isTickPrecision: 'Boolean', isSignificantPrecision: 'Boolean', normalizeTagKey: 'String',
+    removeRepeatedElementsFromArray: LIST,
+    isTickPrecision: 'Boolean', normalizeTagKey: 'String',
 };
 
 const endpoints: Record<string, string[]> = {
@@ -108,7 +108,6 @@ class BaseContext extends JavaPrintContext {
         if (method === 'cleanCache' && name === 'client' && init?.kind === 'arrGet') return 'Client';
         // Both annotated string[] accumulators accept map values (market copies and raw info).
         if (this.isPrediction && method === 'setMarkets' && name === 'aliased') return LIST;
-        if (method === 'getListFromObjectValues' && name === 'results') return LIST;
         // The sandbox entry is a boolean, filtered only after the lookup.
         if (method === 'featuresMapper' && name === 'featureBlock') return 'Object';
         // Only the increment branch interprets an opaque cursor as a number.

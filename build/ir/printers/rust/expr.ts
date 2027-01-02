@@ -572,14 +572,10 @@ export function printExpr(ctx: RustMethodContext, expr: IRExpr): TypedExpr {
         if ((l.ty === 'i64' || l.ty === 'f64') && (r.ty === 'i64' || r.ty === 'f64')) {
             return typed(`(((${l.code}) as f64) + ((${r.code}) as f64))`, 'f64');
         }
-        if (l.ty === 'OptI64' && r.ty === 'i64') {
-            return typed(`((${l.code}).unwrap_or(0) + (${r.code}))`, 'i64');
-        }
-        if (l.ty === 'i64' && r.ty === 'OptI64') {
-            return typed(`((${l.code}) + (${r.code}).unwrap_or(0))`, 'i64');
-        }
-        if (l.ty === 'OptI64' && r.ty === 'OptI64') {
-            return typed(`((${l.code}).unwrap_or(0) + (${r.code}).unwrap_or(0))`, 'i64');
+        if ((l.ty === 'OptI64' || l.ty === 'i64') && (r.ty === 'OptI64' || r.ty === 'i64')) {
+            const left = l.ty === 'i64' ? `(${l.code})` : coerce(l, 'i64', ctx);
+            const right = r.ty === 'i64' ? `(${r.code})` : coerce(r, 'i64', ctx);
+            return typed(`(${left} + ${right})`, 'i64');
         }
         return typed(`((${coerce(l, 'f64', ctx)}) + (${coerce(r, 'f64', ctx)}))`, 'f64');
     }
@@ -1534,7 +1530,15 @@ function printArithExpr(ctx: RustMethodContext, op: string, leftExpr: IRExpr, ri
         return typed(`(${coerce(l, 'f64', ctx)}).powf(${coerce(r, 'f64', ctx)})`, 'f64');
     }
     if (op === 'div') {
-        return typed(`((${coerce(l, 'f64', ctx)}) / (${coerce(r, 'f64', ctx)}))`, 'f64');
+        const quotient = typed(`((${coerce(l, 'f64', ctx)}) / (${coerce(r, 'f64', ctx)}))`, 'f64');
+        // Preserve float division. Below 2^54 an integral f64 prints its exact integer:
+        // even at spacing 2, no adjacent odd integer can have fewer decimal digits.
+        if ((l.ty === 'i64' || l.ty === 'OptI64') && rightExpr?.kind === 'intLit' && rightExpr.value > 512 && Number.isSafeInteger(rightExpr.value)) {
+            const n = l.varName ? l.code : `(${l.code})`;
+            const value = l.ty === 'OptI64' ? `${n}.unwrap_or(0)` : n;
+            quotient.parsedI64 = `(${value} as f64 / ${rightExpr.value}.0) as i64`;
+        }
+        return quotient;
     }
     if (op === 'sub' || op === 'mul' || op === 'mod') {
         const sym = op === 'sub' ? '-' : op === 'mul' ? '*' : '%';
@@ -1760,12 +1764,79 @@ function printMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: '
 // Typed `this.safe*` / `this.extend` / `this.deepExtend` / `this.omit` calls
 // ---------------------------------------------------------------------------
 
-// The runtime accepts static fallback keys without allocating a Value list.
-function lookupKeys(ctx: RustMethodContext, keys: IRExpr): string {
-    if (keys.kind === 'arrayLit' && keys.elements.every(e => !e.spread && e.expr.kind === 'strLit')) {
-        return '[' + keys.elements.map(e => printExpr(ctx, e.expr).code).join(', ') + ']';
+function literalList(keys: IRExpr, kind: 'strLit' | 'intLit' = 'strLit'): string[] | undefined {
+    if (keys.kind !== 'arrayLit') return;
+    const values: string[] = [];
+    for (const { expr, spread } of keys.elements) {
+        if (spread || expr.kind !== kind) return;
+        values.push(expr.kind === 'strLit' ? escapeRustString(expr.value) : String(expr.value));
     }
-    return coerce(printExpr(ctx, keys), 'Value', ctx);
+    return values;
+}
+
+function sliceBound(index: IRExpr, src: string): string | undefined {
+    if (index.kind === 'intLit' && index.value >= 0) return index.value ? `${src}.len().min(${index.value})` : '0';
+    if (index.kind === 'arith' && index.op === 'neg' && index.left.kind === 'intLit') return `${src}.len().saturating_sub(${index.left.value})`;
+}
+
+// Bytes can wrap unchecked Values at the dispatch boundary; concatenation normalizes those.
+function normalizedBytes(ctx: RustMethodContext, arg: IRExpr): boolean {
+    const producer = (e?: IRExpr) => e?.kind === 'methodCall' && e.receiver.kind === 'thisRef' &&
+        (e.method === 'hash' || BASE_CALL_SPECS[e.method]?.retTy === 'Bytes');
+    if (arg.kind !== 'varRef') return producer(arg);
+    return !ctx.params.has(arg.name) && someIRNode(ctx.method.body, n => n.kind === 'varDecl' && n.name === arg.name && !n.isMutated && producer(n.init));
+}
+
+// Both printers can borrow the same concrete sequences without boxing their elements.
+export function nativeSequenceCall(m: string, nodes: readonly IRExpr[], args: readonly { code: string; ty: string }[]):
+    { code: string; ty: 'List' | 'Bytes' | 'i64' | 'String' | 'bool' } | undefined {
+    const [a, b] = args;
+    const list = (arg: typeof a) => ['List', 'ListRef', 'VecValue', 'Vec<Value>'].includes(arg.ty);
+    if (m === 'binaryLength' && args.length === 1 && (a.ty === 'Bytes' || list(a))) {
+        return { code: `${a.code}${a.ty === 'Bytes' ? '.0' : ''}.len() as i64`, ty: 'i64' };
+    }
+    if (m === 'strip' && args.length === 1 && ['String', 'StrRef', '&str'].includes(a.ty)) {
+        return { code: `${a.code}.trim().to_string()`, ty: 'String' };
+    }
+    if (m === 'arrayConcat' && args.length === 2 && args.every(list)) {
+        return { code: `Arc::new([${a.code}.as_slice(), ${b.code}.as_slice()].concat())`, ty: 'List' };
+    }
+    if (m === 'binaryConcat' && args.every(arg => arg.ty === 'Bytes')) {
+        const parts = args.map(arg => `${arg.code}.0.as_slice()`).join(', ');
+        return { code: parts ? `Bytes(Arc::new([${parts}].concat()))` : 'Bytes::default()', ty: 'Bytes' };
+    }
+    if (m === 'arraySlice' && (args.length === 2 || args.length === 3) && nodes[0].kind === 'varRef' && (list(a) || a.ty === 'Bytes')) {
+        const [, start, end] = nodes;
+        const src = a.code + (a.ty === 'Bytes' ? '.0' : '');
+        const from = start.kind === 'intLit' && start.value >= 0 ? String(start.value) : sliceBound(start, src);
+        const stop = end ? sliceBound(end, src) : '';
+        if (from === undefined || stop === undefined) return;
+        if (stop === '0') return { code: 'List::default()', ty: 'List' };
+        const slice = from === '0' ? `${src}[..${stop}]` : `${src}.get(${from}..${stop}).unwrap_or_default()`;
+        return { code: `Arc::new(${slice}.to_vec())`, ty: 'List' };
+    }
+    if (m === 'inArray' && args.length === 2) {
+        const integer = a.ty === 'i64' || a.ty === 'OptI64';
+        const literals = literalList(nodes[1], integer ? 'intLit' : 'strLit');
+        if (literals?.length && (integer || ['String', 'StrRef', '&str', 'OptString', 'OptStrRef'].includes(a.ty))) {
+            const pattern = [...new Set(literals)].join(' | ');
+            const needle = a.ty === 'String' ? `${a.code}.as_str()` : a.ty === 'OptString' ? `${a.code}.as_deref()` : a.code;
+            return { code: `matches!(${needle}, ${a.ty.startsWith('Opt') ? `Some(${pattern})` : pattern})`, ty: 'bool' };
+        }
+        if (b.ty === 'VecString' && a.ty === 'String') return { code: `${b.code}.contains(&${a.code})`, ty: 'bool' };
+        if (list(b) && nodes[1].kind === 'varRef') {
+            // Numeric strings can also match numbers via InArrayNeedle, unlike Value equality.
+            if (nodes[0].kind === 'strLit' && !/^[+\d.-]|^inf(?:inity)?$/i.test(nodes[0].value)) {
+                return { code: `${b.code}.contains(&Value::Str(${a.code}.into()))`, ty: 'bool' };
+            }
+            if (a.ty === 'i64' || a.ty === 'f64') return { code: `${b.code}.contains(&Value::${a.ty === 'i64' ? 'Int' : 'Float'}(${a.code}))`, ty: 'bool' };
+        }
+    }
+}
+
+function lookupKeys(ctx: RustMethodContext, keys: IRExpr): string {
+    const literals = literalList(keys);
+    return literals ? `[${literals.join(', ')}]` : coerce(printExpr(ctx, keys), 'Value', ctx);
 }
 
 function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IRExpr, { kind: 'methodCall' }>): TypedExpr | null {
@@ -1812,10 +1883,8 @@ function tryPrintTypedSafeOrMergeCall(ctx: RustMethodContext, expr: Extract<IREx
         if (rawIrArgs[1].kind === 'strLit') {
             return typed(`self.omit_t(${src}, &[${escapeRustString(rawIrArgs[1].value)}], &[${rest}])`, 'Dict');
         }
-        if (rawIrArgs[1].kind === 'arrayLit' && rawIrArgs[1].elements.every((el) => !el.spread && el.expr.kind === 'strLit')) {
-            const ks = rawIrArgs[1].elements.map((el) => escapeRustString((el.expr as Extract<IRExpr, { kind: 'strLit' }>).value)).join(', ');
-            return typed(`self.omit_t(${src}, &[${ks}], &[${rest}])`, 'Dict');
-        }
+        const keys = literalList(rawIrArgs[1]);
+        if (keys) return typed(`self.omit_t(${src}, &[${keys.join(', ')}], &[${rest}])`, 'Dict');
         return typed(`self.omit_t(${src}, ${coerce(args[1], 'Value', ctx)}, &[${rest}])`, 'Dict');
     }
 
@@ -2724,9 +2793,8 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
             return typed(`(${args.map(a => `(${coerce(a, scalar, ctx)})`).join(' + ')})`, scalar);
         }
         const optional = integral ? 'OptI64' : 'OptF64';
-        const names = args.map((_, i) => `__n${i}`);
         const operands = args.map(a => coerce(a, optional, ctx)).join(', ');
-        return typed(`(if let (${names.map(n => `Some(${n})`).join(', ')},) = (${operands},) { Some(${names.join(' + ')}) } else { None })`, optional);
+        return typed(`[${operands}].into_iter().flatten().reduce(std::ops::Add::add)`, optional);
     }
     // filterByArray is indexed by default. A literal flag selects the runtime's
     // corresponding native container overload; a dynamic flag stays polymorphic.
@@ -2965,6 +3033,21 @@ export function printThisMethodCall(ctx: RustMethodContext, expr: Extract<IRExpr
     const spec: BaseCallSpec | undefined = m === 'hash' && expr.args[2]?.kind === 'strLit' && expr.args[2].value === 'binary'
         ? { rustName: 'hash_binary', fixedArgs: ['into_val', 'str'], retTy: 'Bytes' } : ctx.base?.calls.get(m) ?? BASE_CALL_SPECS[m];
     if (spec) {
+        if (m !== 'binaryConcat' || expr.args.every(arg => normalizedBytes(ctx, arg))) {
+            const native = nativeSequenceCall(m, expr.args, args);
+            if (native) return native;
+        }
+        if (m === 'isEmpty' && args.length === 1 && ['Dict', 'DictRef', 'IndexMap', 'List', 'ListRef', 'VecValue', 'VecString'].includes(args[0].ty)) {
+            const a = args[0];
+            return typed(`${a.varName ? a.code : `(${a.code})`}.is_empty()`, 'bool');
+        }
+        if (m === 'parseToInt' && args.length === 1) {
+            const arg = expr.args[0];
+            const bounded = (arg.kind === 'intLit' && Number.isSafeInteger(arg.value))
+                || (arg.kind === 'arith' && arg.op === 'mod' && arg.right?.kind === 'intLit' && arg.right.value > 0 && Number.isSafeInteger(arg.right.value));
+            const parsedI64 = bounded && args[0].ty === 'i64' ? args[0].code : args[0].parsedI64;
+            if (parsedI64) return { code: `Some(${parsedI64})`, ty: 'OptI64', parsedI64 };
+        }
         const tryHelper = (ctx.inTrySync || ctx.fallible) && spec.tryHelper;
         const rustFn = (tryHelper ? 'try_' : '') + (spec.rustName ?? snake);
         const isAsync = Boolean(spec.isAsync) || awaited;

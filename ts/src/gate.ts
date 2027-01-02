@@ -9164,7 +9164,7 @@ export default class gate extends Exchange {
             'askPrice': this.parseNumber (this.safeNumber (greeks, 'ask1_price')),
             'markPrice': this.parseNumber (this.safeNumber (greeks, 'mark_price')),
             'lastPrice': this.parseNumber (this.safeNumber (greeks, 'last_price')),
-            'underlyingPrice': this.parseNumber (this.safeString (market['info'], 'underlying_price')),
+            'underlyingPrice': this.safeNumber (market['info'], 'underlying_price'),
             'info': greeks,
         };
     }

@@ -62,10 +62,10 @@ const boxedStrings: Record<string, number[]> = {
     fetchPartialBalance: [0], handleOptionAndParams: [2], handleOptionAndParams2: [1], handleOptionBoolAndParams2: [1],
     handleOptionIntegerAndParams2: [1], handleOption: [0], handleSubTypeAndParams: [0], handleMarginModeAndParams: [0, 2],
     createExpiredOptionMarket: [0], isLeveragedCurrency: [0], implodeHostname: [0], convertTypeToAccount: [0],
-    checkRequiredMarginArgument: [2], handleMaxEntriesPerRequestAndParams: [0], fetchPaginatedCallDynamic: [0, 1],
+    handleMaxEntriesPerRequestAndParams: [0], fetchPaginatedCallDynamic: [0, 1],
     safeDeterministicCall: [0], fetchPaginatedCallDeterministic: [0, 1], fetchRestOrderBookSafe: [0],
     checkProxyUrlSettings: [0, 1], checkAddress: [0, 1, 2], networkCodeToId: [1], networkIdToCode: [0, 1],
-    handleParamString: [2], getSymbolsForMarketType: [0, 1], safeCurrency: [0], handleOptionStringAndParams: [3],
+    handleParamString: [2], safeCurrency: [0], handleOptionStringAndParams: [3],
     currencyToPrecision: [2], safeSymbol: [3], handleTriggerDirectionAndParams: [1], parseMarginModes: [2],
     parseLeverages: [2], parseConversions: [2, 3], parseMarginModifications: [2], borrowMargin: [2], waitForTransactionReceipt: [1],
     request: [2], fetch2: [2], calculateFee: [5], calculateFeeWithRate: [5], parseOrderBook: [3, 4],
@@ -160,7 +160,7 @@ function paramType(m: IRMethod, p: IRParam, i: number): string {
             if ((name.endsWith('Ws') || name === 'createTrailingAmountOrder') && !['price', 'amount', 'cost'].includes(p.name)) return 'object';
             return p.rawTypeName === 'Num' ? 'double?' : 'double';
         case 'union':
-            if (p.name === 'objects') return name === 'filterByArrayADLRanks' ? 'IList<ccxt.ADL>' : ILIST;
+            if (p.name === 'objects') return ILIST;
             return 'object';
         case 'any':
             if (p.name === 'bookside') return 'ccxt.pro.IOrderBookSide';
@@ -169,20 +169,20 @@ function paramType(m: IRMethod, p: IRParam, i: number): string {
             if (name === 'parseTradingViewOHLCV') return DICT;
             if (name === 'amountToPredictionPrecision' || name === 'priceToPredictionPrecision') return 'double?';
             if (i === 0 && ['setMarkets', 'reduceFeesByCurrency', 'parseOrderBookBidsAsks', 'parseOrderBookBidsAsksL3',
-                'getListFromObjectValues', 'filterOutByArray', 'parseAllGreeks'].includes(name)) return ILIST;
+                'parseAllGreeks'].includes(name)) return ILIST;
             return 'object';
         default: return 'object';
     }
 }
 
 const listViews = new Set([
-    'parseMarkets', 'marketIds', 'currencyIds', 'marketsForSymbols', 'marketSymbols', 'marketCodes', 'filterByKey',
+    'parseMarkets', 'marketIds', 'currencyIds', 'marketSymbols', 'marketCodes', 'filterByKey',
     'filterBySymbol', 'parseOHLCV', 'parseOHLCVs', 'parsePositions', 'parseTradesHelper', 'parseWsTrades', 'parseTransactions',
     'filterBySymbolsSinceLimit', 'filterEventsByStatus', 'filterEventsBySearchIn', 'filterEventsByTags',
 ]);
 const boxedResults = new Set([
     'marketOrNull', 'featuresMapper', 'parseTradingViewOHLCV', 'filterByArrayPositions', 'filterByOutcomesSinceLimit',
-    'parseOrderBookBidAskL3', 'getSymbolsForMarketType', 'calculateFee', 'filterByArrayTickers',
+    'parseOrderBookBidAskL3', 'calculateFee', 'filterByArrayTickers',
     'setEvents', 'parseTickersList', 'parseTickersDict', 'parseToNumeric', 'findNearestCeiling',
 ]);
 
@@ -196,7 +196,7 @@ function resultType(m: IRMethod): string {
         case 'setMarketsFromExchange': return 'BaseExchange';
         case 'setMarkets': case 'safeDict': case 'safeDict2': case 'safeDictN':
         case 'safeOutcome': case 'outcome': case 'loadOutcome': return IDICT;
-        case 'parseDepositWithdrawFee': case 'getDescribeForExtendedWsExchange': case 'waitForTransactionReceipt': return DICT;
+        case 'parseDepositWithdrawFee': case 'waitForTransactionReceipt': return DICT;
         case 'parseBorrowRateHistory': return `List<${DICT}>`;
         case 'applyEventFetchParams': return 'List<ccxt.PredictionEvent>';
         case 'parseTickers': return 'Dictionary<string, ccxt.Ticker>';

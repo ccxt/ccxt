@@ -1472,7 +1472,7 @@ export default class grvt extends Exchange {
         const useTransfersEndpoint = this.safeBool (this.options, 'useTransfersEndpointForDepositsWithdrawals', true);
         if (useTransfersEndpoint) {
             const transfers = await this.internalFetchTransfers (this.extend (requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
-            const transactions = this.getListFromObjectValues (this.safeList (this.filterTransfersByType (transfers, 'deposit', true), 0, []), 'info');
+            const transactions = this.getTransfersInfo (this.safeList (this.filterTransfersByType (transfers, 'deposit', true), 0, []));
             return this.parseTransactions (transactions, currency, since, limit);
         } else {
             const response = await this.privateTradingPostFullV1DepositHistory (this.extend (requestUntilOptionString, paramsUntilOptionString));
@@ -1528,7 +1528,7 @@ export default class grvt extends Exchange {
         const useTransfersEndpoint = this.safeBool (this.options, 'useTransfersEndpointForDepositsWithdrawals', true);
         if (useTransfersEndpoint) {
             const transfers = await this.internalFetchTransfers (this.extend (requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
-            const transactions = this.getListFromObjectValues (this.safeList (this.filterTransfersByType (transfers, 'withdrawal', true), 0, []), 'info');
+            const transactions = this.getTransfersInfo (this.safeList (this.filterTransfersByType (transfers, 'withdrawal', true), 0, []));
             return this.parseTransactions (transactions, currency, since, limit);
         } else {
             const response = await this.privateTradingPostFullV1WithdrawalHistory (this.extend (requestUntilOptionString, paramsUntilOptionString));
@@ -1775,7 +1775,16 @@ export default class grvt extends Exchange {
         return this.toArray (this.safeList (this.filterTransfersByType (transfers, 'internal', false), 1, []));
     }
 
-    filterTransfersByType (transfers: Dict[], transferType: string, onlyMainAccount: boolean = true): List[] {
+    getTransfersInfo (transfers: TransferEntry[]): List {
+        const results: List = [];
+        for (let i = 0; i < transfers.length; i++) {
+            const transfer = transfers[i];
+            results.push (this.safeDict (transfer, 'info', {}));
+        }
+        return results;
+    }
+
+    filterTransfersByType (transfers: TransferEntry[], transferType: string, onlyMainAccount: boolean = true): List[] {
         const matchedResults: List = [];
         const nonMatchedResults: List = [];
         for (let i = 0; i < transfers.length; i++) {

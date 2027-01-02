@@ -439,7 +439,6 @@ export class CSharpBasePrinter extends CSharpPrinter {
                 const filter = expr.args[0];
                 const args = filter.args.map(a => this.printExpr(a));
                 if (method === 'parseDepositAddresses') return `new ${this.currentMethodReturnCs}(this.indexBy(${args[0]}, ${args[1]}).Values)`;
-                if (method === 'filterByArrayADLRanks') return `this.filterByArrayPositions(${args.slice(0, 3).join(', ')})`;
                 return this.printExpr(filter);
             }
         }

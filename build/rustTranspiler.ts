@@ -39,7 +39,6 @@ const TEST_HEADER = [
     'use ccxt::Value;',
     'use ccxt::error::CaughtError;',
     'use ccxt::exchange::Exchange;',
-    'use ccxt::exchange_stubs::{ContainerArg, InArrayNeedle};',
     'use ccxt::pro::order_book::{Book, Side};',
     'use ccxt::runtime::*;',
     'use ccxt::types::{FromRaw, IntoRaw, Market};',

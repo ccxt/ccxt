@@ -46,7 +46,6 @@ import type { Market, Trade, FeeInterface, Ticker, OHLCV, OHLCVC, Order, OrderBo
 // ----------------------------------------------------------------------------
 // move this elsewhere.
 import { ArrayCache, ArrayCacheByTimestamp } from './ws/Cache.js';
-import { totp } from './functions/totp.js';
 import { decryptPrivateKey } from './functions/crypto-decrypt.js';
 import { abiEncode, TypedDataEncoder } from './functions/ethabi.js';
 import { dynamicImport } from './functions/dynamicImport.js';
@@ -153,9 +152,8 @@ const {
     DECIMAL_PLACES,
     NO_PADDING,
     TICK_SIZE,
-    SIGNIFICANT_DIGITS,
     sleep,
-    readFile, writeFile, existsFile, getTempDir, filePathToFileUrlForWindows,
+    readFile, writeFile, existsFile, getTempDir,
 } = functions;
 
 // export {Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, Int, OrderType, OrderSide, Position, FundingRateHistory, Liquidation, FundingHistory} from './types.js'
@@ -1594,10 +1592,6 @@ export class BaseExchange {
         });
     }
 
-    checkRequiredDependencies (): void {
-
-    }
-
     parseNumber (value: unknown, d: Num = undefined): number {
         if (value === undefined) {
             return d as number;
@@ -1619,17 +1613,6 @@ export class BaseExchange {
             } catch (e) {
                 return d as number;
             }
-        }
-    }
-
-    checkOrderArguments (market: Market, type: OrderType, side: OrderSide, amount: number, price: Num, params: Dict): void {
-        if (price === undefined) {
-            if (type === 'limit') {
-                throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for a limit order');
-            }
-        }
-        if (amount <= 0) {
-            throw new ArgumentsRequired (this.id + ' createOrder() amount should be above 0');
         }
     }
 
@@ -2256,289 +2239,6 @@ export class BaseExchange {
 
     unlockLastNonce (): void {
         return undefined;  // c# stub
-    }
-
-    async loadLighterLibrary (libraryPath: Str, chainId: Int, privateKey: Str, apiKeyIndex: Int, accountIndex: Int, createClient: boolean = false): Promise<unknown> {
-        // wasmExecPathExample: '/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js';
-        // libraryPath eg: '/Users/cjg/Git/lighter-go/lighter.wasm';
-        if (libraryPath === undefined || libraryPath === '') {
-            throw new Error ('loadLighterLibrary() requires "libraryPath" that should point to "lighter-signer.wasm". The binaries this version of ccxt is built against are in the ccxt repository under "ts/src/test/static/binaries", they can also be built from source using the official Lighter SDK or downloaded here https://github.com/ccxt/lighter-wasm. Please provide the path to it, the binary has to match your ccxt version.\nExample: exchanges.options["libraryPath"] = "/user/cjg/Git/lighter-wasm/lighter-signer.wasm"');
-        }
-        if (!isNode) {
-            throw new NotSupported (this.id + ' loadLighterLibrary() is only supported in node environment.');
-        }
-        await functions.initFileSystem ();
-        const wasmExecPath = this.safeString (this.options, 'wasmExecPath');
-        if (wasmExecPath === undefined || wasmExecPath === '') {
-            throw new Error ('loadLighterLibrary() requires "wasmExecPath" that should point to `wasm_exec.js`. You can check the location of the file locally if you have GO installed or download it here https://github.com/ccxt/lighter-wasm.\nExample: exchanges.options["wasmExecPath"] = "/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js"');
-        }
-        await dynamicImport (filePathToFileUrlForWindows (wasmExecPath));
-        const go = new globalThis.Go ();
-        // read wasm from disks
-        const bytes = new Uint8Array (readFile (libraryPath, null) as Buffer); // it should point to lighter.wasm
-        const { instance } = await WebAssembly.instantiate (bytes, go.importObject);
-        go.run (instance);
-        if (createClient) {
-            this.lighterCreateClient (undefined, chainId, privateKey, apiKeyIndex, accountIndex);
-        }
-        return {}; // empty object we will read it from globalThis
-    }
-
-    lighterCreateClient (signer: unknown, chainId: Int, privateKey: Str, apiKeyIndex: Int, accountIndex: Int): unknown {
-        const url = this.implodeHostname (this.urls['api']['public']);
-        const res = globalThis.CreateClient (url, privateKey, chainId, apiKeyIndex, accountIndex);
-        this.checkLighterSignedError ('lighterCreateClient', res, { 'api_key_index': apiKeyIndex, 'account_index': accountIndex });
-        return signer;
-    }
-
-    lighterSignCreateGroupedOrders (signer: unknown, request: Dict): List {
-        const orders: Dict[] = this.safeList (request, 'orders', []);
-        const ordersArr: Dict[] = [];
-        for (let i = 0; i < orders.length; i++) {
-            const order: Dict = orders[i];
-            ordersArr.push ({
-                'MarketIndex': parseInt (order['market_index']),
-                'ClientOrderIndex': order['client_order_index'],
-                'BaseAmount': order['base_amount'],
-                'Price': order['avg_execution_price'],
-                'IsAsk': order['is_ask'],
-                'Type': order['order_type'],
-                'TimeInForce': order['time_in_force'],
-                'ReduceOnly': order['reduce_only'],
-                'TriggerPrice': order['trigger_price'],
-                'OrderExpiry': order['order_expiry'],
-            });
-        }
-        const res = globalThis.SignCreateGroupedOrders (
-            request['grouping_type'],
-            ordersArr,
-            this.safeInteger (request, 'integrator_account_index', 0),
-            this.safeInteger (request, 'integrator_taker_fee', 0),
-            this.safeInteger (request, 'integrator_maker_fee', 0),
-            this.safeInteger (request, 'self_trade_behavior_mode', 0), // SelfTradeBehaviorExpireMaker
-            this.safeInteger (request, 'self_trade_equality_mode', 0), // SelfTradeEqualityAccountIndex
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        );
-        this.checkLighterSignedError ('lighterSignCreateGroupedOrders', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    lighterSignCreateOrder (signer: unknown, request: Dict): List {
-        const res = (globalThis.SignCreateOrder (
-            parseInt (request['market_index']),
-            request['client_order_index'],
-            request['base_amount'],
-            request['avg_execution_price'],
-            request['is_ask'],
-            request['order_type'],
-            request['time_in_force'],
-            request['reduce_only'],
-            request['trigger_price'],
-            request['order_expiry'],
-            this.safeInteger (request, 'integrator_account_index', 0),
-            this.safeInteger (request, 'integrator_taker_fee', 0),
-            this.safeInteger (request, 'integrator_maker_fee', 0),
-            this.safeInteger (request, 'self_trade_behavior_mode', 0), // SelfTradeBehaviorExpireMaker
-            this.safeInteger (request, 'self_trade_equality_mode', 0), // SelfTradeEqualityAccountIndex
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        ));
-        this.checkLighterSignedError ('lighterSignCreateOrder', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    checkLighterSignedError (method: string, result: Dict, request: NullableDict = undefined): void {
-        if ('error' in result) {
-            this.raiseLighterSignerError (method, result['error'], request);
-        }
-    }
-
-    raiseLighterSignerError (method: string, error: unknown, request: NullableDict = undefined): never {
-        const errorText = String (error);
-        let message = method + '() failed with error: ' + errorText;
-        // the native signer keeps one client per (apiKeyIndex, accountIndex) pair, so this
-        // particular error means it was called with indices it has no client for. When the
-        // indices it reports are not the ones ccxt passed, the signer binary is not the one
-        // this version of ccxt binds against and the arguments are landing in the wrong slots
-        if (errorText.indexOf ('client is not created for') >= 0) {
-            let passed = '';
-            if (request !== undefined) {
-                passed = ' ccxt signed this request with apiKeyIndex: ' + this.safeString (request, 'api_key_index', '') + ' accountIndex: ' + this.safeString (request, 'account_index', '') + '.';
-            }
-            message += '.' + passed + ' If those indices are not the ones reported above then the signer binary set in options["libraryPath"] is not the one this version of ccxt binds against. The signer has to match this version of ccxt: use the binaries ccxt is tested against, in the ccxt repository under "ts/src/test/static/binaries", or upgrade ccxt if your binary is newer than it.';
-        }
-        throw new Error (message);
-    }
-
-    lighterSignCancelOrder (signer: unknown, request: Dict): List {
-        const res = (globalThis.SignCancelOrder (
-            request['market_index'],
-            request['order_index'],
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        ));
-        this.checkLighterSignedError ('lighterSignCancelOrder', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    lighterSignWithdraw (signer: unknown, request: Dict): List {
-        const res = (globalThis.SignWithdraw (
-            request['asset_index'],
-            request['route_type'],
-            request['amount'],
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        ));
-        this.checkLighterSignedError ('lighterSignWithdraw', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    lighterSignCreateSubAccount (signer: unknown, request: Dict): List {
-        const res = (globalThis.SignCreateSubAccount (
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        ));
-        this.checkLighterSignedError ('lighterSignCreateSubAccount', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    lighterSignCancelAllOrders (signer: unknown, request: Dict): List {
-        const res = (globalThis.SignCancelAllOrders (
-            request['time_in_force'],
-            request['time'],
-            this.safeInteger (request, 'cancel_all_market_index', 255), // NilMarketIndex, every market
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        ));
-        this.checkLighterSignedError ('lighterSignCancelAllOrders', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    lighterSignModifyOrder (signer: unknown, request: Dict): List {
-        const res = (globalThis.SignModifyOrder (
-            request['market_index'],
-            request['index'],
-            request['base_amount'],
-            request['price'],
-            request['trigger_price'],
-            this.safeInteger (request, 'integrator_account_index', 0),
-            this.safeInteger (request, 'integrator_taker_fee', 0),
-            this.safeInteger (request, 'integrator_maker_fee', 0),
-            this.safeInteger (request, 'self_trade_behavior_mode', 0), // SelfTradeBehaviorExpireMaker
-            this.safeInteger (request, 'self_trade_equality_mode', 0), // SelfTradeEqualityAccountIndex
-            1, // skip nonce
-            request['nonce'],
-            this.safeInteger (request, 'order_version', 0), // NilOrderVersion
-            request['api_key_index'],
-            request['account_index']
-        ));
-        this.checkLighterSignedError ('lighterSignModifyOrder', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    lighterSignTransfer (signer: unknown, request: Dict): List {
-        const res = globalThis.SignTransfer (
-            request['to_account_index'],
-            request['asset_index'],
-            request['from_route_type'],
-            request['to_route_type'],
-            request['amount'],
-            request['usdc_fee'],
-            request['memo'],
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        );
-        this.checkLighterSignedError ('lighterSignTransfer', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    lighterSignUpdateLeverage (signer: unknown, request: Dict): List {
-        const res = (globalThis.SignUpdateLeverage (
-            request['market_index'],
-            request['initial_margin_fraction'],
-            request['margin_mode'],
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        ));
-        this.checkLighterSignedError ('lighterSignUpdateLeverage', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    lighterCreateAuthToken (signer: unknown, request: Dict): string {
-        const res = globalThis.CreateAuthToken (
-            request['deadline'],
-            request['api_key_index'],
-            request['account_index']
-        );
-        this.checkLighterSignedError ('lighterCreateAuthToken', res, request);
-        return res.authToken;
-    }
-
-    lighterSignUpdateMargin (signer: unknown, request: Dict): List {
-        const res = globalThis.SignUpdateMargin (
-            request['market_index'],
-            request['usdc_amount'],
-            request['direction'],
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        );
-        this.checkLighterSignedError ('lighterSignUpdateMargin', res, request);
-        return [ res.txType, res.txInfo ];
-    }
-
-    lighterSignApproveIntegrator (signer: unknown, request: Dict): List {
-        const res = globalThis.SignApproveIntegrator (
-            request['integrator_account_index'],
-            request['integrator_taker_fee'],
-            request['integrator_maker_fee'],
-            request['integrator_taker_fee'],
-            request['integrator_maker_fee'],
-            request['approval_expiry'],
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        );
-        this.checkLighterSignedError ('lighterSignApproveIntegrator', res, request);
-        return [ res.txType, res.txInfo, res.messageToSign ];
-    }
-
-    // eslint-disable-next-line no-unused-vars
-    lighterGenerateApiKey (signer: unknown): [string, string] {
-        const res = globalThis.GenerateAPIKey ();
-        this.checkLighterSignedError ('lighterGenerateApiKey', res, undefined);
-        return [ res.privateKey, res.publicKey ];
-    }
-
-    lighterSignChangePubkey (signer: unknown, request: Dict): List {
-        const res = globalThis.SignChangePubKey (
-            Buffer.from (request['pubkey']).toString (),
-            1, // skip nonce
-            request['nonce'],
-            request['api_key_index'],
-            request['account_index']
-        );
-        this.checkLighterSignedError ('lighterSignChangePubkey', res, request);
-        return [ res.txType, res.txInfo, res.messageToSign ];
     }
 
     setLastRestRequestTimestamp (): void {
@@ -4575,12 +4275,6 @@ export class BaseExchange {
         return this;
     }
 
-    getDescribeForExtendedWsExchange (currentRestInstance: any, parentRestInstance: any, wsBaseDescribe: Dict): Dict {
-        const extendedRestDescribe = this.deepExtend (parentRestInstance.describe (), currentRestInstance.describe ());
-        const superWithRestDescribe = this.deepExtend (extendedRestDescribe, wsBaseDescribe);
-        return superWithRestDescribe;
-    }
-
     safeBalance (balance: Dict): Balances {
         const balances: Dict = this.omit (balance, [ 'info', 'timestamp', 'datetime', 'free', 'used', 'total' ]);
         const codes = Object.keys (balances);
@@ -4843,9 +4537,9 @@ export class BaseExchange {
         if (datetime === undefined) {
             datetime = this.iso8601 (timestamp);
         }
-        const triggerPrice = this.parseNumber (this.safeString2 (orderDict, 'triggerPrice', 'stopPrice'));
-        const takeProfitPrice = this.parseNumber (this.safeString (orderDict, 'takeProfitPrice'));
-        const stopLossPrice = this.parseNumber (this.safeString (orderDict, 'stopLossPrice'));
+        const triggerPrice = this.safeNumber2 (orderDict, 'triggerPrice', 'stopPrice');
+        const takeProfitPrice = this.safeNumber (orderDict, 'takeProfitPrice');
+        const stopLossPrice = this.safeNumber (orderDict, 'stopLossPrice');
         return this.extend (orderDict, {
             'id': this.safeString (orderDict, 'id'),
             'clientOrderId': this.safeString (orderDict, 'clientOrderId'),
@@ -5556,17 +5250,6 @@ export class BaseExchange {
             if (id !== undefined) {
                 result.push (id);
             }
-        }
-        return result;
-    }
-
-    marketsForSymbols (symbols: Strings = undefined): Market[] | undefined {
-        if (symbols === undefined) {
-            return undefined;
-        }
-        const result: Market[] = [];
-        for (let i = 0; i < symbols.length; i++) {
-            result.push (this.market (symbols[i]));
         }
         return result;
     }
@@ -6474,51 +6157,11 @@ export class BaseExchange {
         return [ value, paramsOmitted ];
     }
 
-    resolvePath (path: string, params: Dict): List {
-        return [
-            this.implodeParams (path, params),
-            this.omit (params, this.extractParams (path)),
-        ];
-    }
-
-    getListFromObjectValues (objects: Dict | NullableList, key: string): string[] {
-        const newArray: Dict[] = this.toArray (objects);
-        const results: string[] = [];
-        for (let i = 0; i < newArray.length; i++) {
-            const item: Dict = newArray[i];
-            results.push (item[key]);
-        }
-        return results;
-    }
-
     getListFromArrayIndex (rows: List, index: int): string[] {
         const newArray = this.toArray (rows);
         const results: string[] = [];
         for (let i = 0; i < newArray.length; i++) {
             results.push (this.safeString (newArray[i], index, ''));
-        }
-        return results;
-    }
-
-    getSymbolsForMarketType (marketType: Str = undefined, subType: Str = undefined, symbolWithActiveStatus: boolean = true, symbolWithUnknownStatus: boolean = true): string[] {
-        let filteredMarkets: Dict[] = this.toArray (this.markets);
-        if (marketType !== undefined) {
-            filteredMarkets = this.filterBy (filteredMarkets, 'type', marketType);
-        }
-        if (subType !== undefined) {
-            this.checkRequiredArgument ('getSymbolsForMarketType', subType, 'subType', [ 'linear', 'inverse', 'quanto' ]);
-            filteredMarkets = this.filterBy (filteredMarkets, 'subType', subType);
-        }
-        const results: string[] = [];
-        for (let i = 0; i < filteredMarkets.length; i++) {
-            const market = this.safeDict (filteredMarkets, i, {});
-            const active = this.safeBool (market, 'active');
-            if ((symbolWithActiveStatus && (active === true)) || (symbolWithUnknownStatus && (active === undefined))) {
-                const symbol = this.safeString (market, 'symbol');
-                if (symbol !== undefined) {
-                    results.push (symbol);
-                }
-            }
         }
         return results;
     }
@@ -6569,31 +6212,6 @@ export class BaseExchange {
                     results.push (item);
                 }
             } else if (this.inArray (fieldValue, values)) {
-                results.push (item);
-            }
-        }
-        // return indexed ? this.indexBy (results, key) : results;
-        if (indexed) {
-            return this.indexBy (results, key);
-        }
-        return results;
-    }
-
-    filterOutByArray (objects: Dict | object[] | undefined, key: string, values: any = undefined, indexed: boolean = true): any {
-        const objectsValue: Dict[] = this.toArray (objects);
-        // return all of them if no values were passed
-        if (this.isEmptyString (values) || ((typeof values === 'boolean') && (values === false))) {
-            // return indexed ? this.indexBy (objects, key) : objects;
-            if (indexed) {
-                return this.indexBy (objectsValue, key);
-            } else {
-                return objectsValue;
-            }
-        }
-        const results: Dict[] = [];
-        for (let i = 0; i < objectsValue.length; i++) {
-            const item: Dict = objectsValue[i];
-            if (!this.inArray (item[key], values)) {
                 results.push (item);
             }
         }
@@ -6915,14 +6533,6 @@ export class BaseExchange {
             }
         }
         return true;
-    }
-
-    oath (): string {
-        if (this.twofa !== undefined) {
-            return totp (this.twofa);
-        } else {
-            throw new ExchangeError (this.id + ' exchange.twofa has not been set for 2FA Two-Factor Authentication');
-        }
     }
 
     async fetchBalance (params: Dict = {}): Promise<Balances> {
@@ -7715,10 +7325,6 @@ export class BaseExchange {
         return this.precisionMode === TICK_SIZE;
     }
 
-    isSignificantPrecision (): boolean {
-        return this.precisionMode === SIGNIFICANT_DIGITS;
-    }
-
     safeNumber (obj: unknown, key: NullableIndexType, defaultNumber: Num = undefined): Num {
         const value = this.safeString (obj, key);
         return this.parseNumber (value, defaultNumber);
@@ -8382,21 +7988,6 @@ export class BaseExchange {
         }
     }
 
-    checkRequiredMarginArgument (methodName: string, symbol: Str, marginMode: string): void {
-        /**
-         * @ignore
-         * @method
-         * @param {string} symbol unified symbol of the market
-         * @param {string} methodName name of the method that requires a symbol
-         * @param {string} marginMode is either 'isolated' or 'cross'
-         */
-        if ((marginMode === 'isolated') && (symbol === undefined)) {
-            throw new ArgumentsRequired (this.id + ' ' + methodName + '() requires a symbol argument for isolated margin');
-        } else if ((marginMode === 'cross') && (symbol !== undefined)) {
-            throw new ArgumentsRequired (this.id + ' ' + methodName + '() cannot have a symbol argument for cross margin');
-        }
-    }
-
     parseDepositWithdrawFees (response: any, codes: Strings = undefined, currencyIdKey: Str = undefined): Dict {
         /**
          * @ignore
@@ -8525,14 +8116,6 @@ export class BaseExchange {
         return market;
     }
 
-    parseWsOHLCVs (ohlcvs: object[], market: Market = undefined, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined): OHLCV[] {
-        const results: OHLCV[] = [];
-        for (let i = 0; i < ohlcvs.length; i++) {
-            results.push (this.parseWsOHLCV (ohlcvs[i], market));
-        }
-        return results;
-    }
-
     async fetchTransactions (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         /**
          * @method
@@ -8568,15 +8151,6 @@ export class BaseExchange {
          * @description Typed wrapper for filterByArray that returns a dictionary of tickers
          */
         return this.indexBy (this.filterByArray (objects, key, values, false), key) as Dictionary<Ticker>;
-    }
-
-    filterByArrayADLRanks (objects: Dict | object[] | undefined, key: string, values: Strings = undefined): ADL[] {
-        /**
-         * @ignore
-         * @method
-         * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
-         */
-        return this.toArray (this.filterByArray (objects, key, values, false)) as ADL[];
     }
 
     createOHLCVObject (symbol: string, timeframe: string, data: OHLCV[]): Dictionary<Dictionary<OHLCV[]>> {
@@ -8971,18 +8545,6 @@ export class BaseExchange {
         }
         const values = Object.values (uniqueResult);
         return values;
-    }
-
-    removeKeysFromDict (dict:Dict, removeKeys: string[]): Dict {
-        const keys = Object.keys (dict);
-        const newDict: Dict = {};
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i];
-            if (!this.inArray (key, removeKeys)) {
-                newDict[key] = dict[key];
-            }
-        }
-        return newDict;
     }
 
     handleUntilOption (key: string, request: Dict, params: Dict, multiplier: number = 1): [Dict, Dict] {
@@ -9481,34 +9043,6 @@ export class BaseExchange {
                 }
             }
         }
-    }
-
-    timeframeFromMilliseconds (ms: number): string {
-        const msInt = this.parseToInt (ms);
-        if (msInt <= 0) {
-            return '';
-        }
-        const second = 1000;
-        const minute = 60 * second;
-        const hour = 60 * minute;
-        const day = 24 * hour;
-        const week = 7 * day;
-        if (msInt % week === 0) {
-            return this.parseToInt (msInt / week).toString () + 'w';
-        }
-        if (msInt % day === 0) {
-            return this.parseToInt (msInt / day).toString () + 'd';
-        }
-        if (msInt % hour === 0) {
-            return this.parseToInt (msInt / hour).toString () + 'h';
-        }
-        if (msInt % minute === 0) {
-            return this.parseToInt (msInt / minute).toString () + 'm';
-        }
-        if (msInt % 1000 === 0) {
-            return this.parseToInt (msInt / 1000).toString () + 's';
-        }
-        return '';
     }
 
     async isUTAEnabled (params: Dict = {}): Promise<boolean> {

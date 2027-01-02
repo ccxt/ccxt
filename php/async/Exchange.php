@@ -42,8 +42,6 @@ use React;
 use React\Async;
 use React\EventLoop\Loop;
 
-use Lighter\Signer;
-
 use Exception;
 
 $version = '4.6.0';
@@ -412,12 +410,6 @@ class BaseExchange extends \ccxt\BaseExchange {
         }
         $res = preg_match('~[^\x20-\x7E\t\r\n]~', $data) > 0;
         return $res;
-    }
-
-    public function load_lighter_library($path, $chainId, $privateKey, $apiKeyIndex, $accountIndex, $createClient = false) {
-        return Async\async(function () use ($path, $chainId, $privateKey, $apiKeyIndex, $accountIndex, $createClient) {
-            return $this->load_lighter_library_helper($path, $chainId, $privateKey, $apiKeyIndex, $accountIndex, $createClient);
-        })();
     }
 
     // ########################################################################

@@ -1,11 +1,27 @@
 <?php
 namespace ccxt;
 
-// hand-written php-only test: verify exchange-specific base subclasses
-// (DydxExchange, MexcExchange, StarknetExchange, ZklinkExchange) and that
-// their 15 methods are isolated out of base Exchange / async\Exchange.
+// Exchange-specific helpers belong on the sync and async subclasses only.
 function test_exchange_subclasses() {
     $moved_methods = array(
+        'load_lighter_library',
+        'load_lighter_library_helper',
+        'lighter_create_client',
+        'check_lighter_signer_error',
+        'lighter_sign_create_grouped_orders',
+        'lighter_sign_create_order',
+        'lighter_sign_cancel_order',
+        'lighter_sign_withdraw',
+        'lighter_sign_create_sub_account',
+        'lighter_sign_cancel_all_orders',
+        'lighter_sign_modify_order',
+        'lighter_sign_transfer',
+        'lighter_sign_update_leverage',
+        'lighter_create_auth_token',
+        'lighter_sign_update_margin',
+        'lighter_sign_approve_integrator',
+        'lighter_generate_api_key',
+        'lighter_sign_change_pubkey',
         'load_dydx_protos',
         'to_dydx_long',
         'retrieve_dydx_credentials',
@@ -30,6 +46,7 @@ function test_exchange_subclasses() {
 
     $subclass_map = array(
         'dydx' => 'DydxExchange',
+        'lighter' => 'LighterExchange',
         'mexc' => 'MexcExchange',
         'paradex' => 'StarknetExchange',
         'extended' => 'StarknetExchange',
@@ -79,6 +96,21 @@ function test_exchange_subclasses() {
             $threw = true;
         }
         assert($threw, 'DydxExchange::load_dydx_protos should throw NotSupported');
+    }
+
+    foreach (array(new \ccxt\base\exchanges\LighterExchange(), new \ccxt\async\base\exchanges\LighterExchange()) as $lighter) {
+        $result = null;
+        $threw = false;
+        try {
+            $result = $lighter->load_lighter_library(null, 0, '', 0, 0);
+            if ($result instanceof \React\Promise\PromiseInterface) {
+                \React\Async\await($result);
+            }
+        } catch (\ccxt\ExchangeError $e) {
+            $threw = str_contains($e->getMessage(), 'load_lighter_library() requires a path');
+        }
+        assert(($result instanceof \React\Promise\PromiseInterface) === ($lighter instanceof \ccxt\async\Exchange), 'only async load_lighter_library should return a promise');
+        assert($threw, 'LighterExchange::load_lighter_library should reject a missing path');
     }
 
     foreach (array(new \ccxt\base\exchanges\ZklinkExchange(), new \ccxt\async\base\exchanges\ZklinkExchange()) as $zk) {

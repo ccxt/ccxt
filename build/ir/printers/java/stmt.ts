@@ -33,6 +33,7 @@ import {
     UNIFIED_TYPED_MAP_CLASSES,
     capitalizeJava,
     escapeJavaString,
+    isJavaBaseClass,
     javaTypeOf,
     parsePairTypeArgs,
 } from './types.js';
@@ -306,7 +307,7 @@ function isDynamicRead(init: IRExpr): boolean {
 function localProducerType(ctx: JavaPrintContext, init: IRExpr): string {
     const e = unwrapParen(init);
     if (e.kind === 'methodCall' && e.receiver.kind === 'thisRef') {
-        if (e.method === 'filterByArray' || e.method === 'filterOutByArray') {
+        if (e.method === 'filterByArray') {
             const indexed = e.args[3];
             if (!indexed || indexed.kind === 'nullLit') return 'Map<String, Object>';
             if (indexed.kind === 'boolLit') return indexed.value ? 'Map<String, Object>' : 'List<Object>';
@@ -646,6 +647,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             ctx.addImport('java.util.HashMap');
             ctx.addImport('java.util.Map');
             const binding = ctx.declareVar(s.name, jType, s.varType);
+            binding.nonNull = s.isConst;
             out.push(`${ind}Map<String, Object> ${binding.javaName} = new HashMap<String, Object>();`);
             for (const ent of s.init.entries) {
                 ctx.pushPreludeFrame();
@@ -663,10 +665,17 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
             ? coerceExpr(ctx, s.init, jType, printBody)
             : defaultZeroForType(jType);
         flushPrelude(ctx.popPreludeFrame(), ind, out);
+        const init = s.isConst ? s.init : undefined;
+        const boxedLong = init && jType === 'Long' && exprJavaType(ctx, init) === 'long';
         const binding = ctx.declareVar(s.name, jType, s.varType);
-        if (clientAlias) {
-            binding.clientMapAlias = clientAlias;
+        binding.nonNull = boxedLong || init?.kind === 'arrayLit' || init?.kind === 'dictLit';
+        if (init?.kind === 'methodCall' && init.receiver.kind === 'thisRef' && !ctx.ownMethods.has(init.method)
+            && (!init.calleeSig?.declaringClass || isJavaBaseClass(init.calleeSig.declaringClass))) {
+            binding.nonNull = (init.method === 'safeList' && init.args[2]?.kind === 'arrayLit')
+                || (init.method === 'safeInteger' && init.args[2]?.kind === 'intLit');
         }
+        if (clientAlias) binding.clientMapAlias = clientAlias;
+        if (s.isConst && s.init) binding.constInit = unwrapParen(s.init);
         out.push(`${ind}${jType} ${binding.javaName} = ${initStr};`);
         return out;
     }
@@ -938,7 +947,7 @@ export function printStmt(ctx: JavaPrintContext, s: IRStmt, level: number): stri
         const cond = printCondition(ctx, s.cond, printBody);
         flushPrelude(ctx.popPreludeFrame(), ind, out);
         out.push(`${ind}if (${cond}) {`);
-        ctx.pushScope();
+        ctx.pushScope(s.cond);
         out.push(...printStmtList(ctx, s.thenBody, level + 1));
         ctx.popScope();
         if (s.elseBody && s.elseBody.length > 0) {
@@ -1338,7 +1347,7 @@ function printCompoundAssign(
 
 function printExprStmt(ctx: JavaPrintContext, e: IRExpr, printBody: (stmts: IRStmt[], lvl: number) => string[]): string {
     if (e.kind === 'paren') return printExprStmt(ctx, e.expr, printBody);
-    const s = printExpr(ctx, e, printBody);
+    const s = printExpr(ctx, e, printBody, true);
     // Java allows assignments, method calls, new expressions, and inc/dec as statements.
     if (
         e.kind === 'methodCall' || e.kind === 'superCall' || e.kind === 'staticCall' || e.kind === 'funcCall'

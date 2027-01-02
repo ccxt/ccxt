@@ -12,7 +12,7 @@ import { GoEmitCtx, GoImportTracker, capitalize, emitArgsForSig, emitExpr, emitM
 
 const handWritten: Readonly<Record<string, ReadonlySet<string>>> = {
     BaseExchange: new Set([
-        'checkRequiredCredentials', 'createOHLCVObject', 'currencyIds', 'filterByArray', 'filterOutByArray', 'forceString',
+        'checkRequiredCredentials', 'createOHLCVObject', 'currencyIds', 'filterByArray', 'forceString',
         'handleMarginModeAndParams', 'handleMarketTypeAndParams', 'handleMaxEntriesPerRequestAndParams',
         'handleOptionAndParams', 'handleOptionAndParams2', 'handleOptionBoolAndParams', 'handleOptionBoolAndParams2',
         'handleOptionIntegerAndParams', 'handleOptionIntegerAndParams2', 'handleOptionStringAndParams', 'handleOptionStringAndParams2',

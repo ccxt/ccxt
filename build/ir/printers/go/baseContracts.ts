@@ -12,16 +12,16 @@ const payloads = new Set([
     'parsePredictionTrades', 'parseTickersDict', 'parseTickersList', 'parseTransactions', 'parseTransfers',
     'parseWsOHLCV', 'parseWsOrder', 'parseWsOrderTrade', 'parseWsTrades', 'parsedFeeAndFees', 'safeOpenInterest', 'safePredictionOrder',
     'safePredictionOrderBook', 'safePredictionPosition', 'safePredictionTicker', 'safePredictionTrade', 'safeSymbol',
-    'setMarkets', 'timeframeFromMilliseconds', 'waitForTransactionReceipt',
+    'setMarkets', 'waitForTransactionReceipt',
 ]);
 
 const exceptions = 'map[string]func(...any) error';
 const slots: Record<string, Record<number, string>> = {
-    setMarketsFromExchange: { 0: '*BaseExchange' }, getDescribeForExtendedWsExchange: { 0: 'Describer', 1: 'Describer', 2: 'any' },
+    setMarketsFromExchange: { 0: '*BaseExchange' },
     handleTriggerDirectionAndParams: { 1: 'string' }, findNearestCeiling: { 0: '[]int64', 1: 'int64' },
     filterBySymbolsSinceLimit: { 0: 'any', 1: 'any' }, getListFromArrayIndex: { 0: 'any', 1: 'any' },
     handleOption: { 0: 'any', 1: 'any' }, parseOrderBook: { 0: 'any', 1: 'any' }, parseOrderBookL3: { 0: 'any', 1: 'any' },
-    checkRequiredMarginArgument: { 2: 'any' }, fetchWebEndpoint: { 2: 'any' }, mergeBalanceAccount: { 2: 'any' },
+    fetchWebEndpoint: { 2: 'any' }, mergeBalanceAccount: { 2: 'any' },
     // A missing dict default must be nil, not a nil map boxed in an interface.
     safeDict: { 2: 'any' }, safeDict2: { 2: 'any', 3: 'any' }, safeDictN: { 1: 'any', 2: 'any' },
     calculateRateLimiterCost: { 3: 'any' }, fetch2: { 3: 'any' }, request: { 3: 'any' },
@@ -29,7 +29,7 @@ const slots: Record<string, Record<number, string>> = {
     fetchPaginatedCallDeterministic: { 4: 'any' }, safeDeterministicCall: { 1: 'any', 4: 'any' },
     fetchPaginatedCallIncremental: { 1: 'any' },
     borrowMargin: { 1: 'any' }, fetchBorrowRate: { 1: 'any' }, parseOHLCVs: { 1: 'any' }, parseTradesHelper: { 1: 'any' },
-    removeKeysFromDict: { 1: 'any' }, convertOHLCVToTradingView: { 0: '[][]any' },
+    convertOHLCVToTradingView: { 0: '[][]any' },
     cleanUnsubscription: { 0: '*Client' }, findMessageHashes: { 0: '*Client' }, checkRequiredArgument: { 1: '*string' },
     commonCurrencyCode: { 0: '*string' }, parsePrecision: { 0: '*string' }, parseTradingViewOHLCV: { 0: 'map[string]any' },
     featureValueByType: { 0: 'string' }, buildOHLCVC: { 1: 'string', 2: 'int64', 3: 'int64' },
@@ -53,15 +53,15 @@ slots.editLimitOrder = { 3: 'any' };
 const fixed = new Set(['buildOHLCVC', 'parsePrecision', 'fetchPaginatedCallDynamic']);
 const projected = new Set([
     'removeRepeatedTradesFromArray', 'findNearestCeiling', 'currencyId', 'safeSymbol', 'safeTicker', 'safeOrder',
-    'safeTrade', 'safePosition', 'safeLedgerEntry', 'safeOpenInterest', 'safeBalance', 'getListFromObjectValues',
+    'safeTrade', 'safePosition', 'safeLedgerEntry', 'safeOpenInterest', 'safeBalance',
     'safeDict', 'safeDict2', 'safeDictN', 'commonCurrencyCode', 'buildOHLCVC', 'parseToNumeric',
     'costToPredictionPrecision', 'amountToPredictionPrecision', 'priceToPredictionPrecision',
 ]);
 const boxed = new Set([
-    'checkProxyUrlSettings', 'setMarketsFromExchange', 'parseWsOHLCVs', 'featuresMapper', 'resolvePath',
-    'convertOHLCVToTradingView', 'oath', 'getSymbolsForMarketType', 'safeNetwork', 'calculateFeeWithRate',
-    'isSignificantPrecision', 'parseFeeNumeric', 'checkWsProxySettings', 'calculateFee', 'timeframeFromMilliseconds',
-    'urlEncoderForProxyUrl', 'getDefaultOptions', 'marketsForSymbols', 'sortCursorPaginatedResult',
+    'checkProxyUrlSettings', 'setMarketsFromExchange', 'featuresMapper',
+    'convertOHLCVToTradingView', 'safeNetwork', 'calculateFeeWithRate',
+    'parseFeeNumeric', 'checkWsProxySettings', 'calculateFee',
+    'urlEncoderForProxyUrl', 'getDefaultOptions', 'sortCursorPaginatedResult',
     'parseOrderBookBidAskL3', 'filterByOutcomesSinceLimit', 'isPrediction',
 ]);
 

@@ -84,6 +84,11 @@ impl<T: InArrayNeedle + ?Sized> InArrayNeedle for &T {
     fn needle_eq(&self, x: &Value) -> bool { (**self).needle_eq(x) }
 }
 
+/// Shared by the exchange method and tests that only hold an exchange snapshot.
+pub fn in_array(needle: impl InArrayNeedle, haystack: impl ContainerArg) -> bool {
+    haystack.any_item(&mut |x| needle.needle_eq(x))
+}
+
 /// The container `in_array` / `is_empty` only read: a `Value` or a typed list/map, by value or lent.
 /// `any_item` tests list items (anything else holds none); `container_empty` is Null or an empty list/map.
 pub trait ContainerArg {
@@ -1680,14 +1685,6 @@ impl Exchange {
         Value::Null
     }
 
-    // ── exchange-specific signing helpers (above-the-marker base methods) ──
-    // These wrap heavy crypto (lighter zk-proofs; StarkNet, dYdX, and zkLink
-    // live in `crate::base::exchanges::*`) that has not yet been ported to Rust.
-    // The terminal signature-producing methods fail loudly with NotSupported
-    // rather than returning a null/empty signature — an unsigned request silently
-    // sent to an exchange is worse than an explicit error (review #4). The static
-    // request fixtures mark the affected private cases `disabledRS`, as Go/Java do.
-
     /// Fail loudly for an unported crypto/signing primitive. Diverges (`-> !`),
     /// so it satisfies any `-> Value` stub body.
     pub(crate) fn crypto_not_supported(&self, what: &str) -> ! {
@@ -1703,36 +1700,6 @@ impl Exchange {
         );
     }
 
-    /// `loadLighterLibrary(libraryPath, chainId, privateKey, apiKeyIndex, accountIndex, createClient?)`.
-    pub async fn load_lighter_library(
-        &self,
-        _library_path: Value,
-        _chain_id: Value,
-        _private_key: Value,
-        _api_key_index: Value,
-        _account_index: Value,
-        _optional_args: &[Value],
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `lighterCreateClient(signer, chainId, privateKey, apiKeyIndex, accountIndex)`.
-    pub fn lighter_create_client(
-        &self,
-        _signer: Value,
-        _chain_id: Value,
-        _private_key: Value,
-        _api_key_index: Value,
-        _account_index: Value,
-    ) -> Value {
-        Value::Null
-    }
-
-    /// `lighterGenerateApiKey(signer)`.
-    pub fn lighter_generate_api_key(&self, _signer: Value) -> Value {
-        self.crypto_not_supported("lighterGenerateApiKey")
-    }
-
     /// `futuresTransfer(code, amount, type, params?)` — binance futures
     /// wallet transfer; inherited by binancecoinm / binanceusdm.
     pub async fn futures_transfer(
@@ -1743,47 +1710,6 @@ impl Exchange {
         _optional_args: &[Value],
     ) -> Value {
         Value::Null
-    }
-
-    /// `lighterSign*(signer, request)` — lighter zk-proof signing helpers.
-    pub fn lighter_sign_create_order(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCreateOrder")
-    }
-    pub fn lighter_sign_create_grouped_orders(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCreateGroupedOrders")
-    }
-    pub fn lighter_sign_cancel_order(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCancelOrder")
-    }
-    pub fn lighter_sign_cancel_all_orders(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCancelAllOrders")
-    }
-    pub fn lighter_sign_withdraw(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignWithdraw")
-    }
-    pub fn lighter_sign_create_sub_account(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignCreateSubAccount")
-    }
-    pub fn lighter_sign_modify_order(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignModifyOrder")
-    }
-    pub fn lighter_sign_transfer(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignTransfer")
-    }
-    pub fn lighter_sign_update_leverage(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignUpdateLeverage")
-    }
-    pub fn lighter_sign_update_margin(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignUpdateMargin")
-    }
-    pub fn lighter_sign_approve_integrator(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignApproveIntegrator")
-    }
-    pub fn lighter_sign_change_pubkey(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterSignChangePubkey")
-    }
-    pub fn lighter_create_auth_token(&self, _signer: Value, _request: Value) -> Value {
-        self.crypto_not_supported("lighterCreateAuthToken")
     }
 
     /// `urlencodeWithArrayRepeat(params)` — `qs.stringify(object, { arrayFormat: 'repeat' })`:
@@ -2195,7 +2121,7 @@ impl Exchange {
     }
 
     pub fn in_array(&self, needle: impl InArrayNeedle, haystack: impl ContainerArg) -> bool {
-        haystack.any_item(&mut |x| needle.needle_eq(x))
+        in_array(needle, haystack)
     }
 
     pub fn unique(&self, v: Value) -> Value {
@@ -2568,21 +2494,19 @@ impl Exchange {
         v
     }
 
-    /// `sum(...)` — variadic numeric sum. Pure variadic (0 fixed
-    /// args) so single-arg `sum(x)` (e.g. from test.sum) also works.
+    /// JS sum keeps only finite numbers and returns undefined for an empty sum.
     pub fn sum(&self, optional_args: &[&Value]) -> Value {
-        let mut acc: Option<Value> = None;
+        let mut acc = Value::Null;
         for &x in optional_args {
-            acc = Some(match (acc, x) {
-                (None, v) => v.clone(),
-                (Some(Value::Int(a)), Value::Int(b)) => Value::Int(a + b),
-                (Some(a), b) => match (a.as_f64(), b.as_f64()) {
-                    (Some(x), Some(y)) => Value::Float(x + y),
-                    _ => Value::Null,
-                },
-            });
+            let Some(n) = x.as_f64() else { continue };
+            if !n.is_finite() { continue; }
+            acc = match (acc, x) {
+                (Value::Null, Value::Int(b)) => Value::Int(*b),
+                (Value::Int(a), Value::Int(b)) => Value::Int(a + b),
+                (a, _) => Value::Float(a.as_f64().unwrap_or_default() + n),
+            };
         }
-        acc.unwrap_or(Value::Null)
+        acc
     }
 
     /// `parse_json(text)` — JSON parse. Mirrors CCXT `parseJson`, which
@@ -4375,6 +4299,16 @@ mod random_tests {
         }
         assert!(seen.len() > 1, "two calls differ");
         assert_eq!(ex.rand_number(Value::Int(0)), 0);
+    }
+
+    #[test]
+    fn sum_skips_non_numbers_without_defaulting_to_zero() {
+        let ex = Exchange::default();
+        let text = Value::from("3");
+        assert_eq!(ex.sum(&[]), Value::Null);
+        assert_eq!(ex.sum(&[&text, &Value::Bool(true), &Value::Float(f64::NAN)]), Value::Null);
+        assert_eq!(ex.sum(&[&Value::Null, &Value::Int(2), &text, &Value::Int(4)]).as_i64(), Some(6));
+        assert_eq!(ex.sum(&[&Value::Int(2), &Value::Float(0.5), &Value::Null]), Value::Float(2.5));
     }
 
     #[test]

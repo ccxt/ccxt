@@ -850,8 +850,8 @@ export default class cryptocom extends Exchange {
                 'strike': this.parseNumber (strike),
                 'optionType': optionType,
                 'precision': {
-                    'price': this.parseNumber (this.safeString (market, 'price_tick_size')),
-                    'amount': this.parseNumber (this.safeString (market, 'qty_tick_size')),
+                    'price': this.safeNumber (market, 'price_tick_size'),
+                    'amount': this.safeNumber (market, 'qty_tick_size'),
                 },
                 'limits': {
                     'leverage': {

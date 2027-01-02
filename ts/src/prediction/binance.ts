@@ -1369,7 +1369,7 @@ export default class binance extends Exchange {
             }
         }
         const timestamp = this.safeInteger (position, 'createdTime');
-        const totalCost = this.parseNumber (this.safeString (position, 'totalCost'));
+        const totalCost = this.safeNumber (position, 'totalCost');
         return this.safePredictionPosition ({
             'id': this.safeInteger (position, 'positionId'),
             'outcome': this.safeString (outcomeObjResolved, 'outcome'),
@@ -1381,22 +1381,22 @@ export default class binance extends Exchange {
             'hedged': undefined,
             'side': 'long',
             'contracts': undefined,
-            'contractSize': this.parseNumber (this.safeString (position, 'shares')),
-            'entryPrice': this.parseNumber (this.safeString (position, 'avgPrice')),
+            'contractSize': this.safeNumber (position, 'shares'),
+            'entryPrice': this.safeNumber (position, 'avgPrice'),
             'markPrice': undefined,
-            'notional': this.parseNumber (this.safeString (position, 'value')),
+            'notional': this.safeNumber (position, 'value'),
             'leverage': undefined,
             'collateral': totalCost,
             'initialMargin': totalCost,
             'maintenanceMargin': undefined,
             'initialMarginPercentage': undefined,
             'maintenanceMarginPercentage': undefined,
-            'unrealizedPnl': this.parseNumber (this.safeString (position, 'unrealizedPnl')),
-            'realizedPnl': this.parseNumber (this.safeString (position, 'realizedPnl')),
+            'unrealizedPnl': this.safeNumber (position, 'unrealizedPnl'),
+            'realizedPnl': this.safeNumber (position, 'realizedPnl'),
             'liquidationPrice': undefined,
             'marginRatio': undefined,
             'marginMode': 'cross',
-            'percentage': this.parseNumber (this.safeString (position, 'unrealizedPnlPercent')),
+            'percentage': this.safeNumber (position, 'unrealizedPnlPercent'),
             'info': position,
         });
     }

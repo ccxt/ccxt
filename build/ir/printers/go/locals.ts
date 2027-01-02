@@ -46,13 +46,14 @@ const lighterSigners = new Set([
     'lighterSignUpdateLeverage', 'lighterSignUpdateMargin', 'lighterSignApproveIntegrator', 'lighterSignChangePubkey',
 ]);
 
-// exchange_eth.go builds these heterogeneous slices from TxInfo.GetTxType(),
-// GetTxInfo() and, for the L1 methods, GetL1SignatureBody(). The TS library's
-// declarations are not Go types. REST forwards the first two slots unchanged.
+// lighter_exchange.go builds these heterogeneous slices from TxInfo.GetTxType(),
+// GetTxInfo() and, for the L1 methods, GetL1SignatureBody(). The IR normalizes
+// exchange-specific base declarations to Exchange.
 function signerSlot(e: IRExpr, slot: number): string | undefined {
     const call = e.kind === 'awaitExpr' ? e.expr : e;
     if (call.kind !== 'methodCall' || call.receiver.kind !== 'thisRef') return undefined;
-    if (call.calleeSig?.declaringClass === 'BaseExchange' && lighterSigners.has(call.method)) {
+    const owner = call.calleeSig?.declaringClass;
+    if ((owner === 'Exchange' || owner === 'LighterExchange') && lighterSigners.has(call.method)) {
         if (slot === 2 && (call.method === 'lighterSignApproveIntegrator' || call.method === 'lighterSignChangePubkey')) return 'string';
     } else if (!call.calleeSig || !['signAndCreateOrder', 'signAndCancelOrder', 'signAndCancelAllOrders'].includes(call.method)) {
         return undefined;
@@ -80,7 +81,7 @@ export class GoLocals {
     private readonly refs = new Map<Ref, Binding>();
     private readonly scopes: Map<string, Binding | undefined>[] = [];
     private readonly guards = new Set<IRExpr>();
-    private readonly standaloneCalls = new Set<IRExpr>();
+    readonly standaloneCalls = new Set<IRExpr>();
     private readonly initializers = new Map<IRExpr, Binding>();
     private readonly indexedUses = new WeakMap<IRExpr, IRExpr | IRStmt>();
     private readonly shapeTargets: IRExpr[] = [];
@@ -304,7 +305,7 @@ export class GoLocals {
                 break;
             }
             case 'exprStmt':
-                if (s.expr.kind === 'dynamicCall') this.standaloneCalls.add(s.expr);
+                if (s.expr.kind === 'dynamicCall' || s.expr.kind === 'methodCall') this.standaloneCalls.add(s.expr);
                 this.expr(s.expr, s);
                 break;
             case 'switchStmt':
@@ -803,6 +804,26 @@ export class GoLocals {
         return this.initializers.has(expr);
     }
 
+    // Only the signer consumes a raw seed and a boxed byte list identically.
+    binarySeed(expr: IRExpr): boolean {
+        const b = this.initializers.get(expr);
+        return !!b && !b.unsupported && !b.writes.length && !!b.reads.length && b.reads.every(({ parent, ref }) =>
+            parent.kind === 'methodCall' && parent.receiver.kind === 'thisRef' && parent.args[1] === ref && (parent.method === 'eddsa' || parent.method === 'jwt'));
+    }
+
+    readonly presentLists = new WeakSet<IRExpr>();
+
+    // A typed nil []any or []string is absent to ArrayConcat, not an empty input.
+    presentList(expr: IRExpr, concat?: IRExpr): boolean {
+        const literal = (e: IRExpr) => e.kind === 'arrayLit' && !e.elements.some(el => el.spread);
+        const present = (e: IRExpr) => this.presentLists.has(e) || literal(e) || e.kind === 'ternary' && literal(e.thenExpr) && literal(e.elseExpr);
+        if (expr.kind !== 'varRef') return present(expr);
+        const b = this.refs.get(expr);
+        // A self-concat preserves presence when both inputs pass this check.
+        return !!b?.init && !b.unsupported && present(b.init) && b.writes.every(w => w.slot === undefined && (w.expr === concat || present(w.expr)))
+            && b.reads.every(({ parent }) => parent.kind !== 'arrPop' && parent.kind !== 'arrShift');
+    }
+
     // Published dictionaries (e.g. decoded WS frames passed to REST parsers)
     // have JSON-shaped fields. Keep native slices on internal subscription bags.
     needsListFields(expr: IRExpr): boolean {
@@ -1098,6 +1119,9 @@ export class GoLocals {
         const b = this.refs.get(e);
         if (!b) return false;
         if (b === this.parameters.get(e.name)) return this.method.params.some(p => p.name === e.name && p.type.kind === 'nullable');
+        if (b.init?.kind === 'varRef' && !b.writes.length && this.narrowedInteger(b.init)) return true;
+        if (b.init?.kind === 'nullLit' && !b.unsupported && b.writes.length && b.writes.every(w => w.slot === undefined
+            && w.expr.kind !== 'cast' && (w.expr.type.kind === 'int' || w.expr.type.kind === 'float'))) return true;
         return b.init?.type.kind === 'nullable' || this.isInteger(e);
     }
 
@@ -1203,7 +1227,7 @@ export class GoLocals {
         if (slot === undefined && isThisCall(expr, 'handleOption')) {
             const fallback = expr.args[2];
             if (fallback?.kind === 'arrayLit' && reads.every(({ parent: p, ref }) => p.kind === 'arrayLit'
-                || (p.kind === 'methodCall' && ((p.method === 'inArray' && p.args[1] === ref) || (p.method === 'filterOutByArray' && p.args[2] === ref))))) return list;
+                || (p.kind === 'methodCall' && ((p.method === 'inArray' && p.args[1] === ref) || (p.method === 'omit' && p.args[1] === ref))))) return list;
             if (fallback?.kind === 'dictLit' && reads.every(({ parent: p, ref }) => p.kind === 'methodCall' && safeReaders.has(p.method) && p.args[0] === ref)) return dict;
             if (fallback?.kind === 'intLit' && reads.every(({ parent: p, ref }) => p.kind === 'newExpr' && p.args[0] === ref
                 && p.type.kind === 'class' && p.type.name.startsWith('ArrayCache'))) return 'int64';

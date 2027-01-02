@@ -74,7 +74,7 @@ const THIS_DICT_FIELDS = new Set ([
 ]);
 const CLIENT_DICT_FIELDS = new Set ([ 'subscriptions', 'futures', 'rejections' ]);
 const THIS_LIST_FIELDS = new Set ([ 'symbols', 'ids', 'codes' ]);
-const LIST_RETURNING = new Set ([ 'marketSymbols', 'marketIds', 'marketCodes', 'getListFromObjectValues' ]);
+const LIST_RETURNING = new Set ([ 'marketSymbols', 'marketIds', 'marketCodes' ]);
 const SKIP_PATH = /(^|\/)(test|tests|abstract|static_dependencies)\//;
 
 function kindOfType (t) {
