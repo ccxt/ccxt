@@ -473,6 +473,97 @@ def test_slice_bounds_can_mutate_cache():
         pass
 
 
+def test_keyed_cache_update_positions_and_wrap_around():
+    # Verify tail, head, and middle updates, sequence monotonicity, wrap-around
+    # evictions, and two-scope getLimit resets across keyed caches.
+    for size in (1, 2, 5, 64, 200):
+        cache = ArrayCacheBySymbolById(size)
+        refs = []
+        for i in range(size):
+            row = {'symbol': f'S{i % 5}/USDT', 'id': f'id_{i}', 'v': i, 'keep': i}
+            cache.append(row)
+            refs.append(row)
+        targets = sorted({size - 1, max(0, size - 2), size // 2, min(1, size - 1), 0})
+        for step, idx in enumerate(targets):
+            cache.append({'symbol': f'S{idx % 5}/USDT', 'id': f'id_{idx}', 'v': 1000 + step})
+            assert len(cache) == size
+            assert cache[-1] is refs[idx]
+            assert cache[-1]['v'] == 1000 + step and cache[-1]['keep'] == idx
+            seqs = list(cache._index)
+            assert len(seqs) == size and all(seqs[j - 1] < seqs[j] for j in range(1, size))
+        # Updating with the stored reference itself preserves length and order.
+        tail_ref = cache[-1]
+        cache.append(tail_ref)
+        assert len(cache) == size and cache[-1] is tail_ref
+        # Wrap-around evictions drop emptied buckets and keep getLimit bounded.
+        assert cache.get_limit(None, size + 10) == size
+        for i in range(size + 3):
+            cache.append({'symbol': f'NEW{i}/USDT', 'id': f'ev_{i}', 'v': i})
+        assert len(cache) == size
+        assert len(cache.hashmap) == size and len(cache._key_meta) == size
+        assert cache.get_limit('S0/USDT', 10) == 0
+        assert cache.get_limit('UNSEEN/USDT', 10) == 10
+        assert cache.get_limit(None, size + 10) == size
+
+    by_outcome = ArrayCacheByOutcomeById(3)
+    for i, (out, oid) in enumerate([('YES', '1'), ('NO', '1'), ('YES', '2')]):
+        by_outcome.append({'outcome': out, 'id': oid, 'v': i})
+    by_outcome.append({'outcome': 'YES', 'id': '1', 'v': 99})
+    assert [row['v'] for row in by_outcome] == [1, 2, 99]
+    assert by_outcome.get_limit('YES', 10) == 2 and by_outcome.get_limit(None, 10) == 3
+
+    by_side = ArrayCacheBySymbolBySide()
+    for i in range(20):
+        by_side.append({'symbol': f'S{i}/USDT', 'side': 'long', 'contracts': i})
+    by_side.append({'symbol': 'S0/USDT', 'side': 'long', 'contracts': 100})
+    by_side.append({'symbol': 'S10/USDT', 'side': 'long', 'contracts': 200})
+    by_side.append({'symbol': 'S10/USDT', 'side': 'long', 'contracts': 201})
+    assert len(by_side) == 20
+    assert by_side[-2]['symbol'] == 'S0/USDT' and by_side[-2]['contracts'] == 100
+    assert by_side[-1]['symbol'] == 'S10/USDT' and by_side[-1]['contracts'] == 201
+
+
+def test_keyed_cache_cross_type_and_unhashable_keys():
+    # Cross-type equal keys (0/False, 1/True) merge consistently across scopes.
+    cache = ArrayCacheBySymbolById(2)
+    row0 = {'symbol': 'BTC/USDT', 'id': 0, 'v': 1, 'keep': 'a'}
+    row1 = {'symbol': 'BTC/USDT', 'id': 1, 'v': 2, 'keep': 'b'}
+    cache.append(row0)
+    cache.append(row1)
+    cache.append({'symbol': 'BTC/USDT', 'id': False, 'v': 3})
+    assert len(cache) == 2 and cache[-1] is row0 and row0['v'] == 3 and row0['keep'] == 'a'
+    cache.append({'symbol': 'BTC/USDT', 'id': True, 'v': 4})
+    assert len(cache) == 2 and cache[-1] is row1 and row1['v'] == 4
+    assert cache.get_limit('BTC/USDT', 10) == 2 and cache.get_limit(None, 10) == 2
+    cache.append({'symbol': 'BTC/USDT', 'id': 2, 'v': 5})
+    assert len(cache) == 2 and cache[0] is row1 and cache[1]['id'] == 2
+    assert cache.get_limit('BTC/USDT', 10) == 1 and cache.get_limit(None, 10) == 1
+
+    # Unhashable keys/ids must raise TypeError without leaking empty buckets.
+    for cls, kf, idf in (
+        (ArrayCacheBySymbolById, 'symbol', 'id'),
+        (ArrayCacheByOutcomeById, 'outcome', 'id'),
+        (ArrayCacheBySymbolBySide, 'symbol', 'side'),
+    ):
+        c = cls(3)
+        for bad in ({kf: 'BTC/USDT', idf: ['bad']}, {kf: ['bad'], idf: '1'}):
+            try:
+                c.append(bad)
+                assert False, 'unhashable key/id must raise TypeError'
+            except TypeError:
+                pass
+        assert c.hashmap == {} and c._key_meta == {} and len(c) == 0 and len(c._index) == 0
+
+    # A stale hashmap entry without a backing row recovers without raising.
+    stale = ArrayCacheBySymbolById(1)
+    stale.append({'symbol': 'ETH/USDT', 'id': 'e1', 'v': 1})
+    ghost = {'symbol': 'BTC/USDT', 'id': 'g1', 'v': 1, 'keep': True}
+    stale.hashmap['BTC/USDT'] = {'g1': ghost}
+    stale.append({'symbol': 'BTC/USDT', 'id': 'g1', 'v': 2})
+    assert len(stale) == 1 and stale[0] is ghost and ghost['v'] == 2 and ghost['keep'] is True
+    assert 'ETH/USDT' not in stale.hashmap
+
+
 def test_ws_cache_python_regressions():
     test_slices_match_lists()
     test_slice_bounds_can_mutate_cache()
@@ -483,6 +574,8 @@ def test_ws_cache_python_regressions():
     test_by_symbol_by_side_does_not_evict()
     test_partial_update_merges_into_the_cached_row()
     test_eviction_drops_the_empty_outer_bucket()
+    test_keyed_cache_update_positions_and_wrap_around()
+    test_keyed_cache_cross_type_and_unhashable_keys()
 
 
 if __name__ == '__main__':
