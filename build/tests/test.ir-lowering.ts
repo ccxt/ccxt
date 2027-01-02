@@ -5,6 +5,7 @@ import { createInMemoryIRProgram, createIRProgram } from '../ir/program.js';
 import { GoPrinter } from '../ir/printers/go.js';
 import { JavaPrinter } from '../ir/printers/java.js';
 import { CSharpPrinter } from '../ir/printers/csharp.js';
+import { baseSignature } from '../ir/printers/csharp/baseSignatures.js';
 import { RustPrinter } from '../ir/printers/rust.js';
 import { RustBasePrinter } from '../ir/printers/rust/basePrinter.js';
 import { IR_FLOAT, IR_INT, irNullable, type IRStmt } from '../ir/types.js';
@@ -307,4 +308,46 @@ test('Rust keeps the type of an error held in a variable, whatever its class nam
         const out = new RustPrinter().printModule(lowerSourceFile(sourceFile, checker, { strict: true }));
         assert.match(out, new RegExp(`error: ExchangeError = ${ctor}\\(`), cls);
     }
+});
+
+test('removeRepeatedElementsFromArray can be called from an exchange class in C#, Rust, Java and Go', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        import Exchange from '../base/Exchange.js';
+        import type { List } from '../base/types.js';
+        export default class demo extends Exchange {
+            dedupeById(first: List, second: List): List {
+                const rows = this.removeRepeatedElementsFromArray (this.arrayConcat (first, second), false);
+                return this.sortBy (rows, 'timestamp');
+            }
+            dedupeDefault(rows: List): List {
+                return this.removeRepeatedElementsFromArray (rows);
+            }
+        }`, 'ts/src/virtual.ts');
+    const mod = lowerSourceFile(sourceFile, checker, { strict: true });
+    const cs = new CSharpPrinter().printModule(mod);
+    assert.match(cs, /List<object> rows = this\.removeRepeatedElementsFromArray\(this\.arrayConcat\(.*\), false\);/);
+    assert.doesNotMatch(cs, /List<T>/);
+    const rust = new RustPrinter().printModule(mod);
+    assert.match(rust, /remove_repeated_elements_from_array\(.*, &\[Value::from\(false\)\]\)/);
+    assert.match(rust, /remove_repeated_elements_from_array\(.*, &\[\]\)/);
+    // the omitted flag must match the default declared in Exchange.ts
+    const java = new JavaPrinter().printModule(mod);
+    assert.match(java, /removeRepeatedElementsFromArray\(.*, false\)/);
+    assert.match(java, /removeRepeatedElementsFromArray\(rows, true\)/);
+    const go = new GoPrinter().printModule(mod);
+    assert.match(go, /RemoveRepeatedElementsFromArray\(.*, false\)/);
+    assert.match(go, /RemoveRepeatedElementsFromArray\(rows, true\)/);
+});
+
+test('C# base removeRepeatedElementsFromArray returns the List<T> its callers expect', () => {
+    const { sourceFile, checker } = createInMemoryIRProgram(`
+        type List = any[];
+        class BaseExchange {
+            removeRepeatedElementsFromArray (input: List, fallbackToTimestamp: boolean = true): List { return input; }
+        }`);
+    const method = lowerSourceFile(sourceFile, checker, { strict: true }).classes[0].methods[0];
+    const sig = baseSignature(method, 'BaseExchange', { base: {}, prediction: {}, snapshot: {}, venue: {}, sync: {}, venueParents: {} });
+    assert.equal(sig.typeParams, '<T>');
+    assert.equal(sig.returnCs, 'List<T>');
+    assert.deepEqual(sig.paramTypes, ['IList<T>', 'bool?']);
 });

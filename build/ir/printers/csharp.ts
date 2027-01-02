@@ -2142,7 +2142,7 @@ export class CSharpPrinter implements IRPrinter {
             // particular, some filters accept only value-type row arguments.
             return this.collectionCallContract(call, rows)?.result === rows;
         }
-        return call.method === 'sortBy' || (call.method.startsWith('filterBy') && this.selectBaseContract(call.method)?.params[0]?.type === 'IList<T>');
+        return call.method === 'sortBy' || call.method === 'removeRepeatedElementsFromArray' || (call.method.startsWith('filterBy') && this.selectBaseContract(call.method)?.params[0]?.type === 'IList<T>');
     }
 
     // Trace a typed result through the row-preserving overloads and single-use
@@ -4542,7 +4542,7 @@ export class CSharpPrinter implements IRPrinter {
             const type = inputType ?? this.inferExprCsType(expr.args[0]);
             if (type.startsWith('List<List<')) return { input: 'direct', result: type.slice(5, -1) };
         }
-        if ((!m.startsWith('filterBy') && m !== 'sortBy' && m !== 'indexBy') || !expr.args.length) return undefined;
+        if ((!m.startsWith('filterBy') && m !== 'sortBy' && m !== 'indexBy' && m !== 'removeRepeatedElementsFromArray') || !expr.args.length) return undefined;
         const src = inputType ?? this.inferExprCsType(expr.args[0]);
         // ArrayCache and its subclasses inherit List<object>; ArrayCache<X> inherits List<X>.
         const list = isListCsType(src) ? (src.startsWith('IList<') ? src.slice(1) : src)

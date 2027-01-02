@@ -23,9 +23,9 @@ function asyncCore(name: string, prediction: boolean, cores: CSharpCoreConfig): 
 
 const genericFilters = new Set([
     'filterByLimit', 'filterBySinceLimit', 'filterByValueSinceLimit', 'filterBySymbolSinceLimit',
-    'filterByCurrencySinceLimit', 'filterByOutcomeSinceLimit',
+    'filterByCurrencySinceLimit', 'filterByOutcomeSinceLimit', 'removeRepeatedElementsFromArray',
 ]);
-const genericViews = new Set(['sortCursorPaginatedResult', 'removeRepeatedElementsFromArray']);
+const genericViews = new Set(['sortCursorPaginatedResult']);
 // These parsers inspect the shape of the first argument, not its element type.
 // Typed List<T> and array inputs need the non-generic IList view inside the guard.
 const polymorphicLists = new Set(['parseOrders', 'parseOHLCV', 'parseLeverageTiers', 'parseDepositWithdrawFees', 'parseAllGreeks']);

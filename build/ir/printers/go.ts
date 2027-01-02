@@ -6046,6 +6046,9 @@ function emitBaseCallArgs(ctx: GoEmitCtx, mName: string, args: IRExpr[]): string
     if (mName === 'parseDepositAddresses') {
         return [argAt(0, '[]any', 'nil'), argAt(1, '[]string', 'nil'), argAt(2, 'bool', 'true'), argAt(3, 'map[string]any', 'map[string]any{}')];
     }
+    if (mName === 'removeRepeatedElementsFromArray') {
+        return [argAt(0, '[]any', 'nil'), argAt(1, 'bool', 'true')];
+    }
     if (mName === 'selectNetworkKeyFromNetworks') {
         const entries = res[2] && stripPkgPrefix(res[2].goType) === 'map[string]DepositAddress'
             ? `${p}DepositAddressMapToMap(${res[2].code})` : argAt(2, 'map[string]any', 'nil');
