@@ -58,6 +58,10 @@ export default class kraken extends krakenRest {
                 'OHLCVLimit': 1000,
                 'ordersLimit': 1000,
                 'symbolsByOrderId': {},
+                'wsCurrencyIds': {
+                    // ws v2 takes kraken's own currency names where commonCurrencies renames one (NANO -> XNO)
+                    'XNO': 'NANO',
+                },
                 'watchOrderBook': {
                     'checksum': false,
                 },
@@ -318,7 +322,7 @@ export default class kraken extends krakenRest {
             'order_type': type,
             'side': side,
             'order_qty': this.parseToNumeric (this.amountToPrecision (symbol, amount)),
-            'symbol': market['symbol'],
+            'symbol': this.getWsMarketId (market['symbol']),
             'token': token,
         };
         const request: Dict = {
@@ -542,7 +546,7 @@ export default class kraken extends krakenRest {
         //
         const data = this.safeList (message, 'data', []);
         const ticker = this.safeDict (data, 0);
-        const symbol = this.safeString (ticker, 'symbol') as string;
+        const symbol = this.safeWsSymbol (this.safeString (ticker, 'symbol')) as string;
         const messageHash = this.getMessageHash ('ticker', undefined, symbol);
         const vwap = this.safeString (ticker, 'vwap');
         let quoteVolume: Str = undefined;
@@ -597,7 +601,7 @@ export default class kraken extends krakenRest {
         //
         const data = this.safeList (message, 'data', []);
         const trade = this.safeDict (data, 0);
-        const symbol = this.safeString (trade, 'symbol') as string;
+        const symbol = this.safeWsSymbol (this.safeString (trade, 'symbol')) as string;
         const messageHash = this.getMessageHash ('trade', undefined, symbol);
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -638,7 +642,7 @@ export default class kraken extends krakenRest {
         const data = this.safeList (message, 'data', []);
         const first = this.safeDict (data, 0);
         const marketId = this.safeString (first, 'symbol');
-        const symbol = this.safeSymbol (marketId);
+        const symbol = this.safeSymbol (this.safeWsSymbol (marketId));
         const interval = this.safeString (first, 'interval');
         const timeframe = this.findTimeframe (interval) as string;
         const messageHash = this.getMessageHash ('ohlcv', undefined, symbol);
@@ -811,7 +815,7 @@ export default class kraken extends krakenRest {
             'method': 'unsubscribe',
             'params': {
                 'channel': 'trade',
-                'symbol': symbolsNormalized,
+                'symbol': this.getWsMarketIds (symbolsNormalized),
             },
             'req_id': this.requestId (),
         };
@@ -880,7 +884,7 @@ export default class kraken extends krakenRest {
         const interval = this.safeInteger (this.timeframes, timeframe);
         const candleParams: Dict = {
             'channel': 'ohlc',
-            'symbol': [ symbolValue ],
+            'symbol': [ this.getWsMarketId (symbolValue) ],
             'interval': interval,
         };
         if (interval === undefined) {
@@ -917,7 +921,7 @@ export default class kraken extends krakenRest {
         const interval = this.safeInteger (this.timeframes, timeframe);
         const candleParams: Dict = {
             'channel': 'ohlc',
-            'symbol': [ symbolValue ],
+            'symbol': [ this.getWsMarketId (symbolValue) ],
             'interval': interval,
         };
         if (interval === undefined) {
@@ -1046,7 +1050,7 @@ export default class kraken extends krakenRest {
         const type = this.safeString (message, 'type');
         const data = this.safeList (message, 'data', []);
         const first = this.safeDict (data, 0, {});
-        const symbol = this.safeString (first, 'symbol') as string;
+        const symbol = this.safeWsSymbol (this.safeString (first, 'symbol')) as string;
         const a = this.safeList (first, 'asks', []);
         const b = this.safeList (first, 'bids', []);
         const c = this.safeInteger (first, 'checksum');
@@ -1401,7 +1405,7 @@ export default class kraken extends krakenRest {
         //         ]
         //     }
         //
-        let symbol = this.safeString (trade, 'symbol');
+        let symbol = this.safeWsSymbol (this.safeString (trade, 'symbol'));
         if (market !== undefined) {
             symbol = this.safeString (market, 'symbol');
         }
@@ -1494,7 +1498,7 @@ export default class kraken extends krakenRest {
                 const order = this.safeDict (allOrders, i, {});
                 const id = this.safeString (order, 'order_id');
                 const parsed = this.parseWsOrder (order);
-                const symbol = this.safeString (order, 'symbol');
+                const symbol = this.safeWsSymbol (this.safeString (order, 'symbol'));
                 const previousOrders = this.safeDict (stored.hashmap, symbol);
                 const previousOrder = this.safeDict (previousOrders, id);
                 let newOrder = parsed;
@@ -1580,7 +1584,7 @@ export default class kraken extends krakenRest {
             'datetime': datetime,
             'lastTradeTimestamp': undefined,
             'status': this.parseOrderStatus (this.safeString (order, 'order_status')),
-            'symbol': this.safeString (order, 'symbol'),
+            'symbol': this.safeWsSymbol (this.safeString (order, 'symbol')),
             'type': this.safeString (order, 'order_type'),
             'timeInForce': this.safeString (order, 'time_in_force'),
             'postOnly': undefined,
@@ -1618,7 +1622,7 @@ export default class kraken extends krakenRest {
             'method': 'subscribe',
             'params': {
                 'channel': channelName,
-                'symbol': symbolsNormalized,
+                'symbol': this.getWsMarketIds (symbolsNormalized),
             },
             'req_id': this.requestId (),
         };
@@ -1717,6 +1721,51 @@ export default class kraken extends krakenRest {
         return messageHash;
     }
 
+    getWsMarketId (symbol: string): string {
+        // ws v2 names a spot market "BASE/QUOTE" in kraken's own currency names,
+        // which differ from the unified codes where commonCurrencies renames one
+        const market = this.market (symbol);
+        const currencyIds = this.safeDict (this.options, 'wsCurrencyIds', {});
+        const base = this.safeString (currencyIds, market['base'], market['base']);
+        const quote = this.safeString (currencyIds, market['quote'], market['quote']);
+        return base + '/' + quote;
+    }
+
+    getWsMarketIds (symbols: string[]): string[] {
+        const result: string[] = [];
+        for (let i = 0; i < symbols.length; i++) {
+            result.push (this.getWsMarketId (symbols[i]));
+        }
+        return result;
+    }
+
+    safeWsSymbol (marketId: Str): Str {
+        // the reverse of getWsMarketId, for the symbol kraken sends in a ws v2 message
+        if (marketId === undefined) {
+            return undefined;
+        }
+        const parts = marketId.split ('/');
+        const partsLength = parts.length;
+        if (partsLength !== 2) {
+            return marketId;
+        }
+        let base = parts[0];
+        let quote = parts[1];
+        const currencyIds = this.safeDict (this.options, 'wsCurrencyIds', {});
+        const codes = Object.keys (currencyIds);
+        for (let i = 0; i < codes.length; i++) {
+            const code = codes[i];
+            const currencyId = this.safeString (currencyIds, code);
+            if (base === currencyId) {
+                base = code;
+            }
+            if (quote === currencyId) {
+                quote = code;
+            }
+        }
+        return base + '/' + quote;
+    }
+
     handleSubscriptionStatus (client: Client, message: Dict): void {
         //
         // public
@@ -1766,7 +1815,7 @@ export default class kraken extends krakenRest {
         //
         const result = this.safeDict (message, 'result', {});
         const channel = this.safeString (result, 'channel');
-        const symbol = this.safeSymbol (this.safeString (result, 'symbol'));
+        const symbol = this.safeSymbol (this.safeWsSymbol (this.safeString (result, 'symbol')));
         if (channel === 'trade') {
             const subMessageHash = this.getMessageHash ('trade', undefined, symbol);
             this.cleanCache ({ 'topic': 'trades', 'symbols': [ symbol ] });
