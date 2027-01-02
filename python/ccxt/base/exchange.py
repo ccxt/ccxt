@@ -2007,7 +2007,9 @@ class BaseExchange(object):
         for i in range(len(s)):
             result *= 58
             result += Exchange.base58_decoder[s[i]]
-        return result.to_bytes((result.bit_length() + 7) // 8, 'big')
+        # every leading '1' stands for a leading zero byte, the integer above can not carry them
+        zeros = len(s) - len(s.lstrip('1'))
+        return bytes(zeros) + result.to_bytes((result.bit_length() + 7) // 8, 'big')
 
     @staticmethod
     def binary_to_base58(b):
@@ -2027,7 +2029,9 @@ class BaseExchange(object):
             result, next_character = divmod(result, 58)
             string.append(Exchange.base58_encoder[next_character])
         string.reverse()
-        return ''.join(string)
+        # leading zero bytes are encoded as leading '1' characters
+        zeros = len(b) - len(b.lstrip(b'\x00'))
+        return '1' * zeros + ''.join(string)
 
     def parse_number(self, value, default=None):
         if value is None:
