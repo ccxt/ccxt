@@ -29,7 +29,7 @@ export default class myokx extends okx {
                 },
             },
             'has': {
-                'swap': false,
+                'swap': true,
                 'future': false,
                 'option': false,
             },
