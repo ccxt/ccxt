@@ -162,13 +162,13 @@
             {
                 "description": "fetchMarkets",
                 "method": "fetchMarkets",
-                "url": "https://api.testnet.paradex.trade/v1/markets",
+                "url": "https://api.testnet.paradex.trade/v2/markets",
                 "input": []
             },
             {
-                "description": "types filter the parsed markets and are not sent",
+                "description": "a subset of the types is asked for by asset kind",
                 "method": "fetchMarkets",
-                "url": "https://api.prod.paradex.trade/v1/markets",
+                "url": "https://api.prod.paradex.trade/v2/markets?asset_kind=PERP%2CSPOT",
                 "input": [
                     {
                         "types": [
@@ -183,7 +183,7 @@
             {
                 "description": "fetchTradingFee",
                 "method": "fetchTradingFee",
-                "url": "https://api.testnet.paradex.trade/v1/markets?market=BTC-USD-PERP",
+                "url": "https://api.testnet.paradex.trade/v2/markets?symbol=BTC-USD-PERP",
                 "input": [
                     "BTC/USD:USDC"
                 ]
@@ -193,7 +193,7 @@
             {
                 "description": "fetchTradingFees",
                 "method": "fetchTradingFees",
-                "url": "https://api.testnet.paradex.trade/v1/markets",
+                "url": "https://api.testnet.paradex.trade/v2/markets",
                 "input": []
             }
         ],
@@ -299,7 +299,7 @@
             {
                 "description": "a single symbol is asked for by name, not the whole venue",
                 "method": "fetchTickers",
-                "url": "https://api.testnet.paradex.trade/v1/markets/summary?market=BTC-USD-PERP",
+                "url": "https://api.testnet.paradex.trade/v2/markets/summary?symbol=BTC-USD-PERP",
                 "input": [
                     [
                         "BTC/USD:USDC"
@@ -307,9 +307,9 @@
                 ]
             },
             {
-                "description": "two symbols need the whole venue",
+                "description": "up to a hundred symbols are asked for by name",
                 "method": "fetchTickers",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=ALL",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?symbol=BTC-USD-PERP%2CETH-USD-PERP",
                 "input": [
                     [
                         "BTC/USD:USDC",
@@ -318,9 +318,9 @@
                 ]
             },
             {
-                "description": "no symbols need the whole venue",
+                "description": "without symbols every loaded market is asked for by asset kind, and by base asset with dated options among them",
                 "method": "fetchTickers",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=ALL",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?asset_kind=OPTION%2CPERP%2CSPOT&base_asset=ADA%2CBTC%2CETH%2CNEAR%2CSOL%2CTON%2CXRP",
                 "input": []
             }
         ],
@@ -328,7 +328,7 @@
             {
                 "description": "fetchTicker",
                 "method": "fetchTicker",
-                "url": "https://api.testnet.paradex.trade/v1/markets/summary?market=BTC-USD-PERP",
+                "url": "https://api.testnet.paradex.trade/v2/markets/summary?symbol=BTC-USD-PERP",
                 "input": [
                     "BTC/USD:USDC"
                 ]
@@ -402,7 +402,7 @@
             {
                 "description": "fetchOpenInterest",
                 "method": "fetchOpenInterest",
-                "url": "https://api.testnet.paradex.trade/v1/markets/summary?market=BTC-USD-PERP",
+                "url": "https://api.testnet.paradex.trade/v2/markets/summary?symbol=BTC-USD-PERP",
                 "input": [
                     "BTC/USD:USDC"
                 ]
@@ -1115,7 +1115,7 @@
             {
                 "description": "greeks of a dated option with a decimal strike",
                 "method": "fetchGreeks",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=NEAR-USD-26MAR27-8_8-C",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?symbol=NEAR-USD-26MAR27-8_8-C",
                 "input": [
                     "NEAR/USD:USDC-270326-8.8-C"
                 ]
@@ -1123,15 +1123,15 @@
         ],
         "fetchAllGreeks": [
             {
-                "description": "fetch greeks for all markets",
+                "description": "without symbols the loaded options are asked for by asset kind and base asset",
                 "method": "fetchAllGreeks",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=ALL",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?asset_kind=OPTION&base_asset=BTC%2CNEAR",
                 "input": []
             },
             {
                 "description": "a single option is asked for by name",
                 "method": "fetchAllGreeks",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=BTC-USD-25JUN27-86000-C",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?symbol=BTC-USD-25JUN27-86000-C",
                 "input": [
                     [
                         "BTC/USD:USDC-270625-86000-C"
@@ -1171,7 +1171,7 @@
             {
                 "description": "fetchOption",
                 "method": "fetchOption",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=NEAR-USD-26MAR27-8_8-C",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?symbol=NEAR-USD-26MAR27-8_8-C",
                 "input": [
                     "NEAR/USD:USDC-270326-8.8-C"
                 ]
@@ -1179,9 +1179,9 @@
         ],
         "fetchOptionChain": [
             {
-                "description": "the chain is cut from the whole venue",
+                "description": "the chain is asked for by asset kind and base asset",
                 "method": "fetchOptionChain",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=ALL",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?asset_kind=OPTION%2CPERP_OPTION&base_asset=BTC",
                 "input": [
                     "BTC"
                 ]
@@ -1191,7 +1191,7 @@
             {
                 "description": "a single symbol is asked for by name",
                 "method": "fetchFundingRates",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=BTC-USD-PERP",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?symbol=BTC-USD-PERP",
                 "input": [
                     [
                         "BTC/USD:USDC"
@@ -1199,9 +1199,9 @@
                 ]
             },
             {
-                "description": "no symbols need the whole venue",
+                "description": "without symbols the loaded perpetuals are asked for by asset kind",
                 "method": "fetchFundingRates",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=ALL",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?asset_kind=PERP",
                 "input": []
             }
         ],
@@ -1209,7 +1209,7 @@
             {
                 "description": "fetchFundingRate asks for its market by name",
                 "method": "fetchFundingRate",
-                "url": "https://api.prod.paradex.trade/v1/markets/summary?market=BTC-USD-PERP",
+                "url": "https://api.prod.paradex.trade/v2/markets/summary?symbol=BTC-USD-PERP",
                 "input": [
                     "BTC/USD:USDC"
                 ]
