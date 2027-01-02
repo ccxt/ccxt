@@ -33,15 +33,18 @@ class OrderBook(dict):
         return self
 
     def reset(self, snapshot={}):
-        self['asks']._index.clear()
-        self['asks'].clear()
-        self['asks']._store_arrays(snapshot.get('asks', []))
-        self['bids']._index.clear()
-        self['bids'].clear()
-        self['bids']._store_arrays(snapshot.get('bids', []))
+        asks = self['asks']
+        asks._index.clear()
+        asks.clear()
+        asks._store_arrays(snapshot.get('asks', []))
+        bids = self['bids']
+        bids._index.clear()
+        bids.clear()
+        bids._store_arrays(snapshot.get('bids', []))
         self['nonce'] = snapshot.get('nonce')
-        self['timestamp'] = snapshot.get('timestamp')
-        self['datetime'] = Exchange.iso8601(self['timestamp'])
+        timestamp = snapshot.get('timestamp')
+        self['timestamp'] = timestamp
+        self['datetime'] = Exchange.iso8601(timestamp) if timestamp is not None else None
         self['symbol'] = snapshot.get('symbol')
         # prediction-market identity — only attach when present, so crypto books are unchanged
         if 'outcome' in snapshot:
