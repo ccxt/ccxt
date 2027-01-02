@@ -126,6 +126,7 @@ import lighter from  './src/lighter.js'
 import luno from  './src/luno.js'
 import mercado from  './src/mercado.js'
 import mexc from  './src/mexc.js'
+import mintme from  './src/mintme.js'
 import modetrade from  './src/modetrade.js'
 import mudrex from  './src/mudrex.js'
 import myokx from  './src/myokx.js'
@@ -325,6 +326,7 @@ const exchanges = {
     'luno':                   luno,
     'mercado':                mercado,
     'mexc':                   mexc,
+    'mintme':                 mintme,
     'modetrade':              modetrade,
     'mudrex':                 mudrex,
     'myokx':                  myokx,
@@ -705,6 +707,7 @@ export {
     luno,
     mercado,
     mexc,
+    mintme,
     modetrade,
     mudrex,
     myokx,
