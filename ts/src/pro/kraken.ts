@@ -1763,7 +1763,11 @@ export default class kraken extends krakenRest {
                 quote = code;
             }
         }
-        return base + '/' + quote;
+        const symbol = base + '/' + quote;
+        if ((this.markets !== undefined) && (symbol in this.markets)) {
+            return symbol;
+        }
+        return marketId;
     }
 
     handleSubscriptionStatus (client: Client, message: Dict): void {
