@@ -1,0 +1,1904 @@
+{
+    "exchange": "parcl",
+    "skipKeys": [],
+    "privateKey": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "walletAddress": "79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664",
+    "options": {
+        "accountId": "27"
+    },
+    "methods": {
+        "fetchStatus": [
+            {
+                "description": "validator node healthy",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "binary_version": 86,
+                    "block_height": 48216071,
+                    "block_timestamp": 1798652360591,
+                    "build_sha": "35a2a6b",
+                    "build_tag": "dev",
+                    "build_version": "validator-release-candidate-v86-52609227256",
+                    "capabilities": {
+                        "accountScopedCancelAll": true,
+                        "setOwnReferrer": true
+                    },
+                    "chain_id": "parcl-v4:mainnet:chain-1",
+                    "exchange_paused": false,
+                    "liquidations_enabled": true,
+                    "next_hardfork_id": 86,
+                    "pause_generation": 3,
+                    "protocol_version": 86,
+                    "scheduled_freeze_height": 47875947,
+                    "staking_mutations_enabled": false,
+                    "state_root": "0x0beacf61d4801ac333e2be289ed63c57ab5ecdc28777ab1981a05800af1114aa"
+                },
+                "parsedResponse": {
+                    "status": "ok",
+                    "updated": 1798652360591,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "binary_version": 86,
+                        "block_height": 48216071,
+                        "block_timestamp": 1798652360591,
+                        "build_sha": "35a2a6b",
+                        "build_tag": "dev",
+                        "build_version": "validator-release-candidate-v86-52609227256",
+                        "capabilities": {
+                            "accountScopedCancelAll": true,
+                            "setOwnReferrer": true
+                        },
+                        "chain_id": "parcl-v4:mainnet:chain-1",
+                        "exchange_paused": false,
+                        "liquidations_enabled": true,
+                        "next_hardfork_id": 86,
+                        "pause_generation": 3,
+                        "protocol_version": 86,
+                        "scheduled_freeze_height": 47875947,
+                        "staking_mutations_enabled": false,
+                        "state_root": "0x0beacf61d4801ac333e2be289ed63c57ab5ecdc28777ab1981a05800af1114aa"
+                    }
+                }
+            }
+        ],
+        "fetchTime": [
+            {
+                "description": "validator block timestamp",
+                "method": "fetchTime",
+                "input": [],
+                "httpResponse": {
+                    "binary_version": 86,
+                    "block_height": 48216071,
+                    "block_timestamp": 1798652360591,
+                    "build_sha": "35a2a6b",
+                    "build_tag": "dev",
+                    "build_version": "validator-release-candidate-v86-52609227256",
+                    "capabilities": {
+                        "accountScopedCancelAll": true,
+                        "setOwnReferrer": true
+                    },
+                    "chain_id": "parcl-v4:mainnet:chain-1",
+                    "exchange_paused": false,
+                    "liquidations_enabled": true,
+                    "next_hardfork_id": 86,
+                    "pause_generation": 3,
+                    "protocol_version": 86,
+                    "scheduled_freeze_height": 47875947,
+                    "staking_mutations_enabled": false,
+                    "state_root": "0x0beacf61d4801ac333e2be289ed63c57ab5ecdc28777ab1981a05800af1114aa"
+                },
+                "parsedResponse": 1798652360591
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "NYC ticker from market endpoint",
+                "method": "fetchTicker",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "httpResponse": {
+                    "marketId": 65537,
+                    "name": "NYC",
+                    "status": "Active",
+                    "markPrice": "44498026008",
+                    "bestBid": "44318000000",
+                    "bestAsk": "44679000000",
+                    "oraclePrice": "44648000000",
+                    "oracleStatus": "Active",
+                    "fundingRate": "-38244",
+                    "openInterestLong": "101121",
+                    "openInterestShort": "101121",
+                    "maxOpenInterest": "209582093",
+                    "initialMarginRatioBps": 1000,
+                    "maintenanceMarginRatioBps": 500,
+                    "backstopAccountId": 14,
+                    "feeTiersEndpoint": "/v1/fee-tiers",
+                    "lastOraclePrice": "44648000000",
+                    "lastOracleTimestamp": 1798635125321,
+                    "oracleValidUntil": 1798725900,
+                    "tickSize": "1000000",
+                    "lastFundingTimestamp": 1798650925083,
+                    "fundingIntervalSecs": 3600,
+                    "assetClass": "RealEstate",
+                    "priceBandBps": 1000,
+                    "interestRateMicroBps": 64,
+                    "maxFundingRateBps": 50,
+                    "premiumMultiplierBps": 2500,
+                    "depthThresholdLamports": "2000000000",
+                    "marginTiers": [
+                        {
+                            "notionalFloor": "0",
+                            "maxLeverage": 10,
+                            "maintenanceMarginRatioBps": 500,
+                            "maintenanceDeduction": "0"
+                        },
+                        {
+                            "notionalFloor": "500000000000",
+                            "maxLeverage": 5,
+                            "maintenanceMarginRatioBps": 1000,
+                            "maintenanceDeduction": "25000000000"
+                        }
+                    ],
+                    "isolatedOnly": false
+                },
+                "parsedResponse": {
+                    "symbol": "NYC/USDC:USDC",
+                    "timestamp": 1798635125321,
+                    "datetime": "2026-12-30T12:52:05.321Z",
+                    "high": null,
+                    "low": null,
+                    "bid": 443.18,
+                    "bidVolume": null,
+                    "ask": 446.79,
+                    "askVolume": null,
+                    "vwap": null,
+                    "open": null,
+                    "close": 444.98026008,
+                    "last": 444.98026008,
+                    "previousClose": null,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "baseVolume": null,
+                    "quoteVolume": null,
+                    "markPrice": 444.98026008,
+                    "indexPrice": 446.48,
+                    "info": {
+                        "marketId": 65537,
+                        "name": "NYC",
+                        "status": "Active",
+                        "markPrice": "44498026008",
+                        "bestBid": "44318000000",
+                        "bestAsk": "44679000000",
+                        "oraclePrice": "44648000000",
+                        "oracleStatus": "Active",
+                        "fundingRate": "-38244",
+                        "openInterestLong": "101121",
+                        "openInterestShort": "101121",
+                        "maxOpenInterest": "209582093",
+                        "initialMarginRatioBps": 1000,
+                        "maintenanceMarginRatioBps": 500,
+                        "backstopAccountId": 14,
+                        "feeTiersEndpoint": "/v1/fee-tiers",
+                        "lastOraclePrice": "44648000000",
+                        "lastOracleTimestamp": 1798635125321,
+                        "oracleValidUntil": 1798725900,
+                        "tickSize": "1000000",
+                        "lastFundingTimestamp": 1798650925083,
+                        "fundingIntervalSecs": 3600,
+                        "assetClass": "RealEstate",
+                        "priceBandBps": 1000,
+                        "interestRateMicroBps": 64,
+                        "maxFundingRateBps": 50,
+                        "premiumMultiplierBps": 2500,
+                        "depthThresholdLamports": "2000000000",
+                        "marginTiers": [
+                            {
+                                "notionalFloor": "0",
+                                "maxLeverage": 10,
+                                "maintenanceMarginRatioBps": 500,
+                                "maintenanceDeduction": "0"
+                            },
+                            {
+                                "notionalFloor": "500000000000",
+                                "maxLeverage": 5,
+                                "maintenanceMarginRatioBps": 1000,
+                                "maintenanceDeduction": "25000000000"
+                            }
+                        ],
+                        "isolatedOnly": false
+                    }
+                }
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "NYC and SOL tickers",
+                "method": "fetchTickers",
+                "input": [
+                    [
+                        "NYC/USDC:USDC",
+                        "SOL/USDC:USDC"
+                    ]
+                ],
+                "httpResponse": [
+                    {
+                        "marketId": 65537,
+                        "name": "NYC",
+                        "status": "Active",
+                        "markPrice": "44498026008",
+                        "bestBid": "44318000000",
+                        "bestAsk": "44679000000",
+                        "oraclePrice": "44648000000",
+                        "oracleStatus": "Active",
+                        "fundingRate": "-38244",
+                        "openInterestLong": "101121",
+                        "openInterestShort": "101121",
+                        "maxOpenInterest": "209582093",
+                        "initialMarginRatioBps": 1000,
+                        "maintenanceMarginRatioBps": 500,
+                        "backstopAccountId": 14,
+                        "feeTiersEndpoint": "/v1/fee-tiers",
+                        "lastOraclePrice": "44648000000",
+                        "lastOracleTimestamp": 1798635125321,
+                        "oracleValidUntil": 1798725900,
+                        "tickSize": "1000000",
+                        "lastFundingTimestamp": 1798650925083,
+                        "fundingIntervalSecs": 3600,
+                        "assetClass": "RealEstate",
+                        "priceBandBps": 1000,
+                        "interestRateMicroBps": 64,
+                        "maxFundingRateBps": 50,
+                        "premiumMultiplierBps": 2500,
+                        "depthThresholdLamports": "2000000000",
+                        "marginTiers": [
+                            {
+                                "notionalFloor": "0",
+                                "maxLeverage": 10,
+                                "maintenanceMarginRatioBps": 500,
+                                "maintenanceDeduction": "0"
+                            },
+                            {
+                                "notionalFloor": "500000000000",
+                                "maxLeverage": 5,
+                                "maintenanceMarginRatioBps": 1000,
+                                "maintenanceDeduction": "25000000000"
+                            }
+                        ],
+                        "isolatedOnly": false
+                    },
+                    {
+                        "marketId": 65544,
+                        "name": "SOL-PERP",
+                        "status": "Active",
+                        "markPrice": "5930260722",
+                        "bestBid": "5925000000",
+                        "bestAsk": "5937000000",
+                        "oraclePrice": "5931500000",
+                        "oracleStatus": "Active",
+                        "fundingRate": "12500",
+                        "openInterestLong": "1065875",
+                        "openInterestShort": "1065875",
+                        "maxOpenInterest": "4000000000",
+                        "initialMarginRatioBps": 500,
+                        "maintenanceMarginRatioBps": 250,
+                        "backstopAccountId": 14,
+                        "feeTiersEndpoint": "/v1/fee-tiers",
+                        "lastOraclePrice": "5931500000",
+                        "lastOracleTimestamp": 1798652359303,
+                        "oracleValidUntil": 1798652389,
+                        "tickSize": "1000000",
+                        "lastFundingTimestamp": 1798651894401,
+                        "fundingIntervalSecs": 3600,
+                        "assetClass": "Crypto",
+                        "priceBandBps": 500,
+                        "interestRateMicroBps": 100,
+                        "maxFundingRateBps": 50,
+                        "premiumMultiplierBps": 10000,
+                        "depthThresholdLamports": "20000000000",
+                        "marginTiers": [
+                            {
+                                "notionalFloor": "0",
+                                "maxLeverage": 20,
+                                "maintenanceMarginRatioBps": 250,
+                                "maintenanceDeduction": "0"
+                            },
+                            {
+                                "notionalFloor": "25000000000",
+                                "maxLeverage": 10,
+                                "maintenanceMarginRatioBps": 500,
+                                "maintenanceDeduction": "625000000"
+                            },
+                            {
+                                "notionalFloor": "100000000000",
+                                "maxLeverage": 5,
+                                "maintenanceMarginRatioBps": 1000,
+                                "maintenanceDeduction": "5625000000"
+                            }
+                        ],
+                        "isolatedOnly": true
+                    }
+                ],
+                "parsedResponse": {
+                    "NYC/USDC:USDC": {
+                        "symbol": "NYC/USDC:USDC",
+                        "timestamp": 1798635125321,
+                        "datetime": "2026-12-30T12:52:05.321Z",
+                        "high": null,
+                        "low": null,
+                        "bid": 443.18,
+                        "bidVolume": null,
+                        "ask": 446.79,
+                        "askVolume": null,
+                        "vwap": null,
+                        "open": null,
+                        "close": 444.98026008,
+                        "last": 444.98026008,
+                        "previousClose": null,
+                        "change": null,
+                        "percentage": null,
+                        "average": null,
+                        "baseVolume": null,
+                        "quoteVolume": null,
+                        "markPrice": 444.98026008,
+                        "indexPrice": 446.48,
+                        "info": {
+                            "marketId": 65537,
+                            "name": "NYC",
+                            "status": "Active",
+                            "markPrice": "44498026008",
+                            "bestBid": "44318000000",
+                            "bestAsk": "44679000000",
+                            "oraclePrice": "44648000000",
+                            "oracleStatus": "Active",
+                            "fundingRate": "-38244",
+                            "openInterestLong": "101121",
+                            "openInterestShort": "101121",
+                            "maxOpenInterest": "209582093",
+                            "initialMarginRatioBps": 1000,
+                            "maintenanceMarginRatioBps": 500,
+                            "backstopAccountId": 14,
+                            "feeTiersEndpoint": "/v1/fee-tiers",
+                            "lastOraclePrice": "44648000000",
+                            "lastOracleTimestamp": 1798635125321,
+                            "oracleValidUntil": 1798725900,
+                            "tickSize": "1000000",
+                            "lastFundingTimestamp": 1798650925083,
+                            "fundingIntervalSecs": 3600,
+                            "assetClass": "RealEstate",
+                            "priceBandBps": 1000,
+                            "interestRateMicroBps": 64,
+                            "maxFundingRateBps": 50,
+                            "premiumMultiplierBps": 2500,
+                            "depthThresholdLamports": "2000000000",
+                            "marginTiers": [
+                                {
+                                    "notionalFloor": "0",
+                                    "maxLeverage": 10,
+                                    "maintenanceMarginRatioBps": 500,
+                                    "maintenanceDeduction": "0"
+                                },
+                                {
+                                    "notionalFloor": "500000000000",
+                                    "maxLeverage": 5,
+                                    "maintenanceMarginRatioBps": 1000,
+                                    "maintenanceDeduction": "25000000000"
+                                }
+                            ],
+                            "isolatedOnly": false
+                        }
+                    },
+                    "SOL/USDC:USDC": {
+                        "symbol": "SOL/USDC:USDC",
+                        "timestamp": 1798652359303,
+                        "datetime": "2026-12-30T17:39:19.303Z",
+                        "high": null,
+                        "low": null,
+                        "bid": 59.25,
+                        "bidVolume": null,
+                        "ask": 59.37,
+                        "askVolume": null,
+                        "vwap": null,
+                        "open": null,
+                        "close": 59.30260722,
+                        "last": 59.30260722,
+                        "previousClose": null,
+                        "change": null,
+                        "percentage": null,
+                        "average": null,
+                        "baseVolume": null,
+                        "quoteVolume": null,
+                        "markPrice": 59.30260722,
+                        "indexPrice": 59.315,
+                        "info": {
+                            "marketId": 65544,
+                            "name": "SOL-PERP",
+                            "status": "Active",
+                            "markPrice": "5930260722",
+                            "bestBid": "5925000000",
+                            "bestAsk": "5937000000",
+                            "oraclePrice": "5931500000",
+                            "oracleStatus": "Active",
+                            "fundingRate": "12500",
+                            "openInterestLong": "1065875",
+                            "openInterestShort": "1065875",
+                            "maxOpenInterest": "4000000000",
+                            "initialMarginRatioBps": 500,
+                            "maintenanceMarginRatioBps": 250,
+                            "backstopAccountId": 14,
+                            "feeTiersEndpoint": "/v1/fee-tiers",
+                            "lastOraclePrice": "5931500000",
+                            "lastOracleTimestamp": 1798652359303,
+                            "oracleValidUntil": 1798652389,
+                            "tickSize": "1000000",
+                            "lastFundingTimestamp": 1798651894401,
+                            "fundingIntervalSecs": 3600,
+                            "assetClass": "Crypto",
+                            "priceBandBps": 500,
+                            "interestRateMicroBps": 100,
+                            "maxFundingRateBps": 50,
+                            "premiumMultiplierBps": 10000,
+                            "depthThresholdLamports": "20000000000",
+                            "marginTiers": [
+                                {
+                                    "notionalFloor": "0",
+                                    "maxLeverage": 20,
+                                    "maintenanceMarginRatioBps": 250,
+                                    "maintenanceDeduction": "0"
+                                },
+                                {
+                                    "notionalFloor": "25000000000",
+                                    "maxLeverage": 10,
+                                    "maintenanceMarginRatioBps": 500,
+                                    "maintenanceDeduction": "625000000"
+                                },
+                                {
+                                    "notionalFloor": "100000000000",
+                                    "maxLeverage": 5,
+                                    "maintenanceMarginRatioBps": 1000,
+                                    "maintenanceDeduction": "5625000000"
+                                }
+                            ],
+                            "isolatedOnly": true
+                        }
+                    }
+                }
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "NYC L2 orderbook",
+                "method": "fetchOrderBook",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "httpResponse": {
+                    "marketId": 65537,
+                    "bids": [
+                        {
+                            "price": "44318000000",
+                            "size": "176478",
+                            "orderCount": 1
+                        },
+                        {
+                            "price": "44316000000",
+                            "size": "7360882",
+                            "orderCount": 1
+                        }
+                    ],
+                    "asks": [
+                        {
+                            "price": "44679000000",
+                            "size": "117241",
+                            "orderCount": 1
+                        },
+                        {
+                            "price": "44680000000",
+                            "size": "7547701",
+                            "orderCount": 1
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "symbol": "NYC/USDC:USDC",
+                    "bids": [
+                        [
+                            443.18,
+                            0.176478
+                        ],
+                        [
+                            443.16,
+                            7.360882
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            446.79,
+                            0.117241
+                        ],
+                        [
+                            446.8,
+                            7.547701
+                        ]
+                    ],
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null
+                }
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "NYC recent public trades",
+                "method": "fetchTrades",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "httpResponse": [
+                    {
+                        "price": "44778000000",
+                        "size": "5128",
+                        "side": "Short",
+                        "timestamp": 1798356193871,
+                        "taker_order_id": 11211046,
+                        "maker_order_id": 11210912,
+                        "taker_fee": "1837",
+                        "maker_fee": "0",
+                        "tx_hash": "a453a924d0bb2f71beac84e09a885c7e22a5625e19cc0172148d505a1f74bd62"
+                    },
+                    {
+                        "price": "44779000000",
+                        "size": "415175",
+                        "side": "Long",
+                        "timestamp": 1798356178082,
+                        "taker_order_id": 11210797,
+                        "maker_order_id": 11210645,
+                        "taker_fee": "148729",
+                        "maker_fee": "0",
+                        "tx_hash": "6b1ba2fd77a26823c166bc0fed1b8d17346c41f04bd1718c03b8e7becceb0297"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "price": "44779000000",
+                            "size": "415175",
+                            "side": "Long",
+                            "timestamp": 1798356178082,
+                            "taker_order_id": 11210797,
+                            "maker_order_id": 11210645,
+                            "taker_fee": "148729",
+                            "maker_fee": "0",
+                            "tx_hash": "6b1ba2fd77a26823c166bc0fed1b8d17346c41f04bd1718c03b8e7becceb0297"
+                        },
+                        "id": "6b1ba2fd77a26823c166bc0fed1b8d17346c41f04bd1718c03b8e7becceb0297",
+                        "timestamp": 1798356178082,
+                        "datetime": "2026-12-27T07:22:58.082Z",
+                        "symbol": "NYC/USDC:USDC",
+                        "order": "11210797",
+                        "type": null,
+                        "side": "buy",
+                        "takerOrMaker": null,
+                        "price": 447.79,
+                        "amount": 0.415175,
+                        "cost": 185.91121325,
+                        "fee": {
+                            "currency": "USDC",
+                            "cost": 0.148729
+                        },
+                        "fees": [
+                            {
+                                "currency": "USDC",
+                                "cost": 0.148729
+                            }
+                        ]
+                    },
+                    {
+                        "info": {
+                            "price": "44778000000",
+                            "size": "5128",
+                            "side": "Short",
+                            "timestamp": 1798356193871,
+                            "taker_order_id": 11211046,
+                            "maker_order_id": 11210912,
+                            "taker_fee": "1837",
+                            "maker_fee": "0",
+                            "tx_hash": "a453a924d0bb2f71beac84e09a885c7e22a5625e19cc0172148d505a1f74bd62"
+                        },
+                        "id": "a453a924d0bb2f71beac84e09a885c7e22a5625e19cc0172148d505a1f74bd62",
+                        "timestamp": 1798356193871,
+                        "datetime": "2026-12-27T07:23:13.871Z",
+                        "symbol": "NYC/USDC:USDC",
+                        "order": "11211046",
+                        "type": null,
+                        "side": "sell",
+                        "takerOrMaker": null,
+                        "price": 447.78,
+                        "amount": 0.005128,
+                        "cost": 2.29621584,
+                        "fee": {
+                            "currency": "USDC",
+                            "cost": 0.001837
+                        },
+                        "fees": [
+                            {
+                                "currency": "USDC",
+                                "cost": 0.001837
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "NYC current funding rate",
+                "method": "fetchFundingRate",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "httpResponse": {
+                    "cumulativeFunding": "515848566600000000",
+                    "fundingIntervalSecs": 3600,
+                    "fundingRate": "-38289",
+                    "lastFundingTimestamp": 1798650925083,
+                    "marketId": 65537,
+                    "maxFundingRateBps": 50,
+                    "premiumMultiplierBps": 2500
+                },
+                "parsedResponse": {
+                    "info": {
+                        "cumulativeFunding": "515848566600000000",
+                        "fundingIntervalSecs": 3600,
+                        "fundingRate": "-38289",
+                        "lastFundingTimestamp": 1798650925083,
+                        "marketId": 65537,
+                        "maxFundingRateBps": 50,
+                        "premiumMultiplierBps": 2500
+                    },
+                    "symbol": "NYC/USDC:USDC",
+                    "markPrice": null,
+                    "indexPrice": null,
+                    "interestRate": null,
+                    "estimatedSettlePrice": null,
+                    "timestamp": 1798650925083,
+                    "datetime": "2026-12-30T17:15:25.083Z",
+                    "fundingRate": -0.000038289,
+                    "fundingTimestamp": 1798654525083,
+                    "fundingDatetime": "2026-12-30T18:15:25.083Z",
+                    "nextFundingRate": null,
+                    "nextFundingTimestamp": null,
+                    "nextFundingDatetime": null,
+                    "previousFundingRate": null,
+                    "previousFundingTimestamp": 1798650925083,
+                    "previousFundingDatetime": "2026-12-30T17:15:25.083Z",
+                    "interval": "1h"
+                }
+            }
+        ],
+        "fetchFundingRates": [
+            {
+                "description": "NYC and SOL funding rates",
+                "method": "fetchFundingRates",
+                "input": [
+                    [
+                        "NYC/USDC:USDC",
+                        "SOL/USDC:USDC"
+                    ]
+                ],
+                "httpResponse": [
+                    {
+                        "marketId": 65537,
+                        "name": "NYC",
+                        "status": "Active",
+                        "markPrice": "44498026008",
+                        "bestBid": "44318000000",
+                        "bestAsk": "44679000000",
+                        "oraclePrice": "44648000000",
+                        "oracleStatus": "Active",
+                        "fundingRate": "-38244",
+                        "openInterestLong": "101121",
+                        "openInterestShort": "101121",
+                        "maxOpenInterest": "209582093",
+                        "initialMarginRatioBps": 1000,
+                        "maintenanceMarginRatioBps": 500,
+                        "backstopAccountId": 14,
+                        "feeTiersEndpoint": "/v1/fee-tiers",
+                        "lastOraclePrice": "44648000000",
+                        "lastOracleTimestamp": 1798635125321,
+                        "oracleValidUntil": 1798725900,
+                        "tickSize": "1000000",
+                        "lastFundingTimestamp": 1798650925083,
+                        "fundingIntervalSecs": 3600,
+                        "assetClass": "RealEstate",
+                        "priceBandBps": 1000,
+                        "interestRateMicroBps": 64,
+                        "maxFundingRateBps": 50,
+                        "premiumMultiplierBps": 2500,
+                        "depthThresholdLamports": "2000000000",
+                        "marginTiers": [
+                            {
+                                "notionalFloor": "0",
+                                "maxLeverage": 10,
+                                "maintenanceMarginRatioBps": 500,
+                                "maintenanceDeduction": "0"
+                            },
+                            {
+                                "notionalFloor": "500000000000",
+                                "maxLeverage": 5,
+                                "maintenanceMarginRatioBps": 1000,
+                                "maintenanceDeduction": "25000000000"
+                            }
+                        ],
+                        "isolatedOnly": false
+                    },
+                    {
+                        "marketId": 65544,
+                        "name": "SOL-PERP",
+                        "status": "Active",
+                        "markPrice": "5930260722",
+                        "bestBid": "5925000000",
+                        "bestAsk": "5937000000",
+                        "oraclePrice": "5931500000",
+                        "oracleStatus": "Active",
+                        "fundingRate": "12500",
+                        "openInterestLong": "1065875",
+                        "openInterestShort": "1065875",
+                        "maxOpenInterest": "4000000000",
+                        "initialMarginRatioBps": 500,
+                        "maintenanceMarginRatioBps": 250,
+                        "backstopAccountId": 14,
+                        "feeTiersEndpoint": "/v1/fee-tiers",
+                        "lastOraclePrice": "5931500000",
+                        "lastOracleTimestamp": 1798652359303,
+                        "oracleValidUntil": 1798652389,
+                        "tickSize": "1000000",
+                        "lastFundingTimestamp": 1798651894401,
+                        "fundingIntervalSecs": 3600,
+                        "assetClass": "Crypto",
+                        "priceBandBps": 500,
+                        "interestRateMicroBps": 100,
+                        "maxFundingRateBps": 50,
+                        "premiumMultiplierBps": 10000,
+                        "depthThresholdLamports": "20000000000",
+                        "marginTiers": [
+                            {
+                                "notionalFloor": "0",
+                                "maxLeverage": 20,
+                                "maintenanceMarginRatioBps": 250,
+                                "maintenanceDeduction": "0"
+                            },
+                            {
+                                "notionalFloor": "25000000000",
+                                "maxLeverage": 10,
+                                "maintenanceMarginRatioBps": 500,
+                                "maintenanceDeduction": "625000000"
+                            },
+                            {
+                                "notionalFloor": "100000000000",
+                                "maxLeverage": 5,
+                                "maintenanceMarginRatioBps": 1000,
+                                "maintenanceDeduction": "5625000000"
+                            }
+                        ],
+                        "isolatedOnly": true
+                    }
+                ],
+                "parsedResponse": {
+                    "NYC/USDC:USDC": {
+                        "info": {
+                            "marketId": 65537,
+                            "name": "NYC",
+                            "status": "Active",
+                            "markPrice": "44498026008",
+                            "bestBid": "44318000000",
+                            "bestAsk": "44679000000",
+                            "oraclePrice": "44648000000",
+                            "oracleStatus": "Active",
+                            "fundingRate": "-38244",
+                            "openInterestLong": "101121",
+                            "openInterestShort": "101121",
+                            "maxOpenInterest": "209582093",
+                            "initialMarginRatioBps": 1000,
+                            "maintenanceMarginRatioBps": 500,
+                            "backstopAccountId": 14,
+                            "feeTiersEndpoint": "/v1/fee-tiers",
+                            "lastOraclePrice": "44648000000",
+                            "lastOracleTimestamp": 1798635125321,
+                            "oracleValidUntil": 1798725900,
+                            "tickSize": "1000000",
+                            "lastFundingTimestamp": 1798650925083,
+                            "fundingIntervalSecs": 3600,
+                            "assetClass": "RealEstate",
+                            "priceBandBps": 1000,
+                            "interestRateMicroBps": 64,
+                            "maxFundingRateBps": 50,
+                            "premiumMultiplierBps": 2500,
+                            "depthThresholdLamports": "2000000000",
+                            "marginTiers": [
+                                {
+                                    "notionalFloor": "0",
+                                    "maxLeverage": 10,
+                                    "maintenanceMarginRatioBps": 500,
+                                    "maintenanceDeduction": "0"
+                                },
+                                {
+                                    "notionalFloor": "500000000000",
+                                    "maxLeverage": 5,
+                                    "maintenanceMarginRatioBps": 1000,
+                                    "maintenanceDeduction": "25000000000"
+                                }
+                            ],
+                            "isolatedOnly": false
+                        },
+                        "symbol": "NYC/USDC:USDC",
+                        "markPrice": 444.98026008,
+                        "indexPrice": 446.48,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1798635125321,
+                        "datetime": "2026-12-30T12:52:05.321Z",
+                        "fundingRate": -0.000038244,
+                        "fundingTimestamp": 1798654525083,
+                        "fundingDatetime": "2026-12-30T18:15:25.083Z",
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": 1798650925083,
+                        "previousFundingDatetime": "2026-12-30T17:15:25.083Z",
+                        "interval": "1h"
+                    },
+                    "SOL/USDC:USDC": {
+                        "info": {
+                            "marketId": 65544,
+                            "name": "SOL-PERP",
+                            "status": "Active",
+                            "markPrice": "5930260722",
+                            "bestBid": "5925000000",
+                            "bestAsk": "5937000000",
+                            "oraclePrice": "5931500000",
+                            "oracleStatus": "Active",
+                            "fundingRate": "12500",
+                            "openInterestLong": "1065875",
+                            "openInterestShort": "1065875",
+                            "maxOpenInterest": "4000000000",
+                            "initialMarginRatioBps": 500,
+                            "maintenanceMarginRatioBps": 250,
+                            "backstopAccountId": 14,
+                            "feeTiersEndpoint": "/v1/fee-tiers",
+                            "lastOraclePrice": "5931500000",
+                            "lastOracleTimestamp": 1798652359303,
+                            "oracleValidUntil": 1798652389,
+                            "tickSize": "1000000",
+                            "lastFundingTimestamp": 1798651894401,
+                            "fundingIntervalSecs": 3600,
+                            "assetClass": "Crypto",
+                            "priceBandBps": 500,
+                            "interestRateMicroBps": 100,
+                            "maxFundingRateBps": 50,
+                            "premiumMultiplierBps": 10000,
+                            "depthThresholdLamports": "20000000000",
+                            "marginTiers": [
+                                {
+                                    "notionalFloor": "0",
+                                    "maxLeverage": 20,
+                                    "maintenanceMarginRatioBps": 250,
+                                    "maintenanceDeduction": "0"
+                                },
+                                {
+                                    "notionalFloor": "25000000000",
+                                    "maxLeverage": 10,
+                                    "maintenanceMarginRatioBps": 500,
+                                    "maintenanceDeduction": "625000000"
+                                },
+                                {
+                                    "notionalFloor": "100000000000",
+                                    "maxLeverage": 5,
+                                    "maintenanceMarginRatioBps": 1000,
+                                    "maintenanceDeduction": "5625000000"
+                                }
+                            ],
+                            "isolatedOnly": true
+                        },
+                        "symbol": "SOL/USDC:USDC",
+                        "markPrice": 59.30260722,
+                        "indexPrice": 59.315,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1798652359303,
+                        "datetime": "2026-12-30T17:39:19.303Z",
+                        "fundingRate": 0.0000125,
+                        "fundingTimestamp": 1798655494401,
+                        "fundingDatetime": "2026-12-30T18:31:34.401Z",
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": 1798651894401,
+                        "previousFundingDatetime": "2026-12-30T17:31:34.401Z",
+                        "interval": "1h"
+                    }
+                }
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "NYC historical hourly funding rates",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "httpResponse": [
+                    {
+                        "marketId": 65537,
+                        "timestamp": 1798647325083,
+                        "fundingRate": "-38244",
+                        "fundingRateDecimal": "-0.000038244"
+                    },
+                    {
+                        "marketId": 65537,
+                        "timestamp": 1798650925083,
+                        "fundingRate": "-38289",
+                        "fundingRateDecimal": "-0.000038289"
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "marketId": 65537,
+                            "timestamp": 1798647325083,
+                            "fundingRate": "-38244",
+                            "fundingRateDecimal": "-0.000038244"
+                        },
+                        "symbol": "NYC/USDC:USDC",
+                        "fundingRate": -0.000038244,
+                        "timestamp": 1798647325083,
+                        "datetime": "2026-12-30T16:15:25.083Z"
+                    },
+                    {
+                        "info": {
+                            "marketId": 65537,
+                            "timestamp": 1798650925083,
+                            "fundingRate": "-38289",
+                            "fundingRateDecimal": "-0.000038289"
+                        },
+                        "symbol": "NYC/USDC:USDC",
+                        "fundingRate": -0.000038289,
+                        "timestamp": 1798650925083,
+                        "datetime": "2026-12-30T17:15:25.083Z"
+                    }
+                ]
+            }
+        ],
+        "fetchOpenInterest": [
+            {
+                "description": "NYC open interest",
+                "method": "fetchOpenInterest",
+                "input": [
+                    "NYC/USDC:USDC"
+                ],
+                "httpResponse": {
+                    "marketId": 65537,
+                    "name": "NYC",
+                    "status": "Active",
+                    "markPrice": "44498026008",
+                    "bestBid": "44318000000",
+                    "bestAsk": "44679000000",
+                    "oraclePrice": "44648000000",
+                    "oracleStatus": "Active",
+                    "fundingRate": "-38244",
+                    "openInterestLong": "101121",
+                    "openInterestShort": "101121",
+                    "maxOpenInterest": "209582093",
+                    "initialMarginRatioBps": 1000,
+                    "maintenanceMarginRatioBps": 500,
+                    "backstopAccountId": 14,
+                    "feeTiersEndpoint": "/v1/fee-tiers",
+                    "lastOraclePrice": "44648000000",
+                    "lastOracleTimestamp": 1798635125321,
+                    "oracleValidUntil": 1798725900,
+                    "tickSize": "1000000",
+                    "lastFundingTimestamp": 1798650925083,
+                    "fundingIntervalSecs": 3600,
+                    "assetClass": "RealEstate",
+                    "priceBandBps": 1000,
+                    "interestRateMicroBps": 64,
+                    "maxFundingRateBps": 50,
+                    "premiumMultiplierBps": 2500,
+                    "depthThresholdLamports": "2000000000",
+                    "marginTiers": [
+                        {
+                            "notionalFloor": "0",
+                            "maxLeverage": 10,
+                            "maintenanceMarginRatioBps": 500,
+                            "maintenanceDeduction": "0"
+                        },
+                        {
+                            "notionalFloor": "500000000000",
+                            "maxLeverage": 5,
+                            "maintenanceMarginRatioBps": 1000,
+                            "maintenanceDeduction": "25000000000"
+                        }
+                    ],
+                    "isolatedOnly": false
+                },
+                "parsedResponse": {
+                    "symbol": "NYC/USDC:USDC",
+                    "openInterestAmount": 0.101121,
+                    "openInterestValue": 44.99684887954968,
+                    "timestamp": 1798635125321,
+                    "datetime": "2026-12-30T12:52:05.321Z",
+                    "info": {
+                        "marketId": 65537,
+                        "name": "NYC",
+                        "status": "Active",
+                        "markPrice": "44498026008",
+                        "bestBid": "44318000000",
+                        "bestAsk": "44679000000",
+                        "oraclePrice": "44648000000",
+                        "oracleStatus": "Active",
+                        "fundingRate": "-38244",
+                        "openInterestLong": "101121",
+                        "openInterestShort": "101121",
+                        "maxOpenInterest": "209582093",
+                        "initialMarginRatioBps": 1000,
+                        "maintenanceMarginRatioBps": 500,
+                        "backstopAccountId": 14,
+                        "feeTiersEndpoint": "/v1/fee-tiers",
+                        "lastOraclePrice": "44648000000",
+                        "lastOracleTimestamp": 1798635125321,
+                        "oracleValidUntil": 1798725900,
+                        "tickSize": "1000000",
+                        "lastFundingTimestamp": 1798650925083,
+                        "fundingIntervalSecs": 3600,
+                        "assetClass": "RealEstate",
+                        "priceBandBps": 1000,
+                        "interestRateMicroBps": 64,
+                        "maxFundingRateBps": 50,
+                        "premiumMultiplierBps": 2500,
+                        "depthThresholdLamports": "2000000000",
+                        "marginTiers": [
+                            {
+                                "notionalFloor": "0",
+                                "maxLeverage": 10,
+                                "maintenanceMarginRatioBps": 500,
+                                "maintenanceDeduction": "0"
+                            },
+                            {
+                                "notionalFloor": "500000000000",
+                                "maxLeverage": 5,
+                                "maintenanceMarginRatioBps": 1000,
+                                "maintenanceDeduction": "25000000000"
+                            }
+                        ],
+                        "isolatedOnly": false
+                    },
+                    "baseVolume": null,
+                    "quoteVolume": null
+                }
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "NYC daily oracle price history",
+                "method": "fetchOHLCV",
+                "input": [
+                    "NYC/USDC:USDC",
+                    "1d"
+                ],
+                "httpResponse": {
+                    "chainId": "parcl-v4:mainnet:chain-1",
+                    "marketId": 65537,
+                    "source": "parcl_labs_v2_raw",
+                    "priceFeedTypeId": 3,
+                    "prices": [
+                        {
+                            "time": 1767052800,
+                            "price": "43891000000"
+                        },
+                        {
+                            "time": 1767139200,
+                            "price": "43903000000"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1767052800000,
+                        438.91,
+                        438.91,
+                        438.91,
+                        438.91,
+                        null
+                    ],
+                    [
+                        1767139200000,
+                        439.03,
+                        439.03,
+                        439.03,
+                        439.03,
+                        null
+                    ]
+                ]
+            }
+        ],
+        "fetchTradingFees": [
+            {
+                "description": "protocol trading fee tiers",
+                "method": "fetchTradingFees",
+                "input": [],
+                "httpResponse": {
+                    "referral": {
+                        "rebate_bps": 400,
+                        "referee_earn_cap_volume": "2500000000000",
+                        "referrer_earn_cap_volume": "100000000000000",
+                        "share_bps": 1000,
+                        "volume_decimals": 6
+                    },
+                    "tier_count": 8,
+                    "tiers": [
+                        {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 10
+                        },
+                        {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 0,
+                            "min_volume_30d": 100000000000,
+                            "min_volume_30d_usd": "$100000",
+                            "taker_fee_bps": 8
+                        },
+                        {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": -2,
+                            "min_volume_30d": 1000000000000,
+                            "min_volume_30d_usd": "$1000000",
+                            "taker_fee_bps": 7
+                        },
+                        {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": -4,
+                            "min_volume_30d": 10000000000000,
+                            "min_volume_30d_usd": "$10000000",
+                            "taker_fee_bps": 6
+                        },
+                        {
+                            "asset_class": "Crypto",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 5
+                        },
+                        {
+                            "asset_class": "Crypto",
+                            "maker_fee_bps": 0,
+                            "min_volume_30d": 100000000000,
+                            "min_volume_30d_usd": "$100000",
+                            "taker_fee_bps": 4
+                        },
+                        {
+                            "asset_class": "Crypto",
+                            "maker_fee_bps": -1,
+                            "min_volume_30d": 1000000000000,
+                            "min_volume_30d_usd": "$1000000",
+                            "taker_fee_bps": 4
+                        },
+                        {
+                            "asset_class": "Crypto",
+                            "maker_fee_bps": -2,
+                            "min_volume_30d": 10000000000000,
+                            "min_volume_30d_usd": "$10000000",
+                            "taker_fee_bps": 3
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "AUSTIN/USDC:USDC": {
+                        "info": {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 10
+                        },
+                        "symbol": "AUSTIN/USDC:USDC",
+                        "maker": 0.0001,
+                        "taker": 0.001,
+                        "percentage": true,
+                        "tierBased": true
+                    },
+                    "CHICAGO/USDC:USDC": {
+                        "info": {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 10
+                        },
+                        "symbol": "CHICAGO/USDC:USDC",
+                        "maker": 0.0001,
+                        "taker": 0.001,
+                        "percentage": true,
+                        "tierBased": true
+                    },
+                    "LOSANGELES/USDC:USDC": {
+                        "info": {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 10
+                        },
+                        "symbol": "LOSANGELES/USDC:USDC",
+                        "maker": 0.0001,
+                        "taker": 0.001,
+                        "percentage": true,
+                        "tierBased": true
+                    },
+                    "MIAMI/USDC:USDC": {
+                        "info": {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 10
+                        },
+                        "symbol": "MIAMI/USDC:USDC",
+                        "maker": 0.0001,
+                        "taker": 0.001,
+                        "percentage": true,
+                        "tierBased": true
+                    },
+                    "NYC/USDC:USDC": {
+                        "info": {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 10
+                        },
+                        "symbol": "NYC/USDC:USDC",
+                        "maker": 0.0001,
+                        "taker": 0.001,
+                        "percentage": true,
+                        "tierBased": true
+                    },
+                    "SANFRANCISCO/USDC:USDC": {
+                        "info": {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 10
+                        },
+                        "symbol": "SANFRANCISCO/USDC:USDC",
+                        "maker": 0.0001,
+                        "taker": 0.001,
+                        "percentage": true,
+                        "tierBased": true
+                    },
+                    "SOL/USDC:USDC": {
+                        "info": {
+                            "asset_class": "Crypto",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 5
+                        },
+                        "symbol": "SOL/USDC:USDC",
+                        "maker": 0.0001,
+                        "taker": 0.0005,
+                        "percentage": true,
+                        "tierBased": true
+                    },
+                    "USA/USDC:USDC": {
+                        "info": {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 10
+                        },
+                        "symbol": "USA/USDC:USDC",
+                        "maker": 0.0001,
+                        "taker": 0.001,
+                        "percentage": true,
+                        "tierBased": true
+                    },
+                    "WASHINGTONDC/USDC:USDC": {
+                        "info": {
+                            "asset_class": "RealEstate",
+                            "maker_fee_bps": 1,
+                            "min_volume_30d": 0,
+                            "min_volume_30d_usd": "$0",
+                            "taker_fee_bps": 10
+                        },
+                        "symbol": "WASHINGTONDC/USDC:USDC",
+                        "maker": 0.0001,
+                        "taker": 0.001,
+                        "percentage": true,
+                        "tierBased": true
+                    }
+                }
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "account 27 USDC and PRCL balance",
+                "method": "fetchBalance",
+                "input": [],
+                "httpResponse": {
+                    "accountId": 27,
+                    "owner": "0x79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664",
+                    "mode": "Cross",
+                    "collateral": "250000000",
+                    "prclBalance": "10000000",
+                    "availableCollateral": "152480000",
+                    "positions": [],
+                    "openOrders": [],
+                    "createdAt": 1789516192646
+                },
+                "parsedResponse": {
+                    "info": {
+                        "accountId": 27,
+                        "owner": "0x79b5562e8fe654f94078b112e8a98ba7901f853ae695bed7e0e3910bad049664",
+                        "mode": "Cross",
+                        "collateral": "250000000",
+                        "prclBalance": "10000000",
+                        "availableCollateral": "152480000",
+                        "positions": [],
+                        "openOrders": [],
+                        "createdAt": 1789516192646
+                    },
+                    "USDC": {
+                        "free": 152.48,
+                        "used": 97.52,
+                        "total": 250
+                    },
+                    "PRCL": {
+                        "free": 10,
+                        "used": 0,
+                        "total": 10
+                    },
+                    "free": {
+                        "USDC": 152.48,
+                        "PRCL": 10
+                    },
+                    "used": {
+                        "USDC": 97.52,
+                        "PRCL": 0
+                    },
+                    "total": {
+                        "USDC": 250,
+                        "PRCL": 10
+                    }
+                }
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "account 27 open positions",
+                "method": "fetchPositions",
+                "input": [],
+                "httpResponse": [
+                    {
+                        "marketId": 65537,
+                        "side": "Long",
+                        "size": "2000000",
+                        "entryPrice": "47410000000",
+                        "unrealizedPnl": "-3000000",
+                        "cumulativeFunding": "0",
+                        "lastOraclePrice": "47260000000",
+                        "openedAt": 1791288436985,
+                        "margin_mode": "Cross",
+                        "leverage": 10,
+                        "isolated_margin": "0",
+                        "max_removable_margin": "0",
+                        "tierGrandfathered": false
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "marketId": 65537,
+                            "side": "Long",
+                            "size": "2000000",
+                            "entryPrice": "47410000000",
+                            "unrealizedPnl": "-3000000",
+                            "cumulativeFunding": "0",
+                            "lastOraclePrice": "47260000000",
+                            "openedAt": 1791288436985,
+                            "margin_mode": "Cross",
+                            "leverage": 10,
+                            "isolated_margin": "0",
+                            "max_removable_margin": "0",
+                            "tierGrandfathered": false
+                        },
+                        "id": null,
+                        "symbol": "NYC/USDC:USDC",
+                        "timestamp": 1791288436985,
+                        "datetime": "2026-10-06T12:07:16.985Z",
+                        "isolated": false,
+                        "hedged": false,
+                        "side": "long",
+                        "contracts": 2,
+                        "contractSize": 1,
+                        "entryPrice": 474.1,
+                        "markPrice": 472.6,
+                        "notional": 945.2,
+                        "leverage": 10,
+                        "collateral": null,
+                        "initialMargin": 94.52,
+                        "maintenanceMargin": null,
+                        "initialMarginPercentage": 0.1,
+                        "maintenanceMarginPercentage": null,
+                        "unrealizedPnl": -3,
+                        "liquidationPrice": null,
+                        "marginMode": "cross",
+                        "percentage": -3.17,
+                        "positionMargin": null
+                    }
+                ]
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "account 27 open resting orders",
+                "method": "fetchOpenOrders",
+                "input": [],
+                "httpResponse": [
+                    {
+                        "orderId": 12345,
+                        "marketId": 65537,
+                        "side": "Long",
+                        "price": "44500000000",
+                        "remainingSize": "100000",
+                        "originalSize": "250000",
+                        "timestamp": 1791288436985,
+                        "reduceOnly": false,
+                        "marginMode": "Cross",
+                        "leverage": 0
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "orderId": 12345,
+                            "marketId": 65537,
+                            "side": "Long",
+                            "price": "44500000000",
+                            "remainingSize": "100000",
+                            "originalSize": "250000",
+                            "timestamp": 1791288436985,
+                            "reduceOnly": false,
+                            "marginMode": "Cross",
+                            "leverage": 0
+                        },
+                        "id": "12345",
+                        "clientOrderId": null,
+                        "timestamp": 1791288436985,
+                        "datetime": "2026-10-06T12:07:16.985Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "symbol": "NYC/USDC:USDC",
+                        "type": "limit",
+                        "timeInForce": null,
+                        "postOnly": null,
+                        "reduceOnly": false,
+                        "side": "buy",
+                        "price": 445,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "amount": 0.25,
+                        "cost": 66.75,
+                        "average": null,
+                        "filled": 0.15,
+                        "remaining": 0.1,
+                        "status": "open",
+                        "fee": null,
+                        "trades": [],
+                        "fees": [],
+                        "stopPrice": null
+                    }
+                ]
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "create resting limit buy order",
+                "method": "createOrder",
+                "input": [
+                    "NYC/USDC:USDC",
+                    "limit",
+                    "buy",
+                    0.1,
+                    445,
+                    {
+                        "postOnly": true,
+                        "nonce": 1798652400123,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "httpResponse": {
+                    "finalized_height": "48216100",
+                    "status": "success",
+                    "hash": "0xabc123",
+                    "events": [
+                        {
+                            "OrderPlaced": {
+                                "order_id": 12345,
+                                "account_id": 27,
+                                "market_id": 65537,
+                                "side": "Long",
+                                "price": 44500000000,
+                                "size": 100000
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "info": {
+                        "finalized_height": "48216100",
+                        "status": "success",
+                        "hash": "0xabc123",
+                        "events": [
+                            {
+                                "OrderPlaced": {
+                                    "order_id": 12345,
+                                    "account_id": 27,
+                                    "market_id": 65537,
+                                    "side": "Long",
+                                    "price": 44500000000,
+                                    "size": 100000
+                                }
+                            }
+                        ]
+                    },
+                    "id": "12345",
+                    "clientOrderId": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastTradeTimestamp": null,
+                    "symbol": "NYC/USDC:USDC",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "postOnly": true,
+                    "reduceOnly": false,
+                    "side": "buy",
+                    "price": 445,
+                    "amount": 0.1,
+                    "cost": 0,
+                    "average": null,
+                    "filled": 0,
+                    "remaining": 0.1,
+                    "status": "open",
+                    "fee": null,
+                    "trades": [],
+                    "fees": [],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "create immediately filled market order",
+                "method": "createOrder",
+                "input": [
+                    "NYC/USDC:USDC",
+                    "market",
+                    "buy",
+                    0.1,
+                    null,
+                    {
+                        "nonce": 1798652400124,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "httpResponse": {
+                    "finalized_height": "48216101",
+                    "status": "success",
+                    "hash": "0xdef456",
+                    "events": [
+                        {
+                            "OrderPlaced": {
+                                "order_id": 12346,
+                                "account_id": 27,
+                                "market_id": 65537,
+                                "side": "Long",
+                                "price": 0,
+                                "size": 100000
+                            }
+                        },
+                        {
+                            "Fill": {
+                                "market_id": 65537,
+                                "price": 44648000000,
+                                "size": 100000,
+                                "taker_order_id": 12346,
+                                "maker_order_id": 12300,
+                                "taker_account_id": 27,
+                                "maker_account_id": 5,
+                                "taker_side": "Long",
+                                "taker_fee": 4465,
+                                "maker_fee": 446,
+                                "taker_realized_pnl": 0,
+                                "maker_realized_pnl": 0
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "info": {
+                        "finalized_height": "48216101",
+                        "status": "success",
+                        "hash": "0xdef456",
+                        "events": [
+                            {
+                                "OrderPlaced": {
+                                    "order_id": 12346,
+                                    "account_id": 27,
+                                    "market_id": 65537,
+                                    "side": "Long",
+                                    "price": 0,
+                                    "size": 100000
+                                }
+                            },
+                            {
+                                "Fill": {
+                                    "market_id": 65537,
+                                    "price": 44648000000,
+                                    "size": 100000,
+                                    "taker_order_id": 12346,
+                                    "maker_order_id": 12300,
+                                    "taker_account_id": 27,
+                                    "maker_account_id": 5,
+                                    "taker_side": "Long",
+                                    "taker_fee": 4465,
+                                    "maker_fee": 446,
+                                    "taker_realized_pnl": 0,
+                                    "maker_realized_pnl": 0
+                                }
+                            }
+                        ]
+                    },
+                    "id": "12346",
+                    "clientOrderId": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastTradeTimestamp": null,
+                    "symbol": "NYC/USDC:USDC",
+                    "type": "market",
+                    "timeInForce": "IOC",
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "side": "buy",
+                    "price": 446.48,
+                    "amount": 0.1,
+                    "cost": 44.648,
+                    "average": 446.48,
+                    "filled": 0.1,
+                    "remaining": 0,
+                    "status": "closed",
+                    "fee": {
+                        "cost": 0.004465,
+                        "currency": "USDC",
+                        "rate": null
+                    },
+                    "trades": [],
+                    "fees": [
+                        {
+                            "cost": 0.004465,
+                            "currency": "USDC",
+                            "rate": null
+                        }
+                    ],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            },
+            {
+                "description": "create partially filled GTC limit buy order",
+                "method": "createOrder",
+                "input": [
+                    "NYC/USDC:USDC",
+                    "limit",
+                    "buy",
+                    0.1,
+                    447,
+                    {
+                        "nonce": 1798652400126,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "httpResponse": {
+                    "finalized_height": "48216103",
+                    "status": "success",
+                    "hash": "0xpart123",
+                    "events": [
+                        {
+                            "OrderPlaced": {
+                                "order_id": 12347,
+                                "account_id": 27,
+                                "market_id": 65537,
+                                "side": "Long",
+                                "price": 44700000000,
+                                "size": 100000
+                            }
+                        },
+                        {
+                            "Fill": {
+                                "market_id": 65537,
+                                "price": 44680000000,
+                                "size": 40000,
+                                "taker_order_id": 12347,
+                                "maker_order_id": 12301,
+                                "taker_account_id": 27,
+                                "maker_account_id": 5,
+                                "taker_side": "Long",
+                                "taker_fee": 1787,
+                                "maker_fee": 179,
+                                "taker_realized_pnl": 0,
+                                "maker_realized_pnl": 0
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "info": {
+                        "finalized_height": "48216103",
+                        "status": "success",
+                        "hash": "0xpart123",
+                        "events": [
+                            {
+                                "OrderPlaced": {
+                                    "order_id": 12347,
+                                    "account_id": 27,
+                                    "market_id": 65537,
+                                    "side": "Long",
+                                    "price": 44700000000,
+                                    "size": 100000
+                                }
+                            },
+                            {
+                                "Fill": {
+                                    "market_id": 65537,
+                                    "price": 44680000000,
+                                    "size": 40000,
+                                    "taker_order_id": 12347,
+                                    "maker_order_id": 12301,
+                                    "taker_account_id": 27,
+                                    "maker_account_id": 5,
+                                    "taker_side": "Long",
+                                    "taker_fee": 1787,
+                                    "maker_fee": 179,
+                                    "taker_realized_pnl": 0,
+                                    "maker_realized_pnl": 0
+                                }
+                            }
+                        ]
+                    },
+                    "id": "12347",
+                    "clientOrderId": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastTradeTimestamp": null,
+                    "symbol": "NYC/USDC:USDC",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "postOnly": false,
+                    "reduceOnly": false,
+                    "side": "buy",
+                    "price": 447,
+                    "amount": 0.1,
+                    "cost": 17.872,
+                    "average": 446.8,
+                    "filled": 0.04,
+                    "remaining": 0.06,
+                    "status": "open",
+                    "fee": {
+                        "cost": 0.001787,
+                        "currency": "USDC",
+                        "rate": null
+                    },
+                    "trades": [],
+                    "fees": [
+                        {
+                            "cost": 0.001787,
+                            "currency": "USDC",
+                            "rate": null
+                        }
+                    ],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null
+                }
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancel resting order",
+                "method": "cancelOrder",
+                "input": [
+                    "12345",
+                    "NYC/USDC:USDC",
+                    {
+                        "nonce": 1798652400125,
+                        "timestamp": 1798652400
+                    }
+                ],
+                "httpResponse": {
+                    "finalized_height": "48216102",
+                    "status": "success",
+                    "hash": "0x789abc",
+                    "events": [
+                        {
+                            "OrderCanceled": {
+                                "order_id": 12345,
+                                "account_id": 27,
+                                "market_id": 65537,
+                                "reason": "UserCanceled"
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "info": {
+                        "finalized_height": "48216102",
+                        "status": "success",
+                        "hash": "0x789abc",
+                        "events": [
+                            {
+                                "OrderCanceled": {
+                                    "order_id": 12345,
+                                    "account_id": 27,
+                                    "market_id": 65537,
+                                    "reason": "UserCanceled"
+                                }
+                            }
+                        ]
+                    },
+                    "id": "12345",
+                    "symbol": "NYC/USDC:USDC",
+                    "status": "canceled",
+                    "fees": [],
+                    "clientOrderId": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "type": null,
+                    "side": null,
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "price": null,
+                    "amount": null,
+                    "cost": null,
+                    "average": null,
+                    "filled": null,
+                    "remaining": null,
+                    "timeInForce": null,
+                    "postOnly": null,
+                    "trades": [],
+                    "reduceOnly": null,
+                    "stopPrice": null,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "fee": null
+                }
+            }
+        ]
+    }
+}
