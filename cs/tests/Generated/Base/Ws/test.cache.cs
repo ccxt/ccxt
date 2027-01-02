@@ -1017,5 +1017,1159 @@ public partial class BaseTest
         });
         long? evictGlobalCount = cacheEvictSeen.getLimit(null, 100);
         Assert((evictGlobalCount == 2));
+        // ----------------------------------------------------------------------------
+        // updating the newest (tail-most) order merges fields in place without reordering or double-counting
+        ArrayCacheBySymbolById cacheTailUpdate = new ArrayCacheBySymbolById(4);
+        cacheTailUpdate.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o1",
+            ["status"] = "open",
+            ["amount"] = 1,
+            ["fee"] = 10,
+        });
+        cacheTailUpdate.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "o2",
+            ["status"] = "open",
+            ["amount"] = 2,
+            ["fee"] = 20,
+        });
+        cacheTailUpdate.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o3",
+            ["status"] = "open",
+            ["amount"] = 3,
+            ["fee"] = 30,
+        });
+        cacheTailUpdate.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o3",
+            ["status"] = "partially_filled",
+            ["filled"] = 1,
+        });
+        int tailLen1 = (cacheTailUpdate?.Count ?? 0);
+        Assert((tailLen1 == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheTailUpdate), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o1",
+            ["status"] = "open",
+            ["amount"] = 1,
+            ["fee"] = 10,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "o2",
+            ["status"] = "open",
+            ["amount"] = 2,
+            ["fee"] = 20,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o3",
+            ["status"] = "partially_filled",
+            ["amount"] = 3,
+            ["fee"] = 30,
+            ["filled"] = 1,
+        }})));
+        cacheTailUpdate.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o3",
+            ["status"] = "closed",
+            ["filled"] = 3,
+        });
+        int tailLen2 = (cacheTailUpdate?.Count ?? 0);
+        Assert((tailLen2 == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheTailUpdate), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o1",
+            ["status"] = "open",
+            ["amount"] = 1,
+            ["fee"] = 10,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "o2",
+            ["status"] = "open",
+            ["amount"] = 2,
+            ["fee"] = 20,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o3",
+            ["status"] = "closed",
+            ["amount"] = 3,
+            ["fee"] = 30,
+            ["filled"] = 3,
+        }})));
+        long? tailSymLimit1 = cacheTailUpdate.getLimit("BTC/USDT", null);
+        Assert((tailSymLimit1 == 2));
+        long? tailAllLimit1 = cacheTailUpdate.getLimit(null, null);
+        Assert((tailAllLimit1 == 3));
+        cacheTailUpdate.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o3",
+            ["note"] = "final1",
+        });
+        cacheTailUpdate.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o3",
+            ["note"] = "final2",
+        });
+        int tailLen3 = (cacheTailUpdate?.Count ?? 0);
+        Assert((tailLen3 == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheTailUpdate), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o1",
+            ["status"] = "open",
+            ["amount"] = 1,
+            ["fee"] = 10,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "o2",
+            ["status"] = "open",
+            ["amount"] = 2,
+            ["fee"] = 20,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o3",
+            ["status"] = "closed",
+            ["amount"] = 3,
+            ["fee"] = 30,
+            ["filled"] = 3,
+            ["note"] = "final2",
+        }})));
+        long? tailSymLimit2 = cacheTailUpdate.getLimit("BTC/USDT", null);
+        Assert((tailSymLimit2 == 1));
+        long? tailAllLimit2 = cacheTailUpdate.getLimit(null, null);
+        Assert((tailAllLimit2 == 1));
+        // tail-most update at maxSize must not evict the oldest row
+        cacheTailUpdate.append(new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "o4",
+            ["status"] = "open",
+            ["amount"] = 4,
+        });
+        cacheTailUpdate.append(new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "o4",
+            ["status"] = "closed",
+        });
+        int tailLenAtMax = (cacheTailUpdate?.Count ?? 0);
+        Assert((tailLenAtMax == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheTailUpdate), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o1",
+            ["status"] = "open",
+            ["amount"] = 1,
+            ["fee"] = 10,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "o2",
+            ["status"] = "open",
+            ["amount"] = 2,
+            ["fee"] = 20,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "o3",
+            ["status"] = "closed",
+            ["amount"] = 3,
+            ["fee"] = 30,
+            ["filled"] = 3,
+            ["note"] = "final2",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "o4",
+            ["status"] = "closed",
+            ["amount"] = 4,
+        }})));
+        // single-slot cache: update is simultaneously oldest and newest at maxSize=1
+        ArrayCacheBySymbolById cacheSizeOne = new ArrayCacheBySymbolById(1);
+        cacheSizeOne.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "solo",
+            ["status"] = "open",
+            ["amount"] = 5,
+        });
+        cacheSizeOne.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "solo",
+            ["status"] = "closed",
+        });
+        int sizeOneLen = (cacheSizeOne?.Count ?? 0);
+        Assert((sizeOneLen == 1));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSizeOne), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "solo",
+            ["status"] = "closed",
+            ["amount"] = 5,
+        }})));
+        long? sizeOneSymLimit = cacheSizeOne.getLimit("BTC/USDT", null);
+        Assert((sizeOneSymLimit == 1));
+        long? sizeOneAllLimit = cacheSizeOne.getLimit(null, null);
+        Assert((sizeOneAllLimit == 1));
+        // ----------------------------------------------------------------------------
+        // updating middle and oldest orders moves only the updated row to the tail (below and at maxSize)
+        ArrayCacheBySymbolById cacheMoveBelowMax = new ArrayCacheBySymbolById(6);
+        cacheMoveBelowMax.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 1,
+            ["keep"] = "k1",
+        });
+        cacheMoveBelowMax.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "2",
+            ["v"] = 2,
+            ["keep"] = "k2",
+        });
+        cacheMoveBelowMax.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "3",
+            ["v"] = 3,
+            ["keep"] = "k3",
+        });
+        cacheMoveBelowMax.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "4",
+            ["v"] = 4,
+            ["keep"] = "k4",
+        });
+        cacheMoveBelowMax.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "2",
+            ["v"] = 20,
+        });
+        int belowMaxLen1 = (cacheMoveBelowMax?.Count ?? 0);
+        Assert((belowMaxLen1 == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheMoveBelowMax), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 1,
+            ["keep"] = "k1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "3",
+            ["v"] = 3,
+            ["keep"] = "k3",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "4",
+            ["v"] = 4,
+            ["keep"] = "k4",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "2",
+            ["v"] = 20,
+            ["keep"] = "k2",
+        }})));
+        cacheMoveBelowMax.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 10,
+        });
+        int belowMaxLen2 = (cacheMoveBelowMax?.Count ?? 0);
+        Assert((belowMaxLen2 == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheMoveBelowMax), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "3",
+            ["v"] = 3,
+            ["keep"] = "k3",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "4",
+            ["v"] = 4,
+            ["keep"] = "k4",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "2",
+            ["v"] = 20,
+            ["keep"] = "k2",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 10,
+            ["keep"] = "k1",
+        }})));
+        long? belowMaxSymLimit = cacheMoveBelowMax.getLimit("BTC/USDT", null);
+        Assert((belowMaxSymLimit == 3));
+        long? belowMaxAllLimit = cacheMoveBelowMax.getLimit(null, null);
+        Assert((belowMaxAllLimit == 4));
+        // same transitions at maxSize: updates must never evict the oldest row
+        ArrayCacheBySymbolById cacheMoveAtMax = new ArrayCacheBySymbolById(4);
+        cacheMoveAtMax.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 1,
+            ["tag"] = "t1",
+        });
+        cacheMoveAtMax.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 2,
+            ["tag"] = "t2",
+        });
+        cacheMoveAtMax.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 3,
+            ["tag"] = "t3",
+        });
+        cacheMoveAtMax.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "4",
+            ["v"] = 4,
+            ["tag"] = "t4",
+        });
+        cacheMoveAtMax.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "4",
+            ["v"] = 40,
+        });
+        int atMaxLen1 = (cacheMoveAtMax?.Count ?? 0);
+        Assert((atMaxLen1 == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheMoveAtMax), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 1,
+            ["tag"] = "t1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 2,
+            ["tag"] = "t2",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 3,
+            ["tag"] = "t3",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "4",
+            ["v"] = 40,
+            ["tag"] = "t4",
+        }})));
+        cacheMoveAtMax.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 20,
+        });
+        int atMaxLen2 = (cacheMoveAtMax?.Count ?? 0);
+        Assert((atMaxLen2 == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheMoveAtMax), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 1,
+            ["tag"] = "t1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 3,
+            ["tag"] = "t3",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "4",
+            ["v"] = 40,
+            ["tag"] = "t4",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 20,
+            ["tag"] = "t2",
+        }})));
+        cacheMoveAtMax.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 10,
+        });
+        int atMaxLen3 = (cacheMoveAtMax?.Count ?? 0);
+        Assert((atMaxLen3 == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheMoveAtMax), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 3,
+            ["tag"] = "t3",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "4",
+            ["v"] = 40,
+            ["tag"] = "t4",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 20,
+            ["tag"] = "t2",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 10,
+            ["tag"] = "t1",
+        }})));
+        long? atMaxBtcLimit = cacheMoveAtMax.getLimit("BTC/USDT", null);
+        Assert((atMaxBtcLimit == 2));
+        long? atMaxEthLimit = cacheMoveAtMax.getLimit("ETH/USDT", null);
+        Assert((atMaxEthLimit == 2));
+        long? atMaxAllLimit = cacheMoveAtMax.getLimit(null, null);
+        Assert((atMaxAllLimit == 4));
+        // ----------------------------------------------------------------------------
+        // full bounded lifecycle past maxSize: updates, wrap-around eviction, re-insert, bucket cleanup, scopes
+        ArrayCacheBySymbolById cacheLifecycle = new ArrayCacheBySymbolById(3);
+        cacheLifecycle.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b1",
+            ["v"] = 1,
+            ["orig"] = "b1",
+        });
+        cacheLifecycle.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "e1",
+            ["v"] = 2,
+            ["orig"] = "e1",
+        });
+        cacheLifecycle.append(new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "s1",
+            ["v"] = 3,
+            ["orig"] = "s1",
+        });
+        cacheLifecycle.append(new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "s1",
+            ["v"] = 30,
+        });
+        cacheLifecycle.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "e1",
+            ["v"] = 20,
+        });
+        cacheLifecycle.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b1",
+            ["v"] = 10,
+        });
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheLifecycle), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "s1",
+            ["v"] = 30,
+            ["orig"] = "s1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "e1",
+            ["v"] = 20,
+            ["orig"] = "e1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b1",
+            ["v"] = 10,
+            ["orig"] = "b1",
+        }})));
+        long? lcBtcBeforeEvict = cacheLifecycle.getLimit("BTC/USDT", null);
+        Assert((lcBtcBeforeEvict == 1));
+        // inserting a new symbol evicts oldest (SOL/USDT, s1) and drops its emptied outer bucket
+        cacheLifecycle.append(new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "x1",
+            ["v"] = 4,
+            ["orig"] = "x1",
+        });
+        int lcLen1 = (cacheLifecycle?.Count ?? 0);
+        Assert((lcLen1 == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheLifecycle), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "e1",
+            ["v"] = 20,
+            ["orig"] = "e1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b1",
+            ["v"] = 10,
+            ["orig"] = "b1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "x1",
+            ["v"] = 4,
+            ["orig"] = "x1",
+        }})));
+        List<object> lcKeys1 = new List<object>(cacheLifecycle.hashmap.Keys);
+        int lcBucketCount1 = (lcKeys1?.Count ?? 0);
+        Assert((lcBucketCount1 == 3));
+        long? lcSolAfterEvict = cacheLifecycle.getLimit("SOL/USDT", null);
+        Assert((lcSolAfterEvict == 0));
+        long? lcXrpAfterEvict = cacheLifecycle.getLimit("XRP/USDT", null);
+        Assert((lcXrpAfterEvict == 1));
+        long? lcAllAfterEvict = cacheLifecycle.getLimit(null, null);
+        Assert((lcAllAfterEvict == 3));
+        long? lcEthBeforeReinsert = cacheLifecycle.getLimit("ETH/USDT", null);
+        Assert((lcEthBeforeReinsert == 1));
+        // re-inserting previously evicted (SOL/USDT, s1) creates a fresh row without stale fields and evicts ETH/USDT
+        cacheLifecycle.append(new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "s1",
+            ["v"] = 300,
+        });
+        int lcLen2 = (cacheLifecycle?.Count ?? 0);
+        Assert((lcLen2 == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheLifecycle), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b1",
+            ["v"] = 10,
+            ["orig"] = "b1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "x1",
+            ["v"] = 4,
+            ["orig"] = "x1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "s1",
+            ["v"] = 300,
+        }})));
+        List<object> lcKeys2 = new List<object>(cacheLifecycle.hashmap.Keys);
+        int lcBucketCount2 = (lcKeys2?.Count ?? 0);
+        Assert((lcBucketCount2 == 3));
+        long? lcSolReinserted = cacheLifecycle.getLimit("SOL/USDT", null);
+        Assert((lcSolReinserted == 1));
+        long? lcEthEvicted = cacheLifecycle.getLimit("ETH/USDT", null);
+        Assert((lcEthEvicted == 0));
+        long? lcAllAfterReinsert = cacheLifecycle.getLimit(null, null);
+        Assert((lcAllAfterReinsert == 1));
+        // updating surviving oldest row after wrap-around eviction moves it to tail without evicting
+        cacheLifecycle.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b1",
+            ["v"] = 100,
+        });
+        int lcLen3 = (cacheLifecycle?.Count ?? 0);
+        Assert((lcLen3 == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheLifecycle), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "x1",
+            ["v"] = 4,
+            ["orig"] = "x1",
+        }, new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "s1",
+            ["v"] = 300,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b1",
+            ["v"] = 100,
+            ["orig"] = "b1",
+        }})));
+        long? lcBtcFinal = cacheLifecycle.getLimit("BTC/USDT", null);
+        Assert((lcBtcFinal == 1));
+        long? lcAllFinal = cacheLifecycle.getLimit(null, null);
+        Assert((lcAllFinal == 1));
+        // evicting one of two ids for a symbol keeps the outer bucket and decrements symbol seen count
+        ArrayCacheBySymbolById cachePartialBucket = new ArrayCacheBySymbolById(3);
+        cachePartialBucket.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b1",
+            ["v"] = 1,
+        });
+        cachePartialBucket.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b2",
+            ["v"] = 2,
+        });
+        cachePartialBucket.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "e1",
+            ["v"] = 3,
+        });
+        cachePartialBucket.append(new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "s1",
+            ["v"] = 4,
+        });
+        int pbLen1 = (cachePartialBucket?.Count ?? 0);
+        Assert((pbLen1 == 3));
+        List<object> pbKeys1 = new List<object>(cachePartialBucket.hashmap.Keys);
+        int pbBucketCount1 = (pbKeys1?.Count ?? 0);
+        Assert((pbBucketCount1 == 3));
+        long? pbBtcLimit = cachePartialBucket.getLimit("BTC/USDT", null);
+        Assert((pbBtcLimit == 1));
+        long? pbAllLimit = cachePartialBucket.getLimit(null, null);
+        Assert((pbAllLimit == 3));
+        cachePartialBucket.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b2",
+            ["v"] = 20,
+        });
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cachePartialBucket), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "e1",
+            ["v"] = 3,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "s1",
+            ["v"] = 4,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "b2",
+            ["v"] = 20,
+        }})));
+        // ----------------------------------------------------------------------------
+        // shared order ids across symbols at newest, middle, and oldest positions
+        ArrayCacheBySymbolById cacheSharedPositions = new ArrayCacheBySymbolById(4);
+        cacheSharedPositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "same",
+            ["tag"] = "btc",
+            ["v"] = 1,
+        });
+        cacheSharedPositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "same",
+            ["tag"] = "eth",
+            ["v"] = 2,
+        });
+        cacheSharedPositions.append(new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "same",
+            ["tag"] = "sol",
+            ["v"] = 3,
+        });
+        cacheSharedPositions.append(new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "same",
+            ["tag"] = "xrp",
+            ["v"] = 4,
+        });
+        cacheSharedPositions.append(new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "same",
+            ["v"] = 40,
+        });
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSharedPositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "same",
+            ["tag"] = "btc",
+            ["v"] = 1,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "same",
+            ["tag"] = "eth",
+            ["v"] = 2,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "same",
+            ["tag"] = "sol",
+            ["v"] = 3,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "same",
+            ["tag"] = "xrp",
+            ["v"] = 40,
+        }})));
+        cacheSharedPositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "same",
+            ["v"] = 20,
+        });
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSharedPositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "same",
+            ["tag"] = "btc",
+            ["v"] = 1,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "same",
+            ["tag"] = "sol",
+            ["v"] = 3,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "same",
+            ["tag"] = "xrp",
+            ["v"] = 40,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "same",
+            ["tag"] = "eth",
+            ["v"] = 20,
+        }})));
+        cacheSharedPositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "same",
+            ["v"] = 10,
+        });
+        int sharedPosLen = (cacheSharedPositions?.Count ?? 0);
+        Assert((sharedPosLen == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSharedPositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "same",
+            ["tag"] = "sol",
+            ["v"] = 3,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "XRP/USDT",
+            ["id"] = "same",
+            ["tag"] = "xrp",
+            ["v"] = 40,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "same",
+            ["tag"] = "eth",
+            ["v"] = 20,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "same",
+            ["tag"] = "btc",
+            ["v"] = 10,
+        }})));
+        long? sharedBtcLimit = cacheSharedPositions.getLimit("BTC/USDT", null);
+        Assert((sharedBtcLimit == 1));
+        long? sharedEthLimit = cacheSharedPositions.getLimit("ETH/USDT", null);
+        Assert((sharedEthLimit == 1));
+        long? sharedAllLimit = cacheSharedPositions.getLimit(null, null);
+        Assert((sharedAllLimit == 4));
+        // ----------------------------------------------------------------------------
+        // ArrayCacheByOutcomeById: shared order ids across outcomes at newest, middle, and oldest positions
+        ArrayCacheByOutcomeById cacheOutcomePositions = new ArrayCacheByOutcomeById(3);
+        cacheOutcomePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "yes",
+            ["id"] = "ord1",
+            ["tag"] = "y",
+            ["v"] = 1,
+        });
+        cacheOutcomePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "no",
+            ["id"] = "ord1",
+            ["tag"] = "n",
+            ["v"] = 2,
+        });
+        cacheOutcomePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "maybe",
+            ["id"] = "ord1",
+            ["tag"] = "m",
+            ["v"] = 3,
+        });
+        cacheOutcomePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "maybe",
+            ["id"] = "ord1",
+            ["v"] = 30,
+        });
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheOutcomePositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "yes",
+            ["id"] = "ord1",
+            ["tag"] = "y",
+            ["v"] = 1,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "no",
+            ["id"] = "ord1",
+            ["tag"] = "n",
+            ["v"] = 2,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "maybe",
+            ["id"] = "ord1",
+            ["tag"] = "m",
+            ["v"] = 30,
+        }})));
+        cacheOutcomePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "no",
+            ["id"] = "ord1",
+            ["v"] = 20,
+        });
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheOutcomePositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "yes",
+            ["id"] = "ord1",
+            ["tag"] = "y",
+            ["v"] = 1,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "maybe",
+            ["id"] = "ord1",
+            ["tag"] = "m",
+            ["v"] = 30,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "no",
+            ["id"] = "ord1",
+            ["tag"] = "n",
+            ["v"] = 20,
+        }})));
+        cacheOutcomePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "yes",
+            ["id"] = "ord1",
+            ["v"] = 10,
+        });
+        int outcomePosLen = (cacheOutcomePositions?.Count ?? 0);
+        Assert((outcomePosLen == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheOutcomePositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "maybe",
+            ["id"] = "ord1",
+            ["tag"] = "m",
+            ["v"] = 30,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "no",
+            ["id"] = "ord1",
+            ["tag"] = "n",
+            ["v"] = 20,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "yes",
+            ["id"] = "ord1",
+            ["tag"] = "y",
+            ["v"] = 10,
+        }})));
+        long? outcomeYesLimit = cacheOutcomePositions.getLimit("yes", null);
+        Assert((outcomeYesLimit == 1));
+        long? outcomeNoLimit = cacheOutcomePositions.getLimit("no", null);
+        Assert((outcomeNoLimit == 1));
+        long? outcomeAllLimit = cacheOutcomePositions.getLimit(null, null);
+        Assert((outcomeAllLimit == 3));
+        // bounded eviction and re-insertion on ArrayCacheByOutcomeById
+        cacheOutcomePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "other",
+            ["id"] = "ord1",
+            ["tag"] = "o",
+            ["v"] = 4,
+        });
+        List<object> outcomeKeys1 = new List<object>(cacheOutcomePositions.hashmap.Keys);
+        int outcomeBucketCount1 = (outcomeKeys1?.Count ?? 0);
+        Assert((outcomeBucketCount1 == 3));
+        cacheOutcomePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "maybe",
+            ["id"] = "ord1",
+            ["v"] = 300,
+        });
+        int outcomeLenFinal = (cacheOutcomePositions?.Count ?? 0);
+        Assert((outcomeLenFinal == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheOutcomePositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "yes",
+            ["id"] = "ord1",
+            ["tag"] = "y",
+            ["v"] = 10,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "other",
+            ["id"] = "ord1",
+            ["tag"] = "o",
+            ["v"] = 4,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ELECTION-2028",
+            ["outcome"] = "maybe",
+            ["id"] = "ord1",
+            ["v"] = 300,
+        }})));
+        // ----------------------------------------------------------------------------
+        // clear () resets all positional, hashmap, and scope state before re-appending seen (symbol, id) pairs
+        ArrayCacheBySymbolById cacheClearReuse = new ArrayCacheBySymbolById(3);
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 1,
+            ["old"] = "stale1",
+        });
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 2,
+            ["old"] = "stale2",
+        });
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 3,
+            ["old"] = "stale3",
+        });
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "4",
+            ["v"] = 4,
+            ["old"] = "stale4",
+        });
+        cacheClearReuse.getLimit("BTC/USDT", null);
+        cacheClearReuse.getLimit(null, null);
+        cacheClearReuse.clear();
+        int clearReuseLen0 = (cacheClearReuse?.Count ?? 0);
+        Assert((clearReuseLen0 == 0));
+        List<object> clearReuseKeys0 = new List<object>(cacheClearReuse.hashmap.Keys);
+        int clearReuseBucket0 = (clearReuseKeys0?.Count ?? 0);
+        Assert((clearReuseBucket0 == 0));
+        long? clearReuseAll0 = cacheClearReuse.getLimit(null, 10);
+        Assert((clearReuseAll0 == 0));
+        long? clearReuseSym0 = cacheClearReuse.getLimit("BTC/USDT", 10);
+        Assert((clearReuseSym0 == 10));
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "4",
+            ["v"] = 40,
+        });
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 30,
+        });
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 20,
+        });
+        int clearReuseLen1 = (cacheClearReuse?.Count ?? 0);
+        Assert((clearReuseLen1 == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheClearReuse), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "4",
+            ["v"] = 40,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 30,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 20,
+        }})));
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 200,
+        });
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 300,
+        });
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "4",
+            ["v"] = 400,
+        });
+        int clearReuseLen2 = (cacheClearReuse?.Count ?? 0);
+        Assert((clearReuseLen2 == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheClearReuse), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["id"] = "2",
+            ["v"] = 200,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 300,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "4",
+            ["v"] = 400,
+        }})));
+        long? clearReuseBtcLimit = cacheClearReuse.getLimit("BTC/USDT", null);
+        Assert((clearReuseBtcLimit == 1));
+        long? clearReuseAllLimit = cacheClearReuse.getLimit(null, null);
+        Assert((clearReuseAllLimit == 3));
+        cacheClearReuse.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 100,
+        });
+        int clearReuseLen3 = (cacheClearReuse?.Count ?? 0);
+        Assert((clearReuseLen3 == 3));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheClearReuse), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "3",
+            ["v"] = 300,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "SOL/USDT",
+            ["id"] = "4",
+            ["v"] = 400,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["id"] = "1",
+            ["v"] = 100,
+        }})));
+        List<object> clearReuseKeys3 = new List<object>(cacheClearReuse.hashmap.Keys);
+        int clearReuseBucket3 = (clearReuseKeys3?.Count ?? 0);
+        Assert((clearReuseBucket3 == 2));
+        // ----------------------------------------------------------------------------
+        // ArrayCacheBySymbolBySide: updating newest, middle, and oldest (symbol, side) positions
+        ArrayCacheBySymbolBySide cacheSidePositions = new ArrayCacheBySymbolBySide();
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 1,
+            ["entry"] = 100,
+        });
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "short",
+            ["contracts"] = 2,
+            ["entry"] = 200,
+        });
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "long",
+            ["contracts"] = 3,
+            ["entry"] = 300,
+        });
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "short",
+            ["contracts"] = 4,
+            ["entry"] = 400,
+        });
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "short",
+            ["contracts"] = 40,
+        });
+        int sidePosLen1 = (cacheSidePositions?.Count ?? 0);
+        Assert((sidePosLen1 == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSidePositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 1,
+            ["entry"] = 100,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "short",
+            ["contracts"] = 2,
+            ["entry"] = 200,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "long",
+            ["contracts"] = 3,
+            ["entry"] = 300,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "short",
+            ["contracts"] = 40,
+            ["entry"] = 400,
+        }})));
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "short",
+            ["contracts"] = 20,
+        });
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSidePositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 1,
+            ["entry"] = 100,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "long",
+            ["contracts"] = 3,
+            ["entry"] = 300,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "short",
+            ["contracts"] = 40,
+            ["entry"] = 400,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "short",
+            ["contracts"] = 20,
+            ["entry"] = 200,
+        }})));
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 10,
+        });
+        int sidePosLen2 = (cacheSidePositions?.Count ?? 0);
+        Assert((sidePosLen2 == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSidePositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "long",
+            ["contracts"] = 3,
+            ["entry"] = 300,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "short",
+            ["contracts"] = 40,
+            ["entry"] = 400,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "short",
+            ["contracts"] = 20,
+            ["entry"] = 200,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 10,
+            ["entry"] = 100,
+        }})));
+        long? sidePosBtcLimit = cacheSidePositions.getLimit("BTC/USDT", null);
+        Assert((sidePosBtcLimit == 2));
+        long? sidePosEthLimit = cacheSidePositions.getLimit("ETH/USDT", null);
+        Assert((sidePosEthLimit == 2));
+        long? sidePosAllLimit = cacheSidePositions.getLimit(null, null);
+        Assert((sidePosAllLimit == 4));
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 11,
+        });
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 12,
+        });
+        int sidePosLen3 = (cacheSidePositions?.Count ?? 0);
+        Assert((sidePosLen3 == 4));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSidePositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "long",
+            ["contracts"] = 3,
+            ["entry"] = 300,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "short",
+            ["contracts"] = 40,
+            ["entry"] = 400,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "short",
+            ["contracts"] = 20,
+            ["entry"] = 200,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 12,
+            ["entry"] = 100,
+        }})));
+        long? sidePosBtcLimit2 = cacheSidePositions.getLimit("BTC/USDT", null);
+        Assert((sidePosBtcLimit2 == 1));
+        long? sidePosAllLimit2 = cacheSidePositions.getLimit(null, null);
+        Assert((sidePosAllLimit2 == 1));
+        cacheSidePositions.clear();
+        int sidePosClearedLen = (cacheSidePositions?.Count ?? 0);
+        Assert((sidePosClearedLen == 0));
+        List<object> sidePosClearedKeys = new List<object>(cacheSidePositions.hashmap.Keys);
+        int sidePosClearedBuckets = (sidePosClearedKeys?.Count ?? 0);
+        Assert((sidePosClearedBuckets == 0));
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 5,
+        });
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "long",
+            ["contracts"] = 6,
+        });
+        cacheSidePositions.append(new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 50,
+        });
+        int sidePosReusedLen = (cacheSidePositions?.Count ?? 0);
+        Assert((sidePosReusedLen == 2));
+        Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(cacheSidePositions), System.Text.Json.JsonSerializer.SerializeToNode(new List<object> {new Dictionary<string, object> {
+            ["symbol"] = "ETH/USDT",
+            ["side"] = "long",
+            ["contracts"] = 6,
+        }, new Dictionary<string, object> {
+            ["symbol"] = "BTC/USDT",
+            ["side"] = "long",
+            ["contracts"] = 50,
+        }})));
     }
 }
