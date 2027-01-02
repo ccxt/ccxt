@@ -254,6 +254,8 @@ public partial class BaseExchange
 
     public float MAX_VALUE = float.MaxValue;
 
+    public int marketsCacheMinutes { get; set; } = 0;
+
     public object name { get; set; }
 
     public IDictionary<string, object> headers { get; set; } = new dict();
