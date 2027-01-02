@@ -349,7 +349,7 @@ fn decimal_to_precision_impl(
         missing = decimal_to_precision_impl(
             &dtp_num_to_string(missing),
             ROUND,
-            8.0,
+            (new_npd + 4).max(8) as f64,
             DECIMAL_PLACES,
             NO_PADDING,
         )

@@ -122,7 +122,7 @@ public partial class BaseExchange
 
             var missing = parsedX % numPrecisionDigits;
             // See: https://github.com/ccxt/ccxt/pull/6486
-            missing = Convert.ToDouble(DecimalToPrecision(missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING), CultureInfo.InvariantCulture);
+            missing = Convert.ToDouble(DecimalToPrecision(missing, ROUND, Math.Max(newNumPrecisionDigits + 4, 8), DECIMAL_PLACES, NO_PADDING), CultureInfo.InvariantCulture);
             var fpError = DecimalToPrecision(missing / numPrecisionDigits, ROUND, Math.Max(newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
             var fpErrorResult = PrecisionFromString(fpError);
             if (fpErrorResult != 0)
