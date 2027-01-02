@@ -546,6 +546,10 @@ Most market-data and account methods have a `watch*` equivalent; each returns th
 - `watchMyTrades(symbol, since, limit)` / `watchMyTradesForSymbols([symbols], since, limit)` - Your fills
 - `watchPositions([symbols], since, limit)` - Position updates
 - `watchPosition(symbol)` - One position
+- `watchPositionsADLRank([symbols])` / `watchPositionADLRank(symbol)` - Private position ADL updates; the single method requires `params.side` or `params.positionId`, and BloFin/OKX require `positionId`
+- `watchADLRank(symbol)` - Public ADL risk states on Gate and OKX (instrument-family scoped); no numeric rank or normal-risk inference from silence
+- `watchADLEvents(symbol, since, limit)` / `watchADLEvent(symbol)` - Fresh public ADL warning/execution/telemetry batches or first event; Bybit telemetry is not a confirmed warning
+- `watchMyADLEvents(symbol, since, limit)` / `watchMyADLEvent(symbol)` - Fresh account ADL execution/notification batches or first event; check `has` and authentication requirements
 - `watchMyLiquidations(symbol, since, limit)` - Your liquidations
 
 #### Unsubscribing

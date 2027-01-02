@@ -25,7 +25,7 @@ const BASE_PKG = './java/lib/src/main/java/io/github/ccxt/';
 const KNOWN_TYPES = new Set([
     'Ticker', 'Tickers', 'Trade', 'Order', 'OrderBook', 'OrderBookL3', 'OHLCV',
     'MarketInterface', 'Currencies', 'CurrencyInterface', 'Account', 'Balance', 'BalanceAccount', 'Balances',
-    'ADL',
+    'ADL', 'ADLEvent',
     'Position', 'FundingRate', 'FundingRates', 'FundingRateHistory',
     'OpenInterest', 'OpenInterests', 'Liquidation',
     'LeverageTier', 'LeverageTiers', 'Leverage', 'Leverages',
@@ -754,4 +754,3 @@ function main() {
 if (isMainEntry(import.meta.url)) {
     main();
 }
-

@@ -330,6 +330,9 @@ export function emit (ir: TypesIR, repoRoot: string) {
             continue;
         }
         if (type.kind === 'alias') {
+            if (existing[type.name] === undefined) {
+                continue;
+            }
             // only `<Interface> | undefined` aliases are mechanical; the scalar aliases are
             // hand-written and deliberately diverge from the TS
             const kept = stripNullish (type.unionMembers);
@@ -339,7 +342,7 @@ export function emit (ir: TypesIR, repoRoot: string) {
             }
             continue;
         }
-        if (existing[type.name] === undefined) {
+        if (existing[type.name] === undefined && type.name !== 'ADLEvent') {
             // a type the Python port does not expose yet — reported by the splice as neither
             // replaced nor appended; where it belongs in the file is an editorial decision
             continue;
@@ -349,7 +352,9 @@ export function emit (ir: TypesIR, repoRoot: string) {
     const blocks: EmittedBlock[] = [];
     for (let i = 0; i < owned.length; i++) {
         const type = owned[i];
-        const here = existing[type.name];
+        const here = existing[type.name] === undefined
+            ? { headerComment: undefined, headerCommentColumn: -1, line: Number.MAX_SAFE_INTEGER, fields: {} }
+            : existing[type.name];
         const declaredAfter = (name: string): boolean => {
             const other = existing[name];
             return other !== undefined && other.line > here.line;
@@ -367,7 +372,7 @@ export function emit (ir: TypesIR, repoRoot: string) {
             : new RegExp ('^' + type.name + ' = ');
         blocks.push ({ 'name': type.name, 'anchor': anchor, 'source': source });
     }
-    const result = spliceBlocks (before, blocks, findIndentBlockEnd);
+    const result = spliceBlocks (before, blocks, findIndentBlockEnd, (block) => '\n\n' + block.source + '\n');
     const contents = ensureGeneratedBanner (result.text, '#');
     const changed = result.replaced.concat (result.appended);
     if (contents !== result.text && changed.indexOf ('banner') < 0) {

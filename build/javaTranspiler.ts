@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { definitelyExits } from './ir/printers/java/stmt.js';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -485,7 +486,11 @@ function selfTest() {
         fs.rmSync(tmp, { recursive: true, force: true });
     }
 
-    const src = `export default class demo extends Exchange { getLabel(value: string): string { return "id:" + value; } }
+    const src = `export default class demo extends Exchange {
+        getLabel(value: string): string { return "id:" + value; }
+        endless(): string { while (true) { return "ok"; } }
+        mayBreak(flag: boolean): string { while (true) { if (flag) { break; } } }
+    }
         class BaseExchange { getFlag(): boolean { return true; } }
         function testDemo() { const n = 7; }`;
     const { sourceFile, checker } = createInMemoryIRProgram(src, 'ts/src/demo.ts');
@@ -497,6 +502,8 @@ function selfTest() {
     const base = new JavaBasePrinter().printClassBody(mod, mod.classes[1]);
     const test = new JavaTestPrinter('base', 'TestDemo', new Map(), new Set()).print(mod);
     assert.match(rest, /public String getLabel\(String value\)/);
+    assert.equal(definitelyExits(mod.classes[0].methods.find(m => m.name === 'endless')!.body), true);
+    assert.equal(definitelyExits(mod.classes[0].methods.find(m => m.name === 'mayBreak')!.body), false);
     assert.ok(rest.includes('return ("id:" + value);'));
     assert.ok(ws.includes('class Demo extends io.github.ccxt.exchanges.Demo'));
     assert.ok(prediction.includes('import io.github.ccxt.api.prediction.DemoApi;'));

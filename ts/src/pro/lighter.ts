@@ -2,7 +2,7 @@
 
 import Precise from '../base/Precise.js';
 import { ExchangeError, NotSupported, UnsubscribeError } from '../base/errors.js';
-import type { Balances, Dict, FeeString, Int, Liquidation, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, Market, OrderType, OrderSide, Num, int, BalanceAccount } from '../base/types.js';
+import type { ADLEvent, Balances, Dict, FeeString, Int, Liquidation, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade, Market, OrderType, OrderSide, Num, int, BalanceAccount } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import lighterRest from '../lighter.js';
@@ -23,6 +23,10 @@ export default class lighter extends lighterRest {
                 'watchBidsAsks': false,
                 'watchOrderBook': true,
                 'watchTrades': true,
+                'watchADLEvent': true,
+                'watchADLEvents': true,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'watchTradesForSymbols': false,
                 'watchOrderBookForSymbols': false,
                 'watchBalance': true,
@@ -598,11 +602,25 @@ export default class lighter extends lighterRest {
         }
         const stored = this.trades[symbol];
         const dataLength = data.length;
+        const events: ADLEvent[] = [];
         for (let i = 0; i < dataLength; i++) {
             const iReversed = this.parseToInt (dataLength - 1 - i);
-            const trade = this.parseWsTrade (this.safeDict (data, iReversed, {}), market);
+            const raw = this.safeDict (data, iReversed, {});
+            const trade = this.parseWsTrade (raw, market);
+            if ((this.safeString (raw, 'type') === 'deleverage') && (this.safeString (message, 'type') !== 'subscribed/trade')) {
+                events.push (this.parseADLTrade (trade));
+            }
             stored.append (trade);
         }
+        if (this.safeString (message, 'type') !== 'subscribed/trade') {
+            for (let i = 0; i < liquidationDataLength; i++) {
+                const raw = this.safeDict (liquidationData, i, {});
+                if (this.safeString (raw, 'type') === 'deleverage') {
+                    events.push (this.parseADLTrade (this.parseWsTrade (raw, market)));
+                }
+            }
+        }
+        this.handleADLEvents (client, events, false);
         const messageHash = this.getMessageHash ('trade', symbol);
         client.resolve (stored, messageHash);
     }
@@ -748,6 +766,80 @@ export default class lighter extends lighterRest {
         }, market);
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name lighter#parseADLTrade
+     * @description converts a verified deleveraging trade to an ADL execution
+     * @param {object} trade parsed trade
+     * @returns {object} ADL event structure
+     */
+    parseADLTrade (trade: Trade): ADLEvent {
+        return {
+            'info': trade['info'],
+            'id': trade['id'],
+            'type': 'execution',
+            'symbol': trade['symbol'],
+            'timestamp': trade['timestamp'],
+            'datetime': trade['datetime'],
+            'side': trade['side'],
+            'price': trade['price'],
+            'amount': trade['amount'],
+        };
+    }
+
+    /**
+     * @method
+     * @name lighter#watchADLEvents
+     * @description watches public auto-deleveraging executions
+     * @see https://apidocs.lighter.xyz/docs/websocket-reference#trade
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra exchange-specific parameters
+     * @returns {object[]} a list of ADL event structures
+     */
+    override async watchADLEvents (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        const marketId = this.safeString (market, 'id', '');
+        const request: Dict = { 'type': 'subscribe', 'channel': 'trade/' + marketId };
+        const subscriptionHash = this.getMessageHash ('trade', market['symbol']);
+        const events = await this.watch (this.urls['api']['ws'], 'adlEvents:' + market['symbol'], this.extend (request, params), subscriptionHash, {
+            'params': this.omit (request, 'type'),
+            'messageHash': subscriptionHash,
+            'adlMessageHash': 'adlEvents:' + market['symbol'],
+        }) as ADLEvent[];
+        return this.filterBySinceLimit (events, since, limit, 'timestamp', true);
+    }
+
+    /**
+     * @method
+     * @name lighter#watchMyADLEvents
+     * @description watches account auto-deleveraging executions
+     * @see https://apidocs.lighter.xyz/docs/websocket-reference#account-all-trades
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events
+     * @param {object} [params] extra exchange-specific parameters
+     * @param {int} [params.accountIndex] account index
+     * @returns {object[]} a list of ADL event structures
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        const [ accountIndex, query ] = await this.handleAccountIndex (params, 'watchMyADLEvents', 'accountIndex', 'account_index');
+        const symbolResolved = (symbol === undefined) ? undefined : this.symbol (symbol);
+        const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;
+        const request: Dict = { 'type': 'subscribe', 'channel': 'account_all_trades/' + this.numberToString (accountIndex) };
+        const subscriptionHash = this.getMessageHash ('myTrades', symbolResolved);
+        const events = await this.watch (this.urls['api']['ws'], messageHash, this.extend (request, query), subscriptionHash, {
+            'params': this.omit (request, 'type'),
+            'messageHash': subscriptionHash,
+            'adlMessageHash': messageHash,
+        }) as ADLEvent[];
+        return this.filterBySymbolSinceLimit (events, symbolResolved, since, limit, true);
+    }
+
     handleMyTrades (client: Client, message: Dict): boolean {
         //
         //     {
@@ -786,7 +878,8 @@ export default class lighter extends lighterRest {
         const channel = this.safeString (message, 'channel', '');
         const parts = channel.split (':');
         const accountIndex = this.safeString (parts, 1);
-        const data = this.safeDict (message, 'trades', {});
+        // PHP decodes a market-id-keyed object as a list when its keys start at zero.
+        const data: Dict = this.safeValue (message, 'trades', {}); // eslint-disable-line ccxt-safe/no-safe-value
         const marketIds = Object.keys (data);
         const idsLength = marketIds.length;
         if (idsLength === 0) {
@@ -798,6 +891,7 @@ export default class lighter extends lighterRest {
         }
         const stored = this.myTrades;
         const messageHash = this.getMessageHash ('myTrades');
+        const events: ADLEvent[] = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.safeMarket (marketId);
@@ -806,6 +900,12 @@ export default class lighter extends lighterRest {
             for (let j = 0; j < tradesLength; j++) {
                 const jReversed: int = tradesLength - 1 - j;
                 const tradeRaw: Dict = this.safeDict (trades, jReversed, {});
+                if ((this.safeString (tradeRaw, 'type') === 'deleverage') && (this.safeString (message, 'type') !== 'subscribed/account_all_trades')) {
+                    const adlTrade = this.parseWsOrderTrade (this.extend (tradeRaw, { 'accountIndex': this.parseToInt (accountIndex) }), market);
+                    const event = this.parseADLTrade (adlTrade);
+                    event['info'] = this.extend (tradeRaw);
+                    events.push (event);
+                }
                 tradeRaw['accountIndex'] = accountIndex;
                 const trade = this.parseWsOrderTrade (tradeRaw, market);
                 stored.append (trade);
@@ -816,6 +916,7 @@ export default class lighter extends lighterRest {
                 }
             }
         }
+        this.handleADLEvents (client, events, true);
         client.resolve (stored, messageHash);
         return true;
     }
@@ -1450,6 +1551,13 @@ export default class lighter extends lighterRest {
                     const subscription = this.safeString (client.subscriptions[subscriptionHash], 'subscription');
                     if (id === subscriptionId) {
                         client.reject (e, subscriptionHash);
+                        if (subscriptionHash.indexOf ('trade::') === 0) {
+                            client.reject (e, 'adlEvents:' + subscriptionHash.replace ('trade::', ''));
+                        } else if (subscriptionHash.indexOf ('myTrades::') === 0) {
+                            client.reject (e, 'myADLEvents:' + subscriptionHash.replace ('myTrades::', ''));
+                        } else if (subscriptionHash === this.getMessageHash ('myTrades')) {
+                            client.reject (e, 'myADLEvents');
+                        }
                         handled = true;
                         if (subscription !== undefined) {
                             delete client.subscriptions[subscription];
@@ -1619,6 +1727,7 @@ export default class lighter extends lighterRest {
         const subMessageHash = this.getMessageHash ('trade', symbol);
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription (client, subMessageHash, messageHash);
+        client.reject (new UnsubscribeError (this.id + ' ' + subMessageHash), 'adlEvents:' + symbol);
         if (symbol in this.trades) {
             delete this.trades[symbol];
         }
@@ -1628,6 +1737,13 @@ export default class lighter extends lighterRest {
         // one account-wide channel feeds the plural hash and every per-symbol hash
         const messageHash = 'unsubscribe:' + this.getMessageHash ('myTrades');
         this.cleanUnsubscription (client, 'myTrades', messageHash, true);
+        const futures = Object.keys (client.futures);
+        for (let i = 0; i < futures.length; i++) {
+            const hash = futures[i];
+            if (hash.indexOf ('myADLEvents') === 0) {
+                client.reject (new UnsubscribeError (this.id + ' ' + messageHash), hash);
+            }
+        }
         const myTradesStructure: Dict = {
             'topic': 'myTrades',
         };

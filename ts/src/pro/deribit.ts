@@ -2,9 +2,10 @@
 
 import { sha256 } from '@noble/hashes/sha2.js';
 import deribitRest from '../deribit.js';
+import { Precise } from '../base/Precise.js';
 import { NotSupported, ExchangeError, ArgumentsRequired } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Dictionary, Strings, Tickers, Market, List, int, NullableList } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, Dictionary, Strings, Tickers, Market, List, int, NullableList, ADLEvent } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
@@ -28,6 +29,8 @@ export default class deribit extends deribitRest {
                 'unWatchTrades': true,
                 'unWatchTradesForSymbols': true,
                 'watchMyTrades': true,
+                'watchMyADLEvent': true,
+                'watchMyADLEvents': true,
                 'unWatchMyTrades': true,
                 'watchOrders': true,
                 'unWatchOrders': true,
@@ -517,6 +520,64 @@ export default class deribit extends deribitRest {
         const interval = this.safeString (parts, 2, '');
         const messageHash = 'trades|' + symbol + '|' + interval;
         client.resolve (stored, messageHash);
+    }
+
+    /**
+     * @method
+     * @name deribit#watchMyADLEvents
+     * @description watch the authenticated account's ADL position transfer notifications, including transfers received as a counterparty; side is the account's resulting buy or sell position side, and isolated subaccounts are not included
+     * @see https://docs.deribit.com/subscriptions/user/userliquidation
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] earliest event timestamp in milliseconds
+     * @param {int} [limit] maximum number of events to return
+     * @param {object} [params] extra parameters specific to the exchange API
+     * @returns {object[]} a fresh batch of ADL execution and transfer notifications
+     */
+    override async watchMyADLEvents (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<ADLEvent[]> {
+        await this.loadMarkets ();
+        await this.authenticate ();
+        const symbolResolved = (symbol === undefined) ? undefined : this.symbol (symbol);
+        const messageHash = (symbolResolved === undefined) ? 'myADLEvents' : 'myADLEvents:' + symbolResolved;
+        const request: Dict = {
+            'jsonrpc': '2.0',
+            'method': 'private/subscribe',
+            'params': { 'channels': [ 'user.liquidation' ] },
+            'id': this.requestId (),
+        };
+        const message = this.deepExtend (request, params);
+        const events = await this.watch (this.urls['api']['ws'], messageHash, message, 'user.liquidation', message) as ADLEvent[];
+        return this.filterBySymbolSinceLimit (events, symbolResolved, since, limit, true);
+    }
+
+    handleMyADLEvent (client: Client, message: Dict): void {
+        const params = this.safeDict (message, 'params', {});
+        const entry = this.safeDict (params, 'data', {});
+        const state = this.safeString (entry, 'state');
+        if ((state !== 'adl_transfer') && (state !== 'adl_transfer_received')) {
+            return;
+        }
+        const timestamp = this.safeInteger (entry, 'timestamp');
+        const marketId = this.safeString (entry, 'instrument_name');
+        const market = this.safeMarket (marketId);
+        const price = this.safeString (entry, 'price');
+        let amount = this.safeString (entry, 'amount');
+        const inverse = this.safeBool (market, 'inverse', false);
+        const option = this.safeBool (market, 'option', false);
+        if (inverse && !option) {
+            amount = Precise.stringDiv (amount, price);
+        }
+        const event: ADLEvent = {
+            'info': entry,
+            'id': undefined,
+            'type': 'execution',
+            'symbol': this.safeString (market, 'symbol'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'side': this.safeString (entry, 'direction'),
+            'price': this.parseNumber (price),
+            'amount': this.parseNumber (amount),
+        };
+        this.handleADLEvents (client, [ event ], true);
     }
 
     /**
@@ -1412,6 +1473,19 @@ export default class deribit extends deribitRest {
                 delete client.subscriptions[errorId];
                 return;
             }
+            const liquidationSubscription = this.safeDict (client.subscriptions, 'user.liquidation');
+            const liquidationId = this.safeString (liquidationSubscription, 'id');
+            if ((liquidationId !== undefined) && (errorId === liquidationId)) {
+                const hashes = Object.keys (client.futures);
+                for (let i = 0; i < hashes.length; i++) {
+                    const hash = hashes[i];
+                    if ((hash === 'myADLEvents') || (hash.indexOf ('myADLEvents:') === 0)) {
+                        client.reject (exception, hash);
+                    }
+                }
+                delete client.subscriptions['user.liquidation'];
+                return;
+            }
             throw exception;
         }
         const params = this.safeDict (message, 'params');
@@ -1432,6 +1506,8 @@ export default class deribit extends deribitRest {
                 this.handleOHLCV (client, message);
             } else if (userChannel === 'trades') {
                 this.handleMyTrades (client, message);
+            } else if (userChannel === 'liquidation') {
+                this.handleMyADLEvent (client, message);
             } else if (userChannel === 'portfolio') {
                 this.handleBalance (client, message);
             } else if (userChannel === 'orders') {

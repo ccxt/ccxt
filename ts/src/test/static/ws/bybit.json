@@ -3,6 +3,168 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "watchADLEvents": [
+            {
+                "description": "linear swap ADL telemetry events",
+                "input": [
+                    "TRIA/USDT:USDT"
+                ],
+                "url": "wss://stream.bybit.com/v5/public/linear",
+                "messages": [
+                    {
+                        "topic": "adlAlert.USDT",
+                        "type": "snapshot",
+                        "ts": 1798778767000,
+                        "data": [
+                            {
+                                "c": "USDT",
+                                "s": "ALABUSDT",
+                                "b": "18723570.95670686",
+                                "mb": "",
+                                "i_pr": "-0.3",
+                                "pr": "0",
+                                "adl_tt": "20000",
+                                "adl_sr": "-0.299"
+                            },
+                            {
+                                "c": "USDT",
+                                "s": "LONGXIAUSDT",
+                                "b": "18723570.95670686",
+                                "mb": "",
+                                "i_pr": "-0.3",
+                                "pr": "0",
+                                "adl_tt": "20000",
+                                "adl_sr": "-0.299"
+                            },
+                            {
+                                "c": "USDT",
+                                "s": "TRIAUSDT",
+                                "b": "2180662.15286362",
+                                "mb": "",
+                                "i_pr": "-0.3",
+                                "pr": "0",
+                                "adl_tt": "20000",
+                                "adl_sr": "-0.299"
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "subscribe",
+                        "req_id": 1,
+                        "args": [
+                            "adlAlert.USDT"
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "id": null,
+                            "timestamp": 1798778767000,
+                            "datetime": "2027-01-01T04:46:07.000Z",
+                            "side": null,
+                            "price": null,
+                            "amount": null,
+                            "rating": null,
+                            "info": {
+                                "c": "USDT",
+                                "s": "TRIAUSDT",
+                                "b": "2180662.15286362",
+                                "mb": "",
+                                "i_pr": "-0.3",
+                                "pr": "0",
+                                "adl_tt": "20000",
+                                "adl_sr": "-0.299"
+                            },
+                            "type": "telemetry",
+                            "symbol": "TRIA/USDT:USDT"
+                        }
+                    ]
+                ]
+            }
+        ],
+        "watchADLEvent": [
+            {
+                "description": "linear swap ADL telemetry event",
+                "input": [
+                    "ZRX/USDT:USDT"
+                ],
+                "url": "wss://stream.bybit.com/v5/public/linear",
+                "messages": [
+                    {
+                        "topic": "adlAlert.USDT",
+                        "type": "snapshot",
+                        "ts": 1798778767000,
+                        "data": [
+                            {
+                                "c": "USDT",
+                                "s": "ALABUSDT",
+                                "b": "18723570.95670686",
+                                "mb": "",
+                                "i_pr": "-0.3",
+                                "pr": "0",
+                                "adl_tt": "20000",
+                                "adl_sr": "-0.299"
+                            },
+                            {
+                                "c": "USDT",
+                                "s": "LONGXIAUSDT",
+                                "b": "18723570.95670686",
+                                "mb": "",
+                                "i_pr": "-0.3",
+                                "pr": "0",
+                                "adl_tt": "20000",
+                                "adl_sr": "-0.299"
+                            },
+                            {
+                                "c": "USDT",
+                                "s": "ZRXUSDT",
+                                "b": "4051552.08591848",
+                                "mb": "",
+                                "i_pr": "-0.3",
+                                "pr": "0",
+                                "adl_tt": "20000",
+                                "adl_sr": "-0.299"
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "subscribe",
+                        "req_id": 1,
+                        "args": [
+                            "adlAlert.USDT"
+                        ]
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "id": null,
+                        "timestamp": 1798778767000,
+                        "datetime": "2027-01-01T04:46:07.000Z",
+                        "side": null,
+                        "price": null,
+                        "amount": null,
+                        "rating": null,
+                        "info": {
+                            "c": "USDT",
+                            "s": "ZRXUSDT",
+                            "b": "4051552.08591848",
+                            "mb": "",
+                            "i_pr": "-0.3",
+                            "pr": "0",
+                            "adl_tt": "20000",
+                            "adl_sr": "-0.299"
+                        },
+                        "type": "telemetry",
+                        "symbol": "ZRX/USDT:USDT"
+                    }
+                ]
+            }
+        ],
         "watchLiquidations": [
             {
                 "description": "linear swap liquidations: S is the side of the liquidated position, side is the side of the liquidation order",
