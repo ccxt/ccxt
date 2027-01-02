@@ -1,0 +1,120 @@
+{
+    "exchange": "pacifica",
+    "skipKeys": [],
+    "options": {},
+    "methods": {
+        "unWatchOHLCV": [
+            {
+                "description": "swap ohlcv unsubscribe acknowledged",
+                "input": [
+                    "BTC/USDC:USDC",
+                    "1m"
+                ],
+                "url": "wss://ws.pacifica.fi/ws",
+                "messages": [
+                    {
+                        "channel": "unsubscribe",
+                        "data": {
+                            "source": "candle",
+                            "symbol": "BTC",
+                            "interval": "1m"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "unsubscribe",
+                        "params": {
+                            "source": "candle",
+                            "symbol": "BTC",
+                            "interval": "1m"
+                        }
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "unWatchTrades": [
+            {
+                "description": "swap trades unsubscribe acknowledged",
+                "input": [
+                    "BTC/USDC:USDC"
+                ],
+                "url": "wss://ws.pacifica.fi/ws",
+                "messages": [
+                    {
+                        "channel": "unsubscribe",
+                        "data": {
+                            "source": "trades",
+                            "symbol": "BTC"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "unsubscribe",
+                        "params": {
+                            "source": "trades",
+                            "symbol": "BTC"
+                        }
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "unWatchOrderBook": [
+            {
+                "description": "swap order book unsubscribe acknowledged",
+                "input": [
+                    "BTC/USDC:USDC"
+                ],
+                "url": "wss://ws.pacifica.fi/ws",
+                "messages": [
+                    {
+                        "channel": "unsubscribe",
+                        "data": {
+                            "source": "book",
+                            "symbol": "BTC",
+                            "agg_level": 1
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "unsubscribe",
+                        "params": {
+                            "source": "book",
+                            "symbol": "BTC",
+                            "agg_level": 1
+                        }
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "unWatchTickers": [
+            {
+                "description": "tickers unsubscribe acknowledged",
+                "input": [],
+                "url": "wss://ws.pacifica.fi/ws",
+                "messages": [
+                    {
+                        "channel": "unsubscribe",
+                        "data": {
+                            "source": "prices"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "unsubscribe",
+                        "params": {
+                            "source": "prices"
+                        }
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ]
+    }
+}

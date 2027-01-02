@@ -1206,7 +1206,7 @@ export default class pacifica extends pacificaRest {
         }
         const [ userAddress, paramsOriginAndSingleAddress ] = this.handleOriginAndSingleAddress ('watchOrders', params);
         let market: Market = undefined;
-        let messageHash = 'order';
+        let messageHash = 'orders';
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -1257,7 +1257,7 @@ export default class pacifica extends pacificaRest {
         if (symbol !== undefined) {
             throw new NotSupported (this.id + ' unWatchOrders() does not support a symbol argument, unWatch from all markets only');
         }
-        const messageHash = 'unsubscribe:order';
+        const messageHash = 'unsubscribe:orders';
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey: string = 'api';
         if (isTestnet) {
@@ -1319,7 +1319,7 @@ export default class pacifica extends pacificaRest {
             return;
         }
         const stored = this.orders;
-        const messageHash = 'order';
+        const messageHash = 'orders';
         const marketSymbols: Dict = {};
         for (let i = 0; i < data.length; i++) {
             const rawOrder = data[i];
@@ -1416,7 +1416,7 @@ export default class pacifica extends pacificaRest {
     }
 
     handleOrderUnsubscription (client: Client, subscription: Dict): void {
-        const subHash = 'order';
+        const subHash = 'orders';
         const unSubHash = 'unsubscribe:' + subHash;
         this.cleanUnsubscription (client, subHash, unSubHash, true);
         const topicStructure: Dict = {
@@ -1454,10 +1454,9 @@ export default class pacifica extends pacificaRest {
         //      }
         //  }
         //
-        const data = this.safeDict (message, 'data', {});
         const method = this.safeString (message, 'channel');
         if (method === 'unsubscribe') {
-            const subscription = this.safeDict (data, 'data', {});
+            const subscription = this.safeDict (message, 'data', {});
             const type = this.safeString (subscription, 'source');
             if (type === 'book') {
                 this.handleOrderBookUnsubscription (client, subscription);
