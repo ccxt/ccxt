@@ -17,9 +17,9 @@ import testPrecisionFromStringZero from './test.precisionFromString.js';
 import testBingxTestOrder from './test.bingxTestOrder.js';
 import testFetchTradesDiagnostics from './test.fetchTradesDiagnostics.js';
 import testOptionTypes from './test.optionTypes.js';
+import testFilterByLimitZero from './test.filterByLimitZero.js';
 import testValidateServerSsl from './test.validateServerSsl.js';
 import testUndiciBody from './test.undiciBody.js';
-import testFilterByLimitZero from './test.filterByLimitZero.js';
 // todo: import testConfig from './test.config.js';
 // import './test.time.js' :todo
 
@@ -34,12 +34,12 @@ async function testLanguageSpecific () {
     testDecodeProtoMsg ();
     testDydxProto ();
     testOptionTypes ();
+    testFilterByLimitZero ();
     testPrecisionFromStringZero ();
     await testBingxTestOrder ();
     await testFetchTradesDiagnostics ();
     await testValidateServerSsl ();
     await testUndiciBody ();
-    testFilterByLimitZero ();
     // testConfig ();
 }
 
