@@ -368,6 +368,30 @@
                         "until": 1797984000000
                     }
                 ]
+            },
+            {
+                "description": "since before the listing: 500 candles from the candle of the listing",
+                "method": "fetchOHLCV",
+                "url": "https://mainnet.zklighter.elliot.ai/api/v1/candles?market_id=35&count_back=0&resolution=1h&start_timestamp=1743181200000&end_timestamp=1744981200000",
+                "input": [
+                    "LTC/USDC:USDC",
+                    "1h",
+                    1735689600000
+                ]
+            },
+            {
+                "description": "since and until both before the listing",
+                "method": "fetchOHLCV",
+                "url": "https://mainnet.zklighter.elliot.ai/api/v1/candles?market_id=35&count_back=0&resolution=1h&start_timestamp=1735689600000&end_timestamp=1736294400000",
+                "input": [
+                    "LTC/USDC:USDC",
+                    "1h",
+                    1735689600000,
+                    null,
+                    {
+                        "until": 1736294400000
+                    }
+                ]
             }
         ],
         "fetchFundingRates": [

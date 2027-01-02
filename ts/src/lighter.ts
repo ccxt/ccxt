@@ -1421,7 +1421,7 @@ export default class lighter extends Exchange {
                         'max': this.safeNumber (market, 'order_quote_limit'),
                     },
                 },
-                'created': undefined,
+                'created': this.safeInteger (market, 'created_at'),
                 'info': market,
             });
         }
@@ -1852,9 +1852,18 @@ export default class lighter extends Exchange {
         let endTs: Int = undefined;
         if (since !== undefined) {
             startTs = since;
-            // the exchange returns the latest 500 candles of the window, so end it at most 500 candles after since
+            const duration = this.parseTimeframe (timeframe) * 1000;
+            const created = this.safeInteger (market, 'created');
+            if (created !== undefined) {
+                // there are no candles before the listing, so start with the candle of the listing, unless until is even earlier
+                const firstCandle = this.parseToInt (created / duration) * duration;
+                if ((until === undefined) || (until > firstCandle)) {
+                    startTs = Math.max (since, firstCandle);
+                }
+            }
+            // the exchange returns the latest 500 candles of the window, so end it at most 500 candles after its start
             const countLimit: int = (limit === undefined) ? 500 : this.parseToInt (Math.min (limit, 500));
-            const windowEnd = this.sum (since, this.parseTimeframe (timeframe) * countLimit * 1000);
+            const windowEnd = this.sum (startTs, duration * countLimit);
             if (until !== undefined) {
                 endTs = Math.min (windowEnd, until);
             } else if (limit === undefined) {
