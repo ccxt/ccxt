@@ -2392,8 +2392,23 @@ func (this *Kucoin) HandleOrderBook(client ccxt.ClientInterface, message map[str
 			this.Orderbooks.Store(symbol, this.OrderBook())
 		}
 		var storedBook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
-		storedBook.Reset()
-		storedBook.SetSymbol(this.SafeSymbol(marketId, nil, "-"))
+		var timestamp *int64 = this.SafeIntegerProduct(data, "M", 0.000001)
+		if timestamp == nil {
+			timestamp = this.SafeInteger2(data, "time", "timestamp")
+		}
+		changes, _ := data["changes"].(map[string]any)
+		var tern2 map[string]any
+		if changes != nil {
+			tern2 = changes
+		} else {
+			tern2 = data
+		}
+		var bookData map[string]any = tern2
+		var snapshot map[string]any = this.ParseOrderBook(bookData, symbol, timestamp)
+		snapshot["nonce"] = this.SafeIntegerN(data, []any{"sequenceEnd", "sequence", "C"}, timestamp)
+		storedBook.Reset(snapshot)
+		client.Resolve(storedBook, messageHash)
+		return
 	} else {
 		if !(this.Orderbooks.Get(symbol) != nil) {
 			this.Orderbooks.Store(symbol, this.OrderBook())
@@ -2409,8 +2424,8 @@ func (this *Kucoin) HandleOrderBook(client ccxt.ClientInterface, message map[str
 			for i := int64(0); i < int64(len(subscriptions)); i++ {
 				var key string = subscriptions[i]
 				if (((topicSymbol != nil) && (topicChannel != nil)) && (int64(strings.Index(key, *topicSymbol)) >= 0)) && (int64(strings.Index(key, *topicChannel)) >= 0) {
-					v2, _ := client.SubscriptionGet(key).(map[string]any)
-					subscription = v2
+					v3, _ := client.SubscriptionGet(key).(map[string]any)
+					subscription = v3
 					break
 				}
 			}

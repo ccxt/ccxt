@@ -934,7 +934,7 @@ func (this *Apex) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var symbol *string = this.SafeSymbol(marketId, marketResolved)
 	var last *string = this.SafeString(ticker, "lastPrice")
-	var percentage *string = this.SafeString(ticker, "price24hPcnt")
+	var percentage *string = Precise.StringMul(this.SafeString(ticker, "price24hPcnt"), "100")
 	var quoteVolume *string = this.SafeString(ticker, "turnover24h")
 	var baseVolume *string = this.SafeString(ticker, "volume24h")
 	var high *string = this.SafeString(ticker, "highPrice24h")

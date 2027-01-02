@@ -1117,12 +1117,49 @@ func (this *Deribit) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	if bids == nil {
 		bids = []any{}
 	}
-	this.HandleDeltas(storedOrderBook.GetAsks(), asks)
-	this.HandleDeltas(storedOrderBook.GetBids(), bids)
-	storedOrderBook.SetNonce(timestamp)
-	storedOrderBook.SetTimestamp(timestamp)
-	storedOrderBook.SetDatetime(this.Iso8601(timestamp))
-	storedOrderBook.SetSymbol(symbol)
+	var frameType *string = this.SafeString(data, "type")
+	if frameType != nil && *frameType == "snapshot" {
+		var bidsSnapshot []any = []any{}
+		for i := int64(0); i < int64(len(bids)); i++ {
+			bid, _ := bids[i].([]any)
+			var action *string = this.SafeString(bid, 0)
+			if (action != nil && *action == "new") || (action != nil && *action == "change") {
+				var price *float64 = this.SafeNumber(bid, 1)
+				var amount *float64 = this.SafeNumber(bid, 2)
+				if (price != nil) && (amount != nil) {
+					bidsSnapshot = append(bidsSnapshot, []any{price, amount, 1})
+				}
+			}
+		}
+		var asksSnapshot []any = []any{}
+		for i := int64(0); i < int64(len(asks)); i++ {
+			ask, _ := asks[i].([]any)
+			var action *string = this.SafeString(ask, 0)
+			if (action != nil && *action == "new") || (action != nil && *action == "change") {
+				var price *float64 = this.SafeNumber(ask, 1)
+				var amount *float64 = this.SafeNumber(ask, 2)
+				if (price != nil) && (amount != nil) {
+					asksSnapshot = append(asksSnapshot, []any{price, amount, 1})
+				}
+			}
+		}
+		var snapshot map[string]any = map[string]any{
+			"symbol":    symbol,
+			"bids":      this.SortBy(bidsSnapshot, 0, true),
+			"asks":      this.SortBy(asksSnapshot, 0),
+			"timestamp": timestamp,
+			"datetime":  this.Iso8601(timestamp),
+			"nonce":     timestamp,
+		}
+		storedOrderBook.Reset(snapshot)
+	} else {
+		this.HandleDeltas(storedOrderBook.GetAsks(), asks)
+		this.HandleDeltas(storedOrderBook.GetBids(), bids)
+		storedOrderBook.SetNonce(timestamp)
+		storedOrderBook.SetTimestamp(timestamp)
+		storedOrderBook.SetDatetime(this.Iso8601(timestamp))
+		storedOrderBook.SetSymbol(symbol)
+	}
 	var messageHash string = "book|" + *symbol + "|" + descriptor
 	client.Resolve(storedOrderBook, messageHash)
 }

@@ -3782,8 +3782,22 @@ func (this *Bybit) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticke
 	var open *string = this.SafeString(ticker, "prevPrice24h")
 	var percentage *string = this.SafeString(ticker, "price24hPcnt")
 	percentage = Precise.StringMul(percentage, "100")
-	var quoteVolume *string = this.SafeString(ticker, "turnover24h")
-	var baseVolume *string = this.SafeString(ticker, "volume24h")
+	// inverse contracts report volume24h in the quote currency and turnover24h in the base currency
+	var isInverse *bool = this.SafeBool(marketResolved, "inverse", false)
+	var tern3 *string
+	if isInverse != nil && *isInverse {
+		tern3 = this.SafeString(ticker, "turnover24h")
+	} else {
+		tern3 = this.SafeString(ticker, "volume24h")
+	}
+	var baseVolume *string = tern3
+	var tern4 *string
+	if isInverse != nil && *isInverse {
+		tern4 = this.SafeString(ticker, "volume24h")
+	} else {
+		tern4 = this.SafeString(ticker, "turnover24h")
+	}
+	var quoteVolume *string = tern4
 	var bid *string = this.SafeString(ticker, "bid1Price")
 	var ask *string = this.SafeString(ticker, "ask1Price")
 	var high *string = this.SafeString(ticker, "highPrice24h")
@@ -9519,7 +9533,12 @@ func (this *Bybit) ParsePosition(position map[string]any, optionalArgs ...any) P
 		notional = this.SafeString2(position, "positionValue", "cumExitValue")
 	}
 	var unrealisedPnl *string = this.OmitZero(this.SafeString(position, "unrealisedPnl"))
-	var initialMarginString *string = this.SafeString2(position, "positionIM", "cumEntryValue")
+	var initialMarginString *string = this.SafeString(position, "positionIM")
+	if (initialMarginString == nil) && (isHistory) {
+		// cumEntryValue is the entry notional (qty * avgEntryPrice), not the
+		// margin locked up, so the margin is that value over the leverage
+		initialMarginString = Precise.StringDiv(this.SafeString(position, "cumEntryValue"), this.SafeString(position, "leverage"))
+	}
 	var maintenanceMarginString *string = this.SafeString(position, "positionMM")
 	var timestamp *int64 = this.SafeInteger2(position, "createdTime", "createdAt")
 	var lastUpdateTimestamp *int64 = this.Parse8601(this.SafeString(position, "updated_at"))

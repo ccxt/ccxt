@@ -1472,26 +1472,33 @@ func (this *Kraken) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		// reset in place so that references held by users keep receiving
 		// updates after a reconnect snapshot (a new object would orphan them)
 		orderbook = this.Orderbooks.Get(symbol)
-		orderbook.Reset(map[string]any{})
-		var snapshotStoredAsks ccxt.IOrderBookSide = orderbook.GetAsks()
-		var snapshotStoredBids ccxt.IOrderBookSide = orderbook.GetBids()
-		snapshotAsks, _ := first["asks"].([]any)
-		if snapshotAsks == nil {
-			snapshotAsks = []any{}
+		var snapshotBids []any = []any{}
+		for i := int64(0); i < int64(len(b)); i++ {
+			bid, _ := b[i].(map[string]any)
+			var price *float64 = this.SafeNumber(bid, "price")
+			var amount *float64 = this.SafeNumber(bid, "qty")
+			if (price != nil) && (amount != nil) {
+				snapshotBids = append(snapshotBids, []any{price, amount})
+			}
 		}
-		var snapshotAsksLength int64 = int64(len(snapshotAsks))
-		if snapshotAsksLength > 0 {
-			this.CustomHandleDeltas(snapshotStoredAsks, snapshotAsks)
+		var snapshotAsks []any = []any{}
+		for i := int64(0); i < int64(len(a)); i++ {
+			ask, _ := a[i].(map[string]any)
+			var price *float64 = this.SafeNumber(ask, "price")
+			var amount *float64 = this.SafeNumber(ask, "qty")
+			if (price != nil) && (amount != nil) {
+				snapshotAsks = append(snapshotAsks, []any{price, amount})
+			}
 		}
-		snapshotBids, _ := first["bids"].([]any)
-		if snapshotBids == nil {
-			snapshotBids = []any{}
+		var snapshot map[string]any = map[string]any{
+			"symbol":    symbol,
+			"bids":      this.SortBy(snapshotBids, 0, true),
+			"asks":      this.SortBy(snapshotAsks, 0),
+			"timestamp": nil,
+			"datetime":  nil,
+			"nonce":     nil,
 		}
-		var snapshotBidsLength int64 = int64(len(snapshotBids))
-		if snapshotBidsLength > 0 {
-			this.CustomHandleDeltas(snapshotStoredBids, snapshotBids)
-		}
-		orderbook.SetSymbol(symbol)
+		orderbook.Reset(snapshot)
 	}
 	orderbook.Limit()
 	// checksum temporarily disabled because the exchange checksum was not reliable

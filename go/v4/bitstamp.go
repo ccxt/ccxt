@@ -1672,7 +1672,16 @@ func (this *Bitstamp) ParseTicker(ticker map[string]any, optionalArgs ...any) Ti
 	//     "pair": "BTC/USD"
 	// }
 	//
-	var marketId *string = this.SafeString(ticker, "pair")
+	// the pair is BTC/USD or BTC/USD-PERP, the market ids are btcusd and btcusd-perp
+	var pair *string = this.SafeStringLower(ticker, "pair")
+	var tern2 *string
+	if pair == nil {
+		tern2 = nil
+	} else {
+		var ptr1 string = strings.Replace(*pair, "/", "", 1)
+		tern2 = &ptr1
+	}
+	var marketId *string = tern2
 	var symbol *string = this.SafeSymbol(marketId, market)
 	var timestamp *int64 = this.SafeTimestamp(ticker, "timestamp")
 	var vwap *string = this.SafeString(ticker, "vwap")

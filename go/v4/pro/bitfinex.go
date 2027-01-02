@@ -359,11 +359,12 @@ func (this *Bitfinex) HandleOHLCV(client ccxt.ClientInterface, message []any, su
 	var key *string = this.SafeString(subscription, "key", "")
 	var keyParts []string = strings.Split(*key, ":")
 	var interval *string = this.SafeString(keyParts, 1, "")
-	var marketId *string = this.SafeString(keyParts, 2, "")
+	// the id itself may have a colon: 'trade:1m:tBTCF0:USTF0', 'trade:1m:tLINK:USD'
+	var marketId string = strings.Replace(*key, "trade:"+*interval+":", "", 1)
 	var market map[string]any = this.SafeMarket(marketId)
 	var timeframe *string = this.FindTimeframe(interval)
 	var symbol *string = this.SafeString(market, "symbol", "")
-	var messageHash string = *channel + ":" + *interval + ":" + *marketId
+	var messageHash string = *channel + ":" + *interval + ":" + marketId
 	if timeframe == nil {
 		return
 	}

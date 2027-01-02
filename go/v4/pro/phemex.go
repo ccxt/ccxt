@@ -107,8 +107,15 @@ func (this *Phemex) ParseSwapTicker(ticker map[string]any, optionalArgs ...any) 
 	var timestamp *int64 = this.SafeIntegerProduct(ticker, "timestamp", 0.000001)
 	var lastString *string = this.FromEp(this.SafeString(ticker, "close"), marketValue)
 	var last *float64 = this.ParseNumber(lastString)
-	var quoteVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, "turnover"), marketValue))
-	var baseVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, "volume"), marketValue))
+	var turnover *string = this.SafeString(ticker, "turnover")
+	var volume *string = this.SafeString(ticker, "volume")
+	var quoteVolume *float64 = this.ParseNumber(this.FromEv(turnover, marketValue))
+	var baseVolume *float64 = this.ParseNumber(this.FromEv(volume, marketValue))
+	if *this.SafeBool(marketValue, "inverse", false) {
+		// inverse contracts have the volume in contracts and the turnover in the base currency
+		baseVolume = this.ParseNumber(this.FromEr(turnover, marketValue))
+		quoteVolume = this.ParseNumber(ccxt.Precise.StringMul(volume, this.SafeString(marketValue, "contractSize")))
+	}
 	var change *float64 = nil
 	var percentage *float64 = nil
 	var average *float64 = nil
@@ -169,8 +176,8 @@ func (this *Phemex) ParsePerpetualTicker(ticker []any, optionalArgs ...any) map[
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var lastString *string = this.FromEp(this.SafeString(ticker, 4), marketValue)
 	var last *float64 = this.ParseNumber(lastString)
-	var quoteVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, 6), marketValue))
-	var baseVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, 5), marketValue))
+	var quoteVolume *float64 = this.SafeNumber(ticker, 6)
+	var baseVolume *float64 = this.SafeNumber(ticker, 5)
 	var change *float64 = nil
 	var percentage *float64 = nil
 	var average *float64 = nil

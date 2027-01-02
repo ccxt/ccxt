@@ -1039,14 +1039,12 @@ func (this *Deepcoin) HandleOrderBook(client ccxt.ClientInterface, message map[s
 	}
 	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 	var typeVar *string = this.SafeString(message, "t")
-	if this.SafeInteger(orderbook, "timestamp") == nil {
-		if typeVar != nil && *typeVar == "f" {
-			// snapshot
-			this.HandleOrderBookSnapshot(client, message)
-		} else {
-			// cache the updates until the snapshot is received
-			orderbook.AppendCache(message)
-		}
+	if typeVar != nil && *typeVar == "f" {
+		// a snapshot replaces the book, also the one kept from before a reconnect
+		this.HandleOrderBookSnapshot(client, message)
+	} else if this.SafeInteger(orderbook, "timestamp") == nil {
+		// cache the updates until the snapshot is received
+		orderbook.AppendCache(message)
 	} else {
 		this.HandleOrderBookMessage(client, message, orderbook)
 		var messageHash string = "orderbook" + "::" + *symbol

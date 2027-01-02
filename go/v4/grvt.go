@@ -1594,10 +1594,12 @@ func (this *Grvt) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var fee map[string]any = nil
 	var feeString *string = this.SafeString(trade, "fee")
 	if feeString != nil {
+		// fee_rate is a percentage (e.g. "0.045" for the 0.045% taker fee), unified rate is a fraction
+		var feeRateString *string = this.SafeString(trade, "fee_rate")
 		fee = map[string]any{
 			"cost":     this.ParseNumber(feeString),
 			"currency": marketResolved["quote"],
-			"rate":     this.SafeNumber(trade, "fee_rate"),
+			"rate":     this.ParseNumber(Precise.StringDiv(feeRateString, "100")),
 		}
 	}
 	return this.SafeTrade(map[string]any{
@@ -1674,12 +1676,30 @@ func (this *Grvt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, ti
 	var selectedPriceType *string = this.SafeString(paramsPaginate, "priceType", "last")
 	request["type"] = this.SafeString(priceTypeMap, selectedPriceType)
 	if limit != nil {
-		request["limit"] = min(*limit, 1000)
+		request["limit"] = min(*limit, maxLimit)
 	}
+	var paramsRange map[string]any = paramsPaginate
 	if since != nil {
 		request["start_time"] = this.NumberToString(*since * 1000000)
+		// the exchange returns the latest candles of the range, so the range has to end after limit candles
+		_, ok2 := this.Timeframes[*timeframe]
+		var tern3 *string
+		if ok2 {
+			tern3 = timeframe
+		} else {
+			tern3 = this.FindTimeframe(timeframe)
+		}
+		var unifiedTimeframe *string = tern3
+		var duration int64 = this.ParseTimeframe(unifiedTimeframe) * 1000
+		var requestLimit int64 = *this.SafeInteger(request, "limit", maxLimit)
+		request["limit"] = requestLimit
+		var endByLimit int64 = (*since + duration*requestLimit - 1)
+		var until int64 = *this.SafeInteger2(paramsPaginate, "until", "till", endByLimit)
+		paramsRange = this.Extend(paramsPaginate, map[string]any{
+			"until": min(until, endByLimit),
+		})
 	}
-	requestUntilOptionString, paramsUntilOptionString := this.HandleUntilOptionString("end_time", request, paramsPaginate, 1000000)
+	requestUntilOptionString, paramsUntilOptionString := this.HandleUntilOptionString("end_time", request, paramsRange, 1000000)
 	r2 := <-this.PublicMarketPostFullV1Kline(this.Extend(requestUntilOptionString, paramsUntilOptionString))
 	if r2.Err != nil {
 		panic(r2.Err)
@@ -4424,7 +4444,7 @@ func (this *Grvt) HandleUntilOptionString(key string, request map[string]any, pa
 	}
 	var until *int64 = this.SafeInteger2(params, "until", "till")
 	if until != nil {
-		request[key] = this.NumberToString(int64(*until * multiplier))
+		request[key] = Precise.StringMul(this.NumberToString(until), this.NumberToString(multiplier)) // exact, nanoseconds do not fit into a float
 		return request, this.OmitDict(params, []string{"until", "till"})
 	}
 	return request, params

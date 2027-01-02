@@ -1978,10 +1978,16 @@ func (this *Phemex) ParseTicker(ticker map[string]any, optionalArgs ...any) Tick
 	var timestamp *int64 = this.SafeIntegerProduct(ticker, "timestamp", 0.000001)
 	var last *string = this.FromEp(this.SafeString2(ticker, "lastEp", "closeRp"), marketResolved)
 	var quoteVolume *string = this.FromEr(this.SafeString2(ticker, "turnoverEv", "turnoverRv"), marketResolved)
-	var volume *string = this.SafeString(ticker, "volume")
-	var baseVolume *string = volume
-	if volume == nil {
-		baseVolume = this.FromEv(this.SafeString2(ticker, "volumeEv", "volumeRq"), marketResolved)
+	// only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+	var baseVolume *string = this.SafeString2(ticker, "volume", "volumeRq")
+	if baseVolume == nil {
+		baseVolume = this.FromEv(this.SafeString(ticker, "volumeEv"), marketResolved)
+	}
+	if *this.SafeBool(marketResolved, "inverse", false) {
+		// inverse contracts have the volume in contracts and the turnover in the base currency
+		var contracts *string = baseVolume
+		baseVolume = quoteVolume
+		quoteVolume = Precise.StringMul(contracts, this.SafeString(marketResolved, "contractSize"))
 	}
 	var open *string = this.FromEp(this.SafeString(ticker, "openEp"), marketResolved)
 	return this.SafeTicker(map[string]any{
