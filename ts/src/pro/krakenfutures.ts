@@ -1183,10 +1183,15 @@ export default class krakenfutures extends krakenfuturesRest {
             const messageHash = this.getMessageHash ('orderbook', undefined, symbol);
             const timestamp = this.parse8601 (this.safeString (entry, 'timestamp'));
             if (type === 'snapshot') {
-                if (!(symbol in this.orderbooks)) {
-                    const subscription = this.safeDict (client.subscriptions, messageHash, {});
-                    const limit = this.safeInteger (subscription, 'limit');
+                const subscription = this.safeDict (client.subscriptions, messageHash, {});
+                const limit = this.safeInteger (subscription, 'limit');
+                const depths = this.safeDict (this.options, 'wsOrderBookDepths', {});
+                const storedDepth = this.safeInteger (depths, symbol);
+                if (!(symbol in this.orderbooks) || (storedDepth !== limit)) {
+                    // the depth is fixed when a book is built, a re-subscription with another one needs a new book
                     this.orderbooks[symbol] = this.orderBook ({}, limit);
+                    depths[symbol] = limit;
+                    this.options['wsOrderBookDepths'] = depths;
                 }
                 const snapshot = this.parseOrderBook (entry, symbol, timestamp, 'bids', 'asks', 'price', 'qty');
                 const book = this.orderbooks[symbol];
