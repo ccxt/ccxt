@@ -55,9 +55,6 @@ export function createTransport (options: {
     // default, not unref'd) before trying again, which holds the process open long after
     // the deadline. 499 is in neither of its retryable sets, so the batch is dropped at once.
     const closedResponse = (): Response => new Response ('{"error":"telemetry shut down"}', { 'status': 499, 'headers': { 'content-type': 'application/json' } });
-    const closed = new Promise<Response> ((resolve) => {
-        shutdown.signal.addEventListener ('abort', () => resolve (closedResponse ()), { 'once': true });
-    });
     let inFlight = 0;
     const wrapped = async (url: string, init: any = {}): Promise<any> => {
         if (shutdown.signal.aborted) {
@@ -75,6 +72,14 @@ export function createTransport (options: {
             signals.push (init.signal);
         }
         inFlight += 1;
+        // One promise per request, let go in finally. A promise shared by all requests would keep
+        // every race's reaction until shutdown, and with it the async context of the visitor's
+        // request that happened to trigger the flush
+        let onShutdown = (): void => undefined;
+        const closed = new Promise<Response> ((resolve) => {
+            onShutdown = () => resolve (closedResponse ());
+            shutdown.signal.addEventListener ('abort', onShutdown, { 'once': true });
+        });
         try {
             const request = baseFetch (target.toString (), { ...init, headers, 'signal': AbortSignal.any (signals) });
             // the abort that frees the socket also rejects this; that rejection is expected
@@ -95,6 +100,7 @@ export function createTransport (options: {
             }
             throw error;
         } finally {
+            shutdown.signal.removeEventListener ('abort', onShutdown);
             inFlight -= 1;
         }
     };
