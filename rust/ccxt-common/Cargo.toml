@@ -43,6 +43,8 @@ tokio-tungstenite = { version = "0.24", default-features = false, features = ["c
 # already in the tree through reqwest and tokio-tungstenite, used for the validateServerSsl = false ws verifier
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 flate2 = "1"
+# eventually fair mutex for the websocket store; the std one can starve a waiter
+parking_lot = "0.12"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "net", "io-util", "test-util"] }
