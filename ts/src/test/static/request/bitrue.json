@@ -365,6 +365,60 @@
                 "input": [
                     "BTC/USDT:USDT"
                 ]
+            },
+            {
+                "description": "swap ohlcv 1h",
+                "method": "fetchOHLCV",
+                "url": "https://fapi.bitrue.com/fapi/v1/klines?contractName=E-BTC-USDT&interval=60min",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h"
+                ]
+            },
+            {
+                "description": "swap ohlcv 2h",
+                "method": "fetchOHLCV",
+                "url": "https://fapi.bitrue.com/fapi/v1/klines?contractName=E-BTC-USDT&interval=2h",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "2h"
+                ]
+            },
+            {
+                "description": "swap ohlcv 4h",
+                "method": "fetchOHLCV",
+                "url": "https://fapi.bitrue.com/fapi/v1/klines?contractName=E-BTC-USDT&interval=4h",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "4h"
+                ]
+            },
+            {
+                "description": "swap ohlcv 6h",
+                "method": "fetchOHLCV",
+                "url": "https://fapi.bitrue.com/fapi/v1/klines?contractName=E-BTC-USDT&interval=6h",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "6h"
+                ]
+            },
+            {
+                "description": "swap ohlcv 8h",
+                "method": "fetchOHLCV",
+                "url": "https://fapi.bitrue.com/fapi/v1/klines?contractName=E-BTC-USDT&interval=8h",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "8h"
+                ]
+            },
+            {
+                "description": "swap ohlcv 12h",
+                "method": "fetchOHLCV",
+                "url": "https://fapi.bitrue.com/fapi/v1/klines?contractName=E-BTC-USDT&interval=12h",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "12h"
+                ]
             }
         ]
     }
