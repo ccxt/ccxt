@@ -571,6 +571,204 @@
                     }
                 ]
             }
+        ],
+        "watchOrders": [
+            {
+                "description": "inverse swap filled order, a paid fee is negative in the message",
+                "input": [
+                    "XRP/USD:XRP"
+                ],
+                "url": "wss://api.hbdm.com/swap-notification",
+                "messages": [
+                    {
+                        "op": "auth",
+                        "type": "api",
+                        "err-code": 0,
+                        "ts": 1603878749000,
+                        "data": {
+                            "user-id": "123456789"
+                        }
+                    },
+                    {
+                        "op": "sub",
+                        "cid": "1",
+                        "topic": "orders.xrp-usd",
+                        "ts": 1603878749100,
+                        "err-code": 0
+                    },
+                    {
+                        "op": "notify",
+                        "topic": "orders.xrp-usd",
+                        "ts": 1603878749907,
+                        "symbol": "XRP",
+                        "contract_code": "XRP-USD",
+                        "volume": 1,
+                        "price": 0.63191,
+                        "order_price_type": "opponent",
+                        "direction": "sell",
+                        "offset": "open",
+                        "status": 6,
+                        "lever_rate": 20,
+                        "order_id": "771068893090799616",
+                        "order_id_str": "771068893090799616",
+                        "client_order_id": null,
+                        "order_source": "web",
+                        "order_type": 1,
+                        "created_at": 1603878749878,
+                        "trade_volume": 1,
+                        "trade_turnover": 10,
+                        "fee": -0.00791251918785903,
+                        "trade_avg_price": 0.63191,
+                        "margin_frozen": 0,
+                        "profit": 0,
+                        "trade": [
+                            {
+                                "trade_fee": -0.00791251918785903,
+                                "fee_asset": "XRP",
+                                "trade_id": 49703426706,
+                                "id": "49703426706-771068893090799616-1",
+                                "trade_volume": 1,
+                                "trade_price": 0.63191,
+                                "trade_turnover": 10,
+                                "created_at": 1603878749883,
+                                "profit": 0,
+                                "real_profit": 0,
+                                "role": "taker"
+                            }
+                        ],
+                        "canceled_at": 0,
+                        "fee_asset": "XRP",
+                        "uid": "123456789",
+                        "liquidation_type": "0",
+                        "is_tpsl": 0,
+                        "real_profit": 0
+                    }
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "info": {
+                                "op": "notify",
+                                "topic": "orders.xrp-usd",
+                                "ts": 1603878749907,
+                                "symbol": "XRP",
+                                "contract_code": "XRP-USD",
+                                "volume": 1,
+                                "price": 0.63191,
+                                "order_price_type": "opponent",
+                                "direction": "sell",
+                                "offset": "open",
+                                "status": 6,
+                                "lever_rate": 20,
+                                "order_id": "771068893090799616",
+                                "order_id_str": "771068893090799616",
+                                "client_order_id": null,
+                                "order_source": "web",
+                                "order_type": 1,
+                                "created_at": 1603878749878,
+                                "trade_volume": 1,
+                                "trade_turnover": 10,
+                                "fee": -0.00791251918785903,
+                                "trade_avg_price": 0.63191,
+                                "margin_frozen": 0,
+                                "profit": 0,
+                                "trade": [
+                                    {
+                                        "trade_fee": -0.00791251918785903,
+                                        "fee_asset": "XRP",
+                                        "trade_id": 49703426706,
+                                        "id": "49703426706-771068893090799616-1",
+                                        "trade_volume": 1,
+                                        "trade_price": 0.63191,
+                                        "trade_turnover": 10,
+                                        "created_at": 1603878749883,
+                                        "profit": 0,
+                                        "real_profit": 0,
+                                        "role": "taker"
+                                    }
+                                ],
+                                "canceled_at": 0,
+                                "fee_asset": "XRP",
+                                "uid": "123456789",
+                                "liquidation_type": "0",
+                                "is_tpsl": 0,
+                                "real_profit": 0
+                            },
+                            "id": "771068893090799616",
+                            "clientOrderId": null,
+                            "timestamp": null,
+                            "datetime": null,
+                            "lastTradeTimestamp": 1603878749907,
+                            "status": "closed",
+                            "symbol": "XRP/USD:XRP",
+                            "type": "opponent",
+                            "timeInForce": null,
+                            "postOnly": null,
+                            "side": "sell",
+                            "price": 0.63191,
+                            "amount": 1,
+                            "filled": 1,
+                            "remaining": 0,
+                            "cost": 10,
+                            "fee": {
+                                "cost": "0.00791251918785903",
+                                "currency": "XRP"
+                            },
+                            "average": 0.63191,
+                            "trades": [
+                                {
+                                    "id": "49703426706-771068893090799616-1",
+                                    "info": {
+                                        "trade_fee": -0.00791251918785903,
+                                        "fee_asset": "XRP",
+                                        "trade_id": 49703426706,
+                                        "id": "49703426706-771068893090799616-1",
+                                        "trade_volume": 1,
+                                        "trade_price": 0.63191,
+                                        "trade_turnover": 10,
+                                        "created_at": 1603878749883,
+                                        "profit": 0,
+                                        "real_profit": 0,
+                                        "role": "taker"
+                                    },
+                                    "order": null,
+                                    "timestamp": 1603878749883,
+                                    "datetime": "2020-10-28T09:52:29.883Z",
+                                    "symbol": "XRP/USD:XRP",
+                                    "type": null,
+                                    "side": null,
+                                    "takerOrMaker": "taker",
+                                    "price": 0.63191,
+                                    "amount": 1,
+                                    "cost": 10,
+                                    "fee": {
+                                        "currency": "XRP",
+                                        "cost": 0.00791251918785903
+                                    },
+                                    "fees": [
+                                        {
+                                            "currency": "XRP",
+                                            "cost": 0.00791251918785903
+                                        }
+                                    ]
+                                }
+                            ],
+                            "reduceOnly": null,
+                            "stopPrice": null,
+                            "triggerPrice": null,
+                            "takeProfitPrice": null,
+                            "stopLossPrice": null,
+                            "fees": [
+                                {
+                                    "currency": "XRP",
+                                    "cost": 0.00791251918785903
+                                }
+                            ],
+                            "lastUpdateTimestamp": null
+                        }
+                    ]
+                ]
+            }
         ]
     }
 }
