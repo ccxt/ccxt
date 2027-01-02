@@ -115,13 +115,16 @@ class BaseExchange extends \ccxt\BaseExchange {
     }
 
     public function create_connector($connector_options = array()) {
-        $connector = new React\Socket\Connector(array_merge(array(
+        $options = array_merge(array(
             'timeout' => $this->timeout,
             // explicitly use happy eyeballs for dual-stack IPv4/IPv6 connections
             // (supported since react/socket 1.12, enabled by default, composer.json pins 1.17)
             'happy_eyeballs' => true,
-        ), $this->get_tcp_connector_options(), $this->get_tls_connector_options(), $connector_options), Loop::get());
-        return $connector;
+        ), $this->get_tcp_connector_options(), $this->get_tls_connector_options(), $connector_options);
+        if (isset($connector_options['tcp']) && is_array($connector_options['tcp'])) {
+            $options['tcp'] = array_merge($this->get_tcp_connector_options()['tcp'], $connector_options['tcp']);
+        }
+        return new React\Socket\Connector($options, Loop::get());
     }
 
     public function __destruct() {
@@ -155,25 +158,20 @@ class BaseExchange extends \ccxt\BaseExchange {
 
     public function setProxyAgents($httpProxy, $httpsProxy, $socksProxy) {
         $connection_options_for_proxy = null;
-        if ($httpProxy) {
-            if (!array_key_exists($httpProxy, $this->proxyDictionaries)) {
-                $instance = new \Clue\React\HttpProxy\ProxyConnector($httpProxy, new React\Socket\Connector($this->get_tcp_connector_options()));
-                $this->proxyDictionaries[$httpProxy] = ['tcp' => $instance, 'dns' => false];
+        $http_or_https_proxy = $httpProxy ?: $httpsProxy;
+        if ($http_or_https_proxy) {
+            if (!array_key_exists($http_or_https_proxy, $this->proxyDictionaries)) {
+                $instance = new \Clue\React\HttpProxy\ProxyConnector($http_or_https_proxy, new React\Socket\Connector($this->get_tcp_connector_options(), Loop::get()));
+                $this->proxyDictionaries[$http_or_https_proxy] = ['tcp' => $instance, 'dns' => false];
             }
-            $connection_options_for_proxy = $this->proxyDictionaries[$httpProxy];
-        } else if ($httpsProxy) {
-            if (!array_key_exists($httpsProxy, $this->proxyDictionaries)) {
-                $instance = new \Clue\React\HttpProxy\ProxyConnector($httpsProxy, new React\Socket\Connector($this->get_tcp_connector_options()));
-                $this->proxyDictionaries[$httpsProxy] = ['tcp' => $instance, 'dns' => false];
-            }
-            $connection_options_for_proxy = $this->proxyDictionaries[$httpsProxy];
+            $connection_options_for_proxy = $this->proxyDictionaries[$http_or_https_proxy];
         } else if ($socksProxy) {
             $className = '\\Clue\\React\\Socks\\Client';
             if (!class_exists($className)) {
                 throw new NotSupported($this->id . ' - to use SOCKS proxy with ccxt, at first you need install module "composer require clue/socks-react"');
             }
             if (!array_key_exists($socksProxy, $this->proxyDictionaries)) {
-                $instance = new $className($socksProxy);
+                $instance = new $className($socksProxy, new React\Socket\Connector($this->get_tcp_connector_options(), Loop::get()));
                 $this->proxyDictionaries[$socksProxy] = ['tcp' => $instance, 'dns' => false];
             }
             $connection_options_for_proxy = $this->proxyDictionaries[$socksProxy];
