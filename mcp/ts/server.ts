@@ -13,6 +13,12 @@ import { createRequire } from 'module';
 
 const require = createRequire (import.meta.url);
 const packageJson = require ('../package.json');
+const SHUTDOWN_TIMEOUT_MS = 6000;
+
+function isBrokenPipeError (error: any): boolean {
+    const code = error?.code;
+    return code === 'EPIPE' || code === 'ERR_STREAM_DESTROYED' || code === 'ERR_STREAM_WRITE_AFTER_END';
+}
 
 async function main (): Promise<void> {
     setLogRedactor (redact);
@@ -26,6 +32,7 @@ async function main (): Promise<void> {
         'version': packageJson.version,
     });
     const pools = shared.pools;
+    let stdio: { close: () => Promise<void> } | undefined;
 
     let shuttingDown = false;
     const shutdown = async (reason: string, code = 0): Promise<void> => {
@@ -33,7 +40,17 @@ async function main (): Promise<void> {
             return;
         }
         shuttingDown = true;
+        process.exitCode = code;
+        const forceExit = setTimeout (() => process.exit (code), SHUTDOWN_TIMEOUT_MS);
+        if (typeof forceExit.unref === 'function') {
+            forceExit.unref ();
+        }
         log ('info', 'shutting down (' + reason + ')');
+        try {
+            await stdio?.close ();
+        } catch (e) {
+            // nothing useful left to do on the way out
+        }
         try {
             await shared.subscriptions.closeAll ();
             await shared.live.close ();
@@ -46,10 +63,30 @@ async function main (): Promise<void> {
 
     process.on ('SIGINT', () => void shutdown ('SIGINT'));
     process.on ('SIGTERM', () => void shutdown ('SIGTERM'));
-    // hosts terminate stdio servers by closing stdin
+    process.on ('SIGHUP', () => void shutdown ('SIGHUP'));
+    // hosts terminate stdio servers by closing stdin (or disconnecting stdout/stderr)
     process.stdin.on ('end', () => void shutdown ('stdin closed'));
     process.stdin.on ('close', () => void shutdown ('stdin closed'));
-    process.on ('uncaughtException', (error) => {
+    process.stdin.on ('error', (error: any) => {
+        if (isBrokenPipeError (error)) {
+            void shutdown ('stdin closed');
+            return;
+        }
+        log ('error', 'stdin error: ' + redact (String (error?.stack ?? error)));
+        void shutdown ('stdin error', 1);
+    });
+    process.stdout.on ('error', (error: any) => {
+        if (isBrokenPipeError (error)) {
+            void shutdown ('stdout closed');
+            return;
+        }
+        log ('error', 'stdout error: ' + redact (String (error?.stack ?? error)));
+        void shutdown ('stdout error', 1);
+    });
+    process.on ('uncaughtException', (error: any) => {
+        if (shuttingDown) {
+            process.exit (1);
+        }
         log ('error', 'uncaught exception: ' + redact (String (error?.stack ?? error)));
         void shutdown ('uncaught exception', 1);
     });
@@ -66,7 +103,7 @@ async function main (): Promise<void> {
     // legacy: 'serve' keeps today's hosts (Claude Desktop, Claude Code, Cursor, VS Code), which
     // open with the 2025 initialize handshake, working unchanged; 2026-07-28 clients are served
     // on the same pipe. The era the client chose is handed to the factory per instance
-    serveStdio ((request) => buildServer (shared, { 'hosted': false, 'era': request.era, 'authInfo': request.authInfo }).server, {
+    stdio = serveStdio ((request) => buildServer (shared, { 'hosted': false, 'era': request.era, 'authInfo': request.authInfo }).server, {
         'legacy': 'serve',
         'onerror': (error) => log ('warning', 'stdio transport error: ' + redact (String (error?.message ?? error))),
     });
