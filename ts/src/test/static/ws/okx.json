@@ -3,6 +3,461 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "watchPositionsADLRank": [
+            {
+                "description": "live OKX swap position ADL rank",
+                "input": [
+                    [
+                        "ETH/USDT:USDT"
+                    ]
+                ],
+                "url": "wss://ws.okx.com:443/ws/v5/private",
+                "messages": [
+                    {
+                        "event": "login",
+                        "msg": "",
+                        "code": "0",
+                        "connId": "121c48f8"
+                    },
+                    {
+                        "event": "subscribe",
+                        "arg": {
+                            "channel": "positions",
+                            "instType": "ANY",
+                            "instId": "ETH-USDT-SWAP"
+                        },
+                        "connId": "121c48f8"
+                    },
+                    {
+                        "event": "channel-conn-count",
+                        "channel": "positions",
+                        "connCount": "1",
+                        "connId": "121c48f8"
+                    },
+                    {
+                        "arg": {
+                            "channel": "positions",
+                            "instType": "ANY",
+                            "instId": "ETH-USDT-SWAP"
+                        },
+                        "eventType": "snapshot",
+                        "curPage": 1,
+                        "lastPage": true,
+                        "data": [
+                            {
+                                "adl": "1",
+                                "availPos": "0.01",
+                                "avgPx": "1545.13",
+                                "baseBal": "",
+                                "baseBorrowed": "",
+                                "baseInterest": "",
+                                "bePx": "1546.6759029514758",
+                                "bizRefId": "",
+                                "bizRefType": "",
+                                "cTime": "1798861574531",
+                                "ccy": "USDT",
+                                "clSpotInUseAmt": "",
+                                "closeAllFlag": "0",
+                                "closeOrderAlgo": [],
+                                "deltaBS": "",
+                                "deltaPA": "",
+                                "estMaxWin": "",
+                                "fee": "-0.000772565",
+                                "fundingFee": "0",
+                                "gammaBS": "",
+                                "gammaPA": "",
+                                "hedgedPos": "",
+                                "idxPx": "1545.8478",
+                                "imr": "0.5150166666666667",
+                                "instId": "ETH-USDT-SWAP",
+                                "instType": "SWAP",
+                                "interest": "",
+                                "last": "1545.09",
+                                "lever": "3",
+                                "liab": "",
+                                "liabCcy": "",
+                                "liqPenalty": "0",
+                                "liqPx": "",
+                                "margin": "",
+                                "markPx": "1545.05",
+                                "maxSpotInUseAmt": "",
+                                "mgnMode": "cross",
+                                "mgnRatio": "28591.46623084959",
+                                "mmr": "0.0061802",
+                                "nonSettleAvgPx": "",
+                                "notionalUsd": "1.5430259845",
+                                "optVal": "",
+                                "pTime": "1798861576637",
+                                "pendingCloseOrdLiabVal": "",
+                                "pnl": "0",
+                                "pos": "0.01",
+                                "posCcy": "",
+                                "posId": "4239910329403666434",
+                                "posSide": "long",
+                                "quoteBal": "",
+                                "quoteBorrowed": "",
+                                "quoteInterest": "",
+                                "realizedPnl": "-0.000772565",
+                                "settledPnl": "",
+                                "spotInUseAmt": "",
+                                "spotInUseCcy": "",
+                                "thetaBS": "",
+                                "thetaPA": "",
+                                "tradeId": "3947610575",
+                                "uTime": "1798861574531",
+                                "upl": "-0.0000800000000002",
+                                "uplLastPx": "-0.0000400000000002",
+                                "uplRatio": "-0.0001553267362621",
+                                "uplRatioLastPx": "-0.0000776633681312",
+                                "usdPx": "0.99869",
+                                "vegaBS": "",
+                                "vegaPA": ""
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "login",
+                        "args": [
+                            {
+                                "apiKey": "REDACTED",
+                                "passphrase": "REDACTED",
+                                "timestamp": "REDACTED",
+                                "sign": "REDACTED"
+                            }
+                        ]
+                    },
+                    {
+                        "op": "subscribe",
+                        "args": [
+                            {
+                                "channel": "positions",
+                                "instId": "ETH-USDT-SWAP",
+                                "instType": "ANY"
+                            }
+                        ]
+                    }
+                ],
+                "sentSkipKeys": [
+                    "apiKey",
+                    "passphrase",
+                    "sign",
+                    "timestamp",
+                    "id"
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "info": {
+                                "adl": "1",
+                                "availPos": "0.01",
+                                "avgPx": "1545.13",
+                                "baseBal": "",
+                                "baseBorrowed": "",
+                                "baseInterest": "",
+                                "bePx": "1546.6759029514758",
+                                "bizRefId": "",
+                                "bizRefType": "",
+                                "cTime": "1798861574531",
+                                "ccy": "USDT",
+                                "clSpotInUseAmt": "",
+                                "closeAllFlag": "0",
+                                "closeOrderAlgo": [],
+                                "deltaBS": "",
+                                "deltaPA": "",
+                                "estMaxWin": "",
+                                "fee": "-0.000772565",
+                                "fundingFee": "0",
+                                "gammaBS": "",
+                                "gammaPA": "",
+                                "hedgedPos": "",
+                                "idxPx": "1545.8478",
+                                "imr": "0.5150166666666667",
+                                "instId": "ETH-USDT-SWAP",
+                                "instType": "SWAP",
+                                "interest": "",
+                                "last": "1545.09",
+                                "lever": "3",
+                                "liab": "",
+                                "liabCcy": "",
+                                "liqPenalty": "0",
+                                "liqPx": "",
+                                "margin": "",
+                                "markPx": "1545.05",
+                                "maxSpotInUseAmt": "",
+                                "mgnMode": "cross",
+                                "mgnRatio": "28591.46623084959",
+                                "mmr": "0.0061802",
+                                "nonSettleAvgPx": "",
+                                "notionalUsd": "1.5430259845",
+                                "optVal": "",
+                                "pTime": "1798861576637",
+                                "pendingCloseOrdLiabVal": "",
+                                "pnl": "0",
+                                "pos": "0.01",
+                                "posCcy": "",
+                                "posId": "4239910329403666434",
+                                "posSide": "long",
+                                "quoteBal": "",
+                                "quoteBorrowed": "",
+                                "quoteInterest": "",
+                                "realizedPnl": "-0.000772565",
+                                "settledPnl": "",
+                                "spotInUseAmt": "",
+                                "spotInUseCcy": "",
+                                "thetaBS": "",
+                                "thetaPA": "",
+                                "tradeId": "3947610575",
+                                "uTime": "1798861574531",
+                                "upl": "-0.0000800000000002",
+                                "uplLastPx": "-0.0000400000000002",
+                                "uplRatio": "-0.0001553267362621",
+                                "uplRatioLastPx": "-0.0000776633681312",
+                                "usdPx": "0.99869",
+                                "vegaBS": "",
+                                "vegaPA": ""
+                            },
+                            "symbol": "ETH/USDT:USDT",
+                            "rank": 1,
+                            "rating": null,
+                            "percentage": null,
+                            "timestamp": 1798861574531,
+                            "datetime": "2027-01-02T03:46:14.531Z",
+                            "side": "long",
+                            "positionId": "4239910329403666434"
+                        }
+                    ]
+                ]
+            }
+        ],
+        "watchPositionADLRank": [
+            {
+                "description": "live OKX swap position ADL rank",
+                "input": [
+                    "ETH/USDT:USDT",
+                    {
+                        "positionId": "4239910329403666434"
+                    }
+                ],
+                "url": "wss://ws.okx.com:443/ws/v5/private",
+                "messages": [
+                    {
+                        "event": "login",
+                        "msg": "",
+                        "code": "0",
+                        "connId": "4f25bee5"
+                    },
+                    {
+                        "event": "subscribe",
+                        "arg": {
+                            "channel": "positions",
+                            "instType": "ANY",
+                            "instId": "ETH-USDT-SWAP"
+                        },
+                        "connId": "4f25bee5"
+                    },
+                    {
+                        "event": "channel-conn-count",
+                        "channel": "positions",
+                        "connCount": "2",
+                        "connId": "4f25bee5"
+                    },
+                    {
+                        "arg": {
+                            "channel": "positions",
+                            "instType": "ANY",
+                            "instId": "ETH-USDT-SWAP"
+                        },
+                        "eventType": "snapshot",
+                        "curPage": 1,
+                        "lastPage": true,
+                        "data": [
+                            {
+                                "adl": "1",
+                                "availPos": "0.01",
+                                "avgPx": "1545.13",
+                                "baseBal": "",
+                                "baseBorrowed": "",
+                                "baseInterest": "",
+                                "bePx": "1546.6759029514758",
+                                "bizRefId": "",
+                                "bizRefType": "",
+                                "cTime": "1798861574531",
+                                "ccy": "USDT",
+                                "clSpotInUseAmt": "",
+                                "closeAllFlag": "0",
+                                "closeOrderAlgo": [],
+                                "deltaBS": "",
+                                "deltaPA": "",
+                                "estMaxWin": "",
+                                "fee": "-0.000772565",
+                                "fundingFee": "0",
+                                "gammaBS": "",
+                                "gammaPA": "",
+                                "hedgedPos": "",
+                                "idxPx": "1546.0321",
+                                "imr": "0.5150866666666667",
+                                "instId": "ETH-USDT-SWAP",
+                                "instType": "SWAP",
+                                "interest": "",
+                                "last": "1545.16",
+                                "lever": "3",
+                                "liab": "",
+                                "liabCcy": "",
+                                "liqPenalty": "0",
+                                "liqPx": "",
+                                "margin": "",
+                                "markPx": "1545.26",
+                                "maxSpotInUseAmt": "",
+                                "mgnMode": "cross",
+                                "mgnRatio": "28587.610865900126",
+                                "mmr": "0.00618104",
+                                "nonSettleAvgPx": "",
+                                "notionalUsd": "1.5432357094",
+                                "optVal": "",
+                                "pTime": "1798861578240",
+                                "pendingCloseOrdLiabVal": "",
+                                "pnl": "0",
+                                "pos": "0.01",
+                                "posCcy": "",
+                                "posId": "4239910329403666434",
+                                "posSide": "long",
+                                "quoteBal": "",
+                                "quoteBorrowed": "",
+                                "quoteInterest": "",
+                                "realizedPnl": "-0.000772565",
+                                "settledPnl": "",
+                                "spotInUseAmt": "",
+                                "spotInUseCcy": "",
+                                "thetaBS": "",
+                                "thetaPA": "",
+                                "tradeId": "3947610575",
+                                "uTime": "1798861574531",
+                                "upl": "0.0001299999999999",
+                                "uplLastPx": "0.00003",
+                                "uplRatio": "0.0002524059464251",
+                                "uplRatioLastPx": "0.0000582475260984",
+                                "usdPx": "0.99869",
+                                "vegaBS": "",
+                                "vegaPA": ""
+                            }
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "op": "login",
+                        "args": [
+                            {
+                                "apiKey": "REDACTED",
+                                "passphrase": "REDACTED",
+                                "timestamp": "REDACTED",
+                                "sign": "REDACTED"
+                            }
+                        ]
+                    },
+                    {
+                        "op": "subscribe",
+                        "args": [
+                            {
+                                "channel": "positions",
+                                "instId": "ETH-USDT-SWAP",
+                                "instType": "ANY"
+                            }
+                        ]
+                    }
+                ],
+                "sentSkipKeys": [
+                    "apiKey",
+                    "passphrase",
+                    "sign",
+                    "timestamp",
+                    "id"
+                ],
+                "parsedResponses": [
+                    {
+                        "info": {
+                            "adl": "1",
+                            "availPos": "0.01",
+                            "avgPx": "1545.13",
+                            "baseBal": "",
+                            "baseBorrowed": "",
+                            "baseInterest": "",
+                            "bePx": "1546.6759029514758",
+                            "bizRefId": "",
+                            "bizRefType": "",
+                            "cTime": "1798861574531",
+                            "ccy": "USDT",
+                            "clSpotInUseAmt": "",
+                            "closeAllFlag": "0",
+                            "closeOrderAlgo": [],
+                            "deltaBS": "",
+                            "deltaPA": "",
+                            "estMaxWin": "",
+                            "fee": "-0.000772565",
+                            "fundingFee": "0",
+                            "gammaBS": "",
+                            "gammaPA": "",
+                            "hedgedPos": "",
+                            "idxPx": "1546.0321",
+                            "imr": "0.5150866666666667",
+                            "instId": "ETH-USDT-SWAP",
+                            "instType": "SWAP",
+                            "interest": "",
+                            "last": "1545.16",
+                            "lever": "3",
+                            "liab": "",
+                            "liabCcy": "",
+                            "liqPenalty": "0",
+                            "liqPx": "",
+                            "margin": "",
+                            "markPx": "1545.26",
+                            "maxSpotInUseAmt": "",
+                            "mgnMode": "cross",
+                            "mgnRatio": "28587.610865900126",
+                            "mmr": "0.00618104",
+                            "nonSettleAvgPx": "",
+                            "notionalUsd": "1.5432357094",
+                            "optVal": "",
+                            "pTime": "1798861578240",
+                            "pendingCloseOrdLiabVal": "",
+                            "pnl": "0",
+                            "pos": "0.01",
+                            "posCcy": "",
+                            "posId": "4239910329403666434",
+                            "posSide": "long",
+                            "quoteBal": "",
+                            "quoteBorrowed": "",
+                            "quoteInterest": "",
+                            "realizedPnl": "-0.000772565",
+                            "settledPnl": "",
+                            "spotInUseAmt": "",
+                            "spotInUseCcy": "",
+                            "thetaBS": "",
+                            "thetaPA": "",
+                            "tradeId": "3947610575",
+                            "uTime": "1798861574531",
+                            "upl": "0.0001299999999999",
+                            "uplLastPx": "0.00003",
+                            "uplRatio": "0.0002524059464251",
+                            "uplRatioLastPx": "0.0000582475260984",
+                            "usdPx": "0.99869",
+                            "vegaBS": "",
+                            "vegaPA": ""
+                        },
+                        "symbol": "ETH/USDT:USDT",
+                        "rank": 1,
+                        "rating": null,
+                        "percentage": null,
+                        "timestamp": 1798861574531,
+                        "datetime": "2027-01-02T03:46:14.531Z",
+                        "side": "long",
+                        "positionId": "4239910329403666434"
+                    }
+                ]
+            }
+        ],
         "watchMarkPrice": [
             {
                 "description": "linear swap mark price",

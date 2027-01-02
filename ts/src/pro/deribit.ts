@@ -1473,6 +1473,19 @@ export default class deribit extends deribitRest {
                 delete client.subscriptions[errorId];
                 return;
             }
+            const liquidationSubscription = this.safeDict (client.subscriptions, 'user.liquidation');
+            const liquidationId = this.safeString (liquidationSubscription, 'id');
+            if ((liquidationId !== undefined) && (errorId === liquidationId)) {
+                const hashes = Object.keys (client.futures);
+                for (let i = 0; i < hashes.length; i++) {
+                    const hash = hashes[i];
+                    if ((hash === 'myADLEvents') || (hash.indexOf ('myADLEvents:') === 0)) {
+                        client.reject (exception, hash);
+                    }
+                }
+                delete client.subscriptions['user.liquidation'];
+                return;
+            }
             throw exception;
         }
         const params = this.safeDict (message, 'params');
