@@ -13,6 +13,7 @@ import testBingxOrderFreshness from "./test.bingxOrderFreshness.js";
 import testHyperliquidPendingUnsubscribe from "./test.pendingUnsubscribe.hyperliquid.js";
 import testXtOrderBookReconnect from "./test.orderBookReconnect.xt.js";
 import testHyperliquidUncorrelatedError from "./test.uncorrelatedError.hyperliquid.js";
+import testKucoinUtaLogin from "./test.utaLogin.kucoin.js";
 import testWatchPositionsNewUpdatesBinance from "./test.watchPositionsNewUpdates.binance.js";
 
 async function testBaseWs () {
@@ -31,6 +32,7 @@ async function testBaseWs () {
     await testHyperliquidPendingUnsubscribe ();
     await testXtOrderBookReconnect ();
     await testHyperliquidUncorrelatedError ();
+    await testKucoinUtaLogin ();
     await testWatchPositionsNewUpdatesBinance (); // js-only: native handler/cache regression test
 }
 

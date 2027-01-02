@@ -4,6 +4,7 @@
 import kucoinRest from '../kucoin.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import type { BalanceAccount, Balances, Bool, Dict, FundingRate, Int, Market, MarketInterface, NullableDict, FeeString, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
@@ -58,9 +59,6 @@ export default class kucoin extends kucoinRest {
                 },
             },
             'options': {
-                'utaToken': undefined,
-                'utaTokenLastUpdate': 0,
-                'utaTokenRefreshInterval': 1000 * 60 * 60 * 24, // 24 hours
                 'tradesLimit': 1000,
                 'watchTicker': {
                     'spotMethod': '/market/snapshot', // '/market/ticker'
@@ -252,7 +250,8 @@ export default class kucoin extends kucoinRest {
             request['symbol'] = market['id'];
         }
         const message = this.extend (request, params);
-        const url = await this.getUtaUrl ();
+        const url = this.getUtaUrl ();
+        await this.loginUta ();
         const client = this.client (url);
         if (!(subscribeHash in client.subscriptions)) {
             client.subscriptions[requestId] = subscribeHash;
@@ -260,49 +259,68 @@ export default class kucoin extends kucoinRest {
         return await this.watchMultiple (url, messageHashes, message, [ subscribeHash ], subscription);
     }
 
-    async getUtaUrl (): Promise<string> {
-        const utaToken = await this.authenticateUta ();
+    getUtaUrl (): string {
         const wsUrl: Str = this.urls['api']['ws']['private'];
         if (wsUrl === undefined) {
             throw new ExchangeError (this.id + ' getUtaUrl() has no private websocket url');
         }
-        if (utaToken === undefined) {
-            throw new AuthenticationError (this.id + ' getUtaUrl() could not obtain a private websocket token');
-        }
-        return wsUrl + '?token=' + utaToken;
+        return wsUrl;
     }
 
-    async authenticateUta (): Promise<Str> {
+    async loginUta (): Promise<unknown> {
+        // https://www.kucoin.com/docs-new/websocket-api/introduction
         this.checkRequiredCredentials ();
-        const utaToken = this.safeString (this.options, 'utaToken');
-        const lastUpdate = this.safeInteger (this.options, 'utaTokenLastUpdate', 0);
-        const refreshInterval = this.safeInteger (this.options, 'utaTokenRefreshInterval', 86400000); // 24 hours
-        const now = this.milliseconds ();
-        const expired = (now - lastUpdate) >= refreshInterval;
-        const messageHash = 'utaToken';
-        const url: string = this.urls['api']['ws']['private'];
+        const url = this.getUtaUrl ();
         const client = this.client (url);
-        if ((utaToken === undefined) || expired) {
-            if (messageHash in client.futures) {
-                // wait the existing future if it's already being fetched by another call
-                await client.future (messageHash);
-            } else {
-                // fetch new token and store the future to the .futures to prevent concurrent fetches
-                client.future (messageHash);
-                try {
-                    const response = await this.privatePostBulletPrivate ({ 'version': 'v2' });
-                    const data = this.safeDict (response, 'data', {});
-                    const utaTokenString = this.safeString (data, 'token');
-                    this.options['utaTokenLastUpdate'] = now;
-                    this.options['utaToken'] = utaTokenString;
-                    client.resolve (utaTokenString, messageHash);
-                } catch (e) {
-                    this.options['utaToken'] = undefined;
-                    client.reject (e, messageHash);
-                }
-            }
+        if (this.safeBool (client.subscriptions, 'utaAuthenticated', false)) {
+            return true;
         }
-        return this.safeString (this.options, 'utaToken');
+        const messageHash = 'utaAuthentication';
+        const future = client.reusableFuture (messageHash);
+        if (!(messageHash in client.subscriptions)) {
+            const requestId = this.requestId ().toString ();
+            const timestamp = this.nonce ().toString ();
+            const payload = timestamp + 'POST' + '/api/websocket/users/verify';
+            const request: Dict = {
+                'id': requestId,
+                'op': 'auth',
+                'kc-api-key': this.apiKey,
+                'kc-api-timestamp': timestamp,
+                'kc-api-sign': this.hmac (this.encode (payload), this.encode (this.secret), sha256, 'base64'),
+                'kc-api-passphrase': this.hmac (this.encode (this.password), this.encode (this.secret), sha256, 'base64'),
+            };
+            client.subscriptions[requestId] = messageHash;
+            this.watch (url, messageHash, request, messageHash);
+        }
+        return await future;
+    }
+
+    handleUtaAuthentication (client: Client, message: Dict): void {
+        //
+        //     {
+        //         "id": "1",
+        //         "result": true,
+        //         "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
+        //     }
+        //
+        //     {
+        //         "id": "1",
+        //         "result": false,
+        //         "message": "auth failed",
+        //         "connId": "0c6247ad-e4ce-3adc-bbc8-3cd2bbe15f82"
+        //     }
+        //
+        const messageHash = 'utaAuthentication';
+        const id = this.safeString (message, 'id', '');
+        delete client.subscriptions[id];
+        if (this.safeBool (message, 'result', false)) {
+            client.subscriptions['utaAuthenticated'] = true;
+            client.resolve (true, messageHash);
+        } else {
+            delete client.subscriptions[messageHash];
+            const error = new AuthenticationError (this.id + ' ' + this.json (message));
+            client.reject (error, messageHash);
+        }
     }
 
     unSubscribe (url: string, messageHash: string, topic: string, subscriptionHash: string, params: Dict = {}, subscription: NullableDict = undefined): Promise<unknown> {
@@ -356,7 +374,7 @@ export default class kucoin extends kucoinRest {
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.kucoin.com/docs-new/3470063w0
      * @see https://www.kucoin.com/docs-new/3470081w0
-     * @see https://www.kucoin.com/docs-new/3470222w0
+     * @see https://www.kucoin.com/docs-new/3470355w0
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
@@ -393,7 +411,7 @@ export default class kucoin extends kucoinRest {
      * @description unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.kucoin.com/docs-new/3470063w0
      * @see https://www.kucoin.com/docs-new/3470081w0
-     * @see https://www.kucoin.com/docs-new/3470222w0
+     * @see https://www.kucoin.com/docs-new/3470355w0
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
@@ -444,7 +462,7 @@ export default class kucoin extends kucoinRest {
      * @see https://www.kucoin.com/docs-new/3470063w0
      * @see https://www.kucoin.com/docs-new/3470064w0
      * @see https://www.kucoin.com/docs-new/3470081w0
-     * @see https://www.kucoin.com/docs-new/3470222w0
+     * @see https://www.kucoin.com/docs-new/3470355w0
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -913,7 +931,7 @@ export default class kucoin extends kucoinRest {
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.kucoin.com/docs-new/3470071w0
      * @see https://www.kucoin.com/docs-new/3470086w0
-     * @see https://www.kucoin.com/docs-new/3470223w0
+     * @see https://www.kucoin.com/docs-new/3470356w0
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -966,7 +984,7 @@ export default class kucoin extends kucoinRest {
      * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.kucoin.com/docs-new/3470071w0
      * @see https://www.kucoin.com/docs-new/3470086w0
-     * @see https://www.kucoin.com/docs-new/3470223w0
+     * @see https://www.kucoin.com/docs-new/3470356w0
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1149,7 +1167,7 @@ export default class kucoin extends kucoinRest {
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.kucoin.com/docs-new/3470072w0
      * @see https://www.kucoin.com/docs-new/3470084w0
-     * @see https://www.kucoin.com/docs-new/3470224w0
+     * @see https://www.kucoin.com/docs-new/3470359w0
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
@@ -1278,7 +1296,7 @@ export default class kucoin extends kucoinRest {
      * @description unWatches trades stream
      * @see https://www.kucoin.com/docs-new/3470072w0
      * @see https://www.kucoin.com/docs-new/3470084w0
-     * @see https://www.kucoin.com/docs-new/3470224w0
+     * @see https://www.kucoin.com/docs-new/3470359w0
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
@@ -1438,7 +1456,7 @@ export default class kucoin extends kucoinRest {
      * @see https://www.kucoin.com/docs-new/3470083w0 // futures level 5
      * @see https://www.kucoin.com/docs-new/3470097w0 // futures level 50
      * @see https://www.kucoin.com/docs-new/3470082w0 // futures incremental
-     * @see https://www.kucoin.com/docs-new/3470221w0 // uta
+     * @see https://www.kucoin.com/docs-new/3470354w0 // uta
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
@@ -1488,7 +1506,7 @@ export default class kucoin extends kucoinRest {
      * @see https://www.kucoin.com/docs-new/3470083w0 // futures level 5
      * @see https://www.kucoin.com/docs-new/3470097w0 // futures level 50
      * @see https://www.kucoin.com/docs-new/3470082w0 // futures incremental
-     * @see https://www.kucoin.com/docs-new/3470221w0 // uta
+     * @see https://www.kucoin.com/docs-new/3470354w0 // uta
      * @description unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1531,7 +1549,7 @@ export default class kucoin extends kucoinRest {
      * @see https://www.kucoin.com/docs-new/3470083w0 // futures level 5
      * @see https://www.kucoin.com/docs-new/3470097w0 // futures level 50
      * @see https://www.kucoin.com/docs-new/3470082w0 // futures incremental
-     * @see https://www.kucoin.com/docs-new/3470221w0 // uta
+     * @see https://www.kucoin.com/docs-new/3470354w0 // uta
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @param {string[]} symbols unified array of symbols
      * @param {int} [limit] the maximum amount of order book entries to return
@@ -2005,7 +2023,7 @@ export default class kucoin extends kucoinRest {
      * @see https://www.kucoin.com/docs-new/3470139w0 // spot trigger orders
      * @see https://www.kucoin.com/docs-new/3470090w0 // contract regular orders
      * @see https://www.kucoin.com/docs-new/3470091w0 // contract trigger orders
-     * @see https://www.kucoin.com/docs-new/3470228w0 // uta orders
+     * @see https://www.kucoin.com/docs-new/3470346w0 // uta orders
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -2437,7 +2455,7 @@ export default class kucoin extends kucoinRest {
      * @description watches information on multiple trades made by the user on spot
      * @see https://www.kucoin.com/docs-new/3470074w0
      * @see https://www.kucoin.com/docs-new/3470090w0
-     * @see https://www.kucoin.com/docs-new/3470264w0
+     * @see https://www.kucoin.com/docs-new/3470348w0
      * @param {string} symbol unified market symbol of the market trades were made in
      * @param {int} [since] the earliest time in ms to fetch trades for
      * @param {int} [limit] the maximum number of trade structures to retrieve
@@ -2676,7 +2694,7 @@ export default class kucoin extends kucoinRest {
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @see https://www.kucoin.com/docs-new/3470075w0 // spot balance
      * @see https://www.kucoin.com/docs-new/3470092w0 // contract balance
-     * @see https://www.kucoin.com/docs-new/3470231w0 // uta balance
+     * @see https://www.kucoin.com/docs-new/3470347w0 // uta balance
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta)
      * @param {string} [params.type] *classic (non-uta) account only* 'spot' or 'swap' (default is 'spot')
@@ -2701,7 +2719,11 @@ export default class kucoin extends kucoinRest {
         const accountsByType: Dict = this.options['accountsByType'];
         const uniformType = this.safeString (accountsByType, type, type);
         const isClassicFuturesMethod = (uniformType === 'contract');
-        const url: string = (utaOption === true) ? await this.getUtaUrl () : await this.negotiate (true, isClassicFuturesMethod);
+        const url: string = (utaOption === true) ? this.getUtaUrl () : await this.negotiate (true, isClassicFuturesMethod);
+        if (utaOption) {
+            // before the snapshot, which never settles when the key is rejected
+            await this.loginUta ();
+        }
         const client = this.client (url);
         this.setBalanceCache (client, uniformType);
         if (this.shouldAwaitBalanceSnapshot ()) {
@@ -2964,7 +2986,7 @@ export default class kucoin extends kucoinRest {
     /**
      * @method
      * @name kucoin#watchPositions
-     * @see https://www.kucoin.com/docs-new/3470233w0
+     * @see https://www.kucoin.com/docs-new/3470350w0
      * @description watch all open positions
      * @param {string[]} [symbols] list of unified market symbols
      * @param {int} [since] the earliest time in ms to fetch positions for
@@ -2979,7 +3001,7 @@ export default class kucoin extends kucoinRest {
         }
         const uta = await this.isUTAEnabled ();
         const [ utaOption, paramsUta ] = this.handleOptionBoolAndParams (params, 'watchPositions', 'uta', uta);
-        let tradeType: Str = 'TRADE';
+        let tradeType: Str = 'FUTURES';
         if (utaOption) {
             tradeType = 'UNIFIED';
         }
@@ -2994,7 +3016,8 @@ export default class kucoin extends kucoinRest {
                 messageHashes.push (messageHash + ':' + symbol);
             }
         }
-        const url = await this.getUtaUrl ();
+        const url = this.getUtaUrl ();
+        await this.loginUta ();
         const client = this.client (url);
         this.setPositionsCache (client, utaOption === true);
         const fetchPositionSnapshot: Bool = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
@@ -3008,9 +3031,9 @@ export default class kucoin extends kucoinRest {
         const paramsExtended: Dict = this.extend (paramsUta, {
             'tradeType': tradeType,
         });
-        const newPositions = await this.subscribePrivateUta (messageHashes, channel, channel, undefined, paramsExtended) as Position[];
+        const newPositions = await this.subscribePrivateUta (messageHashes, channel, channel, undefined, paramsExtended);
         if (this.newUpdates) {
-            return newPositions;
+            return newPositions as Position[];
         }
         return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
     }
@@ -3193,7 +3216,7 @@ export default class kucoin extends kucoinRest {
                 updates[key] = newPosition[key];
             }
         }
-        const position = this.extend (currentPosition, updates);
+        const position: Dict = (currentPosition === undefined) ? updates : this.extend (currentPosition, updates);
         // the cache exists once watchPosition(s) set it up
         if (cache !== undefined) {
             cache.append (position);
@@ -3244,7 +3267,7 @@ export default class kucoin extends kucoinRest {
                 updates[key] = newPosition[key];
             }
         }
-        const position = this.extend (currentPosition, updates);
+        const position: Dict = (currentPosition === undefined) ? updates : this.extend (currentPosition, updates);
         cache.append (position);
         const messageHash = 'positions';
         const symbolMessageHash = messageHash + ':' + symbol;
@@ -3319,7 +3342,7 @@ export default class kucoin extends kucoinRest {
      * @method
      * @name kucoin#watchFundingRate
      * @description watch the current funding rate
-     * @see https://www.kucoin.com/docs-new/3470270w0
+     * @see https://www.kucoin.com/docs-new/3470357w0
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
@@ -3338,7 +3361,7 @@ export default class kucoin extends kucoinRest {
      * @method
      * @name kucoin#unWatchFundingRate
      * @description unWatches the current funding rate for a symbol
-     * @see https://www.kucoin.com/docs-new/3470270w0
+     * @see https://www.kucoin.com/docs-new/3470357w0
      * @param {string} symbol unified symbol of the market
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
@@ -3429,7 +3452,7 @@ export default class kucoin extends kucoinRest {
      * @method
      * @name kucoin#watchMarkPrice
      * @description watches a mark price for a specific market
-     * @see https://www.kucoin.com/docs-new/3470272w0
+     * @see https://www.kucoin.com/docs-new/3470358w0
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -3448,7 +3471,7 @@ export default class kucoin extends kucoinRest {
      * @method
      * @name kucoin#unWatchMarkPrice
      * @description unWatches a mark price for a specific market
-     * @see https://www.kucoin.com/docs-new/3470272w0
+     * @see https://www.kucoin.com/docs-new/3470358w0
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -3566,6 +3589,14 @@ export default class kucoin extends kucoinRest {
         // instead it requires a custom json-based text ping-pong
         // https://docs.kucoin.com/#ping
         const id = this.requestId ().toString ();
+        const utaUrl = this.safeString (this.urls['api']['ws'], 'private');
+        if (client.url === utaUrl) {
+            // the uta private channels reject the "type" format
+            return {
+                'id': id,
+                'op': 'ping',
+            };
+        }
         return {
             'id': id,
             'type': 'ping',
@@ -3593,7 +3624,13 @@ export default class kucoin extends kucoinRest {
         //         "reason": "missing `symbol` for topic: Position"
         //     }
         //
-        const data = this.safeString2 (message, 'data', 'reason', '');
+        //     {
+        //         "id": "1",
+        //         "result": false,
+        //         "message": "authentication is required"
+        //     }
+        //
+        const data = this.safeStringN (message, [ 'data', 'reason', 'message' ], '');
         if (data === 'token is expired') {
             let type = 'public';
             if (client.url.indexOf ('connectId=private') >= 0) {
@@ -3611,7 +3648,7 @@ export default class kucoin extends kucoinRest {
     }
 
     override handleMessage (client: Client, message: Dict): void {
-        const type = this.safeString2 (message, 'type', 'message');
+        const type = this.safeStringN (message, [ 'type', 'op', 'message' ]);
         const methods: Dict = {
             // 'heartbeat': this.handleHeartbeat,
             'welcome': this.handleSystemStatus,
@@ -3626,6 +3663,11 @@ export default class kucoin extends kucoinRest {
         } else if ('T' in message) { // uta messages
             this.handleSubject (client, message);
         } else if ('result' in message) { // subscription uta messages
+            const id = this.safeString (message, 'id', '');
+            if (this.safeString (client.subscriptions, id) === 'utaAuthentication') {
+                this.handleUtaAuthentication (client, message);
+                return;
+            }
             const result = this.safeBool (message, 'result', true);
             if (!result) {
                 this.handleErrorMessage (client, message);
