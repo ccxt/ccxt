@@ -97,7 +97,7 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 		// Convert headers to map[string]string
 		// unsigned requests carry no headers (sign returns undefined)
 		headersStrMap := make(map[string]string)
-		switch h := headers.(type) {
+		switch h := derefScalar(headers).(type) {
 		case nil:
 		case map[string]any:
 			for k, v := range h {
@@ -134,7 +134,7 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 					writer := multipart.NewWriter(&formBody)
 
 					for fk, fv := range body.(map[string]any) {
-						writer.WriteField(fk, fmt.Sprintf("%v", fv))
+						writer.WriteField(fk, headerValueToString(fv))
 					}
 
 					headersStrMap[k] = writer.FormDataContentType()
@@ -202,7 +202,7 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 		//set default headers
 		defaultHeaders := this.Headers
 		for key, value := range defaultHeaders {
-			req.Header.Set(key, value.(string))
+			req.Header.Set(key, headerValueToString(value))
 		}
 
 		// Set headers
@@ -340,14 +340,17 @@ func HeaderToMap(header http.Header) map[string]any {
 }
 
 // headerValueToString formats a request header value. Transpiled sign() methods can put a
-// scalar pointer in a header (SafeString returns *string), which %v would print as an address,
-// so those are dereferenced. Every other value (maps, slices, nil) is formatted as before.
+// scalar pointer (or *any) in a header (SafeString returns *string), which %v would print as an
+// address, so those are dereferenced; a typed-nil pointer becomes "". Every other value (maps,
+// slices, untyped nil) is formatted as before.
 func headerValueToString(v any) string {
 	switch v.(type) {
-	case *string, *int64, *float64, *bool, *int:
-		if s := derefScalar(v); s != nil {
-			return fmt.Sprintf("%v", s)
+	case *string, *int64, *float64, *bool, *int, *any:
+		s := derefScalar(v)
+		if s == nil {
+			return ""
 		}
+		return fmt.Sprintf("%v", s)
 	}
 	return fmt.Sprintf("%v", v)
 }

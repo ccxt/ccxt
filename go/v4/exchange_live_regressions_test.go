@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFindNearestCeilingDepth(t *testing.T) {
@@ -193,5 +196,121 @@ func TestCountedOrderBookSideZeroCountDeletes(t *testing.T) {
 		if side.Length != 0 {
 			t.Errorf("count %T 0 kept the level: length %d", zero, side.Length)
 		}
+	}
+}
+
+// okx / deepcoin sign() return scalar pointers (such as Iso8601) inside headers;
+// FetchAsync must dereference scalar pointers and *any across request, options, default headers,
+// and multipart/form-data fields, returning "" for typed-nil pointers.
+func TestFetchDereferencesPointerHeaders(t *testing.T) {
+	gotHeaders := make(http.Header)
+	gotForm := make(map[string]string)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			for k, v := range r.Header {
+				gotHeaders[k] = append([]string(nil), v...)
+			}
+		} else if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+			if err := r.ParseMultipartForm(1 << 20); err != nil {
+				t.Errorf("ParseMultipartForm failed: %v", err)
+			} else {
+				for k, v := range r.MultipartForm.Value {
+					if len(v) > 0 {
+						gotForm[k] = v[0]
+					}
+				}
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":"0","data":[]}`))
+	}))
+	defer srv.Close()
+
+	ex := NewOkx(map[string]any{})
+	ex.httpClient = srv.Client()
+
+	ts := "2026-12-28T18:00:00.000Z"
+	nonce := int64(1735408800000)
+	optHdr := "opt-scalar-val"
+	defHdr := "default-scalar-val"
+	var anyHdr any = "any-scalar-val"
+	var nilHdr *string
+	var nilAny any
+	ex.Headers = map[string]any{"X-Default-Ptr": &defHdr}
+	ex.Options.Store("headers", map[string]any{"X-Option-Ptr": &optHdr})
+
+	reqHeaders := map[string]any{
+		"OK-ACCESS-TIMESTAMP": &ts,
+		"X-Nonce-Ptr":         &nonce,
+		"X-Any-Ptr":           &anyHdr,
+		"X-Nil-Ptr":           nilHdr,
+		"X-Nil-Any":           &nilAny,
+	}
+	res := <-ex.FetchAsync(srv.URL, "GET", &reqHeaders, nil)
+	if res.Err != nil {
+		t.Fatalf("FetchAsync GET failed: %v", res.Err)
+	}
+
+	checks := map[string]string{
+		"Ok-Access-Timestamp": ts,
+		"X-Nonce-Ptr":         "1735408800000",
+		"X-Any-Ptr":           "any-scalar-val",
+		"X-Option-Ptr":        optHdr,
+		"X-Default-Ptr":       defHdr,
+		"X-Nil-Ptr":           "",
+		"X-Nil-Any":           "",
+	}
+	for k, want := range checks {
+		if got := gotHeaders.Get(k); got != want {
+			t.Errorf("header %s = %q, want %q", k, got, want)
+		}
+	}
+
+	fieldVal := "field-val"
+	var nilField *string
+	mpHeaders := map[string]any{"Content-Type": "multipart/form-data"}
+	mpBody := map[string]any{
+		"field":     &fieldVal,
+		"nil_field": nilField,
+	}
+	res = <-ex.FetchAsync(srv.URL, "POST", &mpHeaders, mpBody)
+	if res.Err != nil {
+		t.Fatalf("FetchAsync multipart POST failed: %v", res.Err)
+	}
+	if got := gotForm["field"]; got != "field-val" {
+		t.Errorf("multipart field = %q, want %q", got, "field-val")
+	}
+	if got, ok := gotForm["nil_field"]; !ok || got != "" {
+		t.Errorf("multipart nil_field = %q (present=%v), want empty string", got, ok)
+	}
+}
+
+func TestOkxSignedTimestampHeaderIsNotPointer(t *testing.T) {
+	var seenTS string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenTS = r.Header.Get("OK-ACCESS-TIMESTAMP")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":"0","data":[]}`))
+	}))
+	defer srv.Close()
+
+	okx := NewOkx(map[string]any{
+		"apiKey":   "00000000-0000-0000-0000-000000000000",
+		"secret":   "dummy",
+		"password": "dummy",
+	})
+	okx.UrlsApi["rest"] = srv.URL
+	okx.httpClient = srv.Client()
+
+	signed := okx.Sign("account/balance", []string{"private"}, "GET", map[string]any{})
+	res := <-okx.FetchAsync(signed["url"], signed["method"], signed["headers"], signed["body"])
+	if res.Err != nil {
+		t.Fatalf("okx signed FetchAsync failed: %v", res.Err)
+	}
+	if strings.HasPrefix(seenTS, "0x") {
+		t.Fatalf("OK-ACCESS-TIMESTAMP sent raw pointer address %q", seenTS)
+	}
+	if _, err := time.Parse("2006-01-02T15:04:05.000Z", seenTS); err != nil {
+		t.Fatalf("OK-ACCESS-TIMESTAMP = %q, expected ISO-8601 UTC timestamp: %v", seenTS, err)
 	}
 }
