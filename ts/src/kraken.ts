@@ -289,6 +289,7 @@ export default class kraken extends Exchange {
                 // about X & Z prefixes and .S & .M suffixes, see comment under fetchCurrencies
                 'LUNA': 'LUNC',
                 'LUNA2': 'LUNA',
+                'NANO': 'XNO', // Kraken keeps the pre-2021 ticker as the asset id of Nano
                 'REPV2': 'REP',
                 'REP': 'REPV1',
                 'UST': 'USTC',
@@ -379,7 +380,6 @@ export default class kraken extends Exchange {
                     'MKR': 'Maker' + ' ' + '(MKR)',
                     'MLN': 'MLN',
                     'MOVR': 'Moonriver' + ' ' + '(MOVR)',
-                    'NANO': 'NANO',
                     'OCEAN': 'OCEAN',
                     'OGN': 'Origin Protocol' + ' ' + '(OGN)',
                     'OMG': 'OMG',
@@ -412,6 +412,7 @@ export default class kraken extends Exchange {
                     'WBTC': 'Wrapped Bitcoin' + ' ' + '(WBTC)',
                     'XLM': 'Stellar XLM',
                     'XMR': 'Monero',
+                    'XNO': 'NANO',
                     'XRP': 'Ripple XRP',
                     'XTZ': 'XTZ',
                     'YFI': 'YFI',
