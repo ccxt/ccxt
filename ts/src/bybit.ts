@@ -5583,6 +5583,42 @@ export default class bybit extends Exchange {
 
     /**
      * @method
+     * @name bybit#fetchCanceledAndClosedOrder
+     * @description fetches information on a closed or canceled order made by the user
+     * @see https://bybit-exchange.github.io/docs/v5/order/order-list
+     * @param {string} id order id
+     * @param {string} [symbol] unified symbol of the market the order was made in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.trigger] set to true for fetching a closed trigger order
+     * @param {boolean} [params.stop] alias for trigger
+     * @param {string} [params.type] market type, ['swap', 'option', 'spot']
+     * @param {string} [params.subType] market subType, ['linear', 'inverse']
+     * @param {string} [params.orderFilter] 'Order' or 'StopOrder' or 'tpslOrder'
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async fetchCanceledAndClosedOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const request: Dict = {
+            'orderId': id,
+        };
+        const result: Order[] = await this.fetchClosedOrders (symbol, undefined, undefined, this.extend (request, params));
+        const length = result.length;
+        if (length === 0) {
+            const isTrigger = this.safeBool2 (params, 'trigger', 'stop', false);
+            const extra = (isTrigger) ? '' : ' If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = true';
+            throw new OrderNotFound ('Order ' + id.toString () + ' was not found.' + extra);
+        }
+        if (length > 1) {
+            throw new InvalidOrder (this.id + ' returned more than one order');
+        }
+        const order = this.safeDict (result, 0);
+        return order as Order;
+    }
+
+    /**
+     * @method
      * @name bybit#fetchOpenOrder
      * @description fetches information on an open order made by the user
      * @see https://bybit-exchange.github.io/docs/v5/order/open-order
@@ -5641,9 +5677,20 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchCanceledAndClosedOrders', 'paginate', false);
-        if (paginate) {
-            return await this.fetchPaginatedCallCursor ('fetchCanceledAndClosedOrders', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 50) as Order[];
+        const canceledOrders = await this.fetchCanceledOrders (symbol, since, limit, params);
+        const closedOrders = await this.fetchClosedOrders (symbol, since, limit, params);
+        const orders: List = this.arrayConcat (canceledOrders, closedOrders);
+        const uniqueOrders = this.toArray (this.indexBy (orders, 'id'));
+        const sorted = this.sortBy (uniqueOrders, 'timestamp');
+        // a single request returns the most recent orders of the range, so the most recent ones of both lists are kept,
+        // while the paginated calls return the orders starting from since
+        const paginate = this.safeBool (params, 'paginate', false);
+        return this.filterBySinceLimit (sorted, since, limit, 'timestamp', !paginate) as Order[];
+    }
+
+    async reqOrdersHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, callerMethod: string = 'fetchClosedOrders'): Promise<Order[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
         }
         const request: Dict = {};
         let market: Market = undefined;
@@ -5652,10 +5699,9 @@ export default class bybit extends Exchange {
             market = symbolMarket;
             request['symbol'] = symbolMarket['id'];
         }
-        const [ type, paramsValue ] = this.getBybitType ('fetchCanceledAndClosedOrders', market, paramsPaginate);
+        const [ type, paramsValue ] = this.getBybitType (callerMethod, market, params);
         request['category'] = type;
         const isTrigger = this.safeBool2 (paramsValue, 'trigger', 'stop', false);
-        const paramsOmitted: Dict = this.omit (paramsValue, [ 'trigger', 'stop' ]);
         if (isTrigger) {
             request['orderFilter'] = 'StopOrder';
         }
@@ -5665,13 +5711,12 @@ export default class bybit extends Exchange {
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        const until = this.safeInteger (paramsOmitted, 'until'); // unified in milliseconds
-        const endTime = this.safeInteger (paramsOmitted, 'endTime', until); // exchange-specific in milliseconds
-        const paramsOmitted2: Dict = this.omit (paramsOmitted, [ 'endTime', 'until' ]);
-        if (endTime !== undefined) {
-            request['endTime'] = endTime;
+        const until = this.safeInteger (paramsValue, 'until');
+        if (until !== undefined) {
+            request['endTime'] = until;
         }
-        const response = await this.privateGetV5OrderHistory (this.extend (request, paramsOmitted2));
+        const paramsOmitted: Dict = this.omit (paramsValue, [ 'until', 'trigger', 'stop' ]);
+        const response = await this.privateGetV5OrderHistory (this.extend (request, paramsOmitted));
         //
         //     {
         //         "retCode": 0,
@@ -5762,10 +5807,11 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const request: Dict = {
-            'orderStatus': 'Filled',
-        };
-        return await this.fetchCanceledAndClosedOrders (symbol, since, limit, this.extend (request, params));
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchClosedOrders', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallCursor ('fetchClosedOrders', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 50) as Order[];
+        }
+        return await this.reqOrdersHistory (symbol, since, limit, paramsPaginate, 'fetchClosedOrders');
     }
 
     /**
@@ -5790,10 +5836,14 @@ export default class bybit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchCanceledOrders', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallCursor ('fetchCanceledOrders', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 50) as Order[];
+        }
         const request: Dict = {
-            'orderStatus': 'Cancelled',
+            'orderStatus': 'Cancelled,Rejected,Deactivated',
         };
-        return await this.fetchCanceledAndClosedOrders (symbol, since, limit, this.extend (request, params));
+        return await this.reqOrdersHistory (symbol, since, limit, this.extend (request, paramsPaginate), 'fetchCanceledOrders');
     }
 
     /**

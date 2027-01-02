@@ -7,6 +7,26 @@
     ],
     "outputType": "json",
     "methods": {
+        "fetchCanceledAndClosedOrder": [
+            {
+                "description": "canceled order id",
+                "method": "fetchCanceledAndClosedOrder",
+                "url": "https://api.bybit.com/v5/order/history?category=linear&orderId=f1050d8c-f348-4c7a-8329-61a2603a202e",
+                "input": [
+                    "f1050d8c-f348-4c7a-8329-61a2603a202e"
+                ],
+                "output": null
+            },
+            {
+                "description": "closed order id",
+                "method": "fetchCanceledAndClosedOrder",
+                "url": "https://api.bybit.com/v5/order/history?category=linear&orderId=fc7c7293-7084-4d10-a57f-4d2a568eecbf",
+                "input": [
+                    "fc7c7293-7084-4d10-a57f-4d2a568eecbf"
+                ],
+                "output": null
+            }
+        ],
         "fetchFundingRateHistory": [
             {
                 "description": "contract with a funding interval different from 8h",
@@ -1124,7 +1144,7 @@
             {
                 "description": "Swap fetchClosedOrders",
                 "method": "fetchClosedOrders",
-                "url": "https://api-testnet.bybit.com/v5/order/history?category=linear&orderStatus=Filled",
+                "url": "https://api-testnet.bybit.com/v5/order/history?category=linear",
                 "input": []
             }
         ],
@@ -1132,7 +1152,7 @@
             {
                 "description": "Spot fetchCanceledOrders",
                 "method": "fetchCanceledOrders",
-                "url": "https://api-testnet.bybit.com/v5/order/history?category=linear&orderStatus=Cancelled",
+                "url": "https://api-testnet.bybit.com/v5/order/history?category=linear&orderStatus=Cancelled,Rejected,Deactivated",
                 "input": []
             }
         ],
@@ -1655,7 +1675,7 @@
                     "defaultType": "spot"
                 },
                 "method": "fetchClosedOrder",
-                "url": "https://api-testnet.bybit.com/v5/order/history?category=spot&orderStatus=Filled&orderId=1620280083321455360",
+                "url": "https://api-testnet.bybit.com/v5/order/history?category=spot&orderId=1620280083321455360",
                 "input": [
                     "1620280083321455360"
                 ]
@@ -1663,7 +1683,7 @@
             {
                 "description": "Swap fetch closed order",
                 "method": "fetchClosedOrder",
-                "url": "https://api-testnet.bybit.com/v5/order/history?symbol=BTCUSDT&category=linear&orderStatus=Filled&orderId=1e471313-dd08-4335-a66a-398937d92a51",
+                "url": "https://api-testnet.bybit.com/v5/order/history?symbol=BTCUSDT&category=linear&orderId=1e471313-dd08-4335-a66a-398937d92a51",
                 "input": [
                     "1e471313-dd08-4335-a66a-398937d92a51",
                     "BTC/USDT:USDT"
@@ -1672,7 +1692,7 @@
             {
                 "description": "fetch closed order spot with symbol",
                 "method": "fetchClosedOrder",
-                "url": "https://api-testnet.bybit.com/v5/order/history?symbol=LTCUSDT&category=spot&orderStatus=Filled&orderId=1620421267343808000",
+                "url": "https://api-testnet.bybit.com/v5/order/history?symbol=LTCUSDT&category=spot&orderId=1620421267343808000",
                 "input": [
                     "1620421267343808000",
                     "LTC/USDT"
