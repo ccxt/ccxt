@@ -34,7 +34,9 @@ declare class ArrayCacheByTimestamp extends BaseCache {
 }
 declare class ArrayCacheBySymbolById extends ArrayCache {
     keyField: Str;
+    bucketCounts: Dictionary<number>;
     constructor(maxSize?: Int);
+    clear(): void;
     append(item: Dict): void;
 }
 declare class ArrayCacheByOutcomeById extends ArrayCacheBySymbolById {

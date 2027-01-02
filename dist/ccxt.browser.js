@@ -198489,19 +198489,6 @@ __webpack_require__.d(__webpack_exports__, {
 },
 1697(__unused_rspack_module, __webpack_exports__, __webpack_require__) {
 /* eslint-disable max-classes-per-file */ // @ts-nocheck
-function _define_property(obj, key, value) {
-    if (key in obj) {
-        Object.defineProperty(obj, key, {
-            value: value,
-            enumerable: true,
-            configurable: true,
-            writable: true
-        });
-    } else {
-        obj[key] = value;
-    }
-    return obj;
-}
 class BaseCache extends Array {
     clear() {
         this.length = 0;
@@ -198586,7 +198573,7 @@ class ArrayCache extends BaseCache {
         this.allNewUpdates = (this.allNewUpdates || 0) + 1;
     }
     constructor(maxSize = undefined){
-        super(maxSize), _define_property(this, "hashmap", {});
+        super(maxSize);
         Object.defineProperty(this, 'nestedNewUpdatesBySymbol', {
             __proto__: null,
             value: false,
@@ -198705,100 +198692,178 @@ class ArrayCacheByTimestamp extends BaseCache {
         });
     }
 }
+function isEmptyObject(obj) {
+    for(const prop in obj){
+        if (prop !== undefined) {
+            return false;
+        }
+    }
+    return true;
+}
+// Shift rows down by one from `index` and write `item` at the tail in place.
+function shiftDownAndWriteLast(cache, index, last, item) {
+    for(let i = index; i < last; i++){
+        cache[i] = cache[i + 1];
+    }
+    cache[last] = item;
+}
+// Scan inward from both ends by reference identity, falling back to key/secondary
+// matching only if the row was replaced externally, then shift in place.
+function moveToEndByFields(cache, reference, primaryField, secondaryField, last) {
+    let index = -1;
+    let lo = 0;
+    let hi = last - 1;
+    while(lo <= hi){
+        if (cache[hi] === reference) {
+            index = hi;
+            break;
+        }
+        if (cache[lo] === reference) {
+            index = lo;
+            break;
+        }
+        hi--;
+        lo++;
+    }
+    if (index === -1) {
+        const refPrimary = reference[primaryField];
+        const refSecondary = reference[secondaryField];
+        for(let i = 0; i <= last; i++){
+            const existing = cache[i];
+            if (existing[secondaryField] === refSecondary && existing[primaryField] === refPrimary) {
+                index = i;
+                break;
+            }
+        }
+    }
+    if (index === -1) {
+        return false;
+    }
+    shiftDownAndWriteLast(cache, index, last, reference);
+    return true;
+}
+// Track distinct secondary keys independently for per-symbol and global getLimit () scopes.
+function recordSeenUpdate(cache, key, secondaryKey) {
+    if (cache.clearAllUpdates) {
+        cache.clearAllUpdates = false;
+        cache.allNewUpdates = 0;
+        cache.seenUpdatesAll = {};
+    }
+    let idSet = cache.seenUpdatesBySymbol[key];
+    if (idSet === undefined) {
+        idSet = new Set();
+        cache.seenUpdatesBySymbol[key] = idSet;
+        if (cache.clearUpdatesBySymbol[key]) {
+            cache.clearUpdatesBySymbol[key] = false;
+        }
+    } else if (cache.clearUpdatesBySymbol[key]) {
+        cache.clearUpdatesBySymbol[key] = false;
+        idSet.clear();
+    }
+    idSet.add(secondaryKey);
+    cache.newUpdatesBySymbol[key] = idSet.size;
+    let allIdSet = cache.seenUpdatesAll[key];
+    if (allIdSet === undefined) {
+        allIdSet = new Set();
+        cache.seenUpdatesAll[key] = allIdSet;
+    }
+    const beforeAllLength = allIdSet.size;
+    allIdSet.add(secondaryKey);
+    if (allIdSet.size !== beforeAllLength) {
+        cache.allNewUpdates = (cache.allNewUpdates || 0) + 1;
+    }
+}
 class ArrayCacheBySymbolById extends ArrayCache {
+    clear() {
+        super.clear();
+        this.bucketCounts = undefined;
+    }
     append(item) {
-        const key = item[this.keyField];
-        const byId = this.hashmap[key] = this.hashmap[key] || {};
-        if (item.id in byId) {
-            const reference = byId[item.id];
-            if (reference !== item) {
-                for(const prop in item){
-                    reference[prop] = item[prop];
-                }
-            }
-            item = reference;
-            // move the order to the end of the array. Match on both the key field
-            // (e.g. symbol) and id - different symbols can share an order id
-            // (exchanges like binance use per-symbol id sequences), and matching on
-            // id alone would remove the wrong row. A hashmap entry with no matching
-            // row leaves the array untouched.
-            const itemId = item.id;
-            const itemKey = item[this.keyField];
-            const keyField = this.keyField;
-            const arrayLength = this.length;
-            for(let i = 0; i < arrayLength; i++){
-                const existing = this[i];
-                if (existing.id === itemId && existing[keyField] === itemKey) {
-                    this.removeAt(i);
-                    break;
-                }
-            }
+        const keyField = this.keyField;
+        const key = item[keyField];
+        const itemId = item.id;
+        let byId = this.hashmap[key];
+        let needsInsert = false;
+        if (byId === undefined) {
+            byId = {};
+            byId[itemId] = item;
+            this.hashmap[key] = byId;
+            needsInsert = true;
         } else {
-            byId[item.id] = item;
-        }
-        if (this.maxSize && this.length === this.maxSize) {
-            const deleteReference = this.removeAt(0);
-            const deleteKey = deleteReference[this.keyField];
-            delete this.hashmap[deleteKey][deleteReference.id];
-            // drop the outer bucket once its last id is gone, otherwise a stream with
-            // many short-lived symbols leaks one empty object per symbol forever
-            if (Object.keys(this.hashmap[deleteKey]).length === 0) {
-                delete this.hashmap[deleteKey];
-            }
-            // the evicted id also leaves both seen scopes: a single-scope poller
-            // never fires the other scope's clear, so without this the seen sets
-            // grow by every distinct id for the process lifetime - the counts then
-            // mean distinct ids within the retained window, which is exactly what
-            // a consumer can slice anyway
-            if (this.seenUpdatesBySymbol[deleteKey] !== undefined) {
-                const droppedSymbolScope = this.seenUpdatesBySymbol[deleteKey].delete(deleteReference.id);
-                if (droppedSymbolScope) {
-                    this.newUpdatesBySymbol[deleteKey] = this.newUpdatesBySymbol[deleteKey] - 1;
+            const reference = byId[itemId];
+            if (reference !== undefined) {
+                if (reference !== item) {
+                    for(const prop in item){
+                        reference[prop] = item[prop];
+                    }
                 }
-                if (this.seenUpdatesBySymbol[deleteKey].size === 0) {
-                    delete this.seenUpdatesBySymbol[deleteKey];
+                item = reference;
+                const last = this.length - 1;
+                if (last < 0) {
+                    needsInsert = true;
+                } else if (this[last] !== reference) {
+                    if (!moveToEndByFields(this, reference, keyField, 'id', last)) {
+                        needsInsert = true;
+                    }
                 }
-            }
-            if (this.seenUpdatesAll[deleteKey] !== undefined) {
-                const droppedGlobalScope = this.seenUpdatesAll[deleteKey].delete(deleteReference.id);
-                if (droppedGlobalScope) {
-                    this.allNewUpdates = this.allNewUpdates - 1;
+            } else {
+                byId[itemId] = item;
+                // track only multi-item buckets so single-item symbols pay zero count-map overhead
+                let counts = this.bucketCounts;
+                if (counts === undefined) {
+                    counts = Object.create(null);
+                    this.bucketCounts = counts;
                 }
-                if (this.seenUpdatesAll[deleteKey].size === 0) {
-                    delete this.seenUpdatesAll[deleteKey];
-                }
+                counts[key] = (counts[key] || 1) + 1;
+                needsInsert = true;
             }
         }
-        this.push(item);
-        if (this.clearAllUpdates) {
-            this.clearAllUpdates = false;
-            // the global poll consumes only the global scope: the symbol-scoped
-            // seen sets, counts and pending flags belong to the symbol consumers
-            // and survive until their own polls clear them
-            this.allNewUpdates = 0;
-            this.seenUpdatesAll = {};
+        if (needsInsert) {
+            if (this.maxSize && this.length === this.maxSize) {
+                const deleteReference = this[0];
+                shiftDownAndWriteLast(this, 0, this.length - 1, item);
+                const deleteKey = deleteReference[keyField];
+                const deleteId = deleteReference.id;
+                const deleteById = this.hashmap[deleteKey];
+                if (deleteById !== undefined) {
+                    delete deleteById[deleteId];
+                    const counts = this.bucketCounts;
+                    const prevCount = counts !== undefined ? counts[deleteKey] : undefined;
+                    if (prevCount === undefined) {
+                        if (isEmptyObject(deleteById)) {
+                            delete this.hashmap[deleteKey];
+                        }
+                    } else if (prevCount > 2) {
+                        counts[deleteKey] = prevCount - 1;
+                    } else {
+                        delete counts[deleteKey];
+                    }
+                }
+                const seenBySymbol = this.seenUpdatesBySymbol[deleteKey];
+                if (seenBySymbol !== undefined) {
+                    if (seenBySymbol.delete(deleteId)) {
+                        this.newUpdatesBySymbol[deleteKey] = this.newUpdatesBySymbol[deleteKey] - 1;
+                    }
+                    if (seenBySymbol.size === 0 && deleteKey !== key) {
+                        delete this.seenUpdatesBySymbol[deleteKey];
+                    }
+                }
+                if (!this.clearAllUpdates) {
+                    const seenAll = this.seenUpdatesAll[deleteKey];
+                    if (seenAll !== undefined) {
+                        if (seenAll.delete(deleteId)) {
+                            this.allNewUpdates = this.allNewUpdates - 1;
+                        }
+                        if (seenAll.size === 0 && deleteKey !== key) {
+                            delete this.seenUpdatesAll[deleteKey];
+                        }
+                    }
+                }
+            } else {
+                this.push(item);
+            }
         }
-        if (this.seenUpdatesBySymbol[key] === undefined) {
-            this.seenUpdatesBySymbol[key] = new Set();
-        }
-        if (this.clearUpdatesBySymbol[key]) {
-            this.clearUpdatesBySymbol[key] = false;
-            this.seenUpdatesBySymbol[key].clear();
-        }
-        // count distinct ids, in case an exchange updates the same order id twice
-        const idSet = this.seenUpdatesBySymbol[key];
-        idSet.add(item.id);
-        this.newUpdatesBySymbol[key] = idSet.size;
-        // the global scope keeps its own seen sets: the symbol-scoped poll clears
-        // the symbol set, and deriving the global count from that set double-counts
-        // an id that updates again after a symbol poll
-        if (this.seenUpdatesAll[key] === undefined) {
-            this.seenUpdatesAll[key] = new Set();
-        }
-        const allIdSet = this.seenUpdatesAll[key];
-        const beforeAllLength = allIdSet.size;
-        allIdSet.add(item.id);
-        this.allNewUpdates = (this.allNewUpdates || 0) + (allIdSet.size - beforeAllLength);
+        recordSeenUpdate(this, key, item.id);
     }
     constructor(maxSize = undefined){
         super(maxSize);
@@ -198808,6 +198873,11 @@ class ArrayCacheBySymbolById extends ArrayCache {
         Object.defineProperty(this, 'keyField', {
             __proto__: null,
             value: 'symbol',
+            writable: true
+        });
+        Object.defineProperty(this, 'bucketCounts', {
+            __proto__: null,
+            value: undefined,
             writable: true
         });
     }
@@ -198820,58 +198890,37 @@ class ArrayCacheByOutcomeById extends ArrayCacheBySymbolById {
 }
 class ArrayCacheBySymbolBySide extends ArrayCache {
     append(item) {
-        const bySide = this.hashmap[item.symbol] = this.hashmap[item.symbol] || {};
-        if (item.side in bySide) {
-            const reference = bySide[item.side];
-            if (reference !== item) {
-                for(const prop in item){
-                    reference[prop] = item[prop];
-                }
-            }
-            item = reference;
-            // move the position to the end of the array; a stale hashmap entry
-            // with no matching row leaves the array untouched
-            const itemSymbol = item.symbol;
-            const itemSide = item.side;
-            const arrayLength = this.length;
-            for(let i = 0; i < arrayLength; i++){
-                const existing = this[i];
-                if (existing.symbol === itemSymbol && existing.side === itemSide) {
-                    this.removeAt(i);
-                    break;
-                }
-            }
+        const symbol = item.symbol;
+        const side = item.side;
+        let bySide = this.hashmap[symbol];
+        if (bySide === undefined) {
+            bySide = {};
+            bySide[side] = item;
+            this.hashmap[symbol] = bySide;
+            this.push(item);
         } else {
-            bySide[item.side] = item;
+            const reference = bySide[side];
+            if (reference !== undefined) {
+                if (reference !== item) {
+                    for(const prop in item){
+                        reference[prop] = item[prop];
+                    }
+                }
+                item = reference;
+                const last = this.length - 1;
+                if (last < 0) {
+                    this.push(reference);
+                } else if (this[last] !== reference) {
+                    if (!moveToEndByFields(this, reference, 'symbol', 'side', last)) {
+                        this.push(reference);
+                    }
+                }
+            } else {
+                bySide[side] = item;
+                this.push(item);
+            }
         }
-        this.push(item);
-        if (this.clearAllUpdates) {
-            this.clearAllUpdates = false;
-            // the global poll consumes only the global scope: the symbol-scoped
-            // seen sets, counts and pending flags belong to the symbol consumers
-            // and survive until their own polls clear them
-            this.allNewUpdates = 0;
-            this.seenUpdatesAll = {};
-        }
-        if (this.seenUpdatesBySymbol[item.symbol] === undefined) {
-            this.seenUpdatesBySymbol[item.symbol] = new Set();
-        }
-        if (this.clearUpdatesBySymbol[item.symbol]) {
-            this.clearUpdatesBySymbol[item.symbol] = false;
-            this.seenUpdatesBySymbol[item.symbol].clear();
-        }
-        // count distinct sides, in case an exchange updates the same side twice
-        const sideSet = this.seenUpdatesBySymbol[item.symbol];
-        sideSet.add(item.side);
-        this.newUpdatesBySymbol[item.symbol] = sideSet.size;
-        // independent global-scope memory, see ArrayCacheBySymbolById.append
-        if (this.seenUpdatesAll[item.symbol] === undefined) {
-            this.seenUpdatesAll[item.symbol] = new Set();
-        }
-        const allSideSet = this.seenUpdatesAll[item.symbol];
-        const beforeAllLength = allSideSet.size;
-        allSideSet.add(item.side);
-        this.allNewUpdates = (this.allNewUpdates || 0) + (allSideSet.size - beforeAllLength);
+        recordSeenUpdate(this, symbol, item.side);
     }
     constructor(){
         super();
