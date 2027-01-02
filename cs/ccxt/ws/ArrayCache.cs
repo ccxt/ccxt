@@ -98,12 +98,18 @@ public abstract class BaseCache : SlimConcurrentList<object>
         return true;
     }
 
-    protected long bumpSeq(string symbol)
+    protected long bumpSymbolSeq(string symbol)
     {
         long next;
         this.seqBySymbol.TryGetValue(symbol, out next);
         next += 1;
         this.seqBySymbol[symbol] = next;
+        return next;
+    }
+
+    protected long bumpSeq(string symbol)
+    {
+        var next = this.bumpSymbolSeq(symbol);
         this.seqAll += 1;
         return next;
     }
@@ -151,13 +157,18 @@ public abstract class BaseCache : SlimConcurrentList<object>
     /// </summary>
     protected static string cacheStringKey(object item, string field)
     {
-        if (item != null && item.GetType() == typeof(Dictionary<string, object>))
+        if (field != null && item != null && item.GetType() == typeof(Dictionary<string, object>))
         {
             var row = (Dictionary<string, object>)item;
-            if (row.TryGetValue(field, out var value) && value is string text && text.Length > 0)
+            if (!row.TryGetValue(field, out var value) || value == null)
             {
-                return text;
+                return null;
             }
+            if (value is string text)
+            {
+                return text.Length > 0 ? text : null;
+            }
+            return Exchange.SafeStringValue(value);
         }
         return Exchange.SafeString(item, field);
     }
@@ -177,6 +188,16 @@ public abstract class BaseCache : SlimConcurrentList<object>
         if (reference == null || item == null)
         {
             return false;
+        }
+        if (reference.GetType() == typeof(Dictionary<string, object>) && item.GetType() == typeof(Dictionary<string, object>))
+        {
+            var referenceMap = (Dictionary<string, object>)reference;
+            var itemMap = (Dictionary<string, object>)item;
+            foreach (var pair in itemMap)
+            {
+                referenceMap[pair.Key] = pair.Value;
+            }
+            return true;
         }
         var referenceDict = reference as IDictionary<string, object>;
         var itemDict = item as IDictionary<string, object>;
@@ -272,7 +293,7 @@ public class ArrayCache : BaseCache
     }
 
     // owner side: freeze the per-symbol windows for callers
-    protected override void publishCounts()
+    protected void publishSymbolCounts()
     {
         var view = new Dictionary<string, Window>(this.newUpdatesBySymbol.Count);
         foreach (var pair in this.newUpdatesBySymbol)
@@ -280,6 +301,11 @@ public class ArrayCache : BaseCache
             view[pair.Key] = new Window(pair.Value, this.seqOf(pair.Key));
         }
         this.countsView = view;
+    }
+
+    protected override void publishCounts()
+    {
+        this.publishSymbolCounts();
         this.allView = new Window(this.allNewUpdates, this.seqAll);
     }
 
@@ -346,10 +372,10 @@ public class ArrayCache : BaseCache
             // the global poll consumes only the global scope: the symbol-scoped
             // seen sets and counts belong to the symbol consumers
             this.allNewUpdates = 0;
-            this.seenUpdatesAll = new Dictionary<string, HashSet<object>>();
+            this.seenUpdatesAll.Clear();
         }
 
-        var itemSymbol = Exchange.SafeString(item, "symbol");
+        var itemSymbol = cacheStringKey(item, "symbol");
         if (this.shouldResetSymbol(itemSymbol))
         {
             this.newUpdatesBySymbol[itemSymbol] = 0;
@@ -361,6 +387,209 @@ public class ArrayCache : BaseCache
         this.bumpSeq(itemSymbol);
         this.publishItems();
         this.publishCounts();
+    }
+
+    protected int findKeyedRowIndex(object reference, string primaryField, string primaryKey, string secondaryField, string secondaryKey)
+    {
+        int last = this.Count - 1;
+        if (reference != null)
+        {
+            // Scan inward from both ends so newest and oldest updates resolve in O(1).
+            for (int hi = last, lo = 0; hi >= lo; hi--, lo++)
+            {
+                if (object.ReferenceEquals(this[hi], reference))
+                {
+                    return hi;
+                }
+                if (hi > lo && object.ReferenceEquals(this[lo], reference))
+                {
+                    return lo;
+                }
+            }
+        }
+        // Fallback when hashmap points to an externally replaced object.
+        for (int i = 0; i <= last; i++)
+        {
+            var row = this[i];
+            if (cacheStringKey(row, secondaryField) == secondaryKey && cacheStringKey(row, primaryField) == primaryKey)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    protected void evictKeyedToCapacity(string primaryField, string secondaryField, ref bool evictedSymbolScope, ref bool evictedAllScope)
+    {
+        while (this.isBounded && (this.Count >= this.maxSize))
+        {
+            var first = this[0];
+            this.RemoveAt(0);
+            var deletedKey = cacheStringKey(first, primaryField);
+            var deletedSubKey = cacheStringKey(first, secondaryField);
+            object deletedBucketValue = null;
+            if (this.hashmap.TryGetValue(deletedKey, out deletedBucketValue))
+            {
+                var secondHashMap = deletedBucketValue as Dictionary<string, object>;
+                if (secondHashMap != null)
+                {
+                    secondHashMap.Remove(deletedSubKey);
+                    // Drop empty outer buckets so short-lived keys do not accumulate.
+                    if (secondHashMap.Count == 0)
+                    {
+                        this.hashmap.Remove(deletedKey);
+                    }
+                }
+            }
+            // Remove evicted keys from both seen scopes so counts reflect the retained window.
+            HashSet<object> evictedSymbolSeen = null;
+            if (this.seenUpdatesBySymbol.TryGetValue(deletedKey, out evictedSymbolSeen) && evictedSymbolSeen.Remove(deletedSubKey))
+            {
+                this.newUpdatesBySymbol[deletedKey] = this.newUpdatesBySymbol[deletedKey] - 1;
+                evictedSymbolScope = true;
+                if (evictedSymbolSeen.Count == 0)
+                {
+                    this.seenUpdatesBySymbol.Remove(deletedKey);
+                }
+            }
+            HashSet<object> evictedAllSeen = null;
+            if (this.seenUpdatesAll.TryGetValue(deletedKey, out evictedAllSeen) && evictedAllSeen.Remove(deletedSubKey))
+            {
+                this.allNewUpdates = this.allNewUpdates - 1;
+                evictedAllScope = true;
+                if (evictedAllSeen.Count == 0)
+                {
+                    this.seenUpdatesAll.Remove(deletedKey);
+                }
+            }
+        }
+    }
+
+    protected void appendKeyed(object item, string primaryField, string secondaryField, bool enforceMaxSize)
+    {
+        var itemKey = cacheStringKey(item, primaryField);
+        var itemSubKey = cacheStringKey(item, secondaryField);
+        object bucketValue = null;
+        var bucket = (this.hashmap.TryGetValue(itemKey, out bucketValue)) ? bucketValue as Dictionary<string, object> : null;
+        if (bucket == null)
+        {
+            bucket = new Dictionary<string, object>();
+            this.hashmap[itemKey] = bucket;
+        }
+
+        bool itemsChanged = true;
+        bool evictedSymbolScope = false;
+        bool evictedAllScope = false;
+        object reference = null;
+        if (bucket.TryGetValue(itemSubKey, out reference))
+        {
+            bool merged = mergeInto(reference, item);
+            if (merged)
+            {
+                item = reference;
+            }
+            else
+            {
+                bucket[itemSubKey] = item;
+            }
+
+            int index = this.findKeyedRowIndex(reference, primaryField, itemKey, secondaryField, itemSubKey);
+            if (index >= 0)
+            {
+                int last = this.Count - 1;
+                if (index == last)
+                {
+                    if (!merged)
+                    {
+                        this[last] = item;
+                    }
+                    else
+                    {
+                        // Keep the current published array when slot order and references are unchanged.
+                        var published = this.Published;
+                        itemsChanged = (published.Length != this.Count) || !object.ReferenceEquals(published[last], item);
+                    }
+                }
+                else
+                {
+                    this.RemoveAt(index);
+                    this.Add(item);
+                }
+            }
+            else
+            {
+                // Stale hashmap entry with no backing row: insert with normal capacity enforcement.
+                if (enforceMaxSize)
+                {
+                    this.evictKeyedToCapacity(primaryField, secondaryField, ref evictedSymbolScope, ref evictedAllScope);
+                }
+                this.Add(item);
+            }
+        }
+        else
+        {
+            bucket[itemSubKey] = item;
+            if (enforceMaxSize)
+            {
+                this.evictKeyedToCapacity(primaryField, secondaryField, ref evictedSymbolScope, ref evictedAllScope);
+            }
+            this.Add(item);
+        }
+
+        bool allChanged = evictedAllScope;
+        if (this.shouldResetAll())
+        {
+            this.allNewUpdates = 0;
+            this.seenUpdatesAll.Clear();
+            allChanged = true;
+        }
+
+        HashSet<object> subKeySet = null;
+        if (!this.seenUpdatesBySymbol.TryGetValue(itemKey, out subKeySet))
+        {
+            subKeySet = new HashSet<object>();
+            this.seenUpdatesBySymbol[itemKey] = subKeySet;
+        }
+
+        bool symbolChanged = evictedSymbolScope;
+        if (this.shouldResetSymbol(itemKey))
+        {
+            subKeySet.Clear();
+            symbolChanged = true;
+        }
+
+        if (subKeySet.Add(itemSubKey))
+        {
+            this.newUpdatesBySymbol[itemKey] = subKeySet.Count;
+            this.bumpSymbolSeq(itemKey);
+            symbolChanged = true;
+        }
+
+        HashSet<object> allSubKeySet = null;
+        if (!this.seenUpdatesAll.TryGetValue(itemKey, out allSubKeySet))
+        {
+            allSubKeySet = new HashSet<object>();
+            this.seenUpdatesAll[itemKey] = allSubKeySet;
+        }
+        if (allSubKeySet.Add(itemSubKey))
+        {
+            this.allNewUpdates += 1;
+            this.seqAll += 1;
+            allChanged = true;
+        }
+
+        if (itemsChanged)
+        {
+            this.publishItems();
+        }
+        if (symbolChanged)
+        {
+            this.publishSymbolCounts();
+        }
+        if (allChanged)
+        {
+            this.allView = new Window(this.allNewUpdates, this.seqAll);
+        }
     }
 
 }
@@ -470,7 +699,6 @@ public class ArrayCacheByTimestamp : BaseCache
 public class ArrayCacheBySymbolById : ArrayCache
 {
     public string keyField = "symbol"; // first nesting level (overridden by ArrayCacheByOutcomeById)
-    // public Deque<int> index = new Queue<int>();
     public ArrayCacheBySymbolById(object maxSixe = null) : base(maxSixe)
     {
         this.nestedNewUpdatesBySymbol = true;
@@ -478,133 +706,7 @@ public class ArrayCacheBySymbolById : ArrayCache
 
     public override void append(object item)
     {
-        _append(item);
-    }
-
-    private void _append(object item)
-    {
-        var itemSymbol = Exchange.SafeString(item, this.keyField);
-        var itemId = Exchange.SafeString(item, "id");
-        object byIdValue = null;
-        var byId = (this.hashmap.TryGetValue(itemSymbol, out byIdValue)) ? byIdValue as Dictionary<string, object> : null;
-        if (byId == null)
-        {
-            byId = new Dictionary<string, object>();
-        }
-        this.hashmap[itemSymbol] = byId;
-        object reference = null;
-        if (byId.TryGetValue(itemId, out reference))
-        {
-            // copy the incoming fields onto the *stored* order rather than rebinding
-            // a local, so the object in the list and in the hashmap is the one that
-            // actually gets updated
-            if (mergeInto(reference, item))
-            {
-                item = reference;
-            }
-            else
-            {
-                byId[itemId] = item;
-            }
-            // match on both the key field (e.g. symbol) and id - different symbols can
-            // share an order id (binance uses per-symbol id sequences), and matching on
-            // id alone would remove the wrong row, see ccxt/ccxt#26092
-            var indexInt = this.FindIndex(x => (cacheStringKey(x, "id") == itemId) && (cacheStringKey(x, this.keyField) == itemSymbol));
-            // move the order to the end of the array
-            if (indexInt >= 0)
-            {
-                this.RemoveAt(indexInt);
-            }
-        }
-        else
-        {
-            byId[itemId] = item;
-        }
-
-        while (this.isBounded && (this.Count >= this.maxSize))
-        {
-            var first = this[0];
-            this.RemoveAt(0);
-            var deletedSymbol = Exchange.SafeString(first, this.keyField);
-            var deletedId = Exchange.SafeString(first, "id");
-            object deletedBucketValue = null;
-            if (this.hashmap.TryGetValue(deletedSymbol, out deletedBucketValue))
-            {
-                var secondHashMap = deletedBucketValue as Dictionary<string, object>;
-                if (secondHashMap != null)
-                {
-                    secondHashMap.Remove(deletedId);
-                    // drop the outer entry too once its last id is gone, otherwise the
-                    // symbol keys accumulate forever on a long lived orders stream
-                    if (secondHashMap.Count == 0)
-                    {
-                        this.hashmap.Remove(deletedSymbol);
-                    }
-                }
-            }
-            // the evicted id also leaves both seen scopes so single-scope pollers
-            // stay bounded - the counts mean distinct ids within the retained window
-            HashSet<object> evictedSymbolSeen = null;
-            if (this.seenUpdatesBySymbol.TryGetValue(deletedSymbol, out evictedSymbolSeen) && evictedSymbolSeen.Remove(deletedId))
-            {
-                this.newUpdatesBySymbol[deletedSymbol] = this.newUpdatesBySymbol[deletedSymbol] - 1;
-                if (evictedSymbolSeen.Count == 0)
-                {
-                    this.seenUpdatesBySymbol.Remove(deletedSymbol);
-                }
-            }
-            HashSet<object> evictedAllSeen = null;
-            if (this.seenUpdatesAll.TryGetValue(deletedSymbol, out evictedAllSeen) && evictedAllSeen.Remove(deletedId))
-            {
-                this.allNewUpdates = this.allNewUpdates - 1;
-                if (evictedAllSeen.Count == 0)
-                {
-                    this.seenUpdatesAll.Remove(deletedSymbol);
-                }
-            }
-        }
-        this.Add(item);
-
-        if (this.shouldResetAll())
-        {
-            // the global poll consumes only the global scope: the symbol-scoped
-            // seen sets and counts belong to the symbol consumers
-            this.allNewUpdates = 0;
-            this.seenUpdatesAll = new Dictionary<string, HashSet<object>>();
-        }
-
-        HashSet<object> idSet = null;
-        if (!this.seenUpdatesBySymbol.TryGetValue(itemSymbol, out idSet))
-        {
-            idSet = new HashSet<object>();
-            this.seenUpdatesBySymbol[itemSymbol] = idSet;
-        }
-
-        if (this.shouldResetSymbol(itemSymbol))
-        {
-            idSet.Clear();
-        }
-
-        // in case an exchange updates the same order id twice
-        idSet.Add(itemId);
-        this.newUpdatesBySymbol[itemSymbol] = idSet.Count;
-        // the global scope keeps its own seen sets: the symbol-scoped poll clears
-        // the symbol set, and deriving the global count from that set double-counts
-        // an id that updates again after a symbol poll
-        HashSet<object> allIdSet = null;
-        if (!this.seenUpdatesAll.TryGetValue(itemSymbol, out allIdSet))
-        {
-            allIdSet = new HashSet<object>();
-            this.seenUpdatesAll[itemSymbol] = allIdSet;
-        }
-        var beforeAllLength = allIdSet.Count;
-        allIdSet.Add(itemId);
-        var afterAllLength = allIdSet.Count;
-        var defaultAllNewUpdates = this.allNewUpdates;
-        this.allNewUpdates = defaultAllNewUpdates + (afterAllLength - beforeAllLength);
-        this.bumpSeq(itemSymbol);
-        this.publishItems();
-        this.publishCounts();
+        this.appendKeyed(item, this.keyField, "id", true);
     }
 }
 
@@ -618,9 +720,7 @@ public class ArrayCacheByOutcomeById : ArrayCacheBySymbolById
 
 public class ArrayCacheBySymbolBySide : ArrayCache
 {
-    // NOTE: no eviction here on purpose - the TS ArrayCacheBySymbolBySide takes no
-    // maxSize at all and never trims. The parameter is kept only so the 55 existing
-    // call sites keep compiling; it is intentionally not enforced.
+    // maxSize is kept for existing call sites and is intentionally not enforced.
     public ArrayCacheBySymbolBySide(int? maxSixe = null) : base(maxSixe)
     {
         this.nestedNewUpdatesBySymbol = true;
@@ -628,81 +728,7 @@ public class ArrayCacheBySymbolBySide : ArrayCache
 
     public override void append(object item)
     {
-        _append(item);
-    }
-
-    private void _append(object item)
-    {
-        var itemSymbol = Exchange.SafeString(item, "symbol");
-        var itemSide = Exchange.SafeString(item, "side");
-        object bySideValue = null;
-        var bySide = (this.hashmap.TryGetValue(itemSymbol, out bySideValue)) ? bySideValue as Dictionary<string, object> : null;
-        if (bySide == null)
-        {
-            bySide = new Dictionary<string, object>();
-        }
-        this.hashmap[itemSymbol] = bySide;
-        object reference = null;
-        if (bySide.TryGetValue(itemSide, out reference))
-        {
-            if (mergeInto(reference, item))
-            {
-                item = reference;
-            }
-            else
-            {
-                bySide[itemSide] = item;
-            }
-            var indexInt = this.FindIndex(x => cacheStringKey(x, "symbol") == itemSymbol && cacheStringKey(x, "side") == itemSide);
-            // move to the end
-            if (indexInt >= 0)
-            {
-                this.RemoveAt(indexInt);
-            }
-        }
-        else
-        {
-            bySide[itemSide] = item;
-        }
-        this.Add(item);
-
-        if (this.shouldResetAll())
-        {
-            // the global poll consumes only the global scope: the symbol-scoped
-            // seen sets and counts belong to the symbol consumers
-            this.allNewUpdates = 0;
-            this.seenUpdatesAll = new Dictionary<string, HashSet<object>>();
-        }
-
-        HashSet<object> sideSet = null;
-        if (!this.seenUpdatesBySymbol.TryGetValue(itemSymbol, out sideSet))
-        {
-            sideSet = new HashSet<object>();
-            this.seenUpdatesBySymbol[itemSymbol] = sideSet;
-        }
-
-        if (this.shouldResetSymbol(itemSymbol))
-        {
-            sideSet.Clear();
-        }
-
-        sideSet.Add(itemSide);
-        this.newUpdatesBySymbol[itemSymbol] = sideSet.Count;
-        // independent global-scope memory, see ArrayCacheBySymbolById.append
-        HashSet<object> allSideSet = null;
-        if (!this.seenUpdatesAll.TryGetValue(itemSymbol, out allSideSet))
-        {
-            allSideSet = new HashSet<object>();
-            this.seenUpdatesAll[itemSymbol] = allSideSet;
-        }
-        var beforeAllLength = allSideSet.Count;
-        allSideSet.Add(itemSide);
-        var afterAllLength = allSideSet.Count;
-        var defaultAllNewUpdates = this.allNewUpdates;
-        this.allNewUpdates = defaultAllNewUpdates + (afterAllLength - beforeAllLength);
-        this.bumpSeq(itemSymbol);
-        this.publishItems();
-        this.publishCounts();
+        this.appendKeyed(item, "symbol", "side", false);
     }
 }
 
