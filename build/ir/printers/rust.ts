@@ -756,6 +756,12 @@ export class RustPrinter implements IRPrinter {
         }
         if (asyncArms.length) lines.push('        match method {', ...asyncArms, '            _ => {}', '        }');
         lines.push('        Box::pin(async move {', '            match method {', ...syncArms);
+        if (this.isWs) {
+            // these base wrappers call a pro override, so they can't run on the REST parent
+            for (const wrapper of [ 'watchADLEvent', 'watchMyADLEvent', 'watchPositionADLRank' ]) {
+                if (!this.ownMethods.has(wrapper)) lines.push(`                "${rustMethodIdent(wrapper)}" => self.call_dynamic_base(method, args).await,`);
+            }
+        }
         if (this.parentExchangeId) {
             lines.push('                _ => ExchangeBase::call_dynamic(&mut self.parent, method, args).await,');
         } else if (this.isPrediction) {
