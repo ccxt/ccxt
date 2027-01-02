@@ -214,6 +214,7 @@ public partial class BaseExchange
                 // Always unregister the errored client even if an onError override throws before base.onError.
                 (c, error) => { try { onError(c, error); } finally { CleanupClients(c, error); } },
                 this.verbose, keepAlive, decompressBinary, this.validateServerSsl);
+            client.connectionTimeout = this.safeValue(ws, "connectionTimeout", this.safeValue(this.streaming, "connectionTimeout", 10000));
 
             var wsHeaders = this.safeValue(wsOptions, "headers", new Dictionary<string, object>() { });
             // iterate through headers

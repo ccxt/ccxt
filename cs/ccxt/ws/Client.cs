@@ -79,6 +79,8 @@ public partial class BaseExchange
 
         public object keepAlive = 30000;
 
+        public object connectionTimeout = 10000; // milliseconds, false or 0 to disable
+
         public int maxPingPongMisses = 3;
 
         // true when the runtime itself sends PING frames and aborts the socket on a missing
@@ -663,15 +665,23 @@ public partial class BaseExchange
                 return;
             }
             this.isConnected = false; // stops PingLoop's while() condition
-            if (this.startedConnecting)
+            try
             {
-                var connectionError = error as Exception ?? new Exception(error?.ToString() ?? "WebSocket connection failed");
-                this.connected.TrySetException(connectionError);
+                this.reset(error);
+                // Contain callback throws so transport cleanup (e.g. PingLoop Close) still runs (#29412).
+                try { this.onErrorCallback?.Invoke(this, error); }
+                catch (Exception e) { if (this.verbose) Console.WriteLine($"onError callback error: {e}"); }
             }
-            this.reset(error);
-            // Contain callback throws so transport cleanup (e.g. PingLoop Close) still runs (#29412).
-            try { this.onErrorCallback?.Invoke(this, error); }
-            catch (Exception e) { if (this.verbose) Console.WriteLine($"onError callback error: {e}"); }
+            finally
+            {
+                // A failed dial can resume watch inline. Retire its registry entry
+                // before settling the dial.
+                if (this.startedConnecting)
+                {
+                    var connectionError = error as Exception ?? new Exception(error?.ToString() ?? "WebSocket connection failed");
+                    this.connected.TrySetException(connectionError);
+                }
+            }
         }
 
         public void onOpen()
@@ -681,7 +691,6 @@ public partial class BaseExchange
             this.isConnected = true;
             // Awaiters can resume inline in SetResult: publish the ready state first.
             this.connected.SetResult(true);
-            // this.clearConnectionTimeout();
             _ = Task.Run(this.PingLoop);
         }
 
@@ -833,7 +842,24 @@ public partial class BaseExchange
                     return;
                 }
 
-                await webSocket.ConnectAsync(new Uri(url), cancellationToken);
+                // Bound the handshake after reconnect backoff. Dispose the timer
+                // before onOpen so it cannot cancel an established connection.
+                using (var handshakeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                {
+                    var timeout = Convert.ToInt32(this.connectionTimeout);
+                    if (timeout > 0)
+                    {
+                        handshakeCancellation.CancelAfter(timeout);
+                    }
+                    try
+                    {
+                        await webSocket.ConnectAsync(new Uri(url), handshakeCancellation.Token);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && handshakeCancellation.IsCancellationRequested)
+                    {
+                        throw new RequestTimeout("Connection to " + this.url + " failed due to a connection timeout");
+                    }
+                }
                 if (this.verbose)
                 {
                     Console.WriteLine("WebSocket connected to " + url);
