@@ -107,6 +107,7 @@ interface IOrderBookSide<T> extends Array<T> {
     store(price: IndexType | undefined, size: IndexType | undefined): void;
     storeArray(array: (IndexType | undefined)[]): void;
     limit(): void;
+    clear(): void;
 }
 
 class OrderBookSide extends Array implements IOrderBookSide<any> {
@@ -184,6 +185,11 @@ class OrderBookSide extends Array implements IOrderBookSide<any> {
             }
             this.length = this.depth
         }
+    }
+
+    clear (): void {
+        this.index.fill (Number.MAX_VALUE, 0, this.length)
+        this.length = 0
     }
 
     copy (): OrderBookSide {
@@ -420,6 +426,12 @@ class IndexedOrderBookSide extends Array implements IOrderBookSide<any> {
             }
             this.length = this.depth
         }
+    }
+
+    clear (): void {
+        this.index.fill (Number.MAX_VALUE, 0, this.length)
+        this.length = 0
+        this.hashmap.clear ()
     }
 
     copy (): OrderBookSide {

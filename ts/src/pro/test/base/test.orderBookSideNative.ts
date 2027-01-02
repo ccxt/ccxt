@@ -260,6 +260,59 @@ function checkOrderBookResets () {
     }
 }
 
+function checkSideClear () {
+    for (const [ kind, AsksClass, BidsClass ] of SIDES) {
+        for (const SideClass of [ AsksClass, BidsClass ]) {
+            const isBid = SideClass === BidsClass;
+            const message = 'clear ' + SideClass.name;
+            const grown = Array.from ({ 'length': 1200 }, (_, i) => [ isBid ? (1999 - i * 0.5) : (2000 + i * 0.5), 1 + (i % 5), 1 + i ]);
+            const side = new SideClass (grown);
+            assert.strictEqual (side.index.length, 2048, message + ' grown cap');
+            side.clear ();
+            assert.strictEqual (side.length, 0, message + ' length');
+            for (let i = 0; i < side.index.length; i++) {
+                assert.strictEqual (side.index[i], MAX, message + ' sentinel ' + i.toString ());
+            }
+            if (kind === 'indexed') {
+                assert.strictEqual (side.hashmap.size, 0, message + ' hashmap');
+                // omitted price or zero size for a cleared id must not resurrect or leave entries
+                side.storeArray ([ undefined, 5, 500 ]);
+                side.storeArray ([ isBid ? 1749.5 : 2249.5, 0, 500 ]);
+                assert.strictEqual (side.length, 0, message + ' stale id no-op');
+                assert.strictEqual (side.hashmap.size, 0, message + ' stale id hashmap');
+                side.storeArray ([ isBid ? 1500 : 2500, 3, 500 ]);
+                assert.strictEqual (side.length, 1, message + ' reused id length');
+                assert.strictEqual (side.hashmap.size, 1, message + ' reused id hashmap');
+                side.clear ();
+            }
+            side.clear ();
+            assert.strictEqual (side.length, 0, message + ' idempotent length');
+            const first = isBid ? [ 100, 2, 1 ] : [ 200, 2, 1 ];
+            const second = isBid ? [ 110, 3, 2 ] : [ 190, 3, 2 ];
+            side.storeArray (first.slice ());
+            side.storeArray (second.slice ());
+            assert.strictEqual (side.length, 2, message + ' storeArray reuse length');
+            assert.strictEqual (side[0][0], second[0], message + ' storeArray reuse best');
+            assert.strictEqual (side[1][0], first[0], message + ' storeArray reuse second');
+            for (let i = 2; i < side.index.length; i++) {
+                assert.strictEqual (side.index[i], MAX, message + ' storeArray sentinel tail');
+            }
+            side.clear ();
+            const batch = Array.from ({ 'length': 20 }, (_, i) => [ isBid ? (2999 - i) : (3000 + i), 2, 1 + i ]);
+            side.storeArrays (batch, true);
+            assert.strictEqual (side.length, 20, message + ' storeArrays reuse length');
+            assert.strictEqual (side[0][0], batch[0][0], message + ' storeArrays reuse best');
+            assert.strictEqual (side[19][0], batch[19][0], message + ' storeArrays reuse tail');
+            for (let i = 20; i < side.index.length; i++) {
+                assert.strictEqual (side.index[i], MAX, message + ' storeArrays sentinel tail');
+            }
+            if (kind === 'indexed') {
+                assert.strictEqual (side.hashmap.size, 20, message + ' storeArrays hashmap');
+            }
+        }
+    }
+}
+
 function testWsOrderBookSideNative () {
 
     // a fixed seed keeps a failure reproducible
@@ -305,6 +358,7 @@ function testWsOrderBookSideNative () {
         [ -1, 1, 'a' ], [ -0, 1, 'b' ], [ 0, 1, 'c' ], [ '10', 1, 'd' ], [ NaN, 1, 'e' ], [ 20, 1, 'f' ],
     ]);
     checkOrderBookResets ();
+    checkSideClear ();
 
     // few distinct prices: duplicates, updates, deletes and ids that change price
     for (const prices of [ 4, 40, 400 ]) {

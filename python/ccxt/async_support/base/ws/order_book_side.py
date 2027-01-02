@@ -111,6 +111,10 @@ class OrderBookSide(list):
     def remove_index(self, order):
         pass
 
+    def clear(self):
+        super(OrderBookSide, self).clear()
+        self._index.clear()
+
     # no __getitem__ override: list.__getitem__ already returns a plain list
     # when slicing a subclass, and overriding it made every access ~3x slower
 

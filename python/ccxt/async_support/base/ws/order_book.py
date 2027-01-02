@@ -34,11 +34,9 @@ class OrderBook(dict):
 
     def reset(self, snapshot={}):
         asks = self['asks']
-        asks._index.clear()
         asks.clear()
         asks._store_arrays(snapshot.get('asks', []))
         bids = self['bids']
-        bids._index.clear()
         bids.clear()
         bids._store_arrays(snapshot.get('bids', []))
         self['nonce'] = snapshot.get('nonce')

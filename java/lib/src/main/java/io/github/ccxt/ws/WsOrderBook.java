@@ -195,7 +195,6 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
         // index still holds the old prices, leaving the two length-misaligned.
         synchronized (this.asks) {
             this.asks.clear();
-            this.asks.index.clear();
             if (snap != null) {
                 Object asksData = snap.get("asks");
                 if (asksData instanceof List) {
@@ -207,7 +206,6 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
         }
         synchronized (this.bids) {
             this.bids.clear();
-            this.bids.index.clear();
             if (snap != null) {
                 Object bidsData = snap.get("bids");
                 if (bidsData instanceof List) {

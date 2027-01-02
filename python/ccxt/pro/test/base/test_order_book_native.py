@@ -107,7 +107,6 @@ def test_fill_matches_one_store_per_row():
                 # reset stores the rows themselves, and leaves what it stored before an error
                 snapshot = {key: copy.deepcopy(rows[key])}
                 expected = side_class([[7, 1, 77]])
-                expected._index.clear()
                 expected.clear()
                 error = attempt(lambda: reference_fill(expected, rows[key], False))
                 book = book_class({key: [[7, 1, 77]]}, 5)
@@ -252,6 +251,43 @@ def test_custom_subclass_hooks_preserved():
     assert len(removed) == 3 and len(side) == 2
 
 
+def test_standalone_side_clear():
+    specs = [
+        (Asks, False, [[101.0, 1], [102.0, 2], [103.0, 3], [104.0, 4], [105.0, 5], [106.0, 6]]),
+        (Bids, True, [[100.0, 1], [99.0, 2], [98.0, 3], [97.0, 4], [96.0, 5], [95.0, 6]]),
+        (CountedAsks, False, [[101.0, 1, 1], [102.0, 2, 2], [103.0, 3, 3], [104.0, 4, 4], [105.0, 5, 5], [106.0, 6, 6]]),
+        (CountedBids, True, [[100.0, 1, 1], [99.0, 2, 2], [98.0, 3, 3], [97.0, 4, 4], [96.0, 5, 5], [95.0, 6, 6]]),
+        (IndexedAsks, False, [[101.0, 1, 'a1'], [102.0, 2, 'a2'], [103.0, 3, 'a3'], [104.0, 4, 'a4'], [105.0, 5, 'a5'], [106.0, 6, 'a6']]),
+        (IndexedBids, True, [[100.0, 1, 'b1'], [99.0, 2, 'b2'], [98.0, 3, 'b3'], [97.0, 4, 'b4'], [96.0, 5, 'b5'], [95.0, 6, 'b6']]),
+    ]
+    for side_class, is_bid, rows in specs:
+        side = side_class(rows)
+        side.clear()
+        assert list(side) == [] and side._index == []
+        if hasattr(side, '_hashmap'):
+            assert side._hashmap == {}
+            # deleting or reusing a cleared id must stay aligned
+            old_row = rows[0]
+            side.storeArray([old_row[0], 0, old_row[2]])
+            assert list(side) == [] and side._index == [] and side._hashmap == {}
+            side.storeArray([old_row[0], 9, old_row[2]])
+            expected_price = -old_row[0] if is_bid else old_row[0]
+            assert len(side) == 1 and len(side._index) == 1 and side._hashmap == {old_row[2]: expected_price}
+            side.clear()
+        side.clear()
+        assert list(side) == [] and side._index == []
+        # post-clear storeArray reuse (unsorted insertion)
+        first = list(rows[1])
+        second = list(rows[0])
+        side.storeArray(first)
+        side.storeArray(second)
+        assert state(side) == state(side_class([first, second]))
+        # post-clear _store_arrays fast-path reuse
+        side.clear()
+        side._store_arrays([list(r) for r in rows])
+        assert state(side) == state(side_class(rows))
+
+
 def test_ws_order_book_python_regressions():
     test_fill_matches_one_store_per_row()
     test_rows_from_an_iterator_or_none()
@@ -260,6 +296,7 @@ def test_ws_order_book_python_regressions():
     test_store_arrays_guards_non_empty_side()
     test_copy_and_limit_after_fast_path()
     test_custom_subclass_hooks_preserved()
+    test_standalone_side_clear()
 
 
 if __name__ == '__main__':

@@ -157,6 +157,11 @@ class OrderBookSide extends \ArrayObject implements \JsonSerializable {
         $this->assertIndexAligned();
     }
 
+    public function clear() {
+        $this->index = array();
+        $this->exchangeArray(array());
+    }
+
     public function JsonSerialize () : array {
         return $this->getArrayCopy();
     }
@@ -314,6 +319,11 @@ class IndexedOrderBookSide extends OrderBookSide {
             }
         }
         parent::limit();
+    }
+
+    public function clear() {
+        parent::clear();
+        $this->hashmap = array();
     }
 
     public function store($price, $size, $id = null) {

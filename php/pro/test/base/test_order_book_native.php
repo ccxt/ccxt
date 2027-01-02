@@ -445,6 +445,53 @@ function test_php_order_book_unset_tail_keys() {
     }
 }
 
+function test_php_order_book_side_clear() {
+    foreach (order_book_side_types() as list($class, $kind, $negate)) {
+        $rows = array();
+        for ($i = 0; $i < 5; $i++) {
+            $price = $negate ? (100 - $i) : (101 + $i);
+            if ($kind === 'plain') {
+                $rows[] = array($price, $i + 1);
+            } elseif ($kind === 'counted') {
+                $rows[] = array($price, $i + 1, $i + 1);
+            } else {
+                $rows[] = array($price, $i + 1, 'id' . $i);
+            }
+        }
+        $side = new $class($rows);
+        $side->clear();
+        order_book_check(count($side) === 0, $class . ' clear rows');
+        order_book_check($side->index === array(), $class . ' clear index');
+        if ($kind === 'indexed') {
+            order_book_check($side->hashmap === array(), $class . ' clear hashmap');
+            // deleting or reusing a cleared id must stay aligned
+            $side->storeArray(array($rows[0][0], 0, 'id0'));
+            order_book_check(count($side) === 0 && $side->index === array() && $side->hashmap === array(), $class . ' delete cleared id');
+            $side->storeArray(array($rows[0][0], 9, 'id0'));
+            $expected_price = $negate ? -$rows[0][0] : $rows[0][0];
+            order_book_check(count($side) === 1 && $side->hashmap === array('id0' => $expected_price), $class . ' reuse cleared id');
+            $side->clear();
+        }
+        $side->clear();
+        order_book_check(count($side) === 0 && $side->index === array(), $class . ' clear idempotent');
+        // post-clear storeArray reuse (unsorted insertion)
+        $ref_pair = new ReferenceOrderBookSide($kind, $negate);
+        $side->storeArray($rows[1]);
+        $side->storeArray($rows[0]);
+        $ref_pair->storeArray($rows[1]);
+        $ref_pair->storeArray($rows[0]);
+        order_book_compare($side, $ref_pair, $class . ' storeArray after clear');
+        // post-clear storeArrays bulk reuse
+        $side->clear();
+        $side->storeArrays($rows);
+        $ref_bulk = new ReferenceOrderBookSide($kind, $negate);
+        foreach ($rows as $row) {
+            $ref_bulk->storeArray($row);
+        }
+        order_book_compare($side, $ref_bulk, $class . ' storeArrays after clear');
+    }
+}
+
 function test_ws_order_book_php() {
     test_php_order_book_snapshots();
     test_php_order_book_malformed_prices();
@@ -453,5 +500,6 @@ function test_ws_order_book_php() {
     test_php_order_book_reset();
     test_php_order_book_bulk_load();
     test_php_order_book_unset_tail_keys();
+    test_php_order_book_side_clear();
     print('php OrderBookSide regression probes passed: ' . $GLOBALS['order_book_php_checks'] . " assertions\n");
 }

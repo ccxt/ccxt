@@ -39,24 +39,13 @@ class OrderBook extends \ArrayObject implements \JsonSerializable {
     }
 
     public function reset($snapshot = array()) {
-        // phantom FLOAT_MAX sentinels desynced index vs data (+2 at every reset) and corrupted
-        // books under limit() - real prices left in the index tail with no data rows behind them,
-        // producing {"1": size} rows and stale levels, see https://github.com/ccxt/ccxt/issues/26967
         $asks = $this['asks'];
-        $asks->index = array();
-        $asks->exchangeArray(array());
-        if ($asks instanceof IndexedOrderBookSide) {
-            $asks->hashmap = array();
-        }
+        $asks->clear();
         if (array_key_exists('asks', $snapshot) && is_array($snapshot['asks'])) {
             $asks->storeArrays($snapshot['asks']);
         }
         $bids = $this['bids'];
-        $bids->index = array();
-        $bids->exchangeArray(array());
-        if ($bids instanceof IndexedOrderBookSide) {
-            $bids->hashmap = array();
-        }
+        $bids->clear();
         if (array_key_exists('bids', $snapshot) && is_array($snapshot['bids'])) {
             $bids->storeArrays($snapshot['bids']);
         }
