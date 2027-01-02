@@ -224,8 +224,7 @@ class ArrayCacheBySymbolById(ArrayCache):
     def append(self, item: dict) -> None:
         key = item[self._key_field]
         item_id = item['id']
-        hashmap = self.hashmap
-        by_id = hashmap.get(key)
+        by_id = self.hashmap.setdefault(key, {})
         # index on the (key_field, id) pair kept as a tuple - different symbols can
         # share an order id (binance uses per-symbol id sequences) and matching on id
         # alone would remove the wrong row, see https://github.com/ccxt/ccxt/issues/26092.
@@ -233,84 +232,67 @@ class ArrayCacheBySymbolById(ArrayCache):
         # collides across the field boundary (('BTC/USDT1', '2') and ('BTC/USDT', '12')
         # both yield 'BTC/USDT12') and raises TypeError on non-string ids
         token = (key, item_id)
-        deque = self._deque
-        index_deque = self._index
-        reference = None if by_id is None else by_id.get(item_id)
-        if reference is not None:
+        if item_id in by_id:
+            reference = by_id[item_id]
             if reference is not item:
                 reference.update(item)
-            if not index_deque or index_deque[-1] != token:
-                # Updates mostly hit recent orders at the tail; probe the last 64 first.
-                try:
-                    index = index_deque.index(token, -64)
-                except ValueError:
-                    index = index_deque.index(token)
-                # move the order to the end of the deque
-                del deque[index]
-                del index_deque[index]
-                deque.append(reference)
-                index_deque.append(token)
-            else:
-                index_deque[-1] = token
+            item = reference
+            index = self._index.index(token)
+            # move the order to the end of the deque
+            del self._deque[index]
+            del self._index[index]
         else:
-            if by_id is None:
-                hashmap[key] = {item_id: item}
-            else:
-                by_id[item_id] = item
-            if len(deque) == deque.maxlen:
-                deque.popleft()
-                delete_key, delete_id = index_deque.popleft()
-                delete_by_id = hashmap[delete_key]
-                del delete_by_id[delete_id]
-                if not delete_by_id:
-                    # drop the outer bucket once its last id is evicted, otherwise the
-                    # hashmap grows one empty dict per symbol for the process lifetime
-                    del hashmap[delete_key]
-                # the evicted id also leaves both seen scopes so single-scope pollers
-                # stay bounded - the counts mean distinct ids within the retained window
-                symbol_seen = self._seen_updates_by_symbol.get(delete_key)
-                if symbol_seen is not None and delete_id in symbol_seen:
-                    symbol_seen.discard(delete_id)
-                    self._new_updates_by_symbol[delete_key] -= 1
-                    if not symbol_seen:
-                        del self._seen_updates_by_symbol[delete_key]
-                all_seen = self._seen_updates_all.get(delete_key)
-                if all_seen is not None and delete_id in all_seen:
-                    all_seen.discard(delete_id)
-                    self._all_new_updates -= 1
-                    if not all_seen:
-                        del self._seen_updates_all[delete_key]
-            deque.append(item)
-            index_deque.append(token)
+            by_id[item_id] = item
+        if len(self._deque) == self._deque.maxlen:
+            delete_item = self._deque.popleft()
+            self._index.popleft()
+            delete_key = delete_item[self._key_field]
+            delete_by_id = self.hashmap[delete_key]
+            del delete_by_id[delete_item['id']]
+            if not delete_by_id:
+                # drop the outer bucket once its last id is evicted, otherwise the
+                # hashmap grows one empty dict per symbol for the process lifetime
+                del self.hashmap[delete_key]
+            # the evicted id also leaves both seen scopes so single-scope pollers
+            # stay bounded - the counts mean distinct ids within the retained window
+            symbol_seen = self._seen_updates_by_symbol.get(delete_key)
+            if symbol_seen is not None and delete_item['id'] in symbol_seen:
+                symbol_seen.discard(delete_item['id'])
+                self._new_updates_by_symbol[delete_key] = self._new_updates_by_symbol[delete_key] - 1
+                if not symbol_seen:
+                    del self._seen_updates_by_symbol[delete_key]
+            all_seen = self._seen_updates_all.get(delete_key)
+            if all_seen is not None and delete_item['id'] in all_seen:
+                all_seen.discard(delete_item['id'])
+                self._all_new_updates = self._all_new_updates - 1
+                if not all_seen:
+                    del self._seen_updates_all[delete_key]
+        self._deque.append(item)
+        self._index.append(token)
         if self._clear_all_updates:
             self._clear_all_updates = False
             # the global poll consumes only the global scope: the symbol-scoped
             # seen sets, counts and pending flags belong to the symbol consumers
             self._all_new_updates = 0
             self._seen_updates_all.clear()
-        seen_by_symbol = self._seen_updates_by_symbol
-        id_set = seen_by_symbol.get(key)
-        if id_set is None:
-            id_set = set()
-            seen_by_symbol[key] = id_set
+        if key not in self._seen_updates_by_symbol:
+            self._seen_updates_by_symbol[key] = set()
         if self._clear_updates_by_symbol.get(key):
             self._clear_updates_by_symbol[key] = False
-            id_set.clear()
+            self._seen_updates_by_symbol[key].clear()
         # in case an exchange updates the same order id twice
+        id_set = self._seen_updates_by_symbol[key]
         id_set.add(item_id)
         self._new_updates_by_symbol[key] = len(id_set)
         # the global scope keeps its own seen sets: the symbol-scoped poll clears
         # the symbol set, and deriving the global count from that set double-counts
         # an id that updates again after a symbol poll
-        seen_all = self._seen_updates_all
-        all_id_set = seen_all.get(key)
-        if all_id_set is None:
-            all_id_set = set()
-            seen_all[key] = all_id_set
+        if key not in self._seen_updates_all:
+            self._seen_updates_all[key] = set()
+        all_id_set = self._seen_updates_all[key]
         before_all_length = len(all_id_set)
         all_id_set.add(item_id)
-        if len(all_id_set) != before_all_length:
-            self._all_new_updates += 1
+        self._all_new_updates = (self._all_new_updates or 0) + (len(all_id_set) - before_all_length)
 
 
 class ArrayCacheByOutcomeById(ArrayCacheBySymbolById):

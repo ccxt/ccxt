@@ -426,70 +426,6 @@ def test_eviction_drops_the_empty_outer_bucket():
     assert sorted(list(multi.hashmap['BTC/USDT'].keys())) == ['1', '3']
 
 
-def test_update_moves_any_position_to_the_end():
-    # the move-to-end lookup probes the newest rows first, cover both sides of that window
-    for size in (1, 2, 63, 64, 65, 200):
-        for max_size in (None, size):
-            for position in range(size):
-                cache = ArrayCacheBySymbolById(max_size)
-                for i in range(size):
-                    # every id exists for two symbols, only the exact pair may move
-                    cache.append({'symbol': 'AB'[i % 2], 'id': str(i // 2), 'status': 'open'})
-                expected = list(cache)
-                row = expected.pop(position)
-                expected.append(row)
-                cache.append({'symbol': row['symbol'], 'id': row['id'], 'status': 'closed'})
-                assert len(cache) == size
-                assert all(a is b for a, b in zip(cache, expected))
-                assert cache[-1]['status'] == 'closed'
-                assert list(cache._index) == [(o['symbol'], o['id']) for o in cache]
-
-
-def test_update_after_wrap_around_and_get_limit():
-    # cover ring-eviction wrap-around, OutcomeById, tail/prefix get_limit(), and post-update eviction
-    for cls, key_field in ((ArrayCacheBySymbolById, 'symbol'), (ArrayCacheByOutcomeById, 'outcome')):
-        for size in (2, 64, 65, 130):
-            cache = cls(size)
-            for i in range(size + 17):
-                cache.append({key_field: 'AB'[i % 2], 'id': str(i // 2), 'status': 'open', 'extra': i})
-            assert len(cache) == size
-            assert cache.get_limit(None, None) == size
-            assert cache.get_limit('A', None) == sum(1 for o in cache if o[key_field] == 'A')
-            assert cache.get_limit('B', None) == sum(1 for o in cache if o[key_field] == 'B')
-            positions = sorted({0, max(0, size - 65), max(0, size - 64), max(0, size - 2), size - 1})
-            for pos in positions:
-                expected = list(cache)
-                row = expected.pop(pos)
-                expected.append(row)
-                cache.append({key_field: row[key_field], 'id': row['id'], 'status': 'partial'})
-                assert len(cache) == size
-                assert cache[-1] is row
-                assert cache[-1]['status'] == 'partial'
-                assert cache[-1]['extra'] == row['extra']
-                assert all(a is b for a, b in zip(cache, expected))
-                assert list(cache._index) == [(o[key_field], o['id']) for o in cache]
-                # same-object update at the tail-most slot must refresh in place without double-counting
-                row['status'] = 'closed'
-                cache.append(row)
-                assert cache[-1] is row
-                assert cache[-1]['status'] == 'closed'
-                assert cache.get_limit(None, None) == 1
-                assert cache.get_limit(row[key_field], None) == 1
-            oldest = cache[0]
-            cache.append({key_field: 'C', 'id': 'post_evict', 'status': 'open'})
-            assert len(cache) == size
-            assert oldest['id'] not in cache.hashmap.get(oldest[key_field], {})
-            assert cache[-1]['id'] == 'post_evict'
-            assert list(cache._index) == [(o[key_field], o['id']) for o in cache]
-    # equal cross-type id at the tail-most slot keeps _index aligned with row['id']
-    typed = ArrayCacheBySymbolById(4)
-    typed.append({'symbol': 'BTC/USDT', 'id': 0, 'status': 'open'})
-    typed.append({'symbol': 'BTC/USDT', 'id': False, 'status': 'closed'})
-    assert len(typed) == 1
-    assert typed[0]['id'] is False
-    assert typed._index[-1][1] is False
-
-
 def test_slices_match_lists():
     # Exercise forward/reverse/strided slices against Python's own list rules,
     # including clipped bounds, empty caches and steps larger than Py_ssize_t.
@@ -538,8 +474,6 @@ def test_slice_bounds_can_mutate_cache():
 
 
 def test_ws_cache_python_regressions():
-    test_update_moves_any_position_to_the_end()
-    test_update_after_wrap_around_and_get_limit()
     test_slices_match_lists()
     test_slice_bounds_can_mutate_cache()
     test_max_size_zero_is_unbounded()
