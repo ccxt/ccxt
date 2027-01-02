@@ -1,0 +1,101 @@
+---
+title: "How to size a perpetual order in contracts on OKX in Rust"
+description: "Convert a USDT notional into a number of BTC/USDT perpetual contracts on OKX in Rust using the market contract size, then open a long."
+author: CCXT Team
+date: 2026-03-20T13:47:00Z
+tags: [tutorials, rust, okx, derivatives, orders]
+---
+
+On a spot market the order amount is in coins. On an OKX perpetual it is in contracts, and one contract is a fixed fraction of a coin. Sending a BTC quantity where contracts are expected opens a position of the wrong size. This program converts a USDT amount into contracts correctly.
+
+The market's `contract_size` says how much of the base currency one contract represents.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `NOTIONAL_USDT` to the position value you want; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE`.
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeBase, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let notional: f64 = env::var("NOTIONAL_USDT").expect("set NOTIONAL_USDT").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE"));
+    }
+    let mut exchange = Okx::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let contract_size = market.contract_size.ok_or("the market has no contract size")?;
+    let price = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+
+    // A swap order is sized in contracts, not in BTC.
+    let wanted = notional / (price * contract_size);
+    // amount_to_precision panics on an amount smaller than the step, so check first.
+    let step = market.precision.amount.unwrap_or(0.0);
+    if wanted < step {
+        return Err(format!("{notional} USDT is less than the smallest order of {step} contracts").into());
+    }
+    let contracts: f64 = exchange
+        .amount_to_precision(Some(symbol), wanted)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    let base = contracts * contract_size;
+    println!("one contract is {contract_size} BTC, about {:.2} USDT", contract_size * price);
+    println!("{notional} USDT -> {contracts} contracts = {base:.6} BTC = {:.2} USDT", base * price);
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to open the long");
+        return Ok(());
+    }
+    let order = exchange
+        .create_order(symbol, "market", "buy", contracts, None, Params::new().with_str("marginMode", "cross"))
+        .await?;
+    println!("order {:?} accepted, status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+NOTIONAL_USDT=200 cargo run
+```
+
+## Check the result
+
+A dry run prints the conversion and stops:
+
+```text
+one contract is 0.01 BTC, about 509.64 USDT
+200 USDT -> 0.39 contracts = 0.003900 BTC = 198.77 USDT
+Dry run: set SUBMIT=yes to open the long
+```
+
+One contract is 0.01 BTC. Passing `0.0039` as the amount, the BTC quantity, would be read as 0.0039 contracts, a hundred times too small. Passing `200` would be two hundred contracts, worth over 100,000 USDT.
+
+The contract count is rounded down to the amount step, so the position is slightly under the requested notional. The Rust `amount_to_precision` panics on an amount smaller than the step, so the program checks that first: `NOTIONAL_USDT=1` stops with a clear message. The order passes `marginMode`, which OKX needs for a derivatives order.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

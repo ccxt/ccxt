@@ -35,7 +35,7 @@ public class Bigone extends BigoneApi {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "bigone"); put("name", "BigONE"); put("countries", new ArrayList<String>(Arrays.asList("CN"))); put("version", "v3"); put("rateLimit", 20L); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", true); put("future", null); put("option", false); put("borrowCrossMargin", false); put("borrowIsolatedMargin", false); put("borrowMargin", false); put("cancelAllOrders", true); put("cancelOrder", true); put("createMarketBuyOrderWithCost", true); put("createMarketOrderWithCost", false); put("createMarketSellOrderWithCost", false); put("createOrder", true); put("createPostOnlyOrder", true); put("createStopLimitOrder", true); put("createStopMarketOrder", true); put("createStopOrder", true); put("fetchAllGreeks", false); put("fetchBalance", true); put("fetchBorrowInterest", false); put("fetchBorrowRate", false); put("fetchBorrowRateHistories", false); put("fetchBorrowRateHistory", false); put("fetchBorrowRates", false); put("fetchBorrowRatesPerSymbol", false); put("fetchClosedOrders", true); put("fetchCrossBorrowRate", false); put("fetchCrossBorrowRates", false); put("fetchCurrencies", true); put("fetchDepositAddress", true); put("fetchDepositAddresses", false); put("fetchDepositAddressesByNetwork", false); put("fetchDeposits", true); put("fetchFundingHistory", false); put("fetchFundingRate", false); put("fetchFundingRateHistory", false); put("fetchFundingRates", false); put("fetchGreeks", false); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchMarkets", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", false); put("fetchOpenInterestHistory", false); put("fetchOpenInterests", false); put("fetchOpenOrders", true); put("fetchOption", false); put("fetchOptionChain", false); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTime", true); put("fetchTrades", true); put("fetchTradingFee", false); put("fetchTradingFees", false); put("fetchTransactionFees", false); put("fetchVolatilityHistory", false); put("fetchWithdrawals", true); put("repayCrossMargin", false); put("repayIsolatedMargin", false); put("transfer", true); put("withdraw", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "min1"); put("5m", "min5"); put("15m", "min15"); put("30m", "min30"); put("1h", "hour1"); put("3h", "hour3"); put("4h", "hour4"); put("6h", "hour6"); put("12h", "hour12"); put("1d", "day1"); put("1w", "week1"); put("1M", "month1"); }}); put("hostname", "big.one"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/4e5cfd53-98cc-4b90-92cd-0d7b512653d1"); put("api", new HashMap<String, Object>() {{ put("public", "https://{hostname}/api/v3"); put("private", "https://{hostname}/api/v3/viewer"); put("contractPublic", "https://{hostname}/api/contract/v2"); put("contractPrivate", "https://{hostname}/api/contract/v2"); put("webExchange", "https://{hostname}/api/"); }}); put("www", "https://big.one"); put("doc", "https://open.big.one/docs/api.html"); put("fees", "https://bigone.zendesk.com/hc/en-us/articles/115001933374-BigONE-Fee-Policy"); put("referral", "https://b1.run/users/new?code=D3LLBVFT"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("ping", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/{asset_pair_name}/depth", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/{asset_pair_name}/trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/{asset_pair_name}/ticker", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/{asset_pair_name}/candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/tickers", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("fund/accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("assets/{asset_symbol}/address", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/multi", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deposits", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/{id}/cancel", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/cancel", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("transfer", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("contractPublic", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("symbols", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("instruments", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("depth@{symbol}/snapshot", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("instruments/difference", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("instruments/prices", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("contractPrivate", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/opening", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/count", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/opening/count", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades/count", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("put", new HashMap<String, Object>() {{ put("positions/{symbol}/margin", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/{symbol}/risk-limit", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("webExchange", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("v3/assets", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("maker", Bigone.this.parseNumber("0.001")); put("taker", Bigone.this.parseNumber("0.001")); }}); put("funding", new HashMap<String, Object>() {{ put("withdraw", new HashMap<String, Object>()); }}); }}); put("options", new HashMap<String, Object>() {{ put("createOrder", new HashMap<String, Object>() {{ put("createMarketBuyOrderRequiresPrice", true); }}); put("accountsByType", new HashMap<String, Object>() {{ put("spot", "SPOT"); put("fund", "FUND"); put("funding", "FUND"); put("future", "CONTRACT"); put("swap", "CONTRACT"); }}); put("transfer", new HashMap<String, Object>() {{ put("fillResponseFromRequest", true); }}); put("exchangeMillisecondsCorrection", (-(100L))); put("fetchCurrencies", new HashMap<String, Object>() {{ put("webApiEnable", true); put("webApiRetries", 5L); put("webApiMuteFailure", true); }}); put("defaultNetwork", "ERC20"); put("defaultNetworks", new HashMap<String, Object>() {{ put("USDT", "TRC20"); }}); put("networks", new HashMap<String, Object>() {{ put("ABBC", "ABBC"); put("ACA", "Acala"); put("AE", "Aeternity"); put("ALGO", "Algorand"); put("APT", "Aptos"); put("AR", "Arweave"); put("ASTR", "Astar"); put("AVAXC", "Avax"); put("AVAXX", "AvaxChain"); put("BEAM", "Beam"); put("BEP20", "BinanceSmartChain"); put("BITCI", "BitciChain"); put("BTC", "Bitcoin"); put("BCH", "BitcoinCash"); put("BSV", "BitcoinSV"); put("CELO", "Celo"); put("CKKB", "CKB"); put("ATOM", "Cosmos"); put("CRC20", "CRO"); put("DASH", "Dash"); put("DOGE", "Dogecoin"); put("XEC", "ECash"); put("EOS", "EOS"); put("ERC20", "Ethereum"); put("ETC", "EthereumClassic"); put("ETHW", "EthereumPow"); put("FTM", "Fantom"); put("FIL", "Filecoin"); put("FSN", "Fusion"); put("GRIN", "Grin"); put("ONE", "Harmony"); put("HRC20", "Hecochain"); put("HBAR", "Hedera"); put("HNT", "Helium"); put("ZEN", "Horizen"); put("IOST", "IOST"); put("IRIS", "IRIS"); put("KLAY", "Klaytn"); put("KSM", "Kusama"); put("LTC", "Litecoin"); put("XMR", "Monero"); put("GLMR", "Moonbeam"); put("NEAR", "Near"); put("NEO", "Neo"); put("NEON3", "NeoN3"); put("OASIS", "Oasis"); put("OKC", "Okexchain"); put("ONT", "Ontology"); put("OPTIMISM", "Optimism"); put("DOT", "Polkadot"); put("MATIC", "Polygon"); put("QTUM", "Qtum"); put("REI", "REI"); put("XRP", "Ripple"); put("SGB", "SGB"); put("SDN", "Shiden"); put("SOL", "Solana"); put("XLM", "Stellar"); put("TERA", "Tera"); put("XTZ", "Tezos"); put("TRC20", "Tron"); put("VET", "Vechain"); put("VSYS", "VSystems"); put("WAX", "WAX"); put("ZEC", "Zcash"); }}); }}); put("features", new HashMap<String, Object>() {{ put("default", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", true); put("triggerPriceType", null); put("triggerDirection", true); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", false); put("PO", true); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyRequiresPrice", true); put("marketBuyByCost", true); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", null); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 200L); put("daysBack", null); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 200L); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 200L); put("daysBack", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 200L); put("daysBack", null); put("daysBackCanceled", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 500L); }}); }}); put("spot", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("forDerivatives", new HashMap<String, Object>() {{ put("extends", "default"); put("createOrder", new HashMap<String, Object>() {{ put("triggerPriceType", new HashMap<String, Object>() {{ put("mark", true); put("index", true); put("last", true); }}); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("daysBack", 100000L); put("untilDays", 100000L); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("daysBack", 100000L); put("untilDays", 100000L); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forDerivatives"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forDerivatives"); }}); }}); put("future", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); }}); put("precisionMode", TICK_SIZE); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("10001", BadRequest.class); put("10005", ExchangeError.class); put("Amount's scale must greater than AssetPair's base scale", InvalidOrder.class); put("Price mulit with amount should larger than AssetPair's min_quote_value", InvalidOrder.class); put("10007", BadRequest.class); put("10011", ExchangeError.class); put("10013", BadSymbol.class); put("10014", InsufficientFunds.class); put("10403", PermissionDenied.class); put("10429", RateLimitExceeded.class); put("40004", AuthenticationError.class); put("40103", AuthenticationError.class); put("40104", AuthenticationError.class); put("40301", PermissionDenied.class); put("40302", ExchangeError.class); put("40601", ExchangeError.class); put("40602", ExchangeError.class); put("40603", InsufficientFunds.class); put("40604", InvalidOrder.class); put("40605", InvalidOrder.class); put("40120", InvalidOrder.class); put("40121", InvalidOrder.class); put("60100", BadSymbol.class); }}); put("broad", new HashMap<String, Object>()); }}); put("commonCurrencies", new HashMap<String, Object>() {{ put("CRE", "Cybereits"); put("FXT", "FXTTOKEN"); put("FREE", "FreeRossDAO"); put("MBN", "Mobilian Coin"); put("ONE", "BigONE Token"); }}); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "bigone"); put("name", "BigONE"); put("countries", new ArrayList<String>(Arrays.asList("CN"))); put("version", "v3"); put("rateLimit", 20L); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", true); put("future", null); put("option", false); put("borrowCrossMargin", false); put("borrowIsolatedMargin", false); put("borrowMargin", false); put("cancelAllOrders", true); put("cancelOrder", true); put("createMarketBuyOrderWithCost", true); put("createMarketOrderWithCost", false); put("createMarketSellOrderWithCost", false); put("createOrder", true); put("createPostOnlyOrder", true); put("createStopLimitOrder", true); put("createStopMarketOrder", true); put("createStopOrder", true); put("fetchAllGreeks", false); put("fetchBalance", true); put("fetchBorrowInterest", false); put("fetchBorrowRate", false); put("fetchBorrowRateHistories", false); put("fetchBorrowRateHistory", false); put("fetchBorrowRates", false); put("fetchBorrowRatesPerSymbol", false); put("fetchClosedOrders", true); put("fetchCrossBorrowRate", false); put("fetchCrossBorrowRates", false); put("fetchCurrencies", true); put("fetchDepositAddress", true); put("fetchDepositAddresses", false); put("fetchDepositAddressesByNetwork", false); put("fetchDeposits", true); put("fetchFundingHistory", false); put("fetchFundingRate", false); put("fetchFundingRateHistory", false); put("fetchFundingRates", false); put("fetchGreeks", false); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchMarkets", true); put("fetchMyTrades", true); put("fetchOHLCV", true); put("fetchOpenInterest", false); put("fetchOpenInterestHistory", false); put("fetchOpenInterests", false); put("fetchOpenOrders", true); put("fetchOption", false); put("fetchOptionChain", false); put("fetchOrder", true); put("fetchOrderBook", true); put("fetchOrders", true); put("fetchTicker", true); put("fetchTickers", true); put("fetchTime", true); put("fetchTrades", true); put("fetchTradingFee", false); put("fetchTradingFees", false); put("fetchTransactionFees", false); put("fetchVolatilityHistory", false); put("fetchWithdrawals", true); put("repayCrossMargin", false); put("repayIsolatedMargin", false); put("transfer", true); put("withdraw", true); }}); put("timeframes", new HashMap<String, Object>() {{ put("1m", "min1"); put("5m", "min5"); put("15m", "min15"); put("30m", "min30"); put("1h", "hour1"); put("3h", "hour3"); put("4h", "hour4"); put("6h", "hour6"); put("12h", "hour12"); put("1d", "day1"); put("1w", "week1"); put("1M", "month1"); }}); put("hostname", "big.one"); put("urls", new HashMap<String, Object>() {{ put("logo", "https://github.com/user-attachments/assets/4e5cfd53-98cc-4b90-92cd-0d7b512653d1"); put("api", new HashMap<String, Object>() {{ put("public", "https://{hostname}/api/v3"); put("private", "https://{hostname}/api/v3/viewer"); put("contractPublic", "https://{hostname}/api/contract/v2"); put("contractPrivate", "https://{hostname}/api/contract/v2"); put("webExchange", "https://{hostname}/api/"); }}); put("www", "https://big.one"); put("doc", "https://open.big.one/docs/getting-started"); put("fees", "https://bigone.zendesk.com/hc/en-us/articles/115001933374-BigONE-Fee-Policy"); put("referral", "https://b1.run/users/new?code=D3LLBVFT"); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("ping", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/{asset_pair_name}/depth", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/{asset_pair_name}/trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/{asset_pair_name}/ticker", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/{asset_pair_name}/candles", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("asset_pairs/tickers", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("fund/accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("assets/{asset_symbol}/address", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/multi", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deposits", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/{id}/cancel", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/cancel", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdrawals", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("transfer", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("contractPublic", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("symbols", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("instruments", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("depth@{symbol}/snapshot", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("instruments/difference", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("instruments/prices", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("contractPrivate", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/opening", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/count", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/opening/count", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades/count", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("put", new HashMap<String, Object>() {{ put("positions/{symbol}/margin", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("positions/{symbol}/risk-limit", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("orders/batch", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("webExchange", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("v3/assets", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("maker", Bigone.this.parseNumber("0.001")); put("taker", Bigone.this.parseNumber("0.001")); }}); put("funding", new HashMap<String, Object>() {{ put("withdraw", new HashMap<String, Object>()); }}); }}); put("options", new HashMap<String, Object>() {{ put("createOrder", new HashMap<String, Object>() {{ put("createMarketBuyOrderRequiresPrice", true); }}); put("accountsByType", new HashMap<String, Object>() {{ put("spot", "SPOT"); put("fund", "FUND"); put("funding", "FUND"); put("future", "CONTRACT"); put("swap", "CONTRACT"); }}); put("transfer", new HashMap<String, Object>() {{ put("fillResponseFromRequest", true); }}); put("exchangeMillisecondsCorrection", (-(100L))); put("fetchCurrencies", new HashMap<String, Object>() {{ put("webApiEnable", true); put("webApiRetries", 5L); put("webApiMuteFailure", true); }}); put("defaultNetwork", "ERC20"); put("defaultNetworks", new HashMap<String, Object>() {{ put("USDT", "TRC20"); }}); put("networks", new HashMap<String, Object>() {{ put("ABBC", "ABBC"); put("ACA", "Acala"); put("AE", "Aeternity"); put("ALGO", "Algorand"); put("APT", "Aptos"); put("AR", "Arweave"); put("ASTR", "Astar"); put("AVAXC", "Avax"); put("AVAXX", "AvaxChain"); put("BEAM", "Beam"); put("BEP20", "BinanceSmartChain"); put("BITCI", "BitciChain"); put("BTC", "Bitcoin"); put("BCH", "BitcoinCash"); put("BSV", "BitcoinSV"); put("CELO", "Celo"); put("CKKB", "CKB"); put("ATOM", "Cosmos"); put("CRC20", "CRO"); put("DASH", "Dash"); put("DOGE", "Dogecoin"); put("XEC", "ECash"); put("EOS", "EOS"); put("ERC20", "Ethereum"); put("ETC", "EthereumClassic"); put("ETHW", "EthereumPow"); put("FTM", "Fantom"); put("FIL", "Filecoin"); put("FSN", "Fusion"); put("GRIN", "Grin"); put("ONE", "Harmony"); put("HRC20", "Hecochain"); put("HBAR", "Hedera"); put("HNT", "Helium"); put("ZEN", "Horizen"); put("IOST", "IOST"); put("IRIS", "IRIS"); put("KLAY", "Klaytn"); put("KSM", "Kusama"); put("LTC", "Litecoin"); put("XMR", "Monero"); put("GLMR", "Moonbeam"); put("NEAR", "Near"); put("NEO", "Neo"); put("NEON3", "NeoN3"); put("OASIS", "Oasis"); put("OKC", "Okexchain"); put("ONT", "Ontology"); put("OPTIMISM", "Optimism"); put("DOT", "Polkadot"); put("MATIC", "Polygon"); put("QTUM", "Qtum"); put("REI", "REI"); put("XRP", "Ripple"); put("SGB", "SGB"); put("SDN", "Shiden"); put("SOL", "Solana"); put("XLM", "Stellar"); put("TERA", "Tera"); put("XTZ", "Tezos"); put("TRC20", "Tron"); put("VET", "Vechain"); put("VSYS", "VSystems"); put("WAX", "WAX"); put("ZEC", "Zcash"); }}); }}); put("features", new HashMap<String, Object>() {{ put("default", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", true); put("triggerPriceType", null); put("triggerDirection", true); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", true); put("FOK", false); put("PO", true); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyRequiresPrice", true); put("marketBuyByCost", true); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", null); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 200L); put("daysBack", null); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 200L); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 200L); put("daysBack", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", 200L); put("daysBack", null); put("daysBackCanceled", null); put("untilDays", null); put("trigger", false); put("trailing", false); put("symbolRequired", true); }}); put("fetchOHLCV", new HashMap<String, Object>() {{ put("limit", 500L); }}); }}); put("spot", new HashMap<String, Object>() {{ put("extends", "default"); }}); put("forDerivatives", new HashMap<String, Object>() {{ put("extends", "default"); put("createOrder", new HashMap<String, Object>() {{ put("triggerPriceType", new HashMap<String, Object>() {{ put("mark", true); put("index", true); put("last", true); }}); }}); put("fetchOrders", new HashMap<String, Object>() {{ put("daysBack", 100000L); put("untilDays", 100000L); }}); put("fetchClosedOrders", new HashMap<String, Object>() {{ put("daysBack", 100000L); put("untilDays", 100000L); }}); }}); put("swap", new HashMap<String, Object>() {{ put("linear", new HashMap<String, Object>() {{ put("extends", "forDerivatives"); }}); put("inverse", new HashMap<String, Object>() {{ put("extends", "forDerivatives"); }}); }}); put("future", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); }}); put("precisionMode", TICK_SIZE); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("10001", BadRequest.class); put("10005", ExchangeError.class); put("Amount's scale must greater than AssetPair's base scale", InvalidOrder.class); put("Price mulit with amount should larger than AssetPair's min_quote_value", InvalidOrder.class); put("10007", BadRequest.class); put("10011", ExchangeError.class); put("10013", BadSymbol.class); put("10014", InsufficientFunds.class); put("10403", PermissionDenied.class); put("10429", RateLimitExceeded.class); put("40004", AuthenticationError.class); put("40103", AuthenticationError.class); put("40104", AuthenticationError.class); put("40301", PermissionDenied.class); put("40302", ExchangeError.class); put("40601", ExchangeError.class); put("40602", ExchangeError.class); put("40603", InsufficientFunds.class); put("40604", InvalidOrder.class); put("40605", InvalidOrder.class); put("40120", InvalidOrder.class); put("40121", InvalidOrder.class); put("60100", BadSymbol.class); }}); put("broad", new HashMap<String, Object>()); }}); put("commonCurrencies", new HashMap<String, Object>() {{ put("CRE", "Cybereits"); put("FXT", "FXTTOKEN"); put("FREE", "FreeRossDAO"); put("MBN", "Mobilian Coin"); put("ONE", "BigONE Token"); }}); }});
     }
 
     /**
@@ -183,7 +183,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description retrieves data on all markets for bigone
-     * @see https://open.big.one/docs/spot_asset_pair.html
+     * @see https://open.big.one/docs/spot/rest/get-asset-pairs
      */
     public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
@@ -460,7 +460,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @see https://open.big.one/docs/spot_tickers.html
+     * @see https://open.big.one/docs/spot/rest/get-ticker
      */
     public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, params));
@@ -506,7 +506,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-     * @see https://open.big.one/docs/spot_tickers.html
+     * @see https://open.big.one/docs/spot/rest/get-tickers
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
      */
     public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> params) {
@@ -574,7 +574,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetches the current integer timestamp in milliseconds from the exchange server
-     * @see https://open.big.one/docs/spot_ping.html
+     * @see https://open.big.one/docs/spot/rest/ping/get-ping
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     public CompletableFuture<Long> fetchTime(Map<String, Object> params) {
@@ -601,7 +601,8 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://open.big.one/docs/contract_misc.html#get-orderbook-snapshot
+     * @see https://open.big.one/docs/spot/rest/get-depth                      // spot
+     * @see https://open.big.one/docs/contract/rest/get-order-book-snapshot    // swap
      */
     public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
@@ -839,7 +840,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description get the list of most recent trades for a particular symbol
-     * @see https://open.big.one/docs/spot_asset_pair_trade.html
+     * @see https://open.big.one/docs/spot/rest/get-market-trades
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
@@ -898,8 +899,9 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://open.big.one/docs/spot_asset_pair_candle.html
-     * @param {int} [params.until] timestamp in ms of the earliest candle to fetch
+     * @see https://open.big.one/docs/spot/rest/get-candles
+     * @param {int} [limit] the maximum number of candles to fetch, capped at 500
+     * @param {int} [params.until] inclusive timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> params) {
@@ -919,18 +921,17 @@ public class Bigone extends BigoneApi {
         Long until = this.safeInteger(params, "until");
         Boolean untilIsDefined = (((until) != null));
         Boolean sinceIsDefined = (((since) != null));
-        // default 100, max 500, if since and limit defined then fetch all the candles between them unless it exceeds the max of 500
+        // Use the same limit for the request and its time window because BigONE counts back from time.
         Long defaultLimit = 100L;
         if (((Boolean.TRUE.equals(sinceIsDefined)) && (Boolean.TRUE.equals(untilIsDefined)))) {
             defaultLimit = 500L;
         }
-        Long limitResolved = (((((limit) == null))) ? (defaultLimit) : (limit));
+        Long limitResolved = (((((limit) == null))) ? (defaultLimit) : (Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 500L))));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("asset_pair_name", ((market) == null ? null : (market).get("id")));
         request.put("period", this.safeString(this.timeframes, timeframe, timeframe));
         request.put("limit", limitResolved);
         if (((since) != null)) {
-            // const start = this.parseToInt (since / 1000);
             Long duration = Long.valueOf(this.parseTimeframe(timeframe));
             Long endByLimit = this.parseToInt(this.sum(since, Long.valueOf(((java.util.Objects.requireNonNullElse(limitResolved, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()) * 1000L))));
             if (((until) != null)) {
@@ -992,8 +993,8 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @see https://open.big.one/docs/fund_accounts.html
-     * @see https://open.big.one/docs/spot_accounts.html
+     * @see https://open.big.one/docs/wallet/rest/get-funding-accounts
+     * @see https://open.big.one/docs/spot/rest/get-accounts
      */
     public CompletableFuture<Balances> fetchBalance(Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(params));
@@ -1110,7 +1111,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description create a market buy order by providing the symbol and cost
-     * @see https://open.big.one/docs/spot_orders.html#create-order
+     * @see https://open.big.one/docs/spot/rest/create-order
      * @param {float} cost how much you want to trade in units of the quote currency
      */
     public CompletableFuture<Order> createMarketBuyOrderWithCost(String symbol, Double cost, Map<String, Object> params) {
@@ -1132,7 +1133,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description create a trade order
-     * @see https://open.big.one/docs/spot_orders.html#create-order
+     * @see https://open.big.one/docs/spot/rest/create-order
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
@@ -1244,7 +1245,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description cancels an open order
-     * @see https://open.big.one/docs/spot_orders.html#cancel-order
+     * @see https://open.big.one/docs/spot/rest/cancel-order-by-id-path
      * @param {string} symbol Not used by bigone cancelOrder ()
      */
     public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> params) {
@@ -1277,7 +1278,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description cancel all open orders
-     * @see https://open.big.one/docs/spot_orders.html#cancel-all-orders
+     * @see https://open.big.one/docs/spot/rest/cancel-all-orders
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
      */
     public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> params) {
@@ -1330,7 +1331,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetches information on an order made by the user
-     * @see https://open.big.one/docs/spot_orders.html#get-one-order
+     * @see https://open.big.one/docs/spot/rest/get-order-by-id
      * @param {string} id the order id
      * @param {string} symbol not used by bigone fetchOrder
      */
@@ -1352,7 +1353,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetches information on multiple orders made by the user
-     * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+     * @see https://open.big.one/docs/spot/rest/get-orders
      */
     public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, params));
@@ -1399,7 +1400,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetch all trades made by the user
-     * @see https://open.big.one/docs/spot_trade.html#trades-of-user
+     * @see https://open.big.one/docs/spot/rest/get-user-trades
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, params));
@@ -1468,7 +1469,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetch all unfilled currently open orders
-     * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+     * @see https://open.big.one/docs/spot/rest/get-orders
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
      */
     public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
@@ -1484,7 +1485,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetches information on multiple closed orders made by the user
-     * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+     * @see https://open.big.one/docs/spot/rest/get-orders
      */
     public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, params));
@@ -1551,7 +1552,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetch the deposit address for a currency associated with this account
-     * @see https://open.big.one/docs/spot_deposit.html#get-deposite-address-of-one-asset-of-user
+     * @see https://open.big.one/docs/wallet/rest/get-deposit-address
      */
     public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, params));
@@ -1709,7 +1710,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetch all deposits made to an account
-     * @see https://open.big.one/docs/spot_deposit.html#deposit-of-user
+     * @see https://open.big.one/docs/wallet/rest/get-deposits
      */
     public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, params));
@@ -1757,7 +1758,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description fetch all withdrawals made from an account
-     * @see https://open.big.one/docs/spot_withdrawal.html#get-withdrawals-of-user
+     * @see https://open.big.one/docs/wallet/rest/get-withdrawal
      */
     public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, params));
@@ -1805,7 +1806,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description transfer currency internally between wallets on the same account
-     * @see https://open.big.one/docs/spot_transfer.html#transfer-of-user
+     * @see https://open.big.one/docs/wallet/rest/create-transfer
      * @param {float} amount amount to transfer
      * @param {string} fromAccount 'SPOT', 'FUND', or 'CONTRACT'
      * @param {string} toAccount 'SPOT', 'FUND', or 'CONTRACT'
@@ -1878,7 +1879,7 @@ public class Bigone extends BigoneApi {
 
     /**
      * @description make a withdrawal
-     * @see https://open.big.one/docs/spot_withdrawal.html#create-withdrawal-of-user
+     * @see https://open.big.one/docs/wallet/rest/create-withdrawal
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']

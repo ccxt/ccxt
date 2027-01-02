@@ -3414,6 +3414,9 @@ func (this *Binance) Describe() map[string]any {
 					"fetchOrders": map[string]any{
 						"symbolRequired": false,
 					},
+					"fetchOHLCV": map[string]any{
+						"volume": "base",
+					},
 				},
 				"inverse": map[string]any{
 					"extends": "forDerivatives",
@@ -6113,17 +6116,48 @@ func (this *Binance) ParseBalanceList(response []any, typeVar *string, marginMod
 		}
 	} else {
 		var balances []any = response
+		var linearSettles []string = []string{}
+		if ((typeVar == nil || *typeVar != "inverse") && (this.Symbols.Get() != nil)) && (!SafeMapIsNil(this.Markets)) {
+			var symbolsLength int64 = int64(len(this.Symbols.Get()))
+			for j := int64(0); j < symbolsLength; j++ {
+				var marketSymbol *string = this.SafeString(this.Symbols.Get(), j)
+				if marketSymbol == nil {
+					continue
+				}
+				var market MarketInterface = MarketInterfaceFromMap(this.Market(marketSymbol))
+				var marketType *string = market.Type
+				var isLinear bool = (market.Linear != nil && *market.Linear)
+				var isActive bool = (market.Active != nil && *market.Active)
+				if ((isLinear) && (isActive)) && ((marketType != nil && *marketType == "swap") || (marketType != nil && *marketType == "future")) {
+					var settle *string = market.Settle
+					if (settle != nil) && (!(this.InArray(settle, linearSettles))) {
+						linearSettles = append(linearSettles, *settle)
+					}
+				}
+			}
+		}
 		for i := int64(0); i < int64(len(balances)); i++ {
 			balance, _ := balances[i].(map[string]any)
-			// skip stale/uninitialized assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
-			var updateTime *int64 = this.SafeInteger(balance, "updateTime")
-			if updateTime != nil && *updateTime == 0 {
-				continue
-			}
 			var currencyId *string = this.SafeString(balance, "asset")
 			var code *string = this.SafeCurrencyCode(currencyId)
+			var availableBalance *string = this.SafeString(balance, "availableBalance")
+			// skip never-moved assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
+			// the exception is the settle currencies of active linear markets with a non-zero availableBalance,
+			// in Multi-Assets mode those rows carry the live shared margin pool, single-asset accounts list them with 0
+			// a kept never-moved row has free = availableBalance = the shared Multi-Assets pool expressed in this coin, and total = marginBalance = 0,
+			// so free + used can exceed total for it, and free is the same pool on every coin: it must not be summed across coins
+			var updateTime *int64 = this.SafeInteger(balance, "updateTime")
+			if updateTime != nil && *updateTime == 0 {
+				if ((!(this.InArray(code, linearSettles))) || (availableBalance == nil)) || (Precise.StringEq(availableBalance, "0")) {
+					continue
+				}
+			}
 			var accountFutures map[string]any = this.Account()
-			accountFutures["free"] = this.SafeString(balance, "availableBalance")
+			if availableBalance != nil {
+				accountFutures["free"] = *availableBalance
+			} else {
+				accountFutures["free"] = nil
+			}
 			accountFutures["used"] = this.SafeString(balance, "initialMargin")
 			accountFutures["total"] = this.SafeString2(balance, "marginBalance", "balance")
 			if code != nil {

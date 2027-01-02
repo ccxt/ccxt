@@ -240,7 +240,8 @@ class bitfinex extends bitfinex$1["default"] {
         const key = this.safeString(subscription, 'key', '');
         const keyParts = key.split(':');
         const interval = this.safeString(keyParts, 1, '');
-        const marketId = this.safeString(keyParts, 2, '');
+        // the id itself may have a colon: 'trade:1m:tBTCF0:USTF0', 'trade:1m:tLINK:USD'
+        const marketId = key.replace('trade:' + interval + ':', '');
         const market = this.safeMarket(marketId);
         const timeframe = this.findTimeframe(interval);
         const symbol = this.safeString(market, 'symbol', '');

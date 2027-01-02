@@ -1279,8 +1279,6 @@ class poloniex extends poloniex$1["default"] {
             const subscription = this.safeDict(client.subscriptions, messageHash, {});
             const limit = this.safeInteger(subscription, 'limit');
             const timestamp = this.safeInteger(item, 'ts');
-            const asks = this.safeList(item, 'asks', []);
-            const bids = this.safeList(item, 'bids', []);
             if (snapshot || update) {
                 if (!(symbol in this.orderbooks)) {
                     if (!snapshot) {
@@ -1295,9 +1293,12 @@ class poloniex extends poloniex$1["default"] {
                     // replacing it: a consumer awakened earlier keeps a
                     // reference to the old object and would be orphaned
                     // from later updates on a resync/reconnect otherwise
-                    orderbook.reset({ 'symbol': symbol });
+                    const parsedSnapshot = this.parseOrderBook(item, symbol, timestamp);
+                    orderbook.reset(parsedSnapshot);
                 }
-                if (bids !== undefined) {
+                else {
+                    const asks = this.safeList(item, 'asks', []);
+                    const bids = this.safeList(item, 'bids', []);
                     for (let j = 0; j < bids.length; j++) {
                         const bid = this.safeList(bids, j);
                         const price = this.safeNumber(bid, 0);
@@ -1305,8 +1306,6 @@ class poloniex extends poloniex$1["default"] {
                         const bidsSide = orderbook['bids'];
                         bidsSide.store(price, amount);
                     }
-                }
-                if (asks !== undefined) {
                     for (let j = 0; j < asks.length; j++) {
                         const ask = this.safeList(asks, j);
                         const price = this.safeNumber(ask, 0);
@@ -1314,10 +1313,10 @@ class poloniex extends poloniex$1["default"] {
                         const asksSide = orderbook['asks'];
                         asksSide.store(price, amount);
                     }
+                    const book = orderbook;
+                    book['timestamp'] = timestamp;
+                    book['datetime'] = this.iso8601(timestamp);
                 }
-                const book = orderbook;
-                book['timestamp'] = timestamp;
-                book['datetime'] = this.iso8601(timestamp);
                 client.resolve(orderbook, messageHash);
             }
         }

@@ -677,6 +677,9 @@ class phemex extends Exchange {
                     ),
                     'inverse' => array(
                         'extends' => 'forDerivatives',
+                        'fetchOHLCV' => array(
+                            'volume' => 'contracts',
+                        ),
                     ),
                 ),
                 'future' => array(
@@ -1664,10 +1667,10 @@ class phemex extends Exchange {
          *
          * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] *only used for USDT settled contracts, otherwise is emulated and not supported by the exchange* timestamp in ms of the earliest candle to fetch
+         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] *USDT settled/ linear swaps only* end time in ms
+         * @param {int} [$params.until] end time in ms (or params.to); explicit since/until ranges must not exceed 2000 candles
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1680,45 +1683,41 @@ class phemex extends Exchange {
             'resolution' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
         $until = $this->safe_integer_2($params, 'until', 'to');
-        $paramsOmitted = $this->omit($params, array('until'));
+        $paramsOmitted = $this->omit($params, array('until', 'to'));
         $marketSettle = $this->safe_string($market, 'settle');
         $isStableSettled = ($marketSettle === 'USDT') || ($marketSettle === 'USDC');
-        $usesSpecialFromToEndpoint = ((($this->safe_bool($market, 'linear', false)) || $isStableSettled)) && (($since !== null) || ($until !== null));
+        $usesFromToEndpoint = ($since !== null) || ($until !== null);
         $maxLimit = 1000;
-        if ($usesSpecialFromToEndpoint) {
+        if ($usesFromToEndpoint) {
             $maxLimit = 2000;
         }
         $limitResolved = ($limit === null) ? $maxLimit : min($limit, $maxLimit);
         $request['limit'] = $limitResolved;
-        $sinceSeconds = null;
-        if (($market['linear']) || $isStableSettled) {
-            if (($until !== null) || ($since !== null)) {
-                $candleDuration = $this->parse_timeframe($timeframe);
-                if ($since !== null) {
-                    $fromSeconds = $this->parse_to_int(((int) round($since / 1000)));
-                    $sinceSeconds = $fromSeconds;
-                    $request['from'] = $fromSeconds;
-                    if ($until !== null) {
-                        $request['to'] = ((int) round($until / 1000));
-                    } else {
-                        // when since is defined 'to' is mandatory
-                        $now = $this->seconds();
-                        $to = $this->parse_to_int($this->parse_to_int($fromSeconds) + ($maxLimit * $candleDuration));
-                        $request['to'] = ($to > $now) ? $now : $to;
-                    }
-                } elseif ($until !== null) {
-                    // when 'to' is defined since is mandatory
-                    $untilSeconds = $this->parse_to_int(((int) round($until / 1000)));
-                    $sinceSeconds = $untilSeconds - ($maxLimit * $candleDuration);
-                    $request['from'] = $sinceSeconds;
-                    $request['to'] = $untilSeconds;
+        if ($usesFromToEndpoint) {
+            $candleDuration = $this->parse_timeframe($timeframe);
+            if ($since !== null) {
+                $fromSeconds = $this->parse_to_int(((int) round($since / 1000)));
+                $request['from'] = $fromSeconds;
+                if ($until !== null) {
+                    $request['to'] = ((int) round($until / 1000));
+                } else {
+                    // when since is defined 'to' is mandatory
+                    $now = $this->seconds();
+                    $to = $this->parse_to_int(($fromSeconds + ($maxLimit * $candleDuration)));
+                    $request['to'] = ($to > $now) ? $now : $to;
                 }
-                $listResponse = $this->publicGetMdV2KlineList($this->extend($request, $paramsOmitted));
-                $listData = $this->safe_dict($listResponse, 'data', array());
-                $listRows = $this->safe_list($listData, 'rows', array());
-                // the from/to endpoint works in seconds and the parser receives that value
-                return $this->parse_ohlcvs($listRows, $market, $timeframe, $sinceSeconds, $userLimit);
+            } elseif ($until !== null) {
+                // when 'to' is defined 'from' is mandatory
+                $untilSeconds = $this->parse_to_int(((int) round($until / 1000)));
+                $request['from'] = $untilSeconds - ($maxLimit * $candleDuration);
+                $request['to'] = $untilSeconds;
             }
+            $listResponse = $this->publicGetMdV2KlineList($this->extend($request, $paramsOmitted));
+            $listData = $this->safe_dict($listResponse, 'data', array());
+            $listRows = $this->safe_list($listData, 'rows', array());
+            return $this->parse_ohlcvs($listRows, $market, $timeframe, $since, $userLimit);
+        }
+        if (($market['linear']) || $isStableSettled) {
             $lastResponse = $this->publicGetMdV2KlineLast($this->extend($request, $paramsOmitted));
             $lastData = $this->safe_dict($lastResponse, 'data', array());
             $lastRows = $this->safe_list($lastData, 'rows', array());
@@ -1804,10 +1803,16 @@ class phemex extends Exchange {
         $timestamp = $this->safe_integer_product($ticker, 'timestamp', 0.000001);
         $last = $this->from_ep($this->safe_string_2($ticker, 'lastEp', 'closeRp'), $marketResolved);
         $quoteVolume = $this->from_er($this->safe_string_2($ticker, 'turnoverEv', 'turnoverRv'), $marketResolved);
-        $volume = $this->safe_string($ticker, 'volume');
-        $baseVolume = $volume;
-        if ($volume === null) {
-            $baseVolume = $this->from_ev($this->safe_string_2($ticker, 'volumeEv', 'volumeRq'), $marketResolved);
+        // only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+        $baseVolume = $this->safe_string_2($ticker, 'volume', 'volumeRq');
+        if ($baseVolume === null) {
+            $baseVolume = $this->from_ev($this->safe_string($ticker, 'volumeEv'), $marketResolved);
+        }
+        if ($this->safe_bool($marketResolved, 'inverse', false)) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            $contracts = $baseVolume;
+            $baseVolume = $quoteVolume;
+            $quoteVolume = Precise::string_mul($contracts, $this->safe_string($marketResolved, 'contractSize'));
         }
         $open = $this->from_ep($this->safe_string($ticker, 'openEp'), $marketResolved);
         return $this->safe_ticker(array(

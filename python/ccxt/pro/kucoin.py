@@ -1565,8 +1565,16 @@ class kucoin(ccxt.async_support.kucoin):
             if not (symbol in self.orderbooks):
                 self.orderbooks[symbol] = self.order_book()
             storedBook = self.orderbooks[symbol]
-            storedBook.reset()
-            storedBook['symbol'] = self.safe_symbol(marketId, None, '-')
+            timestamp = self.safe_integer_product(data, 'M', 0.000001)
+            if timestamp is None:
+                timestamp = self.safe_integer_2(data, 'time', 'timestamp')
+            changes = self.safe_dict(data, 'changes')
+            bookData = changes if (changes is not None) else data
+            snapshot = self.parse_order_book(bookData, symbol, timestamp)
+            snapshot['nonce'] = self.safe_integer_n(data, ['sequenceEnd', 'sequence', 'C'], timestamp)
+            storedBook.reset(snapshot)
+            client.resolve(storedBook, messageHash)
+            return
         else:
             if not (symbol in self.orderbooks):
                 self.orderbooks[symbol] = self.order_book()

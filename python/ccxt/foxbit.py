@@ -979,42 +979,43 @@ class foxbit(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_orders(data)
 
-    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
+    def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         """
-        Create an order with the specified characteristics
-
-        https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
-
+        @ignore
+        helper function to build the request of an order
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
         :param str side: 'buy' or 'sell'
         :param float amount: how much you want to trade in units of the base currency
         :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.timeInForce]: "GTC", "FOK", "IOC", "PO"
-        :param float [params.triggerPrice]: The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
-        :param bool [params.postOnly]: True or False whether the order is post-only
-        :param str [params.clientOrderId]: a unique identifier for the order
-        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        :returns dict: request to be sent to the exchange
         """
-        if self.markets is None:
-            self.load_markets()
+        if type is None:
+            raise ArgumentsRequired(self.id + ' createOrder() requires a type argument')
+        if side is None:
+            raise ArgumentsRequired(self.id + ' createOrder() requires a side argument')
         market = self.market(symbol)
-        typeValue = type.upper()
-        if typeValue != 'LIMIT' and typeValue != 'MARKET' and typeValue != 'STOP_MARKET' and typeValue != 'STOP_LIMIT' and typeValue != 'INSTANT':
-            raise InvalidOrder('Invalid order type: ' + typeValue + '. Must be one of: limit, market, stop_market, stop_limit, instant.')
         timeInForce = self.safe_string_upper(params, 'timeInForce')
         postOnly = self.safe_bool(params, 'postOnly', False)
-        triggerPrice = self.safe_number(params, 'triggerPrice')
-        self.check_required_argument('createOrder', side, 'side')
+        triggerPrice = self.safe_number_2(params, 'triggerPrice', 'stopPrice')
+        uppercaseType = type.upper()
+        if uppercaseType != 'LIMIT' and uppercaseType != 'MARKET' and uppercaseType != 'STOP_MARKET' and uppercaseType != 'STOP_LIMIT' and uppercaseType != 'INSTANT':
+            raise InvalidOrder(self.id + ' createOrder() does not support ' + type + ' orders, the type must be one of limit, market, stop_market, stop_limit, instant')
+        if triggerPrice is not None:
+            if uppercaseType == 'INSTANT':
+                raise InvalidOrder(self.id + ' createOrder() does not support a triggerPrice parameter for ' + type + ' orders')
+            if uppercaseType == 'LIMIT':
+                uppercaseType = 'STOP_LIMIT'
+            elif uppercaseType == 'MARKET':
+                uppercaseType = 'STOP_MARKET'
+        elif uppercaseType == 'STOP_MARKET' or uppercaseType == 'STOP_LIMIT':
+            raise InvalidOrder(self.id + ' createOrder() requires a triggerPrice parameter for ' + type + ' orders')
         request = {
             'market_symbol': market['id'],
             'side': side.upper(),
-            'type': typeValue,
+            'type': uppercaseType,
         }
-        if typeValue == 'STOP_MARKET' or typeValue == 'STOP_LIMIT':
-            if triggerPrice is None:
-                raise InvalidOrder('Invalid order type: ' + typeValue + '. Must have triggerPrice.')
         if timeInForce is not None:
             if timeInForce == 'PO':
                 request['post_only'] = True
@@ -1024,17 +1025,41 @@ class foxbit(Exchange, ImplicitAPI):
             request['post_only'] = True
         if triggerPrice is not None:
             request['stop_price'] = self.price_to_precision(symbol, triggerPrice)
-        if typeValue == 'INSTANT':
+        if uppercaseType == 'INSTANT':
             request['amount'] = self.price_to_precision(symbol, amount)
         else:
             request['quantity'] = self.amount_to_precision(symbol, amount)
-        if typeValue == 'LIMIT' or typeValue == 'STOP_LIMIT':
+        if uppercaseType == 'LIMIT' or uppercaseType == 'STOP_LIMIT':
             request['price'] = self.price_to_precision(symbol, price)
         clientOrderId = self.safe_string(params, 'clientOrderId')
         if clientOrderId is not None:
             request['client_order_id'] = clientOrderId
-        paramsOmitted = self.omit(params, ['timeInForce', 'postOnly', 'triggerPrice', 'clientOrderId'])
-        response = self.v3PrivatePostOrders(self.extend(request, paramsOmitted))
+        paramsOmitted = self.omit(params, ['timeInForce', 'postOnly', 'triggerPrice', 'stopPrice', 'clientOrderId'])
+        return self.extend(request, paramsOmitted)
+
+    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
+        """
+        Create an order with the specified characteristics
+
+        https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market', 'limit', 'stop_market', 'stop_limit', 'instant', a 'market' or 'limit' order with params.triggerPrice is sent as a stop order
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much you want to trade in units of the base currency
+        :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.timeInForce]: "GTC", "FOK", "IOC", "PO"
+        :param float [params.triggerPrice]: the price at which a stop order is triggered, required for 'stop_market' and 'stop_limit', not supported for 'instant'
+        :param bool [params.postOnly]: True or False whether the order is post-only
+        :param str [params.clientOrderId]: a unique identifier for the order
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        market = self.market(symbol)
+        request = self.create_order_request(symbol, type, side, amount, price, params)
+        response = self.v3PrivatePostOrders(request)
         # {
         #     "id": 1234567890,
         #     "sn": "OKMAKSDHRVVREK",
@@ -1058,41 +1083,13 @@ class foxbit(Exchange, ImplicitAPI):
         for i in range(0, len(orders)):
             order = self.safe_dict(orders, i)
             symbol = self.safe_string(order, 'symbol')
-            market = self.market(symbol)
-            type = self.safe_string_upper(order, 'type', '')
+            type = self.safe_string(order, 'type')
+            side = self.safe_string(order, 'side')
+            amount = self.safe_number(order, 'amount')
+            price = self.safe_number(order, 'price')
             orderParams = self.safe_dict(order, 'params', {})
-            if type != 'LIMIT' and type != 'MARKET' and type != 'STOP_MARKET' and type != 'STOP_LIMIT' and type != 'INSTANT':
-                raise InvalidOrder('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.')
-            timeInForce = self.safe_string_upper(orderParams, 'timeInForce')
-            postOnly = self.safe_bool(orderParams, 'postOnly', False)
-            triggerPrice = self.safe_number(orderParams, 'triggerPrice')
-            request = {
-                'market_symbol': market['id'],
-                'side': self.safe_string_upper(order, 'side'),
-                'type': type,
-            }
-            if type == 'STOP_MARKET' or type == 'STOP_LIMIT':
-                if triggerPrice is None:
-                    raise InvalidOrder('Invalid order type: ' + type + '. Must have triggerPrice.')
-            if timeInForce is not None:
-                if timeInForce == 'PO':
-                    request['post_only'] = True
-                else:
-                    request['time_in_force'] = timeInForce
-                orderParams = self.omit(orderParams, 'timeInForce')
-            if postOnly:
-                request['post_only'] = True
-                orderParams = self.omit(orderParams, 'postOnly')
-            if triggerPrice is not None:
-                request['stop_price'] = self.price_to_precision(symbol, triggerPrice)
-                orderParams = self.omit(orderParams, 'triggerPrice')
-            if type == 'INSTANT':
-                request['amount'] = self.price_to_precision(symbol, self.safe_string(order, 'amount'))
-            else:
-                request['quantity'] = self.amount_to_precision(symbol, self.safe_string(order, 'amount'))
-            if type == 'LIMIT' or type == 'STOP_LIMIT':
-                request['price'] = self.price_to_precision(symbol, self.safe_string(order, 'price'))
-            ordersRequests.append(self.extend(request, orderParams))
+            orderRequest = self.create_order_request(symbol, type, side, amount, price, orderParams)
+            ordersRequests.append(orderRequest)
         createOrdersRequest = {
             'data': ordersRequests,
         }
@@ -1816,6 +1813,20 @@ class foxbit(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
+    def parse_order_type(self, orderType: Str) -> Str:
+        if orderType is None:
+            return None
+        lowercaseType = orderType.lower()
+        types = {
+            'instant': 'market',
+            'stop_limit': 'limit',
+            'stop_market': 'market',
+            'trailing_stop_limit': 'limit',
+            'trailing_stop_market': 'market',
+            'oco': 'limit',
+        }
+        return self.safe_string(types, lowercaseType, lowercaseType)
+
     def parse_order(self, order: dict, market: Market = None) -> Order:
         symbol = self.safe_string(order, 'market_symbol')
         marketResolved = market
@@ -1846,7 +1857,7 @@ class foxbit(Exchange, ImplicitAPI):
             'lastTradeTimestamp': None,
             'status': self.parse_order_status(self.safe_string(order, 'state')),
             'symbol': self.safe_string(marketResolved, 'symbol'),
-            'type': self.safe_string_lower(order, 'type'),
+            'type': self.parse_order_type(self.safe_string(order, 'type')),
             'timeInForce': self.safe_string(order, 'time_in_force'),
             'postOnly': self.safe_bool(order, 'post_only'),
             'reduceOnly': None,

@@ -757,7 +757,7 @@ public class Bitvavo extends BitvavoApi {
     /**
      * @see https://docs.bitvavo.com/docs/rest-api/get-candlestick-data/
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @param {int} [params.until] latest time in ms. With pagination, only candles ending at or before this time are requested
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -776,9 +776,36 @@ public class Bitvavo extends BitvavoApi {
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, paramsPaginate, 1440L)).join()), OHLCV.class, OHLCV::new);
+            Map<String, Object> _m1 = new HashMap<String, Object>();
+            _m1.put("isPaginated", true);
+            Map<String, Object> pageParams = this.extend(paramsPaginate, _m1);
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, timeframe, pageParams, 1440L)).join()), OHLCV.class, OHLCV::new);
         }
-        Map<String, Object> request = this.fetchOHLCVRequest(symbol, timeframe, since, limit, paramsPaginate);
+        Pair<Boolean, Map<String, Object>> _arr2 = this.handleOptionBoolAndParams(paramsPaginate, "fetchOHLCV", "isPaginated", false);
+        Boolean isPaginated = _arr2.first();
+        Map<String, Object> paramsOmitted = _arr2.second();
+        Map<String, Object> request = this.fetchOHLCVRequest(symbol, timeframe, since, limit, paramsOmitted);
+        if (((Boolean.TRUE.equals(isPaginated)) && ((((since) != null))))) {
+            // The paginator overlaps pages by 1 ms. Bitvavo requires candle boundaries.
+            Long duration = Long.valueOf(((long) (this.parseTimeframe(timeframe)) * 1000L));
+            Long pageStart = Long.valueOf((java.util.Objects.requireNonNullElse(this.parseToInt((long) Math.ceil((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / java.util.Objects.requireNonNullElse(duration, 0L).doubleValue()))), 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
+            // Bitvavo returns the newest candles in a range. Use until as a ceiling for each page.
+            Long pageLimit = this.safeInteger(request, "limit", 1440L);
+            Long pageEnd = this.sum(pageStart, Long.valueOf((java.util.Objects.requireNonNullElse(pageLimit, 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue())));
+            Long until = this.safeInteger2(paramsOmitted, "until", "till", pageEnd);
+            // Intersect each page with any narrower Bitvavo bounds before sending it.
+            Long startTime = this.safeInteger(paramsOmitted, "start", pageStart);
+            Long endTime = Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(until, 0L).longValue(), java.util.Objects.requireNonNullElse(this.safeInteger(paramsOmitted, "end", until), 0L).longValue()));
+            Long alignedStart = Long.valueOf((java.util.Objects.requireNonNullElse(this.parseToInt((long) Math.ceil((java.util.Objects.requireNonNullElse(startTime, 0L).doubleValue() / java.util.Objects.requireNonNullElse(duration, 0L).doubleValue()))), 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
+            Long alignedEnd = Long.valueOf((java.util.Objects.requireNonNullElse(this.parseToInt((long) Math.floor((java.util.Objects.requireNonNullElse(endTime, 0L).doubleValue() / java.util.Objects.requireNonNullElse(duration, 0L).doubleValue()))), 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
+            Long requestStart = Long.valueOf(Math.max(java.util.Objects.requireNonNullElse(pageStart, 0L).longValue(), java.util.Objects.requireNonNullElse(alignedStart, 0L).longValue()));
+            Long requestEnd = Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(pageEnd, 0L).longValue(), java.util.Objects.requireNonNullElse(alignedEnd, 0L).longValue()));
+            if (((requestStart) != null && (requestEnd) != null && ((requestStart).longValue() >= (requestEnd).longValue()))) {
+                return BaseExchange.toArray(new ArrayList<Object>(), OHLCV.class, OHLCV::new);
+            }
+            (request).put("start", requestStart);
+            (request).put("end", requestEnd);
+        }
         List<Object> response = (this.publicGetMarketCandles(request)).join();
         //
         //     [

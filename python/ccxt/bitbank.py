@@ -7,12 +7,12 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.bitbank import ImplicitAPI
 import hashlib
 from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction
+from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import InvalidNonce
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.decimal_to_precision import TICK_SIZE
 
@@ -311,6 +311,7 @@ class bitbank(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
+                    '10010': PermissionDenied,
                     '20001': AuthenticationError,
                     '20002': AuthenticationError,
                     '20003': AuthenticationError,
@@ -1181,6 +1182,7 @@ class bitbank(Exchange, ImplicitAPI):
                 '10002': 'Invalid JSON format. Please check the contents of transmission',
                 '10003': 'A system error occurred. Please contact support',
                 '10005': 'A timeout error occurred. Please wait for a while and try again',
+                '10010': 'Access denied, the request comes from a blocked IP address or region',
                 '20001': 'API authentication failed',
                 '20002': 'Illegal API key',
                 '20003': 'API key does not exist',

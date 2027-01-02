@@ -3446,11 +3446,10 @@ public class TestMain extends BaseTest {
             } catch (Exception e) {
                 spotOrderRequest = JsonHelper.deserialize(((String) exchange.last_request_body));
             }
-            Object spotOrder = exchange.safeDict(spotOrderRequest, 0, new HashMap<String, Object>());
-            Object clientOrderId = (spotOrder == null ? null : ((Map<String, Object>) spotOrder).get("clOrdId"));
+            Object clientOrderId = (spotOrderRequest == null ? null : ((Map<String, Object>) spotOrderRequest).get("clOrdId"));
             String idString = String.valueOf(id);
             Assert(Objects.equals(((String) clientOrderId).startsWith(idString), true), ((("okx - spot clientOrderId: " + clientOrderId) + " does not start with id: ") + idString));
-            Object spotTag = (spotOrder == null ? null : ((Map<String, Object>) spotOrder).get("tag"));
+            Object spotTag = (spotOrderRequest == null ? null : ((Map<String, Object>) spotOrderRequest).get("tag"));
             Assert(Objects.equals(spotTag, id), ((("okx - id: " + id) + " different from spot tag: ") + spotTag));
             Object swapOrderRequest = new HashMap<String, Object>();
             try {
@@ -3458,10 +3457,9 @@ public class TestMain extends BaseTest {
             } catch (Exception e) {
                 swapOrderRequest = JsonHelper.deserialize(((String) exchange.last_request_body));
             }
-            Object swapOrder = exchange.safeDict(swapOrderRequest, 0, new HashMap<String, Object>());
-            Object clientOrderIdSwap = (swapOrder == null ? null : ((Map<String, Object>) swapOrder).get("clOrdId"));
+            Object clientOrderIdSwap = (swapOrderRequest == null ? null : ((Map<String, Object>) swapOrderRequest).get("clOrdId"));
             Assert(Objects.equals(((String) clientOrderIdSwap).startsWith(idString), true), ((("okx - swap clientOrderId: " + clientOrderIdSwap) + " does not start with id: ") + idString));
-            Object swapTag = (swapOrder == null ? null : ((Map<String, Object>) swapOrder).get("tag"));
+            Object swapTag = (swapOrderRequest == null ? null : ((Map<String, Object>) swapOrderRequest).get("tag"));
             Assert(Objects.equals(swapTag, id), ((("okx - id: " + id) + " different from swap tag: ") + swapTag));
             if (!(isSync())) {
                 close(exchange).join();

@@ -3071,8 +3071,17 @@ public class Bitget extends BitgetApi {
         if (java.util.Objects.equals(uta, true)) {
             maxLimitForHistoryEndpoint = 100L;
         }
+        String key = "swap";
+        if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
+            key = "spot";
+        }
+        Map<String, Object> ohlcOptions = this.safeDict(((this.options) == null ? null : (this.options).get("fetchOHLCV")), key, new HashMap<String, Object>());
+        Map<String, Object> maxLimitPerTimeframe = this.safeDict(ohlcOptions, "maxLimitPerTimeframe", new HashMap<String, Object>());
+        Long timeframeLimitValue = this.safeInteger(maxLimitPerTimeframe, timeframe);
         if (Boolean.TRUE.equals(paginate)) {
-            Long limitForPagination = (((Boolean.TRUE.equals(useHistoryEndpointForPagination))) ? (maxLimitForHistoryEndpoint) : (maxLimitForRecentEndpoint));
+            Long maxPage = (((Boolean.TRUE.equals(useHistoryEndpointForPagination))) ? (maxLimitForHistoryEndpoint) : (maxLimitForRecentEndpoint));
+            // a page longer than the endpoint gives for this timeframe (90 daily candles of a contract) would leave a hole behind it
+            Long limitForPagination = ((((((((timeframeLimitValue) != null))) && ((((timeframeLimitValue) != null && (maxPage) != null && ((timeframeLimitValue).longValue() < (maxPage).longValue()))))))) ? (timeframeLimitValue) : (maxPage));
             Map<String, Object> _m2 = new HashMap<String, Object>();
             _m2.put("uta", uta);
             Map<String, Object> paramsWithUta = this.extend(paramsUTA, _m2);
@@ -3105,13 +3114,6 @@ public class Bitget extends BitgetApi {
         // retrievable periods listed here:
         // - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         // - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
-        String key = "swap";
-        if (Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) {
-            key = "spot";
-        }
-        Map<String, Object> ohlcOptions = this.safeDict(((this.options) == null ? null : (this.options).get("fetchOHLCV")), key, new HashMap<String, Object>());
-        Map<String, Object> maxLimitPerTimeframe = this.safeDict(ohlcOptions, "maxLimitPerTimeframe", new HashMap<String, Object>());
-        Long timeframeLimitValue = this.safeInteger(maxLimitPerTimeframe, timeframe);
         // the per-timeframe cap only applies to a user-supplied limit
         Long timeframeLimit = (((((timeframeLimitValue) == null))) ? (maxLimitForRecentEndpoint) : (timeframeLimitValue));
         Long requestedLimit = (((((limit) == null))) ? (defaultLimit) : (limit));
@@ -3130,7 +3132,7 @@ public class Bitget extends BitgetApi {
         Long calculatedEndTime = now;
         if (((since) != null)) {
             (request).put("startTime", since);
-            if (((until) == null)) {
+            if ((((((until) == null))) || (Boolean.TRUE.equals(limitDefined)))) {
                 Long sinceEndTime = this.sum(since, recentDuration);
                 calculatedEndTime = sinceEndTime;
                 long _cr3 = (java.util.Objects.requireNonNullElse(now, 0L).longValue() - java.util.Objects.requireNonNullElse(recentDuration, 0L).longValue());
@@ -3145,8 +3147,10 @@ public class Bitget extends BitgetApi {
         }
         if (((until) != null)) {
             Long untilEndTime = (((((until) != null && (now) != null && ((until).longValue() > (now).longValue())))) ? (now) : (until));
-            calculatedEndTime = untilEndTime;
-            (request).put("endTime", untilEndTime);
+            if (((untilEndTime) != null && (calculatedEndTime) != null && ((untilEndTime).longValue() <= (calculatedEndTime).longValue()))) {
+                calculatedEndTime = untilEndTime;
+                (request).put("endTime", untilEndTime);
+            }
             if (((since) == null)) {
                 Long untilStartTime = Long.valueOf((java.util.Objects.requireNonNullElse(untilEndTime, 0L).longValue() - java.util.Objects.requireNonNullElse(recentDuration, 0L).longValue()));
                 // we do not need to set "startTime" here

@@ -39,6 +39,28 @@ export default class deribit extends deribitRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    /**
+     * @method
+     * @name deribit#unWatchTicker
+     * @description unsubscribes from the ticker channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchTicker(symbol: string, params?: Dict): Promise<boolean>;
+    /**
+     * @method
+     * @name deribit#unWatchTickers
+     * @description unsubscribes from the ticker channel for a list of symbols
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<boolean>;
     handleTicker(client: Client, message: Dict): void;
     /**
      * @method
@@ -50,6 +72,16 @@ export default class deribit extends deribitRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchBidsAsks(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    /**
+     * @method
+     * @name deribit#unWatchBidsAsks
+     * @description unsubscribes from the best bid & ask channel for a list of symbols
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<boolean>;
     handleBidAsk(client: Client, message: Dict): void;
     parseWsBidAsk(ticker: Dict, market?: Market): Ticker;
     /**
@@ -80,6 +112,28 @@ export default class deribit extends deribitRest {
     handleTrades(client: Client, message: Dict): void;
     /**
      * @method
+     * @name deribit#unWatchTrades
+     * @description unsubscribes from the trades channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchTrades(symbol: string, params?: Dict): Promise<boolean>;
+    /**
+     * @method
+     * @name deribit#unWatchTradesForSymbols
+     * @description unsubscribes from the trades channel for a list of symbols
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<boolean>;
+    /**
+     * @method
      * @name deribit#watchMyTrades
      * @description get the list of trades associated with the user
      * @see https://docs.deribit.com/subscriptions/user/usertradesinstrument_nameinterval
@@ -91,6 +145,17 @@ export default class deribit extends deribitRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    /**
+     * @method
+     * @name deribit#unWatchMyTrades
+     * @description unsubscribes from the user trades channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+     * @param {string} [symbol] not used by deribit.unWatchMyTrades, the channel covers all markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<boolean>;
     handleMyTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -115,6 +180,34 @@ export default class deribit extends deribitRest {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     watchOrderBookForSymbols(symbols: string[], limit?: Int, params?: Dict): Promise<OrderBook>;
+    /**
+     * @method
+     * @name deribit#unWatchOrderBook
+     * @description unsubscribes from the orderbook channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+     * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+     * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<boolean>;
+    /**
+     * @method
+     * @name deribit#unWatchOrderBookForSymbols
+     * @description unsubscribes from the orderbook channel for a list of symbols
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+     * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+     * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+     * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<boolean>;
     handleOrderBook(client: Client, message: Dict): void;
     cleanOrderBook(data: Dict): Dict;
     handleDelta(bookside: OrderBookSide, delta: List): void;
@@ -131,6 +224,19 @@ export default class deribit extends deribitRest {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
+    /**
+     * @method
+     * @name deribit#unWatchOrders
+     * @description unsubscribes from the user orders channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+     * @param {string} [symbol] not used by deribit.unWatchOrders, the channel covers all markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+     * @param {str} [params.currency] the currency the subscription was opened with, default is any
+     * @param {str} [params.kind] the instrument kind the subscription was opened with, default is any
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<boolean>;
     handleOrders(client: Client, message: Dict): void;
     /**
      * @method
@@ -157,12 +263,58 @@ export default class deribit extends deribitRest {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     watchOHLCVForSymbols(symbolsAndTimeframes: string[][], since?: Int, limit?: Int, params?: Dict): Promise<Dictionary<Dictionary<OHLCV[]>>>;
+    /**
+     * @method
+     * @name deribit#unWatchOHLCV
+     * @description unsubscribes from the candlestick channel
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {string} timeframe the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<boolean>;
+    /**
+     * @method
+     * @name deribit#unWatchOHLCVForSymbols
+     * @description unsubscribes from the candlestick channel for a list of symbols and timeframes
+     * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+     * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */
+    unWatchOHLCVForSymbols(symbolsAndTimeframes: string[][], params?: Dict): Promise<boolean>;
     handleOHLCV(client: Client, message: Dict): void;
     parseWsOHLCV(ohlcv: Dict, market?: Market): OHLCV;
     watchMultipleWrapper(name: 'trades', subscription: Str, symbolsArray: string[], params?: Dict): Promise<ArrayCache>;
     watchMultipleWrapper(name: 'book', subscription: Str, symbolsArray: string[], params?: Dict): Promise<WsOrderBook>;
     watchMultipleWrapper(name: 'chart.trades', subscription: Str, symbolsArray: string[][], params?: Dict): Promise<[string, string, ArrayCacheByTimestamp]>;
     watchMultipleWrapper(name: string, subscription: Str, symbolsArray?: NullableList, params?: Dict): Promise<unknown>;
+    /**
+     * @ignore
+     * @method
+     * @name deribit#unsubscribeMultipleWrapper
+     * @description sends a public/unsubscribe request for a list of symbols and registers the pending unsubscription under the request id
+     * @param {string} topic unified cache topic: trades, orderbook, ticker, bidsasks, ohlcv
+     * @param {string} channelName exchange channel name
+     * @param {string} channelDescriptor exchange channel suffix, the interval the subscription was opened with, not used for bidsasks and ohlcv
+     * @param {string[]|string[][]} symbolsArray unified symbols of the markets to unsubscribe from, for ohlcv an array of [symbol, timeframe] pairs
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */
+    unsubscribeMultipleWrapper(topic: string, channelName: string, channelDescriptor: Str, symbolsArray: NullableList, params?: Dict): Promise<boolean>;
+    /**
+     * @ignore
+     * @method
+     * @name deribit#unsubscribePrivateChannel
+     * @description sends a private/unsubscribe request for a single user channel and registers the pending unsubscription under the request id
+     * @param {string} topic unified cache topic: orders, myTrades
+     * @param {string} channel exchange channel name, also the message hash of the subscription
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} status of the unwatch request
+     */
+    unsubscribePrivateChannel(topic: string, channel: string, params?: Dict): Promise<boolean>;
+    handleUnSubscription(client: Client, subscription: Dict): void;
     handleMessage(client: Client, message: Dict): void;
     handleAuthenticationMessage(client: Client, message: Dict): Dict;
     authenticate(params?: Dict): Promise<unknown>;

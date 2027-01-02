@@ -1,8 +1,8 @@
 ---
-title: "Round an order to the market rules before sending it — Bitget with CCXT in Rust"
+title: "How to round an order to Bitget's price and amount rules in Rust"
 description: "Read the BTC/USDT trading rules on Bitget in Rust, round an amount and a price with amount_to_precision and price_to_precision, and check the minimums locally."
 author: CCXT Team
-date: 2026-12-30T09:19:00Z
+date: 2026-12-27T17:35:00Z
 tags: [tutorials, rust, bitget, orders, markets]
 ---
 
@@ -40,6 +40,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{symbol}: amount step {:?}, price tick {:?}", market.precision.amount, market.precision.price);
     println!("minimum amount {:?}, minimum cost {:?}", market.limits.amount.min, market.limits.cost.min);
 
+    // amount_to_precision panics on an amount smaller than the step, so check first.
+    let step = market.precision.amount.unwrap_or(0.0);
+    if amount < step {
+        println!("Rejected locally: amount {amount} is smaller than the amount step {step}");
+        return Ok(());
+    }
     let amount: f64 = exchange
         .amount_to_precision(Some(symbol), amount)
         .ok_or("cannot round the amount")?
@@ -52,9 +58,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("rounded order: {amount} at {price}, cost {cost:.2}");
 
     let mut problems = Vec::new();
-    if amount <= 0.0 {
-        problems.push("the amount rounds down to zero".to_string());
-    }
     if let Some(min) = market.limits.amount.min {
         if amount < min {
             problems.push(format!("amount {amount} is below the minimum {min}"));
@@ -96,6 +99,8 @@ The order passes the local checks
 Run it with `SIZE=0.00001` to see a rejection: the order value falls below the one-USDT minimum. Check the cost after rounding, because truncating the amount can push an order that looked valid under the minimum.
 
 A minimum that an exchange does not publish is `None`, so the checks skip it.
+
+One trap in the Rust crate: `amount_to_precision` panics when the amount is smaller than the amount step, instead of returning zero. The program compares the amount with the step before rounding, so `SIZE=0.0000001` is reported as a rejection and not as a crash.
 
 ## Exchange reference
 

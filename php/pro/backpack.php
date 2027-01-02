@@ -1165,6 +1165,12 @@ class backpack extends \ccxt\async\backpack {
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         $messageHashes = array();
         $topics = array();
+        $url = $this->urls['api']['ws']['public'];
+        $subscriptions = array();
+        if (is_array($this->clients) && array_key_exists($url ?? '', $this->clients)) {
+            $client = $this->client($url);
+            $subscriptions = $client->subscriptions;
+        }
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $messageHashes[] = 'orderbook:' . $symbol;
@@ -1173,6 +1179,11 @@ class backpack extends \ccxt\async\backpack {
             $topics[] = 'depth.' . $this->safe_string($market, 'id', '');
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+            } elseif (!(is_array($subscriptions) && array_key_exists(('orderbook:' . $symbol) ?? '', $subscriptions))) {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                $stored = $this->orderbooks[$symbol];
+                $stored['nonce'] = null;
+                $stored->cache = array();
             }
         }
         $orderbook = Async\await($this->watch_public($topics, $messageHashes, $this->omit($query, array('stock', 'source'))));

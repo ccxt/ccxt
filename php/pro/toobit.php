@@ -6,8 +6,8 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
-use ccxt\NotSupported;
 use ccxt\ArgumentsRequired;
+use ccxt\NotSupported;
 use ccxt\AuthenticationError;
 use ccxt\ExchangeError;
 use React\Async;
@@ -34,6 +34,14 @@ class toobit extends \ccxt\async\toobit {
                 'watchTickers' => true,
                 'watchTrades' => true,
                 'watchTradesForSymbols' => true,
+                'unWatchOHLCV' => true,
+                'unWatchOHLCVForSymbols' => true,
+                'unWatchOrderBook' => true,
+                'unWatchOrderBookForSymbols' => true,
+                'unWatchTicker' => true,
+                'unWatchTickers' => true,
+                'unWatchTrades' => true,
+                'unWatchTradesForSymbols' => true,
             ),
             'urls' => array(
                 'api' => array(
@@ -242,6 +250,124 @@ class toobit extends \ccxt\async\toobit {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
+        /**
+         * unsubscribes from the trades channel
+         *
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+         *
+         * @param {string} $symbol unified symbol of the market to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+         */
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
+    }
+
+    public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades_for_symbols(...))($symbols, $params);
+    }
+
+    private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
+        /**
+         * unsubscribes from the trades channel for a list of symbols
+         *
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+         *
+         * @param {string[]} $symbols unified symbols of the markets to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        if ($symbols === null) {
+            throw new ArgumentsRequired($this->id . ' unWatchTradesForSymbols() requires a symbols argument');
+        }
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        $subHashes = array();
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $subHashes[] = 'trade::' . $symbolsNormalized[$i];
+        }
+        $marketIds = $this->market_ids($symbolsNormalized);
+        $subscription = array(
+            'topic' => 'trades',
+            'symbols' => $symbolsNormalized,
+            'subHashes' => $subHashes,
+        );
+        return Async\await($this->un_subscribe_public('trade', implode(',', $marketIds), $subscription, $params));
+    }
+
+    public function un_subscribe_public(string $rawTopic, string $symbolValue, array $subscription, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_subscribe_public(...))($rawTopic, $symbolValue, $subscription, $params);
+    }
+
+    private function do_un_subscribe_public(string $rawTopic, string $symbolValue, array $subscription, $params = array()) {
+        /**
+         * @ignore
+         * sends a single cancel request for the symbols of a public topic and drops the subscriptions and their cache
+         * @param {string} $rawTopic exchange topic name: trade, kline_1m, realtimes, depth or diffDepth
+         * @param {string} $symbolValue comma-separated market ids
+         * @param {array} $subscription watch hashes and cache keys to clean after sending
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true
+         */
+        $url = ($this->urls['api']['ws']['common']) . '/quote/ws/v1';
+        $client = $this->client($url);
+        $subHashes = $this->safe_list($subscription, 'subHashes', array());
+        $subscribed = false;
+        for ($i = 0; $i < count($subHashes); $i++) {
+            $subHash = $this->safe_string($subHashes, $i, '');
+            if (is_array($client->subscriptions) && array_key_exists($subHash ?? '', $client->subscriptions)) {
+                $subscribed = true;
+                break;
+            }
+        }
+        $request = array(
+            'symbol' => $symbolValue,
+            'topic' => $rawTopic,
+            'event' => 'cancel',
+        );
+        $message = $this->extend($request, $params);
+        if ($subscribed) {
+            // Queue behind the subscribe. Toobit sends no acknowledgement, so wait for the write.
+            Async\await($this->send_ws_message($url, $message));
+        } else {
+            // A repeated cancel is harmless on an open socket. Do not connect just to cancel.
+            try {
+                Async\await($client->send($message));
+            } catch (Exception $e) {
+                return true;
+            }
+        }
+        for ($i = 0; $i < count($subHashes); $i++) {
+            $subHash = $this->safe_string($subHashes, $i, '');
+            $unsubHash = 'unsubscribe::' . $subHash;
+            $this->clean_unsubscription($client, $subHash, $unsubHash);
+        }
+        if (($rawTopic === 'depth') || ($rawTopic === 'diffDepth')) {
+            // Both book channels share the cache for a symbol.
+            $otherChannel = ($rawTopic === 'depth') ? 'diffDepth' : 'depth';
+            $symbols = $this->safe_list($subscription, 'symbols', array());
+            for ($i = 0; $i < count($symbols); $i++) {
+                $symbol = $this->safe_string($symbols, $i, '');
+                $otherHash = 'orderBook::' . $symbol . '::' . $otherChannel;
+                if (!(is_array($client->subscriptions) && array_key_exists($otherHash ?? '', $client->subscriptions))) {
+                    $this->clean_cache(array(
+                        'topic' => 'orderbook',
+                        'symbols' => array($symbol),
+                    ));
+                }
+            }
+        } else {
+            $this->clean_cache($subscription);
+        }
+        return true;
+    }
+
     public function handle_trades(Client $client, array $message): void {
         //
         //     {
@@ -269,6 +395,11 @@ class toobit extends \ccxt\async\toobit {
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
+        $messageHash = 'trade::' . $symbol;
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $this->trades[$symbol] = new ArrayCache($limit);
@@ -279,7 +410,6 @@ class toobit extends \ccxt\async\toobit {
         for ($i = 0; $i < count($parsedTrades); $i++) {
             $stored->append($parsedTrades[$i]);
         }
-        $messageHash = 'trade::' . $symbol;
         $client->resolve($stored, $messageHash);
     }
 
@@ -367,6 +497,78 @@ class toobit extends \ccxt\async\toobit {
         return $this->create_ohlcv_object($symbol, $timeframe, $filtered);
     }
 
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
+    }
+
+    private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+        /**
+         * unsubscribes from the candlestick channel
+         *
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+         *
+         * @param {string} $symbol unified symbol of the market to unsubscribe from
+         * @param {string} $timeframe the length of time each candle represents
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+         */
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $params));
+    }
+
+    public function un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $params);
+    }
+
+    private function do_un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()) {
+        /**
+         * unsubscribes from the candlestick channel for a list of symbols
+         *
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+         *
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $timeframes = $this->safe_dict($this->options['ws'], 'timeframes', array());
+        $symbols = array();
+        $subHashes = array();
+        $cleanedPairs = array();
+        $selectedTimeframe = null;
+        for ($i = 0; $i < count($symbolsAndTimeframes); $i++) {
+            $data = $this->safe_list($symbolsAndTimeframes, $i);
+            $symbolStr = $this->safe_string($data, 0, '');
+            $market = $this->market($symbolStr);
+            $symbol = $market['symbol'];
+            $unifiedTimeframe = $this->safe_string($data, 1, '1m');
+            $rawTimeframe = $this->safe_string($timeframes, $unifiedTimeframe, $unifiedTimeframe);
+            if ($selectedTimeframe !== null && $selectedTimeframe !== $rawTimeframe) {
+                throw new NotSupported($this->id . ' unWatchOHLCVForSymbols() only supports a single timeframe for all symbols');
+            } else {
+                $selectedTimeframe = $rawTimeframe;
+            }
+            $symbols[] = $symbol;
+            $subHashes[] = 'ohlcv::' . $symbolStr . '::' . $unifiedTimeframe;
+            $cleanedPairs[] = array($symbol, $unifiedTimeframe);
+        }
+        if ($selectedTimeframe === null) {
+            throw new ArgumentsRequired($this->id . ' unWatchOHLCVForSymbols() requires at least one symbol and timeframe');
+        }
+        $marketIds = $this->market_ids($symbols);
+        $subscription = array(
+            'topic' => 'ohlcv',
+            'symbolsAndTimeframes' => $cleanedPairs,
+            'subHashes' => $subHashes,
+        );
+        return Async\await($this->un_subscribe_public('kline_' . $selectedTimeframe, implode(',', $marketIds), $subscription, $params));
+    }
+
     public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
@@ -402,6 +604,11 @@ class toobit extends \ccxt\async\toobit {
         if ($timeframe === null) {
             return;
         }
+        $messageHash = 'ohlcv::' . $symbol . '::' . $timeframe;
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
         if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
             $limit = $this->safe_integer($this->options['ws'], 'OHLCVLimit', 1000);
@@ -414,7 +621,6 @@ class toobit extends \ccxt\async\toobit {
             $parsed = $this->parse_ws_ohlcv($data[$i], $market);
             $stored->append($parsed);
         }
-        $messageHash = 'ohlcv::' . $symbol . '::' . $timeframe;
         $resolveData = array($symbol, $timeframe, $stored);
         $client->resolve($resolveData, $messageHash);
     }
@@ -500,6 +706,59 @@ class toobit extends \ccxt\async\toobit {
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 
+    public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ticker(...))($symbol, $params);
+    }
+
+    private function do_un_watch_ticker(string $symbol, $params = array()) {
+        /**
+         * unsubscribes from the ticker channel
+         *
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+         *
+         * @param {string} $symbol unified symbol of the market to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+         */
+        return Async\await($this->un_watch_tickers(array($symbol), $params));
+    }
+
+    public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_tickers(...))($symbols, $params);
+    }
+
+    private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
+        /**
+         * unsubscribes from the ticker channel for a list of symbols
+         *
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+         *
+         * @param {string[]} $symbols unified symbols of the markets to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        if ($symbols === null) {
+            throw new ArgumentsRequired($this->id . ' unWatchTickers() requires a symbols argument');
+        }
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        $subHashes = array();
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $subHashes[] = 'ticker::' . $symbolsNormalized[$i];
+        }
+        $marketIds = $this->market_ids($symbolsNormalized);
+        $subscription = array(
+            'topic' => 'ticker',
+            'symbols' => $symbolsNormalized,
+            'subHashes' => $subHashes,
+        );
+        return Async\await($this->un_subscribe_public('realtimes', implode(',', $marketIds), $subscription, $params));
+    }
+
     public function handle_tickers(Client $client, array $message): void {
         //
         //    {
@@ -545,13 +804,18 @@ class toobit extends \ccxt\async\toobit {
             $ticker = $this->safe_dict($data, $i, array());
             $parsed = $this->parse_ws_ticker($ticker);
             $symbol = $parsed['symbol'];
+            $messageHash = 'ticker::' . $this->safe_string($parsed, 'symbol', '');
+            if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+                // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue;
+            }
             if ($symbol !== null) {
                 $this->tickers[$symbol] = $parsed;
             }
             if ($symbol !== null) {
                 $newTickers[$symbol] = $parsed;
             }
-            $client->resolve($parsed, 'ticker::' . $this->safe_string($parsed, 'symbol', ''));
+            $client->resolve($parsed, $messageHash);
         }
         $client->resolve($newTickers, 'tickers');
     }
@@ -620,6 +884,66 @@ class toobit extends \ccxt\async\toobit {
         return $orderbook->limit();
     }
 
+    public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_order_book(...))($symbol, $params);
+    }
+
+    private function do_un_watch_order_book(string $symbol, $params = array()) {
+        /**
+         * unsubscribes from the order book channel
+         *
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+         *
+         * @param {string} $symbol unified symbol of the market to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+         * @return {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+         */
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
+    }
+
+    public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_order_book_for_symbols(...))($symbols, $params);
+    }
+
+    private function do_un_watch_order_book_for_symbols(array $symbols, $params = array()) {
+        /**
+         * unsubscribes from the order book channel for a list of symbols
+         *
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+         * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+         * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+         *
+         * @param {string[]} $symbols unified symbols of the markets to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+         * @return {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        if ($symbols === null) {
+            throw new ArgumentsRequired($this->id . ' unWatchOrderBookForSymbols() requires a symbols argument');
+        }
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        list($channel, $paramsChannel) = $this->handle_option_string_and_params($params, 'watchOrderBookForSymbols', 'channel', 'depth');
+        $subHashes = array();
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $subHashes[] = 'orderBook::' . $symbolsNormalized[$i] . '::' . $channel;
+        }
+        $marketIds = $this->market_ids($symbolsNormalized);
+        $subscription = array(
+            'topic' => 'orderbook',
+            'symbols' => $symbolsNormalized,
+            'subHashes' => $subHashes,
+        );
+        return Async\await($this->un_subscribe_public($channel, implode(',', $marketIds), $subscription, $paramsChannel));
+    }
+
     public function handle_order_book(Client $client, array $message): void {
         //
         //     {
@@ -650,10 +974,14 @@ class toobit extends \ccxt\async\toobit {
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
         $symbol = $market['symbol'];
+        $messageHash = 'orderBook::' . $symbol . '::' . 'diffDepth';
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
             $entry = $this->safe_dict($data, $i);
-            $messageHash = 'orderBook::' . $symbol . '::' . 'diffDepth';
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 $limit = $this->safe_integer($this->options['ws'], 'orderBookLimit', 1000);
                 $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
@@ -712,6 +1040,10 @@ class toobit extends \ccxt\async\toobit {
             $marketId = $this->safe_string($entry, 's');
             $symbol = $this->safe_symbol($marketId);
             $messageHash = 'orderBook::' . $symbol . '::' . $channel;
+            if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+                // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue;
+            }
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 $limit = $this->safe_integer($this->options['ws'], 'orderBookLimit', 1000);
                 $this->orderbooks[$symbol] = $this->order_book(array(), $limit);

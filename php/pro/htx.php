@@ -2317,7 +2317,9 @@ class htx extends \ccxt\async\htx {
         $subscription = $this->safe_dict($subscriptionsById, $id);
         if ($subscription !== null) {
             if (is_array($subscription) && array_key_exists('method', $subscription)) {
-                $this->handle_order_book_subscription($client, $message, $subscription);
+                // handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                $method = $subscription['method'];
+                $method($client, $message, $subscription);
             }
             // clean up
             if (is_array($client->subscriptions) && array_key_exists($id ?? '', $client->subscriptions)) {

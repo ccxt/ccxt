@@ -951,7 +951,9 @@ async function runMain() {
     log.bright.green({ force });
     const transpiler = new NewTranspiler();
     const inputExchanges = process.argv.slice(2).filter((x) => !x.startsWith('--'));
-    if (baseClassOnly) {
+    if (test || baseTestsOnly) {
+        await transpiler.transpileTests();
+    } else if (baseClassOnly) {
         transpiler.transpileBaseMethods('./ts/src/base/Exchange.ts');
         transpiler.transpilePredictionBaseMethods();
     } else if (restAndWs) {
@@ -969,8 +971,6 @@ async function runMain() {
                 await transpiler.transpileWS(force, true);
             }
         }
-    } else if (test || baseTestsOnly) {
-        await transpiler.transpileTests();
     } else {
         await transpiler.transpileEverything(force, false, examples, prediction);
     }

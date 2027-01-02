@@ -307,6 +307,9 @@ func (this *Hibachi) Describe() map[string]any {
 			"swap": map[string]any{
 				"linear": map[string]any{
 					"extends": "default",
+					"fetchOHLCV": map[string]any{
+						"volume": "quote",
+					},
 				},
 				"inverse": nil,
 			},

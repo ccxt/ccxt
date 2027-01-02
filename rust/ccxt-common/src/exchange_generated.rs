@@ -858,7 +858,7 @@ pub trait ExchangeBase:
         let mut codes: Option<List> = if let Some(__v) = codes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_deposit_addresses", &[Value::from(&codes), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_deposit_addresses", &[Value::from(&codes), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -870,7 +870,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_margin_mode", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_margin_mode", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -889,7 +889,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_margin_modes", &[Value::from(&symbols), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_margin_modes", &[Value::from(&symbols), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -908,7 +908,7 @@ pub trait ExchangeBase:
     fn fetch_time(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Option<i64>>> + Send { async move {
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_time", &[Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_time", &[Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1051,7 +1051,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_leverage_tiers", &[Value::from(&symbols), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_leverage_tiers", &[Value::from(&symbols), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1101,7 +1101,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_funding_rates", &[Value::from(&symbols), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_funding_rates", &[Value::from(&symbols), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1113,7 +1113,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_funding_intervals", &[Value::from(&symbols), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_funding_intervals", &[Value::from(&symbols), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1160,7 +1160,7 @@ pub trait ExchangeBase:
         let mut toAccount: String = toAccount.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("transfer", &[Value::from(code.as_str()), Value::from(amount), Value::from(fromAccount.as_str()), Value::from(toAccount.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("transfer", &[Value::from(code.as_str()), Value::from(amount), Value::from(fromAccount.as_str()), Value::from(toAccount.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1174,7 +1174,7 @@ pub trait ExchangeBase:
         let mut address: String = address.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("withdraw", &[Value::from(code.as_str()), Value::from(amount), Value::from(address.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("withdraw", &[Value::from(code.as_str()), Value::from(amount), Value::from(address.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1195,7 +1195,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("set_leverage", &[Value::from(leverage), Value::from(&symbol), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("set_leverage", &[Value::from(leverage), Value::from(&symbol), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1207,7 +1207,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_leverage", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_leverage", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1226,7 +1226,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_leverages", &[Value::from(&symbols), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_leverages", &[Value::from(&symbols), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1239,7 +1239,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("set_position_mode", &[Value::from(hedged), Value::from(&symbol), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("set_position_mode", &[Value::from(hedged), Value::from(&symbol), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1252,7 +1252,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("add_margin", &[Value::from(symbol.as_str()), Value::from(amount), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("add_margin", &[Value::from(symbol.as_str()), Value::from(amount), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1265,7 +1265,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("reduce_margin", &[Value::from(symbol.as_str()), Value::from(amount), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("reduce_margin", &[Value::from(symbol.as_str()), Value::from(amount), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1329,7 +1329,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("set_margin_mode", &[Value::from(marginMode.as_str()), Value::from(&symbol), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("set_margin_mode", &[Value::from(marginMode.as_str()), Value::from(&symbol), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1341,7 +1341,7 @@ pub trait ExchangeBase:
         let mut code: String = code.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_deposit_addresses_by_network", &[Value::from(code.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_deposit_addresses_by_network", &[Value::from(code.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -1364,7 +1364,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_open_interests", &[Value::from(&symbols), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_open_interests", &[Value::from(&symbols), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -3017,7 +3017,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("repay_cross_margin", &[Value::from(code.as_str()), Value::from(amount), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("repay_cross_margin", &[Value::from(code.as_str()), Value::from(amount), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -3031,7 +3031,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("repay_isolated_margin", &[Value::from(symbol.as_str()), Value::from(code.as_str()), Value::from(amount), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("repay_isolated_margin", &[Value::from(symbol.as_str()), Value::from(code.as_str()), Value::from(amount), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -3044,7 +3044,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("borrow_cross_margin", &[Value::from(code.as_str()), Value::from(amount), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("borrow_cross_margin", &[Value::from(code.as_str()), Value::from(amount), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -3058,7 +3058,7 @@ pub trait ExchangeBase:
         let mut amount: f64 = amount;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("borrow_isolated_margin", &[Value::from(symbol.as_str()), Value::from(code.as_str()), Value::from(amount), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("borrow_isolated_margin", &[Value::from(symbol.as_str()), Value::from(code.as_str()), Value::from(amount), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -3093,7 +3093,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_ohlcv", &[Value::from(symbol.as_str()), Value::from(timeframe.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_ohlcv", &[Value::from(symbol.as_str()), Value::from(timeframe.as_str()), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -4771,7 +4771,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_ledger", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_ledger", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -4874,7 +4874,7 @@ pub trait ExchangeBase:
     fn fetch_balance(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Balances>> + Send { async move {
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_balance", &[Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_balance", &[Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -4935,7 +4935,7 @@ pub trait ExchangeBase:
     fn fetch_status(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<Status>> + Send { async move {
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_status", &[Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_status", &[Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -4963,7 +4963,7 @@ pub trait ExchangeBase:
         let mut codes: Option<List> = if let Some(__v) = codes { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_deposit_withdraw_fees", &[Value::from(&codes), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_deposit_withdraw_fees", &[Value::from(&codes), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -4975,7 +4975,7 @@ pub trait ExchangeBase:
         let mut code: String = code.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_deposit_withdraw_fee", &[Value::from(code.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_deposit_withdraw_fee", &[Value::from(code.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -5387,7 +5387,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_position_mode", &[Value::from(&symbol), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_position_mode", &[Value::from(&symbol), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -5407,7 +5407,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_positions_adl_rank", &[Value::from(&symbols), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_positions_adl_rank", &[Value::from(&symbols), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -5419,7 +5419,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_position_adl_rank", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_position_adl_rank", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -5653,7 +5653,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_deposits_withdrawals", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_deposits_withdrawals", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -5677,7 +5677,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_deposits", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_deposits", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -5691,7 +5691,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_withdrawals", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_withdrawals", &[Value::from(&code), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -5725,7 +5725,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_funding_rate_history", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_funding_rate_history", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -5753,7 +5753,7 @@ pub trait ExchangeBase:
         let mut code: String = code.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_deposit_address", &[Value::from(code.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_deposit_address", &[Value::from(code.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -6129,7 +6129,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_market_leverage_tiers", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_market_leverage_tiers", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -6615,7 +6615,7 @@ pub trait ExchangeBase:
     fn fetch_trading_fees(&mut self, params: impl Into<Params> + Send) -> impl Future<Output = Result<TradingFees>> + Send { async move {
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_trading_fees", &[Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_trading_fees", &[Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -6686,7 +6686,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_funding_rate", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_funding_rate", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -6715,7 +6715,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_funding_interval", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_funding_interval", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -6803,7 +6803,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_premium_index_ohlcv", &[Value::from(symbol.as_str()), Value::from(timeframe.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_premium_index_ohlcv", &[Value::from(symbol.as_str()), Value::from(timeframe.as_str()), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -8404,7 +8404,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_position_history", &[Value::from(symbol.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_position_history", &[Value::from(symbol.as_str()), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -8433,7 +8433,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_positions_history", &[Value::from(&symbols), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_positions_history", &[Value::from(&symbols), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9205,7 +9205,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_trades", &[Value::from(symbol.as_str()), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_trades", &[Value::from(symbol.as_str()), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9228,7 +9228,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_order_book", &[Value::from(symbol.as_str()), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_order_book", &[Value::from(symbol.as_str()), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9280,7 +9280,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_open_interest", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_open_interest", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9345,7 +9345,7 @@ pub trait ExchangeBase:
         let mut price: Option<f64> = price;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("edit_order", &[Value::from(id.as_str()), Value::from(symbol.as_str()), Value::from(type_var.as_str()), Value::from(side.as_str()), Value::from(amount), Value::from(price), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("edit_order", &[Value::from(id.as_str()), Value::from(symbol.as_str()), Value::from(type_var.as_str()), Value::from(side.as_str()), Value::from(amount), Value::from(price), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9375,7 +9375,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_position", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_position", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9407,7 +9407,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_positions", &[Value::from(&symbols), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_positions", &[Value::from(&symbols), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9419,7 +9419,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_ticker", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_ticker", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9453,7 +9453,7 @@ pub trait ExchangeBase:
         let mut symbols: Option<List> = if let Some(__v) = symbols { Some(Arc::new(__v.into_iter().map(Value::from).collect::<Vec<Value>>())) } else { None };
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_tickers", &[Value::from(&symbols), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_tickers", &[Value::from(&symbols), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9474,7 +9474,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_order", &[Value::from(id.as_str()), Value::from(&symbol), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_order", &[Value::from(id.as_str()), Value::from(&symbol), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9520,7 +9520,7 @@ pub trait ExchangeBase:
         let mut price: Option<f64> = price;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("create_order", &[Value::from(symbol.as_str()), Value::from(type_var.as_str()), Value::from(side.as_str()), Value::from(amount), Value::from(price), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("create_order", &[Value::from(symbol.as_str()), Value::from(type_var.as_str()), Value::from(side.as_str()), Value::from(amount), Value::from(price), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9812,7 +9812,7 @@ pub trait ExchangeBase:
         let mut orders: List = Arc::new(orders.into_iter().map(IntoRaw::into_raw).collect());
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("create_orders", &[Value::from(&orders), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("create_orders", &[Value::from(&orders), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9825,7 +9825,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("cancel_order", &[Value::from(id.as_str()), Value::from(&symbol), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("cancel_order", &[Value::from(id.as_str()), Value::from(&symbol), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9848,7 +9848,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("cancel_orders", &[Value::from(&ids), Value::from(&symbol), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("cancel_orders", &[Value::from(&ids), Value::from(&symbol), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9870,7 +9870,7 @@ pub trait ExchangeBase:
         let mut symbol: Option<String> = symbol.map(str::to_owned);
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("cancel_all_orders", &[Value::from(&symbol), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("cancel_all_orders", &[Value::from(&symbol), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9892,7 +9892,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_orders", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_orders", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9930,7 +9930,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_open_orders", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_open_orders", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9948,7 +9948,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_closed_orders", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_closed_orders", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -9976,7 +9976,7 @@ pub trait ExchangeBase:
         let mut limit: Option<i64> = limit;
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_my_trades", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_my_trades", &[Value::from(&symbol), Value::from(since), Value::from(limit), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {
@@ -10141,7 +10141,7 @@ pub trait ExchangeBase:
         let mut symbol: String = symbol.to_string();
         let mut params: Dict = params.into().into_dict();
         // async-virtual: try the derived exchange first
-        if let Some(__v) = self.dispatch_to_derived("fetch_trading_fee", &[Value::from(symbol.as_str()), Value::from(&params)]).await {
+        if let Some(__v) = call_typed(self.dispatch_to_derived("fetch_trading_fee", &[Value::from(symbol.as_str()), Value::from(&params)])).await? {
             if !matches!(__v, Value::Null) { return Ok(FromRaw::from_raw(__v)); }
         }
         Ok(FromRaw::from_raw(call_typed::<_, Value>(async move {

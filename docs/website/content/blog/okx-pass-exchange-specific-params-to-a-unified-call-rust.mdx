@@ -1,0 +1,81 @@
+---
+title: "How to fetch mark price and index price candles on OKX in Rust"
+description: "Fetch traded, mark-price and index-price candles for the BTC/USDT perpetual on OKX with one unified fetch_ohlcv call and the price param, using CCXT in Rust."
+author: CCXT Team
+date: 2026-05-31T14:01:00Z
+tags: [tutorials, rust, okx, ohlcv, derivatives]
+---
+
+A perpetual has three price series: the trades on the contract, the mark price, and the index price it follows. OKX serves candles for all three. This program fetches them with the same unified call.
+
+The last argument of every unified method is `params`, for options specific to an exchange. Here `price` selects the series.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    // The same unified call three times; `price` in params selects which candles OKX serves.
+    let traded = exchange
+        .fetch_ohlcv(symbol, Some("1h"), None, Some(3), Params::none())
+        .await?;
+    let mark = exchange
+        .fetch_ohlcv(symbol, Some("1h"), None, Some(3), Params::new().with_str("price", "mark"))
+        .await?;
+    let index = exchange
+        .fetch_ohlcv(symbol, Some("1h"), None, Some(3), Params::new().with_str("price", "index"))
+        .await?;
+
+    println!("{symbol} hourly closes");
+    println!("{:<26} {:>10} {:>10} {:>10}", "candle", "traded", "mark", "index");
+    for ((t, m), i) in traded.iter().zip(&mark).zip(&index) {
+        println!(
+            "{:<26} {:>10} {:>10} {:>10}",
+            exchange.iso8601(t[0] as i64).to_string(),
+            t[4],
+            m[4],
+            i[4]
+        );
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT:USDT hourly closes
+candle                         traded       mark      index
+2026-12-31T09:00:00.000Z        50874    50872.5    50894.8
+2026-12-31T10:00:00.000Z      50883.9    50882.7    50900.9
+2026-12-31T11:00:00.000Z      51070.6    51068.9    51089.3
+```
+
+The index was about 20 USDT above the contract in these hours, so the perpetual traded at a small discount.
+
+`params` is the middle path between a unified call and a raw one. The call, the arguments and the result stay unified, and one extra key reaches a feature of this exchange. The supported keys are listed per method in the exchange's CCXT documentation. A key an exchange does not know is passed through to its API, so a typo is not caught by CCXT.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

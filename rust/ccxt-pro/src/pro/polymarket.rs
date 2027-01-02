@@ -256,8 +256,7 @@ impl Polymarket {
         let mut snapshot: Dict = self.parse_order_book(data, Value::from((symbol).as_str()), &[Value::from(timestamp), Value::from("b"), Value::from("a")]);
         { let __key = ("nonce").to_string(); let __item = Value::from(self.safe_integer_k_i64(message, "sq")); Arc::make_mut(&mut snapshot).insert(__key, __item); }
         if !(self.orderbooks.has(&(symbol))) {
-            let mut ob: Book = self.order_book(&[Value::from(&(snapshot))]);
-            { let __key = &(symbol); let __book = ob; CacheStore::put(&mut self.orderbooks, __key, __book); }
+            { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(Dict::default())]); CacheStore::put(&mut self.orderbooks, __key, __book); }
         }
         let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
         { (orderbook).reset(Value::Dict(snapshot)); };

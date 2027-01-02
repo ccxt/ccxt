@@ -169,6 +169,16 @@ function test_decimal_to_precision() {
     assert($exchange->decimal_to_precision('-165', ROUND, 110, TICK_SIZE) === '-220');
     assert($exchange->decimal_to_precision('-1650', TRUNCATE, 1100, TICK_SIZE) === '-1100');
     assert($exchange->decimal_to_precision('-1650', ROUND, 1100, TICK_SIZE) === '-2200');
+    // a negative remainder under half a tick rounds toward zero, as a positive one does
+    assert($exchange->decimal_to_precision('-0.000123456700', ROUND, 0.00012, TICK_SIZE) === '-0.00012');
+    assert($exchange->decimal_to_precision('-101.000123456700', ROUND, 100, TICK_SIZE) === '-100');
+    assert($exchange->decimal_to_precision('-1.23454', ROUND, 0.0001, TICK_SIZE) === '-1.2345');
+    assert($exchange->decimal_to_precision('-1.23456', ROUND, 0.0001, TICK_SIZE) === '-1.2346');
+    assert($exchange->decimal_to_precision('-2.55', ROUND, 0.5, TICK_SIZE) === '-2.5');
+    assert($exchange->decimal_to_precision('-2.75', ROUND, 0.5, TICK_SIZE) === '-3');
+    assert($exchange->decimal_to_precision('-0.05', ROUND, 0.1, TICK_SIZE) === '-0.1');
+    assert($exchange->decimal_to_precision('-0.04', ROUND, 0.1, TICK_SIZE) === '0');
+    assert($exchange->decimal_to_precision('-0.000123456700', ROUND, 100, TICK_SIZE) === '0');
     assert($exchange->decimal_to_precision('0.0006', TRUNCATE, 0.0001, TICK_SIZE) === '0.0006');
     assert($exchange->decimal_to_precision('-0.0006', TRUNCATE, 0.0001, TICK_SIZE) === '-0.0006');
     assert($exchange->decimal_to_precision('0.6', TRUNCATE, 0.2, TICK_SIZE) === '0.6');

@@ -352,6 +352,7 @@ func (this *Coinmate) Describe() map[string]any {
 			},
 		},
 		"options": map[string]any{
+			"createMarketBuyOrderRequiresPrice": true,
 			"withdraw": map[string]any{
 				"fillResponsefromRequest": true,
 				"methods": map[string]any{
@@ -387,8 +388,8 @@ func (this *Coinmate) Describe() map[string]any {
 					"hedged":                 false,
 					"trailing":               true,
 					"leverage":               false,
-					"marketBuyByCost":        false,
-					"marketBuyRequiresPrice": false,
+					"marketBuyByCost":        true,
+					"marketBuyRequiresPrice": true,
 					"selfTradePrevention":    false,
 					"iceberg":                true,
 				},
@@ -1605,8 +1606,10 @@ func (this *Coinmate) ParseOrder(order map[string]any, optionalArgs ...any) Orde
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, for market buy orders it is only used to calculate the cost (amount * price)
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {float} [params.cost] *market buy only* the amount of quote currency to spend, used instead of amount * price
+ * @param {boolean} [params.createMarketBuyOrderRequiresPrice] *market buy only* default is true, set to false to pass the cost to spend in the amount argument
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Coinmate) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -1630,11 +1633,29 @@ func (this *Coinmate) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	var request map[string]any = map[string]any{
 		"currencyPair": market["id"],
 	}
+	var paramsRemaining map[string]any = params
 	if typeVar == "market" {
 		if side == "buy" {
-			request["total"] = this.AmountToPrecision(&symbol, amount) // amount in fiat
+			// buyInstant takes the total amount of quote currency to spend
+			var ptr1 bool = true
+			var createMarketBuyOrderRequiresPrice *bool = &ptr1
+			var dt2 bool
+			dt2, paramsRemaining = this.HandleOptionBoolAndParams(params, "createOrder", "createMarketBuyOrderRequiresPrice", true)
+			createMarketBuyOrderRequiresPrice = &dt2
+			var cost *string = this.SafeString(paramsRemaining, "cost")
+			paramsRemaining = this.OmitDict(paramsRemaining, "cost")
+			var quoteAmount *string = this.NumberToString(amount)
+			if cost != nil {
+				quoteAmount = cost
+			} else if createMarketBuyOrderRequiresPrice != nil && *createMarketBuyOrderRequiresPrice {
+				if price == nil {
+					panic(InvalidOrder(this.Id + " createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively pass the cost param, or set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument"))
+				}
+				quoteAmount = Precise.StringMul(quoteAmount, this.NumberToString(price))
+			}
+			request["total"] = this.CostToPrecision(&symbol, quoteAmount)
 		} else {
-			request["amount"] = this.AmountToPrecision(&symbol, amount) // amount in fiat
+			request["amount"] = this.AmountToPrecision(&symbol, amount) // amount in crypto
 		}
 		method += "Instant"
 	} else {
@@ -1642,7 +1663,7 @@ func (this *Coinmate) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		request["price"] = this.PriceToPrecision(&symbol, price)
 		method += this.Capitalize(typeVar)
 	}
-	r1 := <-this.CreateOrderByMethodAsync(method, typeVar, this.Extend(request, params))
+	r1 := <-this.CreateOrderByMethodAsync(method, typeVar, this.Extend(request, paramsRemaining))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2214,8 +2235,10 @@ func (this *Coinmate) FetchOrders(options ...FetchOrdersOptions) ([]Order, error
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much of currency you want to trade in units of base currency
- * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+ * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, for market buy orders it is only used to calculate the cost (amount * price)
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {float} [params.cost] *market buy only* the amount of quote currency to spend, used instead of amount * price
+ * @param {boolean} [params.createMarketBuyOrderRequiresPrice] *market buy only* default is true, set to false to pass the cost to spend in the amount argument
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Coinmate) CreateOrder(symbol string, typeVar string, side string, amount float64, options ...CreateOrderOptions) (Order, error) {

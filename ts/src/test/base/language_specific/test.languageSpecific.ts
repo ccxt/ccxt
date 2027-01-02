@@ -20,6 +20,7 @@ import testOptionTypes from './test.optionTypes.js';
 import testValidateServerSsl from './test.validateServerSsl.js';
 import testUndiciBody from './test.undiciBody.js';
 import testKalshiReadHost from './test.kalshiReadHost.js';
+import testProxyAgentCache from './test.proxyAgentCache.js';
 // todo: import testConfig from './test.config.js';
 // import './test.time.js' :todo
 
@@ -40,6 +41,7 @@ async function testLanguageSpecific () {
     await testValidateServerSsl ();
     await testUndiciBody ();
     testKalshiReadHost ();
+    await testProxyAgentCache ();
     // testConfig ();
 }
 

@@ -320,13 +320,10 @@ class cryptocom extends \ccxt\async\cryptocom {
         $orderbook = $this->orderbooks[$symbol];
         $channel = $this->safe_string($message, 'channel');
         $nonce = $this->safe_integer_2($data, 'u', 's');
-        $books = $data;
         if ($channel === 'book') {
-            $orderbook->reset(array());
-            $orderbook['symbol'] = $symbol;
-            $orderbook['timestamp'] = $timestamp;
-            $orderbook['datetime'] = $this->iso8601($timestamp);
-            $orderbook['nonce'] = $nonce;
+            $snapshot = $this->parse_order_book($data, $symbol, $timestamp);
+            $snapshot['nonce'] = $nonce;
+            $orderbook->reset($snapshot);
         } else {
             $books = $this->safe_dict($data, 'update', array());
             $previousNonce = $this->safe_integer($data, 'pu');
@@ -337,11 +334,10 @@ class cryptocom extends \ccxt\async\cryptocom {
                     throw new ChecksumError($this->id . ' ' . $this->orderbook_checksum_message($symbol));
                 }
             }
+            $this->handle_deltas($orderbook['asks'], $this->safe_list($books, 'asks', array()));
+            $this->handle_deltas($orderbook['bids'], $this->safe_list($books, 'bids', array()));
+            $orderbook['nonce'] = $nonce;
         }
-        $this->handle_deltas($orderbook['asks'], $this->safe_list($books, 'asks', array()));
-        $this->handle_deltas($orderbook['bids'], $this->safe_list($books, 'bids', array()));
-        $orderbook['nonce'] = $nonce;
-        $this->orderbooks[$symbol] = $orderbook;
         $messageHash = 'orderbook:' . $symbol;
         $client->resolve($orderbook, $messageHash);
     }

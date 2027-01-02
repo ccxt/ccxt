@@ -1540,6 +1540,14 @@ func (this *Backpack) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var messageHashes []string = []string{}
 	var topics []string = []string{}
+	v1, _ := this.UrlsApiSections["ws"]["public"].(string)
+	var url string = v1
+	var subscriptions map[string]any = map[string]any{}
+	_, ok2 := this.Clients[url]
+	if ok2 {
+		var client ccxt.ClientInterface = this.Client(url)
+		subscriptions = client.SubscriptionsSnapshot()
+	}
 	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
 		var symbol string = symbolsNormalized[i]
 		messageHashes = append(messageHashes, "orderbook:"+symbol)
@@ -1548,14 +1556,22 @@ func (this *Backpack) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt
 		topics = append(topics, "depth."+*this.SafeString(market, "id", ""))
 		if !(this.Orderbooks.Get(symbol) != nil) {
 			this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}, limit))
+		} else {
+			_, ok4 := subscriptions[("orderbook:" + symbol)]
+			if !(ok4) {
+				// the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+				var stored ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
+				stored.ClearNonce()
+				stored.SetCache([]any{})
+			}
 		}
 	}
 	r2 := <-this.WatchPublicAsync(topics, messageHashes, this.OmitDict(query, []string{"stock", "source"}), false)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	v1, _ := r2.Value.(ccxt.OrderBookInterface)
-	var orderbook ccxt.OrderBookInterface = v1
+	v5, _ := r2.Value.(ccxt.OrderBookInterface)
+	var orderbook ccxt.OrderBookInterface = v5
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
 }
 

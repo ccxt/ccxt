@@ -222,6 +222,7 @@ class hyperliquid extends Exchange {
                 'defaultSlippage' => 0.05,
                 'marketHelperProps' => array('hip3TokensByName', 'cachedCurrenciesById'),
                 'zeroAddress' => '0x0000000000000000000000000000000000000000',
+                'signatureChainId' => 421614,
                 // below will be filled automatically
                 'spotCurrencyMapping' => array(
                     'UDZ' => '2Z',
@@ -1301,13 +1302,19 @@ class hyperliquid extends Exchange {
         list($hip3Option, $paramsHip3) = $this->handle_option_bool_and_params($paramsOmitted, 'fetchTickers', 'hip3', false);
         $hip3 = $hip3Option;
         if ($symbolsNormalized !== null) {
-            // infer from first symbol
-            $firstSymbol = $this->safe_string($symbolsNormalized, 0);
-            if ($firstSymbol !== null) {
-                $market = $this->market($firstSymbol);
-                if ($this->safe_bool($this->safe_dict($market, 'info'), 'hip3', false)) {
-                    $hip3 = true;
+            // the hip3 endpoint only returns hip3 markets, so use it only when every symbol is hip3
+            // otherwise a mixed list would silently lose its non-hip3 symbols
+            $symbolsLength = count($symbolsNormalized);
+            $allHip3 = $symbolsLength > 0;
+            for ($i = 0; $i < $symbolsLength; $i++) {
+                $market = $this->market($symbolsNormalized[$i]);
+                if (!$this->safe_bool($this->safe_dict($market, 'info'), 'hip3', false)) {
+                    $allHip3 = false;
+                    break;
                 }
+            }
+            if ($allHip3) {
+                $hip3 = true;
             }
         }
         $response = $this->to_array($this->request_ticker_markets($hip3, $type, $paramsHip3));
@@ -1855,69 +1862,224 @@ class hyperliquid extends Exchange {
         return $this->hash($this->base16_to_binary($data), 'keccak', 'binary');
     }
 
-    public function sign_l1_action(array $action, int $nonce, ?string $vaultAdress = null, ?int $expiresAfter = null): array {
-        $hash = $this->action_hash($action, $vaultAdress, $nonce, $expiresAfter);
-        $isTestnet = $this->safe_bool($this->options, 'sandboxMode', false);
-        $phantomAgent = $this->construct_phantom_agent($hash, $isTestnet);
-        // const data: Dict = {
-        //     'domain': {
-        //         'chainId': 1337,
-        //         'name': 'Exchange',
-        //         'verifyingContract': '0x0000000000000000000000000000000000000000',
-        //         'version': '1',
-        //     },
-        //     'types': {
-        //         'Agent': [
-        //             { 'name': 'source', 'type': 'string' },
-        //             { 'name': 'connectionId', 'type': 'bytes32' },
-        //         ],
-        //         'EIP712Domain': [
-        //             { 'name': 'name', 'type': 'string' },
-        //             { 'name': 'version', 'type': 'string' },
-        //             { 'name': 'chainId', 'type': 'uint256' },
-        //             { 'name': 'verifyingContract', 'type': 'address' },
-        //         ],
-        //     },
-        //     'primaryType': 'Agent',
-        //     'message': phantomAgent,
-        // };
-        $zeroAddress = $this->safe_string($this->options, 'zeroAddress');
-        $chainId = 1337; // check this out
-        $domain = array(
-            'chainId' => $chainId,
-            'name' => 'Exchange',
-            'verifyingContract' => $zeroAddress,
-            'version' => '1',
-        );
-        $messageTypes = array(
-            'Agent' => array(
-                array(
-                    'name' => 'source',
-                    'type' => 'string',
-                ),
-                array(
-                    'name' => 'connectionId',
-                    'type' => 'bytes32',
-                ),
+    public function eip712_domain_type(): array {
+        return array(
+            array(
+                'name' => 'name',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'version',
+                'type' => 'string',
+            ),
+            array(
+                'name' => 'chainId',
+                'type' => 'uint256',
+            ),
+            array(
+                'name' => 'verifyingContract',
+                'type' => 'address',
             ),
         );
-        $msg = $this->eth_encode_structured_data($domain, $messageTypes, $phantomAgent);
-        $signature = $this->sign_message($msg, $this->privateKey);
+    }
+
+    public function signature_chain_id_hex(): string {
+        $chainIdOption = $this->safe_integer($this->options, 'signatureChainId', 421614);
+        $chainId = $this->parse_to_int($chainIdOption);
+        $chainIdHex = $this->int_to_base16($chainId);
+        $chainIdHexLower = strtolower($chainIdHex);
+        return '0x' . $chainIdHexLower;
+    }
+
+    public function l1_action_typed_data(array $action, int $nonce, ?string $vaultAddress = null, ?int $expiresAfter = null): array {
+        /**
+         * builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for an L1 action
+         * @param {array} $action the action to sign
+         * @param {int} $nonce the nonce of the request
+         * @param {string} [$vaultAddress] the vault or subaccount address, without the 0x prefix
+         * @param {int} [$expiresAfter] the expiration timestamp of the action
+         * @return {array} a JSON-serialisable dictionary with domain, types, primaryType and message
+         */
+        $hash = $this->action_hash($action, $vaultAddress, $nonce, $expiresAfter);
+        $isTestnet = $this->safe_bool($this->options, 'sandboxMode', false);
+        $phantomAgent = $this->construct_phantom_agent($hash, $isTestnet);
+        $phantomAgent['connectionId'] = '0x' . bin2hex($hash);
+        $zeroAddress = $this->safe_string($this->options, 'zeroAddress');
+        return array(
+            'domain' => array(
+                'chainId' => 1337,
+                'name' => 'Exchange',
+                'verifyingContract' => $zeroAddress,
+                'version' => '1',
+            ),
+            'types' => array(
+                'Agent' => array(
+                    array(
+                        'name' => 'source',
+                        'type' => 'string',
+                    ),
+                    array(
+                        'name' => 'connectionId',
+                        'type' => 'bytes32',
+                    ),
+                ),
+                'EIP712Domain' => $this->eip712_domain_type(),
+            ),
+            'primaryType' => 'Agent',
+            'message' => $phantomAgent,
+        );
+    }
+
+    public function user_signed_action_typed_data(array $messageTypes, array $message): array {
+        /**
+         * builds the EIP-712 typed data (eth_signTypedData_v4 format) that has to be signed for a user-signed action
+         * @param {array} $messageTypes a dictionary with the single primary type and its fields
+         * @param {array} $message the action fields to sign
+         * @return {array} a JSON-serialisable dictionary with domain, types, primaryType and message
+         */
+        $zeroAddress = $this->safe_string($this->options, 'zeroAddress');
+        $chainId = $this->safe_integer($this->options, 'signatureChainId', 421614);
+        $typeNames = (is_array($messageTypes) ? array_keys($messageTypes) : array());
+        $primaryType = $typeNames[0];
+        return array(
+            'domain' => array(
+                'chainId' => $chainId,
+                'name' => 'HyperliquidSignTransaction',
+                'verifyingContract' => $zeroAddress,
+                'version' => '1',
+            ),
+            'types' => $this->extend($messageTypes, array(
+                'EIP712Domain' => $this->eip712_domain_type(),
+            )),
+            'primaryType' => $primaryType,
+            'message' => $message,
+        );
+    }
+
+    public function sign_typed_data_with_private_key(array $typedData): array {
+        /**
+         * signs EIP-712 typed data locally with the privateKey credential
+         * @param {array} $typedData the typed data as returned by l1ActionTypedData or userSignedActionTypedData
+         * @return {array} the signature as { r, s, v }
+         */
+        if (($this->privateKey === null) || ($this->privateKey === '')) {
+            throw new AuthenticationError($this->id . ' signing requires the "privateKey" credential, or override signTypedData() to sign externally');
+        }
+        $domain = $this->safe_dict($typedData, 'domain');
+        $allTypes = $this->safe_dict($typedData, 'types');
+        $primaryType = $this->safe_string($typedData, 'primaryType');
+        $originalMessage = $this->safe_dict($typedData, 'message');
+        if (($domain === null) || ($allTypes === null) || ($primaryType === null) || ($originalMessage === null)) {
+            throw new BadRequest($this->id . ' signTypedDataWithPrivateKey() requires domain, types, primaryType and message');
+        }
+        $messageTypes = $this->omit($allTypes, 'EIP712Domain');
+        $message = $this->extend(array(), $originalMessage);
+        $fields = $this->safe_list($messageTypes, $primaryType, array());
+        $fieldsLength = count($fields);
+        for ($i = 0; $i < $fieldsLength; $i++) {
+            $field = $fields[$i];
+            if ($this->safe_string($field, 'type') === 'bytes32') {
+                $fieldName = $this->safe_string($field, 'name', '');
+                $fieldValue = $this->safe_string($message, $fieldName);
+                $message[$fieldName] = $this->base16_to_binary($this->remove0x_prefix($fieldValue));
+            }
+        }
+        $msg = $this->eth_encode_structured_data($domain, $messageTypes, $message);
+        return $this->sign_message($msg, $this->privateKey);
+    }
+
+    public function sign_typed_data(array $typedData): array {
+        /**
+         * produces every signature ccxt sends to hyperliquid; override this method to sign outside of ccxt (browser wallet, hardware wallet, remote signer)
+         * @param {array} $typedData { domain, types, primaryType, message } as accepted by eth_signTypedData_v4
+         * @return {array} the signature as { 'r': '0x..', 's': '0x..', 'v': 27|28 }, see parseEthSignature for wallet hex output; without a local key set exchange.requiredCredentials['privateKey'] = false
+         */
+        $this->sleep(0); // keeps the default an awaitable coroutine in every port
+        $signature = $this->sign_typed_data_with_private_key($typedData);
         return $signature;
     }
 
-    public function sign_user_signed_action(array $messageTypes, array $message): array {
-        $zeroAddress = $this->safe_string($this->options, 'zeroAddress');
-        $chainId = 421614; // check this out
-        $domain = array(
-            'chainId' => $chainId,
-            'name' => 'HyperliquidSignTransaction',
-            'verifyingContract' => $zeroAddress,
-            'version' => '1',
+    public function parse_eth_signature(string $signature): array {
+        /**
+         * converts a 65-byte hex signature returned by eth_signTypedData_v4 into { r, s, v }
+         * @param {string} $signature 0x-prefixed hex string of r (32 bytes), s (32 bytes) and v (1 byte)
+         * @return {array} the signature as { r, s, v } with v normalised to 27 or 28
+         */
+        $sigHex = $this->remove0x_prefix($signature);
+        if (mb_strlen($sigHex) !== 130) {
+            throw new BadRequest($this->id . ' parseEthSignature() expects a 65-byte hex signature');
+        }
+        $rHex = mb_substr($sigHex, 0, 64);
+        $sHex = mb_substr($sigHex, 64, 128 - 64);
+        $vHex = mb_substr($sigHex, 128, 130 - 128);
+        $vLower = strtolower($vHex);
+        $vValues = array(
+            '00' => 27,
+            '01' => 28,
+            '1b' => 27,
+            '1c' => 28,
         );
-        $msg = $this->eth_encode_structured_data($domain, $messageTypes, $message);
-        $signature = $this->sign_message($msg, $this->privateKey);
+        $v = $this->safe_integer($vValues, $vLower);
+        if ($v === null) {
+            throw new BadRequest($this->id . ' parseEthSignature() got an invalid recovery id ' . $vHex);
+        }
+        return array(
+            'r' => '0x' . $rHex,
+            's' => '0x' . $sHex,
+            'v' => $v,
+        );
+    }
+
+    public function l1_action_signature(array $action, int $nonce, ?string $vaultAddress = null, ?int $expiresAfter = null): array {
+        $typedData = $this->l1_action_typed_data($action, $nonce, $vaultAddress, $expiresAfter);
+        $signature = $this->sign_typed_data($typedData);
         return $signature;
+    }
+
+    public function user_signed_action_signature(array $messageTypes, array $message): array {
+        $typedData = $this->user_signed_action_typed_data($messageTypes, $message);
+        $signature = $this->sign_typed_data($typedData);
+        return $signature;
+    }
+
+    public function sign_l1_request(array $request): array {
+        $vaultAddress = $this->safe_string($request, 'vaultAddress');
+        $expiresAfter = $this->safe_integer($request, 'expiresAfter');
+        $signature = $this->l1_action_signature($request['action'], $request['nonce'], $vaultAddress, $expiresAfter);
+        $signedRequest = $this->attach_l1_signature($request, $signature);
+        return $signedRequest;
+    }
+
+    public function sign_l1_request_with_private_key(array $request): array {
+        $vaultAddress = $this->safe_string($request, 'vaultAddress');
+        $expiresAfter = $this->safe_integer($request, 'expiresAfter');
+        $signature = $this->sign_l1_action($request['action'], $request['nonce'], $vaultAddress, $expiresAfter);
+        return $this->attach_l1_signature($request, $signature);
+    }
+
+    public function attach_l1_signature(array $request, array $signature): array {
+        $vaultAddress = $this->safe_string($request, 'vaultAddress');
+        $expiresAfter = $this->safe_integer($request, 'expiresAfter');
+        $signedRequest = $this->extend($this->omit($request, array('expiresAfter', 'vaultAddress')), array(
+            'signature' => $signature,
+        ));
+        if ($expiresAfter !== null) {
+            $signedRequest['expiresAfter'] = $expiresAfter;
+        }
+        if ($vaultAddress !== null) {
+            $signedRequest['vaultAddress'] = $vaultAddress;
+        }
+        return $signedRequest;
+    }
+
+    public function sign_l1_action(array $action, int $nonce, ?string $vaultAdress = null, ?int $expiresAfter = null): array {
+        $typedData = $this->l1_action_typed_data($action, $nonce, $vaultAdress, $expiresAfter);
+        return $this->sign_typed_data_with_private_key($typedData);
+    }
+
+    public function sign_user_signed_action(array $messageTypes, array $message): array {
+        $typedData = $this->user_signed_action_typed_data($messageTypes, $message);
+        return $this->sign_typed_data_with_private_key($typedData);
     }
 
     public function build_usd_send_sig(array $message): array {
@@ -1941,7 +2103,8 @@ class hyperliquid extends Exchange {
                 ),
             ),
         );
-        return $this->sign_user_signed_action($messageTypes, $message);
+        $signature = $this->user_signed_action_signature($messageTypes, $message);
+        return $signature;
     }
 
     public function build_usd_class_send_sig(array $message): array {
@@ -1965,7 +2128,8 @@ class hyperliquid extends Exchange {
                 ),
             ),
         );
-        return $this->sign_user_signed_action($messageTypes, $message);
+        $signature = $this->user_signed_action_signature($messageTypes, $message);
+        return $signature;
     }
 
     public function build_send_asset_sig(array $message): array {
@@ -2005,7 +2169,8 @@ class hyperliquid extends Exchange {
                 ),
             ),
         );
-        return $this->sign_user_signed_action($messageTypes, $message);
+        $signature = $this->user_signed_action_signature($messageTypes, $message);
+        return $signature;
     }
 
     public function build_withdraw_sig(array $message): array {
@@ -2029,7 +2194,8 @@ class hyperliquid extends Exchange {
                 ),
             ),
         );
-        return $this->sign_user_signed_action($messageTypes, $message);
+        $signature = $this->user_signed_action_signature($messageTypes, $message);
+        return $signature;
     }
 
     public function build_user_dex_abstraction_sig(array $message): array {
@@ -2053,7 +2219,8 @@ class hyperliquid extends Exchange {
                 ),
             ),
         );
-        return $this->sign_user_signed_action($messageTypes, $message);
+        $signature = $this->user_signed_action_signature($messageTypes, $message);
+        return $signature;
     }
 
     public function build_user_abstraction_sig(array $message): array {
@@ -2077,7 +2244,8 @@ class hyperliquid extends Exchange {
                 ),
             ),
         );
-        return $this->sign_user_signed_action($messageTypes, $message);
+        $signature = $this->user_signed_action_signature($messageTypes, $message);
+        return $signature;
     }
 
     public function build_approve_builder_fee_sig(array $message): array {
@@ -2101,7 +2269,8 @@ class hyperliquid extends Exchange {
                 ),
             ),
         );
-        return $this->sign_user_signed_action($messageTypes, $message);
+        $signature = $this->user_signed_action_signature($messageTypes, $message);
+        return $signature;
     }
 
     public function set_ref(bool $alreadySet = false): bool {
@@ -2113,7 +2282,7 @@ class hyperliquid extends Exchange {
             'code' => $this->safe_string($this->options, 'ref', 'CCXT1'),
         );
         $nonce = $this->incrementing_nonce();
-        $signature = $this->sign_l1_action($action, $nonce);
+        $signature = $this->l1_action_signature($action, $nonce);
         $request = array(
             'action' => $action,
             'nonce' => $nonce,
@@ -2142,7 +2311,7 @@ class hyperliquid extends Exchange {
         $sig = $this->build_approve_builder_fee_sig($payload);
         $action = array(
             'hyperliquidChain' => $payload['hyperliquidChain'],
-            'signatureChainId' => '0x66eee',
+            'signatureChainId' => $this->signature_chain_id_hex(),
             'maxFeeRate' => $payload['maxFeeRate'],
             'builder' => $payload['builder'],
             'nonce' => $nonce,
@@ -2277,7 +2446,7 @@ class hyperliquid extends Exchange {
         $sig = $this->build_user_abstraction_sig($payload);
         $action = array(
             'hyperliquidChain' => $payload['hyperliquidChain'],
-            'signatureChainId' => '0x66eee',
+            'signatureChainId' => $this->signature_chain_id_hex(),
             'abstraction' => $payload['abstraction'],
             'user' => $payload['user'],
             'nonce' => $nonce,
@@ -2322,7 +2491,7 @@ class hyperliquid extends Exchange {
         $sig = $this->build_user_dex_abstraction_sig($payload);
         $action = array(
             'hyperliquidChain' => $payload['hyperliquidChain'],
-            'signatureChainId' => '0x66eee',
+            'signatureChainId' => $this->signature_chain_id_hex(),
             'enabled' => $payload['enabled'],
             'user' => $payload['user'],
             'nonce' => $nonce,
@@ -2360,7 +2529,7 @@ class hyperliquid extends Exchange {
             'type' => 'agentSetAbstraction',
             'abstraction' => $abstraction,
         );
-        $signature = $this->sign_l1_action($action, $nonce);
+        $signature = $this->l1_action_signature($action, $nonce);
         $request['action'] = $action;
         $request['signature'] = $signature;
         $response = $this->privatePostExchange($this->extend($request, $params));
@@ -2402,7 +2571,8 @@ class hyperliquid extends Exchange {
         if ($isTrailing) {
             $this->initialize_client();
             $trailingMarket = $this->market($symbol);
-            $trailingRequest = $this->create_trailing_stop_request($symbol, $side, $amount, $params);
+            $unsignedRequest = $this->trailing_stop_action_request($symbol, $side, $amount, $params);
+            $trailingRequest = $this->sign_l1_request($unsignedRequest);
             $trailingResponse = $this->privatePostExchange($trailingRequest);
             //
             //     {
@@ -2445,6 +2615,11 @@ class hyperliquid extends Exchange {
          * @param {string} [$params.vaultAddress] the vault address for order
          * @return {array} the request to be sent to the exchange endpoint
          */
+        $request = $this->trailing_stop_action_request($symbol, $side, $amount, $params);
+        return $this->sign_l1_request_with_private_key($request);
+    }
+
+    public function trailing_stop_action_request(string $symbol, string $side, float $amount, $params = array()): array {
         $market = $this->market($symbol);
         if (!$market['swap']) {
             throw new NotSupported($this->id . ' createOrder() supports trailing orders for swap markets only');
@@ -2475,11 +2650,9 @@ class hyperliquid extends Exchange {
             $action['activationPx'] = $this->price_to_precision($symbol, $trailingTriggerPrice);
         }
         $expiresAfter = $this->safe_integer($paramsVault, 'expiresAfter');
-        $signature = $this->sign_l1_action($action, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $action,
             'nonce' => $nonce,
-            'signature' => $signature,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -2529,7 +2702,7 @@ class hyperliquid extends Exchange {
             'twap' => $orderObj,
         );
         $expiresAfter = $this->safe_integer($paramsVault, 'expiresAfter');
-        $signature = $this->sign_l1_action($orderAction, $nonce, $vaultAddress, $expiresAfter);
+        $signature = $this->l1_action_signature($orderAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $orderAction,
             'nonce' => $nonce,
@@ -2583,7 +2756,8 @@ class hyperliquid extends Exchange {
             $this->load_markets();
         }
         $this->initialize_client();
-        $request = $this->create_orders_request($orders, $params);
+        $unsignedRequest = $this->orders_action_request($orders, $params);
+        $request = $this->sign_l1_request($unsignedRequest);
         $response = $this->privatePostExchange($request);
         //
         //     {
@@ -2699,11 +2873,11 @@ class hyperliquid extends Exchange {
         return $orderObj;
     }
 
-    public function create_orders_request(array $orders, $params = array()): array {
+    public function orders_action_request(array $orders, $params = array()): array {
         /**
          * @method
-         * @name hyperliquid#createOrdersRequest
-         * @description create a list of trade orders
+         * @name hyperliquid#ordersActionRequest
+         * @description build the unsigned request payload for creating a list of trade orders
          * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
          * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
          * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
@@ -2865,11 +3039,9 @@ class hyperliquid extends Exchange {
             );
         }
         $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
-        $signature = $this->sign_l1_action($orderAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $orderAction,
             'nonce' => $nonce,
-            'signature' => $signature,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -2879,6 +3051,17 @@ class hyperliquid extends Exchange {
             $request['vaultAddress'] = $vaultAddress;
         }
         return $request;
+    }
+
+    public function create_orders_request(array $orders, $params = array()): array {
+        /**
+         * @method
+         * @name hyperliquid#createOrdersRequest
+         * @description build the request payload signed locally with the privateKey, see ordersActionRequest for the unsigned payload
+         * @returns {object} the raw request object to be sent to the exchange
+         */
+        $request = $this->orders_action_request($orders, $params);
+        return $this->sign_l1_request_with_private_key($request);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -2932,7 +3115,8 @@ class hyperliquid extends Exchange {
             $this->load_markets();
         }
         $this->initialize_client();
-        $request = $this->cancel_orders_request($ids, $symbol, $params);
+        $unsignedRequest = $this->cancel_orders_request($ids, $symbol, $params, false);
+        $request = $this->sign_l1_request($unsignedRequest);
         $response = $this->privatePostExchange($request);
         //
         //     {
@@ -2991,7 +3175,7 @@ class hyperliquid extends Exchange {
         );
         $nonce = $this->incrementing_nonce();
         $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
-        $signature = $this->sign_l1_action($action, $nonce, $vaultAddress, $expiresAfter);
+        $signature = $this->l1_action_signature($action, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $action,
             'nonce' => $nonce,
@@ -3025,7 +3209,7 @@ class hyperliquid extends Exchange {
         ), $market);
     }
 
-    public function cancel_orders_request(array $ids, ?string $symbol = null, $params = array()): array {
+    public function cancel_orders_request(array $ids, ?string $symbol = null, $params = array(), bool $signLocally = true): array {
         /**
          * @method
          * @name hyperliquid#cancelOrdersRequest
@@ -3036,6 +3220,7 @@ class hyperliquid extends Exchange {
          * @param {string} symbol unified market symbol
          * @param {object} [params]
          * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, (default is false)
+         * @param {boolean} [signLocally] set to false for an unsigned request
          * @returns {object} the raw request object to be sent to the exchange
          */
         $market = $this->market($symbol);
@@ -3078,14 +3263,14 @@ class hyperliquid extends Exchange {
         list($vaultAddressOption) = $this->handle_option_string_and_params_2($params2, 'cancelOrders', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
-        $signature = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress, $expiresAfter);
         $request['action'] = $cancelAction;
-        $request['signature'] = $signature;
+        if ($signLocally) {
+            $request['signature'] = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress, $expiresAfter);
+        }
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
         }
         if ($vaultAddress !== null) {
-            $params2 = $this->omit($params2, 'vaultAddress');
             $request['vaultAddress'] = $vaultAddress;
         }
         return $request;
@@ -3153,7 +3338,7 @@ class hyperliquid extends Exchange {
         $vaultAddressOption = $this->handle_option_string_and_params_2($params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')[0];
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $expiresAfter = $this->safe_integer($params, 'expiresAfter');
-        $signature = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress, $expiresAfter);
+        $signature = $this->l1_action_signature($cancelAction, $nonce, $vaultAddress, $expiresAfter);
         $request['action'] = $cancelAction;
         $request['signature'] = $signature;
         if ($expiresAfter !== null) {
@@ -3210,7 +3395,7 @@ class hyperliquid extends Exchange {
         list($vaultAddressOption) = $this->handle_option_string_and_params_2($params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
-        $signature = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress, $expiresAfter);
+        $signature = $this->l1_action_signature($cancelAction, $nonce, $vaultAddress, $expiresAfter);
         $request['action'] = $cancelAction;
         $request['signature'] = $signature;
         if ($expiresAfter !== null) {
@@ -3230,7 +3415,7 @@ class hyperliquid extends Exchange {
         return $response;
     }
 
-    public function edit_orders_request(array $orders, $params = array()): array {
+    public function modify_action_request(array $orders, $params = array()): array {
         $this->check_required_credentials();
         $hasClientOrderId = false;
         $ordersLength = count($orders);
@@ -3368,11 +3553,9 @@ class hyperliquid extends Exchange {
         list($vaultAddressOption) = $this->handle_option_string_and_params($params2, 'editOrder', 'vaultAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
-        $signature = $this->sign_l1_action($modifyAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $modifyAction,
             'nonce' => $nonce,
-            'signature' => $signature,
         );
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
@@ -3381,6 +3564,17 @@ class hyperliquid extends Exchange {
             $request['vaultAddress'] = $vaultAddress;
         }
         return $request;
+    }
+
+    public function edit_orders_request(array $orders, $params = array()): array {
+        /**
+         * @method
+         * @name hyperliquid#editOrdersRequest
+         * @description build the request payload signed locally with the privateKey, see modifyActionRequest for the unsigned payload
+         * @returns {object} the raw request object to be sent to the exchange
+         */
+        $request = $this->modify_action_request($orders, $params);
+        return $this->sign_l1_request_with_private_key($request);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
@@ -3433,7 +3627,8 @@ class hyperliquid extends Exchange {
             $this->load_markets();
         }
         $this->initialize_client();
-        $request = $this->edit_orders_request($orders, $params);
+        $unsignedRequest = $this->modify_action_request($orders, $params);
+        $request = $this->sign_l1_request($unsignedRequest);
         $response = $this->privatePostExchange($request);
         //
         //     {
@@ -3501,7 +3696,7 @@ class hyperliquid extends Exchange {
             'initialUsd' => $usd,
             'nonce' => $nonce,
         );
-        $signature = $this->sign_l1_action($action, $nonce);
+        $signature = $this->l1_action_signature($action, $nonce);
         $request['action'] = $action;
         $request['signature'] = $signature;
         $response = $this->privatePostExchange($this->extend($request, $params));
@@ -4574,7 +4769,7 @@ class hyperliquid extends Exchange {
         list($vaultAddressOption) = $this->handle_option_string_and_params_2($params2, 'setMarginMode', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
-        $signature = $this->sign_l1_action($updateAction, $nonce, $vaultAddress, $expiresAfter);
+        $signature = $this->l1_action_signature($updateAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $updateAction,
             'nonce' => $nonce,
@@ -4810,7 +5005,7 @@ class hyperliquid extends Exchange {
         list($vaultAddressOption) = $this->handle_option_string_and_params_2($params2, 'setLeverage', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
-        $signature = $this->sign_l1_action($updateAction, $nonce, $vaultAddress, $expiresAfter);
+        $signature = $this->l1_action_signature($updateAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $updateAction,
             'nonce' => $nonce,
@@ -4874,7 +5069,8 @@ class hyperliquid extends Exchange {
         }
         $market = $this->market($symbol);
         $asset = $this->parse_to_int($market['baseId']);
-        $szAbs = $this->parse_to_int(Precise::string_mul($this->amount_to_precision($symbol, $amount), '1000000'));
+        // amount is USDC margin (6 decimals), not a position size, so the market's size precision does not apply
+        $szAbs = $this->parse_to_int(Precise::string_mul($this->number_to_string($amount), '1000000'));
         $sz = ($type === 'reduce') ? -$szAbs : $szAbs;
         $nonce = $this->incrementing_nonce();
         $updateAction = array(
@@ -4886,7 +5082,7 @@ class hyperliquid extends Exchange {
         $vaultAddressOption = $this->handle_option_string_and_params_2($params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')[0];
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $expiresAfter = $this->safe_integer($params, 'expiresAfter');
-        $signature = $this->sign_l1_action($updateAction, $nonce, $vaultAddress, $expiresAfter);
+        $signature = $this->l1_action_signature($updateAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $updateAction,
             'nonce' => $nonce,
@@ -4984,7 +5180,7 @@ class hyperliquid extends Exchange {
             $transferRequest = array(
                 'action' => array(
                     'hyperliquidChain' => $transferPayload['hyperliquidChain'],
-                    'signatureChainId' => '0x66eee',
+                    'signatureChainId' => $this->signature_chain_id_hex(),
                     'type' => 'usdClassTransfer',
                     'amount' => $strAmountFinal,
                     'toPerp' => $toPerp,
@@ -5055,7 +5251,7 @@ class hyperliquid extends Exchange {
             $sendAssetRequest = array(
                 'action' => array(
                     'hyperliquidChain' => $sendAssetPayload['hyperliquidChain'],
-                    'signatureChainId' => '0x66eee',
+                    'signatureChainId' => $this->signature_chain_id_hex(),
                     'type' => 'sendAsset',
                     'destination' => $sendAssetPayload['destination'],
                     'sourceDex' => $sourceDex,
@@ -5087,7 +5283,7 @@ class hyperliquid extends Exchange {
                 'isDeposit' => $isDeposit,
                 'usd' => $usd,
             );
-            $sig = $this->sign_l1_action($action, $nonce);
+            $sig = $this->l1_action_signature($action, $nonce);
             $request = array(
                 'action' => $action,
                 'nonce' => $nonce,
@@ -5113,7 +5309,7 @@ class hyperliquid extends Exchange {
                 'token' => $this->safe_string($currencyInfo, 'name', '') . ':' . $this->safe_string($currencyInfo, 'tokenId', ''),
                 'amount' => $this->number_to_string($amount),
             );
-            $sig = $this->sign_l1_action($action, $nonce);
+            $sig = $this->l1_action_signature($action, $nonce);
             $request = array(
                 'action' => $action,
                 'nonce' => $nonce,
@@ -5167,36 +5363,38 @@ class hyperliquid extends Exchange {
         $vaultAddressOption = $this->handle_option_string_and_params($params, 'withdraw', 'vaultAddress')[0];
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
         $nonce = $this->incrementing_nonce();
-        $action = array();
-        $sig = null;
         if ($vaultAddress !== null) {
-            $action = array(
+            $vaultAction = array(
                 'type' => 'vaultTransfer',
                 'vaultAddress' => '0x' . $vaultAddress,
                 'isDeposit' => false,
                 // like subAccountTransfer, vaultTransfer takes an integer amount of micro-USD (usd * 1e6)
                 'usd' => $this->parse_to_int(Precise::string_mul($this->number_to_string($amount), '1000000')),
             );
-            $sig = $this->sign_l1_action($action, $nonce);
-        } else {
-            $isSandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
-            $hyperliquidChain = ($isSandboxMode) ? 'Testnet' : 'Mainnet';
-            $payload = array(
-                'hyperliquidChain' => $hyperliquidChain,
-                'destination' => $address,
-                'amount' => $this->number_to_string($amount),
-                'time' => $nonce,
+            $vaultSignature = $this->l1_action_signature($vaultAction, $nonce);
+            $vaultRequest = array(
+                'action' => $vaultAction,
+                'nonce' => $nonce,
+                'signature' => $vaultSignature,
             );
-            $sig = $this->build_withdraw_sig($payload);
-            $action = array(
-                'hyperliquidChain' => $payload['hyperliquidChain'],
-                'signatureChainId' => '0x66eee',
-                'destination' => $address,
-                'amount' => $this->number_to_string($amount),
-                'time' => $nonce,
-                'type' => 'withdraw3',
-            );
+            $vaultResponse = $this->privatePostExchange($vaultRequest);
+            return $this->parse_transaction($vaultResponse);
         }
+        $payload = array(
+            'hyperliquidChain' => $this->hyperliquid_chain_name(),
+            'destination' => $address,
+            'amount' => $this->number_to_string($amount),
+            'time' => $nonce,
+        );
+        $sig = $this->build_withdraw_sig($payload);
+        $action = array(
+            'hyperliquidChain' => $payload['hyperliquidChain'],
+            'signatureChainId' => $this->signature_chain_id_hex(),
+            'destination' => $address,
+            'amount' => $this->number_to_string($amount),
+            'time' => $nonce,
+            'type' => 'withdraw3',
+        );
         $request = array(
             'action' => $action,
             'nonce' => $nonce,
@@ -5661,10 +5859,12 @@ class hyperliquid extends Exchange {
         if ($coin !== null) {
             $marketId = $this->coin_to_market_id($coin);
         }
+        $openInterestAmount = $this->safe_string($interestValue, 'openInterest');
+        $markPrice = $this->safe_string($interestValue, 'markPx');
         return $this->safe_open_interest(array(
             'symbol' => $this->safe_symbol($marketId),
-            'openInterestAmount' => $this->safe_number($interestValue, 'openInterest'),
-            'openInterestValue' => null,
+            'openInterestAmount' => $this->parse_number($openInterestAmount),
+            'openInterestValue' => $this->parse_number(Precise::string_mul($openInterestAmount, $markPrice)),
             'timestamp' => null,
             'datetime' => null,
             'info' => $interestValue,
@@ -5781,7 +5981,7 @@ class hyperliquid extends Exchange {
             'type' => 'reserveRequestWeight',
             'weight' => $weight,
         );
-        $signature = $this->sign_l1_action($action, $nonce);
+        $signature = $this->l1_action_signature($action, $nonce);
         $request['action'] = $action;
         $request['signature'] = $signature;
         $response = $this->privatePostExchange($this->extend($request, $params));
@@ -5837,7 +6037,7 @@ class hyperliquid extends Exchange {
             'type' => 'perpDeploy',
             'setFundingPremiumFormulas' => $sortedFormulas,
         );
-        $signature = $this->sign_l1_action($action, $nonce);
+        $signature = $this->l1_action_signature($action, $nonce);
         $request['action'] = $action;
         $request['signature'] = $signature;
         //
@@ -5873,7 +6073,8 @@ class hyperliquid extends Exchange {
                 ),
             ),
         );
-        return $this->sign_user_signed_action($messageTypes, $message);
+        $signature = $this->user_signed_action_signature($messageTypes, $message);
+        return $signature;
     }
 
     public function approve_agent(string $agentAddress, ?string $agentName = null, $params = array()): array {
@@ -5902,7 +6103,7 @@ class hyperliquid extends Exchange {
         $sig = $this->build_approve_agent_sig($payload);
         $action = array(
             'hyperliquidChain' => $hyperliquidChain,
-            'signatureChainId' => '0x66eee',
+            'signatureChainId' => $this->signature_chain_id_hex(),
             'agentAddress' => $agentAddress,
             'nonce' => $nonce,
             'type' => 'approveAgent',
@@ -5972,7 +6173,7 @@ class hyperliquid extends Exchange {
         $requestNonce = ($nonce === null) ? $this->incrementing_nonce() : $nonce;
         list($vaultAddressOption, $paramsVault) = $this->handle_option_string_and_params($params, 'createOrder', 'vaultAddress');
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
-        $signature = $this->sign_l1_action($action, $requestNonce, $vaultAddress);
+        $signature = $this->l1_action_signature($action, $requestNonce, $vaultAddress);
         $request = array(
             'action' => $action,
             'nonce' => $requestNonce,
@@ -6230,9 +6431,9 @@ class hyperliquid extends Exchange {
          */
         $types = array();
         $types[$primaryType] = $messageTypes;
-        $signature = $this->sign_user_signed_action($types, $message);
+        $signature = $this->user_signed_action_signature($types, $message);
         $action = $this->extend($message, array(
-            'signatureChainId' => '0x66eee',
+            'signatureChainId' => $this->signature_chain_id_hex(),
             'type' => $actionType,
         ));
         $request = array(
@@ -6733,7 +6934,7 @@ class hyperliquid extends Exchange {
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
         }
-        $signature = $this->sign_l1_action($action, $nonce, null, $expiresAfter);
+        $signature = $this->l1_action_signature($action, $nonce, null, $expiresAfter);
         $request['action'] = $action;
         $request['signature'] = $signature;
         $response = $this->privatePostExchange($this->extend($request, $this->omit($params, 'expiresAfter')));

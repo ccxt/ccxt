@@ -998,20 +998,32 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
             // reset in place so that references held by users keep receiving
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
-            (orderbook).reset(new HashMap<String, Object>());
-            io.github.ccxt.ws.OrderBookSide snapshotStoredAsks = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks")));
-            io.github.ccxt.ws.OrderBookSide snapshotStoredBids = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
-            List<Object> snapshotAsks = this.safeList(first, "asks", new ArrayList<Object>());
-            Long snapshotAsksLength = Long.valueOf((long) (snapshotAsks).size());
-            if (((snapshotAsksLength) != null && ((snapshotAsksLength).longValue() > (0L)))) {
-                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+            List<Object> snapshotBids = new ArrayList<Object>();
+            for (int i = 0; i < (int) ((long) (b).size()); i++) {
+                Map<String, Object> bid = this.safeDict(b, i, null);
+                Double price = this.safeNumber(bid, "price", null);
+                Double amount = this.safeNumber(bid, "qty", null);
+                if ((((((price) != null))) && ((((amount) != null))))) {
+                    (snapshotBids).add(new ArrayList<Object>(Arrays.asList(price, amount)));
+                }
             }
-            List<Object> snapshotBids = this.safeList(first, "bids", new ArrayList<Object>());
-            Long snapshotBidsLength = Long.valueOf((long) (snapshotBids).size());
-            if (((snapshotBidsLength) != null && ((snapshotBidsLength).longValue() > (0L)))) {
-                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
+            List<Object> snapshotAsks = new ArrayList<Object>();
+            for (int i2 = 0; i2 < (int) ((long) (a).size()); i2++) {
+                Map<String, Object> ask = this.safeDict(a, i2, null);
+                Double price2 = this.safeNumber(ask, "price", null);
+                Double amount2 = this.safeNumber(ask, "qty", null);
+                if ((((((price2) != null))) && ((((amount2) != null))))) {
+                    (snapshotAsks).add(new ArrayList<Object>(Arrays.asList(price2, amount2)));
+                }
             }
-            (orderbook).put("symbol", symbol);
+            Map<String, Object> snapshot = new HashMap<String, Object>();
+            snapshot.put("symbol", symbol);
+            snapshot.put("bids", this.sortBy(snapshotBids, 0L, true));
+            snapshot.put("asks", this.sortBy(snapshotAsks, 0L));
+            snapshot.put("timestamp", null);
+            snapshot.put("datetime", null);
+            snapshot.put("nonce", null);
+            (orderbook).reset(snapshot);
         }
         (orderbook).limit();
         // checksum temporarily disabled because the exchange checksum was not reliable
@@ -1023,8 +1035,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
                 io.github.ccxt.ws.OrderBookSide checkBids = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
                 // const checkAsks = asks.map ((elem) => [ elem['price'], elem['qty'] ]);
                 // const checkBids = bids.map ((elem) => [ elem['price'], elem['qty'] ]);
-                for (int i = 0; i < 10; i++) {
-                    List<Object> currentAsk = this.safeList(checkAsks, i, new ArrayList<Object>());
+                for (int i3 = 0; i3 < 10; i3++) {
+                    List<Object> currentAsk = this.safeList(checkAsks, i3, new ArrayList<Object>());
                     Long currentAskLength = Long.valueOf((long) (currentAsk).size());
                     String formattedAsk = "";
                     if (((currentAskLength) != null && ((currentAskLength).longValue() > (1L)))) {
@@ -1032,8 +1044,8 @@ public class Kraken extends io.github.ccxt.exchanges.Kraken {
                     }
                     (payloadArray).add(formattedAsk);
                 }
-                for (int i2 = 0; i2 < 10; i2++) {
-                    List<Object> currentBid = this.safeList(checkBids, i2, new ArrayList<Object>());
+                for (int i4 = 0; i4 < 10; i4++) {
+                    List<Object> currentBid = this.safeList(checkBids, i4, new ArrayList<Object>());
                     Long currentBidLength = Long.valueOf((long) (currentBid).size());
                     String formattedBid = "";
                     if (((currentBidLength) != null && ((currentBidLength).longValue() > (1L)))) {

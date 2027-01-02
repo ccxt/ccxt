@@ -1001,6 +1001,7 @@ class coinbase extends coinbase$1["default"] {
             return;
         }
         const datetime = this.safeString(message, 'timestamp');
+        const timestamp = this.parse8601(datetime);
         for (let i = 0; i < events.length; i++) {
             const event = this.safeDict(events, i);
             const updates = this.safeList(event, 'updates', []);
@@ -1023,13 +1024,46 @@ class coinbase extends coinbase$1["default"] {
             }
             const orderbook = this.orderbooks[symbol];
             if (type === 'snapshot') {
+                const bids = [];
+                const asks = [];
+                for (let j = 0; j < updates.length; j++) {
+                    const trade = this.safeDict(updates, j);
+                    const sideId = this.safeString(trade, 'side');
+                    const side = this.safeString(this.options['sides'], sideId);
+                    const price = this.safeNumber(trade, 'price_level');
+                    const amount = this.safeNumber(trade, 'new_quantity');
+                    if (side === 'asks') {
+                        if ((price !== undefined) && (amount !== undefined)) {
+                            asks.push([price, amount]);
+                        }
+                    }
+                    else if (side === 'bids') {
+                        if ((price !== undefined) && (amount !== undefined)) {
+                            bids.push([price, amount]);
+                        }
+                    }
+                    else {
+                        throw new errors.ExchangeError(this.id + ' invalid order book side');
+                    }
+                }
+                const snapshot = {
+                    'symbol': symbol,
+                    'bids': this.sortBy(bids, 0, true),
+                    'asks': this.sortBy(asks, 0),
+                    'timestamp': timestamp,
+                    'datetime': datetime,
+                    'nonce': undefined,
+                };
                 // reset in place so consumers holding a reference keep receiving updates after a resync
-                orderbook.reset({});
+                orderbook.reset(snapshot);
+                orderbook['datetime'] = datetime;
             }
-            this.handleOrderBookHelper(orderbook, updates);
-            orderbook['timestamp'] = this.parse8601(datetime);
-            orderbook['datetime'] = datetime;
-            orderbook['symbol'] = symbol;
+            else {
+                this.handleOrderBookHelper(orderbook, updates);
+                orderbook['timestamp'] = timestamp;
+                orderbook['datetime'] = datetime;
+                orderbook['symbol'] = symbol;
+            }
             client.resolve(orderbook, messageHash);
             this.tryResolveUsdc(client, messageHash, orderbook);
         }

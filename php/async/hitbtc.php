@@ -2228,7 +2228,7 @@ class hitbtc extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($requestUntil, $paramsUntil) = $this->handle_until_option('until', $request, $paramsPaginate);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('till', $request, $paramsPaginate);
         $price = $this->safe_string($paramsUntil, 'price');
         $paramsOmitted = $this->omit($paramsUntil, 'price');
         $response = Async\await($this->fetch_candles_by_price($price, $this->extend($requestUntil, $paramsOmitted)));

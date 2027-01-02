@@ -196,6 +196,10 @@ impl Side {
     pub fn store(&mut self, price: impl Into<Value>, size: impl Into<Value>) { crate::value::try_side_store_array(&self.0, Value::from(vec![price.into(), size.into()])) }
     /// `side.storeArray(delta)`.
     pub fn store_array(&mut self, delta: Value) { crate::value::try_side_store_array(&self.0, delta) }
+    /// `side.clear()`: clear stored levels and any indexed order-id entries.
+    pub fn clear(&mut self) {
+        crate::value::side_clear(&self.0);
+    }
     /// `side.length`: the level count (`Int(0)` for no side).
     pub fn length(&self) -> Value {
         Value::Int(self.0.len() as i64)
@@ -279,6 +283,81 @@ mod side_tests {
         let mut none: Option<Book> = None;
         none.cache_push(Value::Int(4));
         assert_eq!(none.cache_items().len(), 0);
+    }
+
+    fn indexed_level(p: f64, a: f64, id: &'static str) -> Value {
+        Value::Arr(std::sync::Arc::new(vec![
+            Value::Float(p),
+            Value::Float(a),
+            Value::Str(id.into()),
+        ]))
+    }
+
+    #[test]
+    fn side_clear_resets_plain_and_indexed_sides() {
+        let mut plain_snap = crate::value::HashMap::new();
+        plain_snap.insert(
+            "bids".to_string(),
+            Value::Arr(std::sync::Arc::new(vec![level(10.0, 1.0), level(9.0, 2.0)])),
+        );
+        plain_snap.insert(
+            "asks".to_string(),
+            Value::Arr(std::sync::Arc::new(vec![level(11.0, 1.0)])),
+        );
+        let plain = new_book(BOOK_PLAIN, Value::Map(plain_snap), Value::Null);
+        let mut plain_bids = Side::of(plain.book_field("bids"));
+        plain_bids.clear();
+        assert_eq!(plain_bids.len(), 0);
+        assert_eq!(plain_bids.length(), Value::Int(0));
+        assert_eq!(plain_bids.level_at(0), None);
+        assert_eq!(Side::of(plain.book_field("bids")).len(), 0);
+        plain_bids.store(Value::Float(8.0), Value::Float(3.0));
+        plain_bids.store(Value::Float(12.0), Value::Float(4.0));
+        assert_eq!(plain_bids.len(), 2);
+        assert_eq!(plain_bids.level(&Value::Int(0)), level(12.0, 4.0));
+        assert_eq!(plain_bids.level(&Value::Int(1)), level(8.0, 3.0));
+
+        let mut indexed_snap = crate::value::HashMap::new();
+        indexed_snap.insert(
+            "asks".to_string(),
+            Value::Arr(std::sync::Arc::new(vec![
+                indexed_level(101.0, 1.0, "a1"),
+                indexed_level(102.0, 2.0, "a2"),
+            ])),
+        );
+        indexed_snap.insert(
+            "bids".to_string(),
+            Value::Arr(std::sync::Arc::new(vec![
+                indexed_level(100.0, 1.0, "b1"),
+                indexed_level(99.0, 2.0, "b2"),
+            ])),
+        );
+        let indexed = new_book(BOOK_INDEXED, Value::Map(indexed_snap), Value::Null);
+        let mut asks = Side::of(indexed.book_field("asks"));
+        asks.clear();
+        assert_eq!(asks.len(), 0);
+        assert_eq!(asks.level_at(0), None);
+        // deleting a cleared id or updating without a price is a no-op
+        asks.store_array(indexed_level(101.0, 0.0, "a1"));
+        asks.store_array(Value::Arr(std::sync::Arc::new(vec![
+            Value::Null,
+            Value::Float(5.0),
+            Value::Str("a1".into()),
+        ])));
+        assert_eq!(asks.len(), 0);
+        // re-inserting previously used ids at the same and new prices works cleanly
+        asks.store_array(indexed_level(101.0, 5.0, "a1"));
+        asks.store_array(indexed_level(105.0, 3.0, "a2"));
+        assert_eq!(asks.len(), 2);
+        assert_eq!(asks.level(&Value::Int(0)), indexed_level(101.0, 5.0, "a1"));
+        assert_eq!(asks.level(&Value::Int(1)), indexed_level(105.0, 3.0, "a2"));
+        asks.store_array(indexed_level(101.0, 0.0, "a1"));
+        assert_eq!(asks.len(), 1);
+        assert_eq!(asks.level(&Value::Int(0)), indexed_level(105.0, 3.0, "a2"));
+
+        let mut none = Side::of(Value::Null);
+        none.clear();
+        assert_eq!(Value::from(none), Value::Null);
     }
 }
 

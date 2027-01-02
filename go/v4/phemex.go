@@ -686,6 +686,9 @@ func (this *Phemex) Describe() map[string]any {
 				},
 				"inverse": map[string]any{
 					"extends": "forDerivatives",
+					"fetchOHLCV": map[string]any{
+						"volume": "contracts",
+					},
 				},
 			},
 			"future": map[string]any{
@@ -1782,10 +1785,10 @@ func (this *Phemex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#query-kline
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
- * @param {int} [since] *only used for USDT settled contracts, otherwise is emulated and not supported by the exchange* timestamp in ms of the earliest candle to fetch
+ * @param {int} [since] timestamp in ms of the earliest candle to fetch
  * @param {int} [limit] the maximum amount of candles to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] *USDT settled/ linear swaps only* end time in ms
+ * @param {int} [params.until] end time in ms (or params.to); explicit since/until ranges must not exceed 2000 candles
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
 func (this *Phemex) FetchOHLCVAsync(symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
@@ -1816,84 +1819,73 @@ func (this *Phemex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		"resolution": this.SafeString(this.Timeframes, timeframe, timeframe),
 	}
 	var until *int64 = this.SafeInteger2(params, "until", "to")
-	var paramsOmitted map[string]any = this.OmitDict(params, []string{"until"})
+	var paramsOmitted map[string]any = this.OmitDict(params, []string{"until", "to"})
 	var marketSettle *string = this.SafeString(market, "settle")
 	var isStableSettled bool = (marketSettle != nil && *marketSettle == "USDT") || (marketSettle != nil && *marketSettle == "USDC")
-	b2 := (this.SafeBool(market, "linear", false))
-	var usesSpecialFromToEndpoint bool = ((b2 != nil && *b2) || (isStableSettled)) && ((since != nil) || (until != nil))
+	var usesFromToEndpoint bool = (since != nil) || (until != nil)
 	var maxLimit int64 = 1000
-	if usesSpecialFromToEndpoint {
+	if usesFromToEndpoint {
 		maxLimit = 2000
 	}
-	var tern3 int64
+	var tern2 int64
 	if limit == nil {
-		tern3 = maxLimit
+		tern2 = maxLimit
 	} else {
-		tern3 = min(*limit, maxLimit)
+		tern2 = min(*limit, maxLimit)
 	}
-	var limitResolved int64 = tern3
+	var limitResolved int64 = tern2
 	request["limit"] = limitResolved
-	var sinceSeconds *int64 = nil
-	if (*this.SafeBool(market, "linear", false)) || (isStableSettled) {
-		if (until != nil) || (since != nil) {
-			var candleDuration int64 = this.ParseTimeframe(timeframe)
-			if since != nil {
-				var fromSeconds int64 = int64(math.Round(float64(*since) / float64(1000)))
-				var ptr4 int64 = fromSeconds
-				sinceSeconds = &ptr4
-				request["from"] = fromSeconds
-				if until != nil {
-					request["to"] = int64(math.Round(float64(*until) / float64(1000)))
+	if usesFromToEndpoint {
+		var candleDuration int64 = this.ParseTimeframe(timeframe)
+		if since != nil {
+			var fromSeconds int64 = int64(math.Round(float64(*since) / float64(1000)))
+			request["from"] = fromSeconds
+			if until != nil {
+				request["to"] = int64(math.Round(float64(*until) / float64(1000)))
+			} else {
+				// when since is defined 'to' is mandatory
+				var now int64 = this.Seconds()
+				var to int64 = (fromSeconds + maxLimit*candleDuration)
+				var tern3 float64
+				if to > now {
+					tern3 = float64(now)
 				} else {
-					// when since is defined 'to' is mandatory
-					var now int64 = this.Seconds()
-					var to int64 = int64(fromSeconds + (maxLimit * candleDuration))
-					var tern5 float64
-					if to > now {
-						tern5 = float64(now)
-					} else {
-						tern5 = float64(to)
-					}
-					request["to"] = tern5
+					tern3 = float64(to)
 				}
-			} else if until != nil {
-				// when 'to' is defined since is mandatory
-				var untilSeconds int64 = int64(math.Round(float64(*until) / float64(1000)))
-				var ptr6 int64 = untilSeconds - (maxLimit * candleDuration)
-				sinceSeconds = &ptr6
-				if sinceSeconds != nil {
-					request["from"] = *sinceSeconds
-				} else {
-					request["from"] = nil
-				}
-				request["to"] = untilSeconds
+				request["to"] = tern3
 			}
-			r1 := <-this.PublicGetMdV2KlineList(this.Extend(request, paramsOmitted))
-			if r1.Err != nil {
-				panic(r1.Err)
-			}
-			var listResponse map[string]any = r1.Value
-			listData, _ := listResponse["data"].(map[string]any)
-			rows7, _ := listData["rows"].([]any)
-			if rows7 == nil {
-				rows7 = []any{}
-			}
-			var listRows []any = rows7
-			// the from/to endpoint works in seconds and the parser receives that value
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(listRows, market, *timeframe, sinceSeconds, userLimit, false))}
-			return
+		} else if until != nil {
+			// when 'to' is defined 'from' is mandatory
+			var untilSeconds int64 = int64(math.Round(float64(*until) / float64(1000)))
+			request["from"] = untilSeconds - (maxLimit * candleDuration)
+			request["to"] = untilSeconds
 		}
+		r1 := <-this.PublicGetMdV2KlineList(this.Extend(request, paramsOmitted))
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var listResponse map[string]any = r1.Value
+		listData, _ := listResponse["data"].(map[string]any)
+		rows4, _ := listData["rows"].([]any)
+		if rows4 == nil {
+			rows4 = []any{}
+		}
+		var listRows []any = rows4
+		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(listRows, market, *timeframe, since, userLimit, false))}
+		return
+	}
+	if (*this.SafeBool(market, "linear", false)) || (isStableSettled) {
 		r2 := <-this.PublicGetMdV2KlineLast(this.Extend(request, paramsOmitted))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
 		var lastResponse map[string]any = r2.Value
 		lastData, _ := lastResponse["data"].(map[string]any)
-		rows8, _ := lastData["rows"].([]any)
-		if rows8 == nil {
-			rows8 = []any{}
+		rows5, _ := lastData["rows"].([]any)
+		if rows5 == nil {
+			rows5 = []any{}
 		}
-		var lastRows []any = rows8
+		var lastRows []any = rows5
 		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(lastRows, market, *timeframe, since, userLimit, false))}
 		return
 	}
@@ -1917,11 +1909,11 @@ func (this *Phemex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	//     }
 	//
 	data, _ := response["data"].(map[string]any)
-	rows9, _ := data["rows"].([]any)
-	if rows9 == nil {
-		rows9 = []any{}
+	rows6, _ := data["rows"].([]any)
+	if rows6 == nil {
+		rows6 = []any{}
 	}
-	var rows []any = rows9
+	var rows []any = rows6
 	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(rows, market, *timeframe, since, userLimit, false))}
 }
 
@@ -1986,10 +1978,16 @@ func (this *Phemex) ParseTicker(ticker map[string]any, optionalArgs ...any) Tick
 	var timestamp *int64 = this.SafeIntegerProduct(ticker, "timestamp", 0.000001)
 	var last *string = this.FromEp(this.SafeString2(ticker, "lastEp", "closeRp"), marketResolved)
 	var quoteVolume *string = this.FromEr(this.SafeString2(ticker, "turnoverEv", "turnoverRv"), marketResolved)
-	var volume *string = this.SafeString(ticker, "volume")
-	var baseVolume *string = volume
-	if volume == nil {
-		baseVolume = this.FromEv(this.SafeString2(ticker, "volumeEv", "volumeRq"), marketResolved)
+	// only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+	var baseVolume *string = this.SafeString2(ticker, "volume", "volumeRq")
+	if baseVolume == nil {
+		baseVolume = this.FromEv(this.SafeString(ticker, "volumeEv"), marketResolved)
+	}
+	if *this.SafeBool(marketResolved, "inverse", false) {
+		// inverse contracts have the volume in contracts and the turnover in the base currency
+		var contracts *string = baseVolume
+		baseVolume = quoteVolume
+		quoteVolume = Precise.StringMul(contracts, this.SafeString(marketResolved, "contractSize"))
 	}
 	var open *string = this.FromEp(this.SafeString(ticker, "openEp"), marketResolved)
 	return this.SafeTicker(map[string]any{
@@ -7620,10 +7618,10 @@ func (this *Phemex) FetchOrderBook(symbol string, options ...FetchOrderBookOptio
  * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#query-kline
  * @param {string} symbol unified symbol of the market to fetch OHLCV data for
  * @param {string} timeframe the length of time each candle represents
- * @param {int} [since] *only used for USDT settled contracts, otherwise is emulated and not supported by the exchange* timestamp in ms of the earliest candle to fetch
+ * @param {int} [since] timestamp in ms of the earliest candle to fetch
  * @param {int} [limit] the maximum amount of candles to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] *USDT settled/ linear swaps only* end time in ms
+ * @param {int} [params.until] end time in ms (or params.to); explicit since/until ranges must not exceed 2000 candles
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
 func (this *Phemex) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]OHLCV, error) {

@@ -397,7 +397,9 @@ public class Bitstamp extends BitstampApi {
         //     "pair": "BTC/USD"
         // }
         //
-        String marketId = this.safeString(ticker, "pair");
+        // the pair is BTC/USD or BTC/USD-PERP, the market ids are btcusd and btcusd-perp
+        String pair = this.safeStringLower(ticker, "pair");
+        String marketId = (((((pair) == null))) ? (null) : ((pair).replaceFirst(java.util.regex.Pattern.quote("/"), java.util.regex.Matcher.quoteReplacement(""))));
         String symbol = this.safeSymbol(marketId, market, null, null);
         Long timestamp = this.safeTimestamp(ticker, "timestamp");
         String vwap = this.safeString(ticker, "vwap");

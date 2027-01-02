@@ -481,6 +481,39 @@ def test_ws_order_book():
     assert len(noop_deltas['bids']) == 2
     assert len(noop_deltas['asks']) == 1
     # --------------------------------------------------------------------------------------------------------------------
+    # reset () has to drop the ids together with the rows. a leftover id made
+    # python throw as soon as a second snapshot or a delta carried it again
+    reset_indexed = IndexedOrderBook({
+        'bids': [
+            [100, 1, 'a'],
+            [99, 2, 'b'],
+        ],
+        'asks': [
+            [101, 1, 'c'],
+            [102, 2, 'd'],
+        ],
+    })
+    reset_indexed.reset({
+        'bids': [
+            [100, 3, 'a'],
+        ],
+        'asks': [
+            [103, 4, 'c'],
+        ],
+    })
+    assert len(reset_indexed['bids']) == 1
+    assert len(reset_indexed['asks']) == 1
+    reset_bids = reset_indexed['bids']
+    reset_asks = reset_indexed['asks']
+    reset_bids.store_array([98, 5, 'b'])
+    reset_asks.store_array([102, 6, 'd'])
+    reset_bids.store_array([100, 0, 'a'])
+    reset_asks.store_array([103, 0, 'c'])
+    assert len(reset_bids) == 1
+    assert len(reset_asks) == 1
+    assert reset_bids[0][0] == 98
+    assert reset_asks[0][0] == 102
+    # --------------------------------------------------------------------------------------------------------------------
     counted_order_book = CountedOrderBook(counted_order_book_input)
     limited_counted_order_book = CountedOrderBook(counted_order_book_input, 5)
     counted_order_book.limit()

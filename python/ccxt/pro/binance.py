@@ -3190,6 +3190,7 @@ class binance(ccxt.async_support.binance):
         }
         subscription = {
             'method': self.handle_balance_ws,
+            'type': type,
         }
         if method == 'account.status':
             subscription['method'] = self.handle_account_status_ws
@@ -3199,15 +3200,17 @@ class binance(ccxt.async_support.binance):
         #
         #
         messageHash = self.safe_string(message, 'id')
+        subscription = self.safe_dict(client.subscriptions, messageHash, {})
+        marketType = self.safe_string(subscription, 'type')
         result = self.safe_dict(message, 'result')
         if result is None:
             # account.balance
             rawBalance = self.safe_list(message, 'result', [])
-            client.resolve(self.parse_balance_list(rawBalance), messageHash)
+            client.resolve(self.parse_balance_list(rawBalance, marketType), messageHash)
             return
         # account.status
         assets = self.safe_list(result, 'assets', [])
-        client.resolve(self.parse_balance_list(assets), messageHash)
+        client.resolve(self.parse_balance_list(assets, marketType), messageHash)
 
     def handle_account_status_ws(self, client: Client, message: dict):
         #
@@ -3257,8 +3260,12 @@ class binance(ccxt.async_support.binance):
         # swap
         #
         messageHash = self.safe_string(message, 'id')
+        subscription = self.safe_dict(client.subscriptions, messageHash, {})
+        marketType = self.safe_string(subscription, 'type')
         result = self.safe_dict(message, 'result', {})
-        parsedBalances = self.parse_balance_custom(result)
+        # spot passes no type, so its output is unchanged
+        balanceType = None if (marketType == 'spot') else marketType
+        parsedBalances = self.parse_balance_custom(result, balanceType)
         client.resolve(parsedBalances, messageHash)
 
     async def fetch_position_ws(self, symbol: str, params: dict = {}) -> list[Position]:
@@ -4853,9 +4860,22 @@ class binance(ccxt.async_support.binance):
             snapshot = await client.future(type + ':fetchPositionsSnapshot')
             return self.filter_by_symbols_since_limit(snapshot, symbolsNormalized, since, limit, True)
         newPositions = await self.watch(url, messageHash, None, type)
+        # one socket read can carry several position pushes, and only the first one
+        # resolves the pending future, so read every row cached since the last call
+        # (as watchOrders does) rather than the rows of the resolving push alone;
+        # the cache is read after the wake because a snapshot load replaces it
+        positionsCache = self.positionsByType[type]
         if self.newUpdates:
-            return newPositions
-        return self.filter_by_symbols_since_limit(cache, symbolsNormalized, since, limit, True)
+            if self.is_empty(newPositions):
+                # a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                # nothing, while the cache's update count still holds the last call's rows
+                return newPositions
+            # the update count spans every symbol, so take the new rows before the symbol filter
+            newRowsCount = positionsCache.getLimit(None, None)
+            newRows = self.filter_by_since_limit(positionsCache, None, newRowsCount, 'timestamp', True)
+            symbolRows = self.filter_by_array(newRows, 'symbol', symbolsNormalized, False)
+            return self.filter_by_since_limit(symbolRows, since, limit, 'timestamp', True)
+        return self.filter_by_symbols_since_limit(positionsCache, symbolsNormalized, since, limit, True)
 
     def set_positions_cache(self, client: Client, type: str, symbols: Strings = None, isPortfolioMargin: bool = False):
         if type == 'spot':
@@ -4901,6 +4921,9 @@ class binance(ccxt.async_support.binance):
             contracts = self.safe_number(position, 'contracts', 0)
             if (contracts is not None) and (contracts > 0):
                 cache.append(position)
+        if self.newUpdates:
+            # Count only subsequent pushes, even when the caller did not await the snapshot.
+            cache.getLimit(None, None)
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
             future = client.futures[messageHash]

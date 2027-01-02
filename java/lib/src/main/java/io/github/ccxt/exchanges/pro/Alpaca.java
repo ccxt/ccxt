@@ -312,7 +312,6 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
      * @description watches information on multiple trades made by the user
      * @see https://docs.alpaca.markets/docs/websocket-streaming#trade-updates
      * @param {string} symbol unified market symbol of the market trades were made in
-     * @param {boolean} [params.unifiedMargin] use unified margin account
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, params));
@@ -343,7 +342,7 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         if (this.newUpdates) {
             limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolResolved, limit);
         }
-        return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
+        return BaseExchange.toArray(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true), Trade.class, Trade::new);
     }
 
     /** @description watches information on multiple orders made by the user */
@@ -497,16 +496,15 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
         if (((!java.util.Objects.equals(event, "fill")) && (!java.util.Objects.equals(event, "partial_fill")))) {
             return;
         }
-        Map<String, Object> rawOrder = this.safeDict(data, "order", new HashMap<String, Object>());
-        io.github.ccxt.ws.ArrayCache myTrades = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
-        if (((myTrades) == null)) {
-            Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
-            myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
-        }
-        Map<String, Object> trade = this.parseMyTrade(rawOrder, null);
+        Map<String, Object> trade = this.parseMyTrade(data, null);
         if (((trade) == null)) {
             return;
         }
+        if (((this.myTrades) == null)) {
+            Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
+            this.myTrades = new ArrayCache.ArrayCacheBySymbolById(java.util.Objects.requireNonNullElse(limit, 0L).intValue());
+        }
+        io.github.ccxt.ws.ArrayCache myTrades = (io.github.ccxt.ws.ArrayCache) (this.myTrades);
         (myTrades).append(trade);
         String tradeSymbol = this.safeString(trade, "symbol", "");
         String messageHash = ("myTrades:" + tradeSymbol);
@@ -517,45 +515,37 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
 
     public Map<String, Object> parseMyTrade(Map<String, Object> trade, Map<String, Object> market) {
         //
+        // the fill event envelope, the order snapshot is nested
+        //
         //    {
-        //        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
-        //        "client_order_id": "0f1f3764-107a-4d09-8b9a-d75a11738f5c",
-        //        "created_at": "2022-12-16T02:28:51.673531798-05:00",
-        //        "updated_at": "2022-12-16T02:28:51.678736847-05:00",
-        //        "submitted_at": "2022-12-16T02:28:51.673015558-05:00",
-        //        "filled_at": null,
-        //        "expired_at": null,
-        //        "cancel_requested_at": null,
-        //        "canceled_at": null,
-        //        "failed_at": null,
-        //        "replaced_at": null,
-        //        "replaced_by": null,
-        //        "replaces": null,
-        //        "asset_id": "276e2673-764b-4ab6-a611-caf665ca6340",
-        //        "symbol": "BTC/USD",
-        //        "asset_class": "crypto",
-        //        "notional": null,
-        //        "qty": "0.01",
-        //        "filled_qty": "0",
-        //        "filled_avg_price": null,
-        //        "order_class": '',
-        //        "order_type": "market",
-        //        "type": "market",
-        //        "side": "buy",
-        //        "time_in_force": "gtc",
-        //        "limit_price": null,
-        //        "stop_price": null,
-        //        "status": "new",
-        //        "extended_hours": false,
-        //        "legs": null,
-        //        "trail_percent": null,
-        //        "trail_price": null,
-        //        "hwm": null
+        //        "at": "2026-09-18T13:19:45.035521Z",
+        //        "event_id": "01M2TARJCBBPGJ4TG85D0VRCKF",
+        //        "event": "fill",
+        //        "timestamp": "2026-09-18T13:19:45.018819297Z",
+        //        "price": "0.08518",
+        //        "qty": "130",
+        //        "position_qty": "259.025",
+        //        "execution_id": "f3af83c1-4855-41f7-aa1a-40a7d248637c",
+        //        "swap_rate": "1",
+        //        "settle_date": "2026-09-18",
+        //        "order": {
+        //            "id": "9e09dabb-c49a-4531-b895-54247a336467",
+        //            "symbol": "DOGE/USD",
+        //            "qty": "130",
+        //            "filled_qty": "130",
+        //            "filled_avg_price": "0.08518",
+        //            "filled_at": "2026-09-18T13:19:45.018819297Z",
+        //            "type": "market",
+        //            "side": "sell",
+        //            "status": "filled",
+        //            ...
+        //        }
         //    }
         //
-        String marketId = this.safeString(trade, "symbol");
-        String datetime = this.safeString(trade, "filled_at");
-        String type = this.safeString(trade, "type");
+        Map<String, Object> order = this.safeDict(trade, "order", new HashMap<String, Object>());
+        String marketId = this.safeString(order, "symbol");
+        Long timestamp = this.parse8601(this.safeString(trade, "timestamp"));
+        String type = this.safeString(order, "type");
         if (((type) == null)) {
             return null;
         }
@@ -563,19 +553,18 @@ public class Alpaca extends io.github.ccxt.exchanges.Alpaca {
             // might be limit or stop-limit
             type = "limit";
         }
-        String takerOrMaker = (((java.util.Objects.equals(type, "market"))) ? ("taker") : ("maker"));
         Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("id", this.safeString(trade, "i"));
+        _m0.put("id", this.safeString(trade, "execution_id"));
         _m0.put("info", trade);
-        _m0.put("timestamp", this.parse8601(datetime));
-        _m0.put("datetime", datetime);
+        _m0.put("timestamp", timestamp);
+        _m0.put("datetime", this.iso8601(timestamp));
         _m0.put("symbol", this.safeSymbol(marketId, null, "/", null));
-        _m0.put("order", this.safeString(trade, "id"));
+        _m0.put("order", this.safeString(order, "id"));
         _m0.put("type", type);
-        _m0.put("side", this.safeString(trade, "side"));
-        _m0.put("takerOrMaker", takerOrMaker);
-        _m0.put("price", this.safeString(trade, "filled_avg_price"));
-        _m0.put("amount", this.safeString(trade, "filled_qty"));
+        _m0.put("side", this.safeString(order, "side"));
+        _m0.put("takerOrMaker", null);
+        _m0.put("price", this.safeString(trade, "price"));
+        _m0.put("amount", this.safeString(trade, "qty"));
         _m0.put("cost", null);
         _m0.put("fee", null);
         return this.safeTrade(_m0, market);

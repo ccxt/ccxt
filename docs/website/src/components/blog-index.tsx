@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Rss } from 'lucide-react';
 import { BlogList } from '@/components/blog-list';
+import { BlogTopicDirectory } from '@/components/blog-topic';
 import { blogDescription, getPostList, POSTS_PER_PAGE } from '@/lib/blog';
 
 // `page` is the page of the route (/blog is 1, /blog/page/N is N). The list gets
@@ -23,6 +24,10 @@ export async function BlogIndex({ page }: { page: number }) {
         </Link>
       </div>
       <BlogList posts={await getPostList()} routePage={page} defaultPerPage={POSTS_PER_PAGE} />
+      <section className="mt-12 border-t pt-8">
+        <h2 className="text-xl font-semibold">Browse by topic</h2>
+        <BlogTopicDirectory className="mt-4" />
+      </section>
     </main>
   );
 }

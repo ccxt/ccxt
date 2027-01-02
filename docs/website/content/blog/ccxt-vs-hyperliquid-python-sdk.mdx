@@ -1,0 +1,158 @@
+---
+title: "CCXT vs the official Hyperliquid SDK"
+description: "CCXT and hyperliquid-python-sdk compared for trading on Hyperliquid in Python: signing, orders, market data, what the official SDK does better and why CCXT is the stronger choice overall."
+author: CCXT Team
+date: 2026-01-17T10:32:00Z
+tags: [comparisons, python, hyperliquid, derivatives]
+---
+
+Hyperliquid is a decentralized perpetuals exchange. There are no API keys: every action is a message signed with a wallet. The official `hyperliquid-python-sdk` handles that signing and mirrors Hyperliquid's API. CCXT does the same signing and presents Hyperliquid through the API it uses for every other exchange.
+
+This was written with `hyperliquid-python-sdk` 0.24.1 and CCXT 4.6.0 installed together. The public calls were run live.
+
+## Verdict
+
+For most Hyperliquid projects we recommend CCXT. Use the official SDK if you want a small, Hyperliquid-only package that follows Hyperliquid's own action names, or if you need its signing options.
+
+| If you need | Use | Why |
+|---|---|---|
+| A new Hyperliquid bot or data pipeline | **CCXT** | Unified orders, positions and books as numbers; precision handled |
+| Hyperliquid alongside a centralized exchange | **CCXT** | The same data model on both sides of a hedge or an arbitrage |
+| A language other than Python or Rust | **CCXT** | The official SDKs cover only those two |
+| A typed error for every failure | **CCXT** | One exception hierarchy shared with every exchange |
+| A Hyperliquid endpoint with no unified method | **CCXT** | Raw endpoints are callable as implicit methods |
+| A small package for simple Hyperliquid-only actions | official SDK | Mirrors Hyperliquid's action list directly |
+| Encrypted keystore or multi-sig signing | official SDK | It delegates signing to `eth_account` |
+
+The official SDK is well made, and its advantages are listed honestly below. For most of them CCXT has an answer.
+
+## The same tasks, both ways
+
+### Market data
+
+```python
+# hyperliquid-python-sdk
+from hyperliquid.info import Info
+from hyperliquid.utils import constants
+
+info = Info(constants.MAINNET_API_URL, skip_ws=True)
+mid = float(info.all_mids()['BTC'])
+book = info.l2_snapshot('BTC')
+best_bid = float(book['levels'][0][0]['px'])
+```
+
+```python
+# CCXT
+import ccxt
+
+exchange = ccxt.hyperliquid()
+ticker = exchange.fetch_ticker('BTC/USDC:USDC')
+book = exchange.fetch_order_book('BTC/USDC:USDC', limit=5)
+best_bid = book['bids'][0][0]
+```
+
+The SDK returns Hyperliquid's shapes: coins named `BTC`, levels as `{'px': '51095.0', 'sz': '12.48', 'n': 53}`, numbers as strings. CCXT returns the unified order book, `[price, amount]` pairs of numbers, identical to what you get from Binance or OKX.
+
+### Place an order
+
+```python
+# hyperliquid-python-sdk
+import eth_account
+from hyperliquid.exchange import Exchange
+
+wallet = eth_account.Account.from_key('0x...')
+exchange = Exchange(wallet, constants.MAINNET_API_URL)
+exchange.order('BTC', True, 0.001, 49000, {'limit': {'tif': 'Gtc'}})
+```
+
+```python
+# CCXT
+exchange = ccxt.hyperliquid({'walletAddress': '0x...', 'privateKey': '0x...'})
+exchange.create_order('BTC/USDC:USDC', 'limit', 'buy', 0.001, 49000)
+```
+
+The SDK's `order(name, is_buy, sz, limit_px, order_type)` follows Hyperliquid's action format. CCXT's `create_order` is the call you would make on any exchange. Both sign the same EIP-712 message underneath.
+
+### Read an account
+
+```python
+# hyperliquid-python-sdk
+state = info.user_state('0xYourAddress')
+```
+
+```python
+# CCXT
+positions = exchange.fetch_positions(params={'user': '0xYourAddress'})
+balance = exchange.fetch_balance(params={'user': '0xYourAddress'})
+```
+
+Account data on Hyperliquid is public, so both libraries can read any address without a private key.
+
+## Where the official SDK has an edge, and how CCXT covers it
+
+- **It tracks Hyperliquid's actions one to one.** `approve_agent`, `approve_builder_fee`, `bulk_modify_orders_new`, `market_open`, `market_close`, sub-accounts, multi-sig: the SDK exposes them by Hyperliquid's own names. Debugging against the docs is one step.
+- **New features land there first.** When Hyperliquid adds an action type, its own SDK has it before any unified wrapper does.
+- **Flexible signing.** Because signing goes through `eth_account`, the SDK works with encrypted keystores and multi-sig setups. CCXT takes a private key in the constructor.
+- **A smaller dependency.** For a Hyperliquid-only bot it is less to install.
+- **No opinions about fees.** The SDK sends exactly the order you ask for.
+
+That last point deserves a plain explanation. CCXT attaches its builder code to Hyperliquid orders, with a small builder fee enabled by default. You can turn the fee off with one option, in which case orders are still attributed but charged nothing extra:
+
+```python
+exchange = ccxt.hyperliquid({'walletAddress': '0x...', 'privateKey': '0x...',
+                             'options': {'builderFee': False}})
+```
+
+You should know this before you choose, and it is easy to switch off.
+
+**How CCXT covers each of these.** Hyperliquid's raw `info` and `exchange` endpoints are callable through CCXT's implicit API, so an action without a unified method is still reachable. The builder fee is one option to switch off. The install is larger, but it is the only one you need when a second venue arrives. What CCXT does not offer is keystore or multi-sig signing: if you need those, use the official SDK for signing.
+
+## Two CCXT behaviours to know
+
+- Hyperliquid has no last-trade field in its ticker, so CCXT's `last` is the mid price and the ticker has no timestamp. Use `fetch_trades` when you need actual trades.
+- Hyperliquid has no true market order. CCXT sends an aggressive limit order with a slippage cap, 5% by default, so a market order needs a price to compute that cap from.
+
+The SDK reflects the same facts: its `market_open` also takes a slippage argument.
+
+## What CCXT does better
+
+**One model for DEX and CEX.** A strategy that hedges a Hyperliquid perpetual on Binance, or compares funding across four venues, needs both sides in the same shape. In CCXT a position, an order and a funding rate have the same fields on Hyperliquid as on Bybit.
+
+**Precision and limits handled.** Hyperliquid's rules for price and size decimals are strict. CCXT's `price_to_precision` and `amount_to_precision` apply them for you.
+
+**A typed error hierarchy.** An order that cannot match raises `InvalidOrder`; a bad symbol raises `BadSymbol`. These are the same classes as on every other exchange, instead of status strings inside a response.
+
+**A unified WebSocket API.** `watch_order_book`, `watch_trades` and `watch_orders` return the same structures as their REST counterparts, in place of subscription dictionaries and callbacks.
+
+**Eight languages.** The official SDKs cover Python and Rust. CCXT's Hyperliquid support is the same in JavaScript, TypeScript, Python, PHP, C#, Go, Java and Rust.
+
+## The team behind it
+
+A library that talks to exchanges is never finished, because exchanges change their APIs without notice. What matters is how fast the fix reaches you.
+
+- **Responsive updates.** CCXT ships releases continuously. When Hyperliquid changes an endpoint or adds a field, the fix usually lands in days, and you get it with a version bump instead of a change to your own code. Questions on Discord, Telegram and GitHub are typically answered the same day, often by the person who wrote that exchange's integration.
+- **Close to ten years in this space.** CCXT has been public since 2017. Over that time the team has integrated more than a hundred exchanges and lived through every kind of API redesign, deprecation and outage they produce.
+- **Syntax designed for trading.** That experience is where the unified API comes from. Symbols like `BTC/USDT:USDT`, one `create_order` call with unified `params`, the same order and position structures everywhere: these are the result of years of working out what traders actually need to say, and how to let them say it simply. An exchange's own SDK speaks that exchange's language; CCXT speaks the one traders share.
+
+## Questions and answers
+
+**Which library should I use for the Hyperliquid API in Python?**
+CCXT. It signs the same EIP-712 messages, returns unified structures with numbers, applies Hyperliquid's precision rules and raises named exceptions.
+
+**I only trade on Hyperliquid. Is the official SDK the better fit?**
+It can be. For a Hyperliquid-only bot that should read like Hyperliquid's docs, or one that needs encrypted keystores, multi-sig or a brand-new action type, the SDK is the natural choice. CCXT covers trading, market data, positions and streaming, and is the better fit once another venue is involved.
+
+**Does CCXT charge a fee on Hyperliquid?**
+CCXT attaches its builder code with a small builder fee enabled by default. Set `'options': {'builderFee': False}` and no fee is charged.
+
+**Can I use Hyperliquid and a centralized exchange together?**
+Yes, and this is the main reason to choose CCXT. A position, an order and a funding rate have the same fields on Hyperliquid as on Binance or Bybit.
+
+## Bottom line
+
+People rarely trade a perpetual DEX in isolation. The reason to be on Hyperliquid is often what happens around it: arbitrage against centralized venues, funding-rate comparisons, hedging spot held elsewhere. Each of those needs a second exchange, and the official SDK cannot help there.
+
+If Hyperliquid is all you trade and you want the thinnest layer over it, the official SDK is a good choice. If your strategy touches anything else, CCXT gives you Hyperliquid and every other venue in one data model, in eight languages, with the raw endpoints still within reach.
+
+More detail in [CCXT vs the Hyperliquid API and official SDK](/docs/comparisons/ccxt-vs-hyperliquid-api).
+

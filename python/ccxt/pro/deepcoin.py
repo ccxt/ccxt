@@ -732,13 +732,12 @@ class deepcoin(ccxt.async_support.deepcoin):
             self.orderbooks = orderbooks
         orderbook = orderbooks[symbol]
         type = self.safe_string(message, 't')
-        if self.safe_integer(orderbook, 'timestamp') is None:
-            if type == 'f':
-                # snapshot
-                self.handle_order_book_snapshot(client, message)
-            else:
-                # cache the updates until the snapshot is received
-                orderbook.cache.append(message)
+        if type == 'f':
+            # a snapshot replaces the book, also the one kept from before a reconnect
+            self.handle_order_book_snapshot(client, message)
+        elif self.safe_integer(orderbook, 'timestamp') is None:
+            # cache the updates until the snapshot is received
+            orderbook.cache.append(message)
         else:
             self.handle_order_book_message(client, message, orderbook)
             messageHash = 'orderbook' + '::' + symbol

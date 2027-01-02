@@ -23,6 +23,7 @@ public interface IOrderBookSide : IList<object>
     void store(object price, object size);
     void storeArray(object delta);
     void limit();
+    void clear();
     void store(object price, object size, object order_id);
     IOrderBookSide Copy();
     List<IList<object>> GetData();
@@ -274,6 +275,33 @@ public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
             this.LimitCore();
             this.Publish();
         }
+    }
+
+    protected virtual void ClearCore()
+    {
+        this._index.Clear();
+        base.Clear();
+    }
+
+    internal void ClearOwned()
+    {
+        this.ClearCore();
+        this._dirty = true;
+    }
+
+    public void clear()
+    {
+        this.RunOwned(() =>
+        {
+            this._dirty = true;
+            this.ClearCore();
+            this.PublishSide();
+        });
+    }
+
+    public new void Clear()
+    {
+        this.clear();
     }
 
     // The owner loop's publication point for this side: an immutable row array for
@@ -546,6 +574,11 @@ public class IndexedOrderBookSide : OrderBookSide, IOrderBookSide
     }
     }
 
+    protected override void ClearCore()
+    {
+        base.ClearCore();
+        this.hashmap.Clear();
+    }
 
     protected override void StoreArrayCore(object delta2)
     {

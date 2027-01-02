@@ -176,6 +176,7 @@ impl ExchangeBase for Lighter {
                 "set_sandbox_mode" => IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).and_then(Value::as_bool).unwrap_or(false))),
                 "create_order_request" => { let __da0 = arg_ref(args, 0).as_text(); let __da1 = arg_ref(args, 1).as_text(); let __da2 = arg_ref(args, 2).as_text(); Value::Arr(self.create_order_request(__da0.as_deref().unwrap_or(""), __da1.as_deref(), __da2.as_deref(), arg_ref(args, 3).as_f64(), arg_ref(args, 4).as_f64(), arg_dict_borrow(args, 5))) },
                 "parse_currency" => (self.parse_currency(arg_dict_borrow(args, 0))).raw,
+                "aggregate_book_side" => Value::Arr(self.aggregate_book_side(arg_list_borrow(args, 0), arg_ref(args, 1).as_i64())),
                 "parse_ticker" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_ticker(arg_dict_borrow(args, 0), __da1.as_ref())) },
                 "parse_ohlcv" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Arr(self.parse_ohlcv(arg_dict_borrow(args, 0), __da1.as_ref())) },
                 "parse_funding_rate" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_funding_rate(arg_opt_dict_borrow(args, 0), __da1.as_ref())) },
@@ -1161,7 +1162,8 @@ impl Lighter {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(((limit).unwrap_or(0)).min(250i64)); request.insert(__key, __item); }
             }
-            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("public_get_order_book_orders", __a0).await }).unwrap_or_default();
+            let mut query: Dict = self.extend_t(Value::Map(request), &[&(params)]);
+            let mut response: Dict = ({ let __a0 = Value::from(&(query)); self.call_method_owned_as::<crate::value::Dict>("public_get_order_book_orders", __a0).await }).unwrap_or_default();
             //
             //     {
             //         "code": 200,
@@ -1191,9 +1193,55 @@ impl Lighter {
             //         ]
             //     }
             //
-            let mut result: Dict = self.parse_order_book(response, Value::from(((market).symbol).as_str()), &[Value::Null, Value::from("bids"), Value::from("asks"), Value::from("price"), Value::from("remaining_base_amount")]);
+            let requestedLimit: Option<i64> = self.safe_integer_k_i64(&(query), "limit");
+            let mut aggregated: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("bids".to_string(), Value::Arr({ let __ca0: List = self.safe_list_k_t(&(response), "bids"); self.aggregate_book_side(&(__ca0), requestedLimit) })); __m.insert("asks".to_string(), Value::Arr({ let __ca0: List = self.safe_list_k_t(&(response), "asks"); self.aggregate_book_side(&(__ca0), requestedLimit) })); __m };
+            let mut result: Dict = self.parse_order_book(aggregated, Value::from(((market).symbol).as_str()), &[Value::Null, Value::from("bids"), Value::from("asks"), Value::from("price"), Value::from("remaining_base_amount")]);
             return Value::Dict(result);
         }).await?))
+    }
+
+    pub fn aggregate_book_side(&self, orders: &List, mut requestedLimit: Option<i64>) -> List {
+        let mut amountByPrice: IndexMap<String, Value> = IndexMap::new();
+        let mut prices: Vec<Value> = Vec::new();
+        {
+            let mut i: i64 = 0i64;
+            let __end_1: i64 = ((orders).len() as i64);
+            let __step_2: i64 = 1i64;
+            let mut __first_3 = true;
+            while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                let mut price: Option<String> = self.safe_string_k_opt({ let __i = i; if __i >= 0 { (orders).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, "price", &[]);
+                let mut amount: Option<String> = self.safe_string_k_opt({ let __i = i; if __i >= 0 { (orders).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, "remaining_base_amount", &[]);
+                if (((price).is_none()) || ((amount).is_none())) {
+                    continue;
+                }
+                let mut stored: Option<String> = self.safe_string_opt(&(amountByPrice), &(price), &[]);
+                if (stored).is_none() {
+                    { let __key = (price).as_deref().unwrap_or("").to_string(); let __item = Value::from(amount); amountByPrice.insert(__key, __item); }
+                    prices.push(Value::from(price));
+                } else {
+                    { let __key = (price).unwrap_or_default(); let __item = Value::from((if let Value::Str(__s) = Precise::stringAdd(&(stored), &(amount)) { Some(__s.into_owned()) } else { None })); amountByPrice.insert(__key, __item); }
+                }
+            }
+        }
+        let mut levels: List = List::default();
+        {
+            let mut i: i64 = 0i64;
+            let __end_4: i64 = ((prices).len() as i64);
+            let __step_5: i64 = 1i64;
+            let mut __first_6 = true;
+            while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
+                let mut price: Value = ({ let __i = i; if __i >= 0 { (prices).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone();
+                Arc::make_mut(&mut levels).push(Value::Dict({ let mut __m = IndexMap::new(); __m.insert("price".to_string(), (price).clone()); __m.insert("remaining_base_amount".to_string(), Value::from(self.safe_string_opt(&(amountByPrice), &(price), &[]))); Arc::new(__m) }));
+            }
+        }
+        let levelsLength: i64 = ((levels).len() as i64);
+        let ordersLength: i64 = ((orders).len() as i64);
+        // the venue caps resting ORDERS, so a side that filled the quota is cut
+        // inside its deepest price and that level would report a partial size
+        if (((((requestedLimit).is_some()) && (matches!((Some(ordersLength), requestedLimit), (Some(__a), Some(__b)) if __a >= __b)))) && (((levelsLength) > (1i64)))) {
+            return self.array_slice(levels, Value::from(0i64), &[Value::from(((levelsLength) - (1i64)))]);
+        }
+        return levels;
     }
 
     #[inline]

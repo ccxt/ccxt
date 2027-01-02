@@ -1013,6 +1013,7 @@ func (obs *IndexedOrderBookSide) Clear() {
 	obs.Index = index
 	obs.Data = [][]any{}
 	obs.Length = 0
+	obs.Hashmap = make(map[any]float64) // the ids go with the rows
 	obs.publishIndexed()
 }
 

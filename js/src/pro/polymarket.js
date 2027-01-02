@@ -184,8 +184,7 @@ export default class polymarket extends polymarketRest {
         const snapshot = this.parseOrderBook(data, symbol, timestamp, 'b', 'a');
         snapshot['nonce'] = this.safeInteger(message, 'sq');
         if (!(symbol in this.orderbooks)) {
-            const ob = this.orderBook(snapshot);
-            this.orderbooks[symbol] = ob;
+            this.orderbooks[symbol] = this.orderBook({});
         }
         const orderbook = this.orderbooks[symbol];
         orderbook.reset(snapshot);

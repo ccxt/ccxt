@@ -248,6 +248,7 @@ class bitbank extends bitbank$1["default"] {
             'precisionMode': number.TICK_SIZE,
             'exceptions': {
                 'exact': {
+                    '10010': errors.PermissionDenied, // undocumented: HTTP 403 when the request comes from a blocked IP address or region
                     '20001': errors.AuthenticationError,
                     '20002': errors.AuthenticationError,
                     '20003': errors.AuthenticationError,
@@ -1145,6 +1146,7 @@ class bitbank extends bitbank$1["default"] {
                 '10002': 'Invalid JSON format. Please check the contents of transmission',
                 '10003': 'A system error occurred. Please contact support',
                 '10005': 'A timeout error occurred. Please wait for a while and try again',
+                '10010': 'Access denied, the request comes from a blocked IP address or region',
                 '20001': 'API authentication failed',
                 '20002': 'Illegal API key',
                 '20003': 'API key does not exist',

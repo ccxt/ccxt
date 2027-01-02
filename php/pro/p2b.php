@@ -456,9 +456,7 @@ class p2b extends \ccxt\async\p2b {
         //
         $params = $this->safe_list($message, 'params', array());
         $isFullUpdate = $this->safe_bool($params, 0, false);
-        $data = $this->safe_dict($params, 1);
-        $asks = $this->safe_list($data, 'asks');
-        $bids = $this->safe_list($data, 'bids');
+        $data = $this->safe_dict($params, 1, array());
         $marketId = $this->safe_string($params, 2);
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
@@ -476,26 +474,28 @@ class p2b extends \ccxt\async\p2b {
             // records or only the changed ones, a full set replaces the book,
             // otherwise stale levels that left the depth window would linger
             // and cross the book, see https://github.com/ccxt/ccxt/issues/24944
-            $orderbook->reset(array(
-                'symbol' => $symbol,
-            ));
-        }
-        if ($bids !== null) {
-            for ($i = 0; $i < count($bids); $i++) {
-                $bid = $this->safe_list($bids, $i);
-                $price = $this->safe_number($bid, 0);
-                $amount = $this->safe_number($bid, 1);
-                $bookSide = $orderbook['bids'];
-                $bookSide->store($price, $amount);
+            $snapshot = $this->parse_order_book($data, $symbol);
+            $orderbook->reset($snapshot);
+        } else {
+            $asks = $this->safe_list($data, 'asks');
+            $bids = $this->safe_list($data, 'bids');
+            if ($bids !== null) {
+                for ($i = 0; $i < count($bids); $i++) {
+                    $bid = $this->safe_list($bids, $i);
+                    $price = $this->safe_number($bid, 0);
+                    $amount = $this->safe_number($bid, 1);
+                    $bookSide = $orderbook['bids'];
+                    $bookSide->store($price, $amount);
+                }
             }
-        }
-        if ($asks !== null) {
-            for ($i = 0; $i < count($asks); $i++) {
-                $ask = $this->safe_list($asks, $i);
-                $price = $this->safe_number($ask, 0);
-                $amount = $this->safe_number($ask, 1);
-                $bookside = $orderbook['asks'];
-                $bookside->store($price, $amount);
+            if ($asks !== null) {
+                for ($i = 0; $i < count($asks); $i++) {
+                    $ask = $this->safe_list($asks, $i);
+                    $price = $this->safe_number($ask, 0);
+                    $amount = $this->safe_number($ask, 1);
+                    $bookside = $orderbook['asks'];
+                    $bookside->store($price, $amount);
+                }
             }
         }
         $client->resolve($orderbook, $messageHash);

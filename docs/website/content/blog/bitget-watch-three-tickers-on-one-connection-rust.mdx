@@ -1,0 +1,68 @@
+---
+title: "How to watch multiple tickers over one WebSocket on Bitget in Rust"
+description: "Subscribe to the BTC, ETH and SOL tickers on Bitget with a single watch_tickers call from the ccxt-pro crate in Rust."
+author: CCXT Team
+date: 2026-04-12T07:04:00Z
+tags: [tutorials, rust, bitget, websockets, market-data]
+---
+
+Opening one WebSocket connection per symbol does not scale. `watch_tickers` subscribes to several symbols on a single connection. This program follows three spot pairs on Bitget that way.
+
+Each call waits for new data and returns a `HashMap<String, Ticker>` keyed by symbol.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add ccxt-pro --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::Params;
+use ccxt_pro::{Bitget, ExchangeRuntime};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = vec!["BTC/USDT".to_string(), "ETH/USDT".to_string(), "SOL/USDT".to_string()];
+
+    let mut exchange = Bitget::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    // One connection carries all three symbols.
+    for _ in 0..15 {
+        let tickers = exchange
+            .watch_tickers(Some(symbols.clone()), Params::none())
+            .await?;
+        for (symbol, ticker) in &tickers {
+            println!("{symbol:<10} last {:?} bid {:?} ask {:?}", ticker.last, ticker.bid, ticker.ask);
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+SOL/USDT   last Some(60.66) bid Some(60.65) ask Some(60.66)
+BTC/USDT   last Some(50810.47) bid Some(50816.39) ask Some(50816.4)
+ETH/USDT   last Some(1631.6) bid Some(1631.62) ask Some(1631.63)
+```
+
+Updates arrive symbol by symbol, in no fixed order, and busy pairs update more often. Do not assume every call carries all three.
+
+The symbol list is cloned for each call because the method takes ownership of it. A `watch_*` method needs `&mut self`, so two of them cannot be awaited at the same time on one exchange value. One `watch_tickers` call for all the symbols avoids that problem.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

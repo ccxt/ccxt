@@ -304,11 +304,17 @@ impl Dydx {
             orderbook = Some(self.order_book(&[]));
         }
         let mut orderbookDict: Option<Book> = (orderbook).clone();
+        if (((self.safe_string_k_opt(message, "type", &[])).as_deref()) == Some("subscribed")) {
+            // A subscription snapshot replaces any levels kept across a reconnect.
+            let mut snapshot: Dict = self.parse_order_book((if let Some(__d) = content { Value::Dict(__d) } else { Value::Null }), Value::from((symbol).as_str()), &[Value::Null, Value::from("bids"), Value::from("asks"), Value::from("price"), Value::from("size")]);
+            { (orderbook).reset(Value::Dict(snapshot)); };
+        } else {
+            let mut asks: List = self.safe_list_k_t(&(content), "asks");
+            let mut bids: List = self.safe_list_k_t(&(content), "bids");
+            self.handle_deltas(Side::of((orderbookDict).book_field("asks")), (asks).as_slice());
+            self.handle_deltas(Side::of((orderbookDict).book_field("bids")), (bids).as_slice());
+        }
         orderbookDict.set_book_meta("symbol", Value::from((symbol).as_str()));
-        let mut asks: List = self.safe_list_k_t(&(content), "asks");
-        let mut bids: List = self.safe_list_k_t(&(content), "bids");
-        self.handle_deltas(Side::of((orderbookDict).book_field("asks")), (asks).as_slice());
-        self.handle_deltas(Side::of((orderbookDict).book_field("bids")), (bids).as_slice());
         orderbookDict.set_book_meta("nonce", Value::from(self.safe_integer_k_i64(message, "message_id")));
         let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
         { let __key = symbol; let __item = (if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }); Arc::make_mut(&mut orderbooks).insert(__key, __item); }

@@ -841,14 +841,12 @@ class deepcoin extends \ccxt\async\deepcoin {
         }
         $orderbook = $orderbooks[$symbol];
         $type = $this->safe_string($message, 't');
-        if ($this->safe_integer($orderbook, 'timestamp') === null) {
-            if ($type === 'f') {
-                // snapshot
-                $this->handle_order_book_snapshot($client, $message);
-            } else {
-                // cache the updates until the snapshot is received
-                $orderbook->cache[] = $message;
-            }
+        if ($type === 'f') {
+            // a snapshot replaces the book, also the one kept from before a reconnect
+            $this->handle_order_book_snapshot($client, $message);
+        } elseif ($this->safe_integer($orderbook, 'timestamp') === null) {
+            // cache the updates until the snapshot is received
+            $orderbook->cache[] = $message;
         } else {
             $this->handle_order_book_message($client, $message, $orderbook);
             $messageHash = 'orderbook' . '::' . $symbol;

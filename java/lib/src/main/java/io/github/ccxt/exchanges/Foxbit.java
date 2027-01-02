@@ -668,44 +668,45 @@ public class Foxbit extends FoxbitApi {
     }
 
     /**
-     * @description Create an order with the specified characteristics
-     * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+     * @description helper function to build the request of an order
      * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much you want to trade in units of the base currency
      * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
-     * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
-     * @param {float} [params.triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
-     * @param {bool} [params.postOnly] true or false whether the order is post-only
-     * @param {string} [params.clientOrderId] a unique identifier for the order
+     * @returns {object} request to be sent to the exchange
      */
-    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
-        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
-    }
-
-    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+    public Map<String, Object> createOrderRequest(String symbol, String type, String side, Object amount, Object price, Map<String, Object> params) {
         if (params == null) { params = new HashMap<String, Object>(); }
-        if (((this.markets) == null)) {
-            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        if (((type) == null)) {
+            throw new ArgumentsRequired((this.id + " createOrder() requires a type argument"));
+        }
+        if (((side) == null)) {
+            throw new ArgumentsRequired((this.id + " createOrder() requires a side argument"));
         }
         Map<String, Object> market = this.market(symbol);
-        String typeValue = (type).toUpperCase();
-        if (((((((((!java.util.Objects.equals(typeValue, "LIMIT")) && (!java.util.Objects.equals(typeValue, "MARKET")))) && (!java.util.Objects.equals(typeValue, "STOP_MARKET")))) && (!java.util.Objects.equals(typeValue, "STOP_LIMIT")))) && (!java.util.Objects.equals(typeValue, "INSTANT")))) {
-            throw new InvalidOrder((("Invalid order type: " + typeValue) + ". Must be one of: limit, market, stop_market, stop_limit, instant."));
-        }
         String timeInForce = this.safeStringUpper(params, "timeInForce");
         Boolean postOnly = this.safeBool(params, "postOnly", false);
-        Double triggerPrice = this.safeNumber(params, "triggerPrice", null);
-        this.checkRequiredArgument("createOrder", side, "side", new ArrayList<Object>());
+        Double triggerPrice = this.safeNumber2(params, "triggerPrice", "stopPrice", null);
+        String uppercaseType = (type).toUpperCase();
+        if (((((((((!java.util.Objects.equals(uppercaseType, "LIMIT")) && (!java.util.Objects.equals(uppercaseType, "MARKET")))) && (!java.util.Objects.equals(uppercaseType, "STOP_MARKET")))) && (!java.util.Objects.equals(uppercaseType, "STOP_LIMIT")))) && (!java.util.Objects.equals(uppercaseType, "INSTANT")))) {
+            throw new InvalidOrder((((this.id + " createOrder() does not support ") + type) + " orders, the type must be one of limit, market, stop_market, stop_limit, instant"));
+        }
+        if (((triggerPrice) != null)) {
+            if (java.util.Objects.equals(uppercaseType, "INSTANT")) {
+                throw new InvalidOrder((((this.id + " createOrder() does not support a triggerPrice parameter for ") + type) + " orders"));
+            }
+            if (java.util.Objects.equals(uppercaseType, "LIMIT")) {
+                uppercaseType = "STOP_LIMIT";
+            } else if (java.util.Objects.equals(uppercaseType, "MARKET")) {
+                uppercaseType = "STOP_MARKET";
+            }
+        } else if (((java.util.Objects.equals(uppercaseType, "STOP_MARKET")) || (java.util.Objects.equals(uppercaseType, "STOP_LIMIT")))) {
+            throw new InvalidOrder((((this.id + " createOrder() requires a triggerPrice parameter for ") + type) + " orders"));
+        }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("market_symbol", ((market) == null ? null : (market).get("id")));
         request.put("side", (side).toUpperCase());
-        request.put("type", typeValue);
-        if (((java.util.Objects.equals(typeValue, "STOP_MARKET")) || (java.util.Objects.equals(typeValue, "STOP_LIMIT")))) {
-            if (((triggerPrice) == null)) {
-                throw new InvalidOrder((("Invalid order type: " + typeValue) + ". Must have triggerPrice."));
-            }
-        }
+        request.put("type", uppercaseType);
         if (((timeInForce) != null)) {
             if (java.util.Objects.equals(timeInForce, "PO")) {
                 (request).put("post_only", true);
@@ -719,20 +720,46 @@ public class Foxbit extends FoxbitApi {
         if (((triggerPrice) != null)) {
             (request).put("stop_price", this.priceToPrecision(symbol, triggerPrice));
         }
-        if (java.util.Objects.equals(typeValue, "INSTANT")) {
+        if (java.util.Objects.equals(uppercaseType, "INSTANT")) {
             (request).put("amount", this.priceToPrecision(symbol, amount));
         } else {
             (request).put("quantity", this.amountToPrecision(symbol, amount));
         }
-        if (((java.util.Objects.equals(typeValue, "LIMIT")) || (java.util.Objects.equals(typeValue, "STOP_LIMIT")))) {
+        if (((java.util.Objects.equals(uppercaseType, "LIMIT")) || (java.util.Objects.equals(uppercaseType, "STOP_LIMIT")))) {
             (request).put("price", this.priceToPrecision(symbol, price));
         }
         String clientOrderId = this.safeString(params, "clientOrderId");
         if (((clientOrderId) != null)) {
             (request).put("client_order_id", clientOrderId);
         }
-        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("timeInForce", "postOnly", "triggerPrice", "clientOrderId")));
-        Map<String, Object> response = (this.v3PrivatePostOrders(this.extend(request, paramsOmitted))).join();
+        Map<String, Object> paramsOmitted = this.omit(params, new ArrayList<String>(Arrays.asList("timeInForce", "postOnly", "triggerPrice", "stopPrice", "clientOrderId")));
+        return this.extend(request, paramsOmitted);
+    }
+
+    /**
+     * @description Create an order with the specified characteristics
+     * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+     * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant', a 'market' or 'limit' order with params.triggerPrice is sent as a stop order
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much you want to trade in units of the base currency
+     * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+     * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
+     * @param {float} [params.triggerPrice] the price at which a stop order is triggered, required for 'stop_market' and 'stop_limit', not supported for 'instant'
+     * @param {bool} [params.postOnly] true or false whether the order is post-only
+     * @param {string} [params.clientOrderId] a unique identifier for the order
+     */
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, params));
+    }
+
+    private Order createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = this.createOrderRequest(symbol, type, side, amount, price, params);
+        Map<String, Object> response = (this.v3PrivatePostOrders(request)).join();
         // {
         //     "id": 1234567890,
         //     "sn": "OKMAKSDHRVVREK",
@@ -759,49 +786,13 @@ public class Foxbit extends FoxbitApi {
         for (int i = 0; i < (int) ((long) (orders).size()); i++) {
             Map<String, Object> order = this.safeDict(orders, i, null);
             String symbol = this.safeString(order, "symbol");
-            Map<String, Object> market = this.market(symbol);
-            String type = this.safeStringUpper(order, "type", "");
+            String type = this.safeString(order, "type");
+            String side = this.safeString(order, "side");
+            Double amount = this.safeNumber(order, "amount", null);
+            Double price = this.safeNumber(order, "price", null);
             Map<String, Object> orderParams = this.safeDict(order, "params", new HashMap<String, Object>());
-            if (((((((((!java.util.Objects.equals(type, "LIMIT")) && (!java.util.Objects.equals(type, "MARKET")))) && (!java.util.Objects.equals(type, "STOP_MARKET")))) && (!java.util.Objects.equals(type, "STOP_LIMIT")))) && (!java.util.Objects.equals(type, "INSTANT")))) {
-                throw new InvalidOrder((("Invalid order type: " + type) + ". Must be one of: limit, market, stop_market, stop_limit, instant."));
-            }
-            String timeInForce = this.safeStringUpper(orderParams, "timeInForce");
-            Boolean postOnly = this.safeBool(orderParams, "postOnly", false);
-            Double triggerPrice = this.safeNumber(orderParams, "triggerPrice", null);
-            Map<String, Object> request = new HashMap<String, Object>();
-            request.put("market_symbol", ((market) == null ? null : (market).get("id")));
-            request.put("side", this.safeStringUpper(order, "side"));
-            request.put("type", type);
-            if (((java.util.Objects.equals(type, "STOP_MARKET")) || (java.util.Objects.equals(type, "STOP_LIMIT")))) {
-                if (((triggerPrice) == null)) {
-                    throw new InvalidOrder((("Invalid order type: " + type) + ". Must have triggerPrice."));
-                }
-            }
-            if (((timeInForce) != null)) {
-                if (java.util.Objects.equals(timeInForce, "PO")) {
-                    (request).put("post_only", true);
-                } else {
-                    (request).put("time_in_force", timeInForce);
-                }
-                orderParams = this.omit(orderParams, "timeInForce");
-            }
-            if (Boolean.TRUE.equals(postOnly)) {
-                (request).put("post_only", true);
-                orderParams = this.omit(orderParams, "postOnly");
-            }
-            if (((triggerPrice) != null)) {
-                (request).put("stop_price", this.priceToPrecision(symbol, triggerPrice));
-                orderParams = this.omit(orderParams, "triggerPrice");
-            }
-            if (java.util.Objects.equals(type, "INSTANT")) {
-                (request).put("amount", this.priceToPrecision(symbol, this.safeString(order, "amount")));
-            } else {
-                (request).put("quantity", this.amountToPrecision(symbol, this.safeString(order, "amount")));
-            }
-            if (((java.util.Objects.equals(type, "LIMIT")) || (java.util.Objects.equals(type, "STOP_LIMIT")))) {
-                (request).put("price", this.priceToPrecision(symbol, this.safeString(order, "price")));
-            }
-            (ordersRequests).add(this.extend(request, orderParams));
+            Map<String, Object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, orderParams);
+            (ordersRequests).add(orderRequest);
         }
         Map<String, Object> createOrdersRequest = new HashMap<String, Object>();
         createOrdersRequest.put("data", ordersRequests);
@@ -1572,6 +1563,21 @@ public class Foxbit extends FoxbitApi {
         return this.safeString(statuses, status, status);
     }
 
+    public String parseOrderType(String orderType) {
+        if (((orderType) == null)) {
+            return null;
+        }
+        String lowercaseType = (orderType).toLowerCase();
+        Map<String, Object> types = new HashMap<String, Object>();
+        types.put("instant", "market");
+        types.put("stop_limit", "limit");
+        types.put("stop_market", "market");
+        types.put("trailing_stop_limit", "limit");
+        types.put("trailing_stop_market", "market");
+        types.put("oco", "limit");
+        return this.safeString(types, lowercaseType, lowercaseType);
+    }
+
     public Order parseOrder(Map<String, Object> order, Map<String, Object> market) {
         String symbol = this.safeString(order, "market_symbol");
         Map<String, Object> marketResolved = market;
@@ -1605,7 +1611,7 @@ public class Foxbit extends FoxbitApi {
         _m0.put("lastTradeTimestamp", null);
         _m0.put("status", this.parseOrderStatus(this.safeString(order, "state")));
         _m0.put("symbol", this.safeString(marketResolved, "symbol"));
-        _m0.put("type", this.safeStringLower(order, "type"));
+        _m0.put("type", this.parseOrderType(this.safeString(order, "type")));
         _m0.put("timeInForce", this.safeString(order, "time_in_force"));
         _m0.put("postOnly", this.safeBool(order, "post_only", null));
         _m0.put("reduceOnly", null);

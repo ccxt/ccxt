@@ -96,8 +96,15 @@ export default class phemex extends phemexRest {
         const timestamp = this.safeIntegerProduct (ticker, 'timestamp', 0.000001);
         const lastString = this.fromEp (this.safeString (ticker, 'close'), marketValue);
         const last = this.parseNumber (lastString);
-        const quoteVolume = this.parseNumber (this.fromEv (this.safeString (ticker, 'turnover'), marketValue));
-        const baseVolume = this.parseNumber (this.fromEv (this.safeString (ticker, 'volume'), marketValue));
+        const turnover = this.safeString (ticker, 'turnover');
+        const volume = this.safeString (ticker, 'volume');
+        let quoteVolume = this.parseNumber (this.fromEv (turnover, marketValue));
+        let baseVolume = this.parseNumber (this.fromEv (volume, marketValue));
+        if (this.safeBool (marketValue, 'inverse', false)) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            baseVolume = this.parseNumber (this.fromEr (turnover, marketValue));
+            quoteVolume = this.parseNumber (Precise.stringMul (volume, this.safeString (marketValue, 'contractSize')));
+        }
         let change: Num = undefined;
         let percentage: Num = undefined;
         let average: Num = undefined;
@@ -157,8 +164,8 @@ export default class phemex extends phemexRest {
         const symbol = this.safeString (marketResolved, 'symbol');
         const lastString = this.fromEp (this.safeString (ticker, 4), marketValue);
         const last = this.parseNumber (lastString);
-        const quoteVolume = this.parseNumber (this.fromEv (this.safeString (ticker, 6), marketValue));
-        const baseVolume = this.parseNumber (this.fromEv (this.safeString (ticker, 5), marketValue));
+        const quoteVolume = this.safeNumber (ticker, 6);
+        const baseVolume = this.safeNumber (ticker, 5);
         let change: Num = undefined;
         let percentage: Num = undefined;
         let average: Num = undefined;
@@ -1731,7 +1738,10 @@ export default class phemex extends phemexRest {
         const status = this.safeString (result, 'status');
         const messageHash = 'authenticated';
         if (status === 'success') {
-            client.resolve (message, messageHash);
+            if (messageHash in client.futures) {
+                const future = client.futures[messageHash];
+                future.resolve (true);
+            }
         } else {
             const error = new AuthenticationError (this.id + ' ' + this.json (message));
             client.reject (error, messageHash);
@@ -1771,35 +1781,27 @@ export default class phemex extends phemexRest {
         this.checkRequiredCredentials ();
         const url: string = this.urls['api']['ws'];
         const client = this.client (url);
-        const requestId = this.requestId ();
         const messageHash = 'authenticated';
+        const future = client.reusableFuture (messageHash);
         const subscriptions: Dict = client.subscriptions;
-        if (messageHash in subscriptions) {
-            const existingFuture = subscriptions[messageHash];
-            if (existingFuture !== undefined) {
-                return existingFuture;
-            }
-        }
-        const expiryDelta = this.safeInteger (this.options, 'expires', 120);
-        const expiration: number = this.sum (this.seconds (), expiryDelta);
-        const payload = this.apiKey + expiration.toString ();
-        const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256);
-        const method = 'user.auth';
-        const request: Dict = {
-            'method': method,
-            'params': [ 'API', this.apiKey, signature, expiration ],
-            'id': requestId,
-        };
-        const subscriptionHash = requestId.toString ();
-        const message = this.extend (request, params);
         if (!(messageHash in subscriptions)) {
+            const requestId = this.requestId ();
+            const expiryDelta = this.safeInteger (this.options, 'expires', 120);
+            const expiration: number = this.sum (this.seconds (), expiryDelta);
+            const payload = this.apiKey + expiration.toString ();
+            const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256);
+            const method = 'user.auth';
+            const request: Dict = {
+                'method': method,
+                'params': [ 'API', this.apiKey, signature, expiration ],
+                'id': requestId,
+            };
+            const subscriptionHash = requestId.toString ();
+            const message = this.extend (request, params);
             subscriptions[subscriptionHash] = this.handleAuthenticate;
             client.subscriptions = subscriptions;
+            this.watch (url, messageHash, message, messageHash);
         }
-        const future = await this.watch (url, messageHash, message, messageHash);
-        const updatedSubscriptions: Dict = client.subscriptions;
-        updatedSubscriptions[messageHash] = future;
-        client.subscriptions = updatedSubscriptions;
-        return future;
+        return await future;
     }
 }

@@ -1907,7 +1907,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                 }
             }
         }
-        let (socket, _response) = match tokio_tungstenite::connect_async(request).await {
+        let (socket, _response) = match tokio_tungstenite::connect_async_with_config(request, None, true).await {
             Ok(pair) => pair,
             Err(e) => return Err(self.stream_handshake_error(&e.to_string())),
         };

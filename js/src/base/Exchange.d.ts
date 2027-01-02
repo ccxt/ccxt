@@ -228,6 +228,7 @@ export declare class BaseExchange {
     } | undefined;
     socksProxyAgentModuleChecked: boolean;
     proxyDictionaries: Dict;
+    proxyAgentDictionaries: Dict;
     proxyDictionariesMaxSize: number;
     proxiesModulesLoading?: Promise<void>;
     alias: boolean;
@@ -412,25 +413,26 @@ export declare class BaseExchange {
      * @ignore
      * @method
      * @name Exchange#cacheProxyDictionary
-     * @description stores a per-proxy-url transport handle (undici dispatcher or legacy node-style agent) in this.proxyDictionaries, evicting the oldest entry beyond proxyDictionariesMaxSize so rotating-proxy setups cannot grow the cache without bound - evicted or replaced undici dispatchers are closed gracefully (in-flight requests finish first), legacy agents are just dropped because live ws connections may still hold them
+     * @description stores a per-proxy-url transport handle in the cache of its kind (an undici dispatcher in this.proxyDictionaries, a legacy node-style agent in this.proxyAgentDictionaries), evicting the oldest entry of that cache beyond proxyDictionariesMaxSize so rotating-proxy setups cannot grow it without bound - evicted or replaced undici dispatchers are closed gracefully (in-flight requests finish first), legacy agents are just dropped because live ws connections may still hold them
+     * @param {object} cache this.proxyDictionaries for an undici dispatcher, this.proxyAgentDictionaries for a node-style agent
      * @param {string} proxyUrl the proxy url the handle serves
      * @param {any} value an undici dispatcher or a node-style agent
      * @returns {any} the cached value
      */
-    cacheProxyDictionary<T extends object>(proxyUrl: string, value: T): T;
+    cacheProxyDictionary<T extends object>(cache: Dict, proxyUrl: string, value: T): T;
     /**
      * @ignore
      * @method
      * @name Exchange#releaseProxyDictionaryEntry
-     * @description closes an undici dispatcher that left this.proxyDictionaries - close () drains in-flight requests before releasing sockets, and any close failure is irrelevant because the dispatcher is already unreferenced; legacy node-style agents are left untouched (never destroyed, matching the long-standing behavior, because live ws connections may still use them)
-     * @param {any} entry the evicted or replaced proxyDictionaries value
+     * @description closes an undici dispatcher that left this.proxyDictionaries - close () drains in-flight requests before releasing sockets, and any close failure is irrelevant because the dispatcher is already unreferenced; legacy node-style agents that left this.proxyAgentDictionaries are left untouched (never destroyed, matching the long-standing behavior, because live ws connections may still use them)
+     * @param {any} entry the evicted or replaced cache value
      */
     releaseProxyDictionaryEntry(entry: NullableDict | null): void;
     /**
      * @ignore
      * @method
      * @name Exchange#getFetchProxyDispatcher
-     * @description returns a cached undici ProxyAgent dispatcher for the given proxy url - undici handles http, https, socks5 and socks schemes natively; dispatchers share this.proxyDictionaries with the legacy node-style agents (entries are distinguished by the 'dispatch' method) and the cache is FIFO-capped at proxyDictionariesMaxSize entries so rotating-proxy setups cannot grow it without bound
+     * @description returns a cached undici ProxyAgent dispatcher for the given proxy url - undici handles http, https, socks5 and socks schemes natively; dispatchers are cached in this.proxyDictionaries, FIFO-capped at proxyDictionariesMaxSize entries so rotating-proxy setups cannot grow it without bound
      * @param {string} proxyUrl the proxy url, e.g. http://user:pass@host:port or socks5://host:port
      * @returns {any} an undici dispatcher
      */

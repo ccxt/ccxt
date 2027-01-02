@@ -872,10 +872,12 @@ public class Grvt extends GrvtApi {
         Map<String, Object> fee = null;
         String feeString = this.safeString(trade, "fee");
         if (((feeString) != null)) {
+            // fee_rate is a percentage (e.g. "0.045" for the 0.045% taker fee), unified rate is a fraction
+            String feeRateString = this.safeString(trade, "fee_rate");
             Map<String, Object> _m0 = new HashMap<String, Object>();
             _m0.put("cost", this.parseNumber(feeString));
             _m0.put("currency", ((marketResolved) == null ? null : (marketResolved).get("quote")));
-            _m0.put("rate", this.safeNumber(trade, "fee_rate", null));
+            _m0.put("rate", this.parseNumber(Precise.stringDiv(feeRateString, "100")));
             fee = _m0;
         }
         Map<String, Object> _m1 = new HashMap<String, Object>();
@@ -931,14 +933,25 @@ public class Grvt extends GrvtApi {
         String selectedPriceType = this.safeString(paramsPaginate, "priceType", "last");
         (request).put("type", this.safeString(priceTypeMap, selectedPriceType));
         if (((limit) != null)) {
-            (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
+            (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), java.util.Objects.requireNonNullElse(maxLimit, 0L).longValue()));
         }
+        Map<String, Object> paramsRange = paramsPaginate;
         if (((since) != null)) {
             (request).put("start_time", this.numberToString((java.util.Objects.requireNonNullElse(since, 0L).longValue() * 1000000L)));
+            // the exchange returns the latest candles of the range, so the range has to end after limit candles
+            String unifiedTimeframe = (((((this.timeframes) != null && (this.timeframes).containsKey(timeframe)))) ? (timeframe) : (this.findTimeframe(timeframe, null)));
+            Long duration = Long.valueOf(((long) (this.parseTimeframe(unifiedTimeframe)) * 1000L));
+            Long requestLimit = this.safeInteger(request, "limit", maxLimit);
+            (request).put("limit", requestLimit);
+            Long endByLimit = this.sum(since, Long.valueOf(((java.util.Objects.requireNonNullElse(duration, 0L).longValue() * java.util.Objects.requireNonNullElse(requestLimit, 0L).longValue()) - 1L)));
+            Long until = this.safeInteger2(paramsPaginate, "until", "till", endByLimit);
+            Map<String, Object> _m1 = new HashMap<String, Object>();
+            _m1.put("until", Math.min(java.util.Objects.requireNonNullElse(until, 0L).longValue(), java.util.Objects.requireNonNullElse(endByLimit, 0L).longValue()));
+            paramsRange = this.extend(paramsPaginate, _m1);
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
-        Map<String, Object> requestUntilOptionString = _arr1.first();
-        Map<String, Object> paramsUntilOptionString = _arr1.second();
+        Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.handleUntilOptionString("end_time", request, paramsRange, 1000000L);
+        Map<String, Object> requestUntilOptionString = _arr2.first();
+        Map<String, Object> paramsUntilOptionString = _arr2.second();
         Map<String, Object> response = (this.publicMarketPostFullV1Kline(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
         //
         //    {
@@ -3087,7 +3100,7 @@ public class Grvt extends GrvtApi {
         if (multiplier == null) { multiplier = 1L; }
         Long until = this.safeInteger2(params, "until", "till");
         if (((until) != null)) {
-            (request).put(key, this.numberToString(this.parseToInt((java.util.Objects.requireNonNullElse(until, 0L).longValue() * java.util.Objects.requireNonNullElse(multiplier, 0L).longValue()))));
+            (request).put(key, Precise.stringMul(this.numberToString(until), this.numberToString(multiplier)));
             return new Pair<>(request, this.omit(params, new ArrayList<String>(Arrays.asList("until", "till"))));
         }
         return new Pair<>(request, params);

@@ -120,7 +120,7 @@ class bigone extends Exchange {
                     'webExchange' => 'https://{hostname}/api/',
                 ),
                 'www' => 'https://big.one',
-                'doc' => 'https://open.big.one/docs/api.html',
+                'doc' => 'https://open.big.one/docs/getting-started',
                 'fees' => 'https://bigone.zendesk.com/hc/en-us/articles/115001933374-BigONE-Fee-Policy',
                 'referral' => 'https://b1.run/users/new?code=D3LLBVFT',
             ),
@@ -672,7 +672,7 @@ class bigone extends Exchange {
         /**
          * retrieves data on all markets for bigone
          *
-         * @see https://open.big.one/docs/spot_asset_pair.html
+         * @see https://open.big.one/docs/spot/rest/get-asset-pairs
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
@@ -952,7 +952,7 @@ class bigone extends Exchange {
         /**
          * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
-         * @see https://open.big.one/docs/spot_tickers.html
+         * @see https://open.big.one/docs/spot/rest/get-ticker
          *
          * @param {string} $symbol unified symbol of the market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1001,7 +1001,7 @@ class bigone extends Exchange {
         /**
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
-         * @see https://open.big.one/docs/spot_tickers.html
+         * @see https://open.big.one/docs/spot/rest/get-tickers
          *
          * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1070,7 +1070,7 @@ class bigone extends Exchange {
         /**
          * fetches the current integer timestamp in milliseconds from the exchange server
          *
-         * @see https://open.big.one/docs/spot_ping.html
+         * @see https://open.big.one/docs/spot/rest/ping/get-ping
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int} the current integer timestamp in milliseconds from the exchange server
@@ -1099,7 +1099,8 @@ class bigone extends Exchange {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
          *
-         * @see https://open.big.one/docs/contract_misc.html#get-orderbook-snapshot
+         * @see https://open.big.one/docs/spot/rest/get-depth                      // spot
+         * @see https://open.big.one/docs/contract/rest/get-order-book-snapshot    // swap
          *
          * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
@@ -1348,7 +1349,7 @@ class bigone extends Exchange {
         /**
          * get the list of most recent trades for a particular symbol
          *
-         * @see https://open.big.one/docs/spot_asset_pair_trade.html
+         * @see https://open.big.one/docs/spot/rest/get-market-trades
          *
          * @param {string} $symbol unified symbol of the market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
@@ -1421,14 +1422,14 @@ class bigone extends Exchange {
         /**
          * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
-         * @see https://open.big.one/docs/spot_asset_pair_candle.html
+         * @see https://open.big.one/docs/spot/rest/get-candles
          *
          * @param {string} $symbol unified symbol of the market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of candles to fetch
+         * @param {int} [$limit] the maximum number of candles to fetch, capped at 500
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$params.until] inclusive timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1441,19 +1442,18 @@ class bigone extends Exchange {
         $until = $this->safe_integer($params, 'until');
         $untilIsDefined = ($until !== null);
         $sinceIsDefined = ($since !== null);
-        // default 100, max 500, if since and limit defined then fetch all the candles between them unless it exceeds the max of 500
+        // Use the same limit for the request and its time window because BigONE counts back from time.
         $defaultLimit = 100;
         if ($sinceIsDefined && $untilIsDefined) {
             $defaultLimit = 500;
         }
-        $limitResolved = ($limit === null) ? $defaultLimit : $limit;
+        $limitResolved = ($limit === null) ? $defaultLimit : min($limit, 500);
         $request = array(
             'asset_pair_name' => $market['id'],
             'period' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
             'limit' => $limitResolved,
         );
         if ($since !== null) {
-            // const start = this.parseToInt (since / 1000);
             $duration = $this->parse_timeframe($timeframe);
             $endByLimit = $this->parse_to_int(($since + ($limitResolved * $duration * 1000)));
             if ($until !== null) {
@@ -1522,8 +1522,8 @@ class bigone extends Exchange {
         /**
          * query for balance and get the amount of funds available for trading or funds locked in orders
          *
-         * @see https://open.big.one/docs/fund_accounts.html
-         * @see https://open.big.one/docs/spot_accounts.html
+         * @see https://open.big.one/docs/wallet/rest/get-funding-accounts
+         * @see https://open.big.one/docs/spot/rest/get-accounts
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a {@link https://docs.ccxt.com/?id=balance-structure balance structure}
@@ -1644,7 +1644,7 @@ class bigone extends Exchange {
         /**
          * create a market buy order by providing the symbol and cost
          *
-         * @see https://open.big.one/docs/spot_orders.html#create-order
+         * @see https://open.big.one/docs/spot/rest/create-order
          *
          * @param {string} $symbol unified symbol of the market to create an order in
          * @param {float} $cost how much you want to trade in units of the quote currency
@@ -1670,7 +1670,7 @@ class bigone extends Exchange {
         /**
          * create a trade order
          *
-         * @see https://open.big.one/docs/spot_orders.html#create-order
+         * @see https://open.big.one/docs/spot/rest/create-order
          *
          * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market' or 'limit'
@@ -1784,7 +1784,7 @@ class bigone extends Exchange {
         /**
          * cancels an open order
          *
-         * @see https://open.big.one/docs/spot_orders.html#cancel-order
+         * @see https://open.big.one/docs/spot/rest/cancel-order-by-id-path
          *
          * @param {string} $id order id
          * @param {string} $symbol Not used by bigone cancelOrder ()
@@ -1822,7 +1822,7 @@ class bigone extends Exchange {
         /**
          * cancel all open orders
          *
-         * @see https://open.big.one/docs/spot_orders.html#cancel-all-orders
+         * @see https://open.big.one/docs/spot/rest/cancel-all-orders
          *
          * @param {string} [$symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1879,7 +1879,7 @@ class bigone extends Exchange {
         /**
          * fetches information on an order made by the user
          *
-         * @see https://open.big.one/docs/spot_orders.html#get-one-order
+         * @see https://open.big.one/docs/spot/rest/get-order-by-id
          *
          * @param {string} $id the order id
          * @param {string} $symbol not used by bigone fetchOrder
@@ -1905,7 +1905,7 @@ class bigone extends Exchange {
         /**
          * fetches information on multiple orders made by the user
          *
-         * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+         * @see https://open.big.one/docs/spot/rest/get-orders
          *
          * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
@@ -1959,7 +1959,7 @@ class bigone extends Exchange {
         /**
          * fetch all trades made by the user
          *
-         * @see https://open.big.one/docs/spot_trade.html#trades-of-user
+         * @see https://open.big.one/docs/spot/rest/get-user-trades
          *
          * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
@@ -2036,7 +2036,7 @@ class bigone extends Exchange {
         /**
          * fetch all unfilled currently open orders
          *
-         * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+         * @see https://open.big.one/docs/spot/rest/get-orders
          *
          * @param {string} $symbol unified market symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
@@ -2058,7 +2058,7 @@ class bigone extends Exchange {
         /**
          * fetches information on multiple closed orders made by the user
          *
-         * @see https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair
+         * @see https://open.big.one/docs/spot/rest/get-orders
          *
          * @param {string} $symbol unified market symbol of the market orders were made in
          * @param {int} [$since] the earliest time in ms to fetch orders for
@@ -2130,7 +2130,7 @@ class bigone extends Exchange {
         /**
          * fetch the deposit address for a currency associated with this account
          *
-         * @see https://open.big.one/docs/spot_deposit.html#get-deposite-address-of-one-asset-of-user
+         * @see https://open.big.one/docs/wallet/rest/get-deposit-address
          *
          * @param {string} $code unified currency code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -2293,7 +2293,7 @@ class bigone extends Exchange {
         /**
          * fetch all deposits made to an account
          *
-         * @see https://open.big.one/docs/spot_deposit.html#deposit-of-user
+         * @see https://open.big.one/docs/wallet/rest/get-deposits
          *
          * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
@@ -2347,7 +2347,7 @@ class bigone extends Exchange {
         /**
          * fetch all withdrawals made from an account
          *
-         * @see https://open.big.one/docs/spot_withdrawal.html#get-withdrawals-of-user
+         * @see https://open.big.one/docs/wallet/rest/get-withdrawal
          *
          * @param {string} $code unified currency code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
@@ -2401,7 +2401,7 @@ class bigone extends Exchange {
         /**
          * transfer currency internally between wallets on the same account
          *
-         * @see https://open.big.one/docs/spot_transfer.html#transfer-of-user
+         * @see https://open.big.one/docs/wallet/rest/create-transfer
          *
          * @param {string} $code unified currency code
          * @param {float} $amount amount to transfer
@@ -2480,7 +2480,7 @@ class bigone extends Exchange {
         /**
          * make a withdrawal
          *
-         * @see https://open.big.one/docs/spot_withdrawal.html#create-withdrawal-of-user
+         * @see https://open.big.one/docs/wallet/rest/create-withdrawal
          *
          * @param {string} $code unified currency code
          * @param {float} $amount the amount to withdraw

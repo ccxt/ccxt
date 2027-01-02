@@ -7,6 +7,7 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, MarketInterface, Order, OrderBook, Position, Str, Strings, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
+from ccxt.base.errors import NetworkError
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 
@@ -26,6 +27,10 @@ class hashkey(ccxt.async_support.hashkey):
                 'watchTrades': True,
                 'watchTradesForSymbols': False,
                 'watchPositions': False,
+                'unWatchOHLCV': True,
+                'unWatchOrderBook': True,
+                'unWatchTicker': True,
+                'unWatchTrades': True,
             },
             'urls': {
                 'api': {
@@ -62,6 +67,44 @@ class hashkey(ccxt.async_support.hashkey):
         }
         url = self.urls['api']['ws']['public']
         return await self.watch(url, messageHash, self.deep_extend(request, params), messageHash)
+
+    async def un_subscribe_public(self, market: MarketInterface, topic: str, subHash: str, subscription: dict, params: dict = {}) -> bool:
+        """
+        @ignore
+        sends a cancel request for a public topic and drops the subscription and its cache
+        :param dict market: the market to unsubscribe from
+        :param str topic: exchange topic name the subscription was opened with
+        :param str subHash: the messageHash the watch method subscribed with
+        :param dict subscription: the cache to clean, see cleanCache
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True
+        """
+        url = self.urls['api']['ws']['public']
+        client = self.client(url)
+        isSubscribed = (subHash in client.subscriptions)
+        request = {
+            'symbol': market['id'],
+            'topic': topic,
+            'event': 'cancel',
+        }
+        message = self.deep_extend(request, params)
+        try:
+            if isSubscribed:
+                # Queue behind any subscribe still waiting for the connection or throttle.
+                await self.send_ws_message(url, message)
+            else:
+                # Best effort only: do not open a new connection just to cancel.
+                await client.send(message)
+        except Exception as e:
+            if isSubscribed:
+                raise NetworkError(self.id + ' could not unsubscribe ' + subHash)
+        # HashKey does not acknowledge cancels. Clean up after the write, but do not
+        # remove a new watch started during a best-effort cancel.
+        if isSubscribed or not (subHash in client.subscriptions):
+            self.clean_cache(subscription)
+            unsubHash = 'unsubscribe:' + subHash
+            self.clean_unsubscription(client, subHash, unsubHash)
+        return True
 
     async def watch_private(self, messageHash: str) -> ArrayCache:
         listenKey = await self.authenticate()
@@ -101,6 +144,32 @@ class hashkey(ccxt.async_support.hashkey):
             limitResolved = ohlcv.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> bool:
+        """
+        stops watching candlesticks for a market and timeframe
+
+        https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+
+        :param str symbol: unified symbol of the market to unwatch OHLCV data for
+        :param str timeframe: the length of time each candle represents
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        symbolValue = market['symbol']
+        interval = self.safe_string(self.timeframes, timeframe, timeframe)
+        topic = 'kline_' + interval
+        subHash = 'ohlcv:' + symbolValue + ':' + timeframe
+        subscription = {
+            'topic': 'ohlcv',
+            'symbolsAndTimeframes': [
+                [symbolValue, timeframe],
+            ],
+        }
+        return await self.un_subscribe_public(market, topic, subHash, subscription, params)
+
     def handle_ohlcv(self, client: Client, message: dict):
         #
         #     {
@@ -136,6 +205,10 @@ class hashkey(ccxt.async_support.hashkey):
         timeframe = self.find_timeframe(klineType)
         if timeframe is None:
             return
+        messageHash = 'ohlcv:' + symbol + ':' + timeframe
+        if not (messageHash in client.subscriptions):
+            # Ignore candles still in flight after cancellation.
+            return
         ohlcvsBySymbol = self.ohlcvs
         symbolOhlcvs = self.safe_dict(ohlcvsBySymbol, symbol, {})
         if not (timeframe in symbolOhlcvs):
@@ -149,7 +222,6 @@ class hashkey(ccxt.async_support.hashkey):
             candle = self.safe_dict(data, i, {})
             parsed = self.parse_ws_ohlcv(candle, market)
             stored.append(parsed)
-        messageHash = 'ohlcv:' + symbol + ':' + timeframe
         client.resolve(stored, messageHash)
 
     def parse_ws_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
@@ -193,6 +265,27 @@ class hashkey(ccxt.async_support.hashkey):
         messageHash = 'ticker:' + symbolValue
         return await self.wath_public(market, topic, messageHash, params)
 
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> bool:
+        """
+        stops watching the ticker for a market
+
+        https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+
+        :param str symbol: unified symbol of the market to unwatch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        symbolValue = market['symbol']
+        subHash = 'ticker:' + symbolValue
+        subscription = {
+            'topic': 'ticker',
+            'symbols': [symbolValue],
+        }
+        return await self.un_subscribe_public(market, 'realtimes', subHash, subscription, params)
+
     def handle_ticker(self, client: Client, message: dict):
         #
         #     {
@@ -226,6 +319,9 @@ class hashkey(ccxt.async_support.hashkey):
         ticker = self.parse_ticker(self.safe_dict(data, 0, {}))
         symbol = self.safe_string(ticker, 'symbol', '')
         messageHash = 'ticker:' + symbol
+        if not (messageHash in client.subscriptions):
+            # a ticker hashkey pushed before it processed an unWatchTicker, which it does not acknowledge
+            return
         self.tickers[(symbol)] = ticker
         client.resolve(ticker, messageHash)
 
@@ -253,6 +349,27 @@ class hashkey(ccxt.async_support.hashkey):
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolValue, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> bool:
+        """
+        stops watching trades for a market
+
+        https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+
+        :param str symbol: unified market symbol of the market trades were made in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        symbolValue = market['symbol']
+        subHash = 'trades:' + symbolValue
+        subscription = {
+            'topic': 'trades',
+            'symbols': [symbolValue],
+        }
+        return await self.un_subscribe_public(market, 'trade', subHash, subscription, params)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -282,6 +399,10 @@ class hashkey(ccxt.async_support.hashkey):
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
+        messageHash = 'trades:' + symbol
+        if not (messageHash in client.subscriptions):
+            # Ignore trades still in flight after cancellation.
+            return
         tradesBySymbol = self.trades
         if not (symbol in tradesBySymbol):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
@@ -295,7 +416,6 @@ class hashkey(ccxt.async_support.hashkey):
                 trade = self.safe_dict(data, i)
                 parsed = self.parse_ws_trade(trade, market)
                 stored.append(parsed)
-        messageHash = 'trades' + ':' + symbol
         client.resolve(stored, messageHash)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
@@ -317,6 +437,27 @@ class hashkey(ccxt.async_support.hashkey):
         messageHash = 'orderbook:' + symbolValue
         orderbook = await self.wath_public(market, topic, messageHash, params)
         return orderbook.limit()
+
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> bool:
+        """
+        stops watching the order book for a market
+
+        https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+
+        :param str symbol: unified symbol of the market to unwatch the order book for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: True
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        symbolValue = market['symbol']
+        subHash = 'orderbook:' + symbolValue
+        subscription = {
+            'topic': 'orderbook',
+            'symbols': [symbolValue],
+        }
+        return await self.un_subscribe_public(market, 'depth', subHash, subscription, params)
 
     def handle_order_book(self, client: Client, message: dict):
         #
@@ -351,6 +492,9 @@ class hashkey(ccxt.async_support.hashkey):
         marketId = self.safe_string(message, 'symbol')
         symbol = self.safe_symbol(marketId)
         messageHash = 'orderbook:' + symbol
+        if not (messageHash in client.subscriptions):
+            # Ignore snapshots still in flight after cancellation.
+            return
         orderbooks = self.orderbooks
         if not (symbol in orderbooks):
             orderbooks[symbol] = self.order_book({})

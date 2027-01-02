@@ -943,6 +943,7 @@ class coinbase(ccxt.async_support.coinbase):
         if events is None:
             return
         datetime = self.safe_string(message, 'timestamp')
+        timestamp = self.parse8601(datetime)
         for i in range(0, len(events)):
             event = self.safe_dict(events, i)
             updates = self.safe_list(event, 'updates', [])
@@ -962,12 +963,38 @@ class coinbase(ccxt.async_support.coinbase):
                 continue
             orderbook = self.orderbooks[symbol]
             if type == 'snapshot':
+                bids = []
+                asks = []
+                for j in range(0, len(updates)):
+                    trade = self.safe_dict(updates, j)
+                    sideId = self.safe_string(trade, 'side')
+                    side = self.safe_string(self.options['sides'], sideId)
+                    price = self.safe_number(trade, 'price_level')
+                    amount = self.safe_number(trade, 'new_quantity')
+                    if side == 'asks':
+                        if (price is not None) and (amount is not None):
+                            asks.append([price, amount])
+                    elif side == 'bids':
+                        if (price is not None) and (amount is not None):
+                            bids.append([price, amount])
+                    else:
+                        raise ExchangeError(self.id + ' invalid order book side')
+                snapshot = {
+                    'symbol': symbol,
+                    'bids': self.sort_by(bids, 0, True),
+                    'asks': self.sort_by(asks, 0),
+                    'timestamp': timestamp,
+                    'datetime': datetime,
+                    'nonce': None,
+                }
                 # reset in place so consumers holding a reference keep receiving updates after a resync
-                orderbook.reset({})
-            self.handle_order_book_helper(orderbook, updates)
-            orderbook['timestamp'] = self.parse8601(datetime)
-            orderbook['datetime'] = datetime
-            orderbook['symbol'] = symbol
+                orderbook.reset(snapshot)
+                orderbook['datetime'] = datetime
+            else:
+                self.handle_order_book_helper(orderbook, updates)
+                orderbook['timestamp'] = timestamp
+                orderbook['datetime'] = datetime
+                orderbook['symbol'] = symbol
             client.resolve(orderbook, messageHash)
             self.try_resolve_usdc(client, messageHash, orderbook)
 

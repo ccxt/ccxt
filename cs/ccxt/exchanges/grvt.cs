@@ -595,7 +595,9 @@ public partial class grvt : Exchange
         string feeString = this.safeString(trade, "fee");
         if ((feeString != null))
         {
-            fee = new Dictionary<string, object>() { { "cost", this.parseNumber(feeString) }, { "currency", (marketResolved != null && marketResolved.ContainsKey("quote") ? marketResolved["quote"] : null) }, { "rate", this.safeNumber(trade, "fee_rate") } };
+            // fee_rate is a percentage (e.g. "0.045" for the 0.045% taker fee), unified rate is a fraction
+            string feeRateString = this.safeString(trade, "fee_rate");
+            fee = new Dictionary<string, object>() { { "cost", this.parseNumber(feeString) }, { "currency", (marketResolved != null && marketResolved.ContainsKey("quote") ? marketResolved["quote"] : null) }, { "rate", this.parseNumber(Precise.stringDiv(feeRateString, "100")) } };
         }
         return this.safeTrade(new Dictionary<string, object>() { { "info", trade }, { "id", this.safeString(trade, "trade_id") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) }, { "side", side }, { "takerOrMaker", takerOrMaker }, { "price", this.safeString(trade, "price") }, { "amount", this.safeString(trade, "size") }, { "cost", null }, { "fee", fee }, { "order", this.safeString(trade, "order_id") } }, marketResolved);
     }
@@ -635,13 +637,22 @@ public partial class grvt : Exchange
         request["type"] = this.safeString(priceTypeMap, selectedPriceType);
         if ((limit != null))
         {
-            request["limit"] = Math.Min((limit ?? 0L), 1000L);
+            request["limit"] = Math.Min((limit ?? 0L), maxLimit);
         }
+        IDictionary<string, object> paramsRange = paramsPaginate;
         if ((since != null))
         {
             request["start_time"] = this.numberToString(((since ?? 0L) * 1000000L));
+            // the exchange returns the latest candles of the range, so the range has to end after limit candles
+            string unifiedTimeframe = ((((this.timeframes != null && timeframe != null && this.timeframes.ContainsKey(timeframe)))) ? timeframe : this.findTimeframe(timeframe));
+            Int64 duration = (this.parseTimeframe(unifiedTimeframe) * 1000L);
+            Int64? requestLimit = this.safeInteger(request, "limit", maxLimit);
+            request["limit"] = requestLimit;
+            Int64 endByLimit = this.sum(since, ((duration * (requestLimit ?? 0L)) - 1L));
+            Int64? until = this.safeInteger2(paramsPaginate, "until", "till", endByLimit);
+            paramsRange = this.extend(paramsPaginate, new Dictionary<string, object>() { { "until", Math.Min((until ?? 0L), endByLimit) } });
         }
-        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        (IDictionary<string, object> requestUntilOptionString, IDictionary<string, object> paramsUntilOptionString) = this.handleUntilOptionString("end_time", request, paramsRange, 1000000L);
         Dictionary<string, object> response = await this.publicMarketPostFullV1Kline(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -2717,7 +2728,7 @@ public partial class grvt : Exchange
         Int64? until = this.safeInteger2(parameters, "until", "till");
         if ((until != null))
         {
-            request[key] = this.numberToString(this.parseToInt(((until ?? 0L) * (multiplier ?? 0L))));
+            request[key] = Precise.stringMul(this.numberToString(until), this.numberToString(multiplier));
             return (request, this.omit(parameters, new List<object>() { "until", "till" }));
         }
         return (request, parameters);

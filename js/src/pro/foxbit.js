@@ -1148,7 +1148,7 @@ export default class foxbit extends foxbitRest {
             'lastUpdateTimestamp': this.safeInteger(order, 'updated_at'),
             'status': status,
             'symbol': orderMarket['symbol'],
-            'type': this.safeStringLower(order, 'type'),
+            'type': this.parseOrderType(this.safeString(order, 'type')),
             'timeInForce': undefined,
             'postOnly': undefined,
             'reduceOnly': undefined,

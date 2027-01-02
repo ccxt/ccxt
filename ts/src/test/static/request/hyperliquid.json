@@ -1468,6 +1468,16 @@
                     }
                 ],
                 "output": {"action": {"type": "updateIsolatedMargin", "asset": 5, "isBuy": true, "ntli": 1000000}, "nonce": 1766345101913, "signature": {"r": "0x0", "s": "0x0", "v": 28}, "expiresAfter": 1766515399000}
+            },
+            {
+                "description": "fractional USDC amount on a market with szDecimals 0",
+                "method": "addMargin",
+                "url": "https://api.hyperliquid.xyz/exchange",
+                "input": [
+                    "ADA/USDC:USDC",
+                    10.5
+                ],
+                "output": { "action": { "type": "updateIsolatedMargin", "asset": 65, "isBuy": true, "ntli": 10500000 }, "nonce": 1782826288096, "signature": { "r": "0x0", "s": "0x0", "v": 27 } }
             }
         ],
         "reduceMargin": [
@@ -1483,6 +1493,16 @@
                     }
                 ],
                 "output": {"action": {"type": "updateIsolatedMargin", "asset": 5, "isBuy": true, "ntli": -1000000}, "nonce": 1766345101913, "signature": {"r": "0x0", "s": "0x0", "v": 28}, "expiresAfter": 1766515399000}
+            },
+            {
+                "description": "USDC amount below one on a market with szDecimals 0",
+                "method": "reduceMargin",
+                "url": "https://api.hyperliquid.xyz/exchange",
+                "input": [
+                    "ADA/USDC:USDC",
+                    0.4
+                ],
+                "output": { "action": { "type": "updateIsolatedMargin", "asset": 65, "isBuy": true, "ntli": -400000 }, "nonce": 1782826288096, "signature": { "r": "0x0", "s": "0x0", "v": 27 } }
             }
         ],
         "cancelTwapOrder": [

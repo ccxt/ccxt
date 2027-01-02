@@ -1,6 +1,8 @@
 import coincheckRest from '../coincheck.js';
 import type { Int, Market, OrderBook, Trade, Dict, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class coincheck extends coincheckRest {
     describe(): Dict;
     /**
@@ -15,6 +17,9 @@ export default class coincheck extends coincheckRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: List): void;
+    fetchOrderBookSnapshot(client: Client, messageHash: string, subscription: Dict): Promise<void>;
+    handleBookDelta(orderbook: WsOrderBook, delta: Dict | List | undefined): void;
+    handleDelta(bookside: OrderBookSide, delta: List): void;
     /**
      * @method
      * @name coincheck#watchTrades

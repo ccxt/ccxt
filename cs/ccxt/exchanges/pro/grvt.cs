@@ -88,13 +88,17 @@ public partial class grvt : ccxt.grvt
     public async virtual Task<T> subscribeMultiple<T>(IList<object> messageHashes, IDictionary<string, object> request, IList<object> rawHashes, bool? publicOrPrivate = true)
     {
         publicOrPrivate ??= true;
-        Dictionary<string, object> payload = new Dictionary<string, object>() { { "jsonrpc", "2.0" }, { "method", "subscribe" }, { "params", request }, { "id", this.requestId() } };
+        Int64 requestId = this.requestId();
+        Dictionary<string, object> payload = new Dictionary<string, object>() { { "jsonrpc", "2.0" }, { "method", "subscribe" }, { "params", request }, { "id", requestId } };
         string apiPart = "privateTrading";
         if ((publicOrPrivate == true))
         {
             apiPart = "publicMarket";
         }
-        return await this.watchMultiple<T>(this.safeString((this.urlsApi?.TryGetValue("ws", out var _item1) == true ? _item1 : null), apiPart), messageHashes, payload, rawHashes);
+        // the request id and the message hashes are recorded on the subscription so
+        // handleErrorMessage can route an error frame back to the exact subscription
+        // that caused it and reject the futures the watchers are actually awaiting
+        return await this.watchMultiple<T>(this.safeString((this.urlsApi?.TryGetValue("ws", out var _item1) == true ? _item1 : null), apiPart), messageHashes, payload, rawHashes, new Dictionary<string, object>() { { "id", requestId }, { "messageHashes", messageHashes } });
     }
 
     public override Int64 requestId()
@@ -1010,10 +1014,66 @@ public partial class grvt : ccxt.grvt
             string body = this.json(response);
             string feedback = ((this.id + " ") + body);
             string message = this.safeString(error, "message");
-            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), errorCode, feedback);
-            this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), message, feedback);
-            this.throwBroadlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null)), message, feedback);
-            throw new ExchangeError(((this.id + " ") + body));
+            try
+            {
+                this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), errorCode, feedback);
+                this.throwExactlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null)), message, feedback);
+                this.throwBroadlyMatchedException(((IDictionary<string, object>)(this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null)), message, feedback);
+                // the ws client calls this from its read loop, which has no recover in the
+                // Go port, so an escaping throw (transpiled to panic) kills the process;
+                // reject the pending future instead, as the other ws venues do
+                throw new ExchangeError(feedback);
+            }
+            catch (Exception e)
+            {
+                string id = this.safeString(response, "id");
+                bool? handled = false;
+                if ((id != null))
+                {
+                    // error frames echo the subscribe request id, so reject only the
+                    // subscription that caused it instead of every pending future
+                    List<object> subscriptionKeys = new List<object>(client.subscriptions.Keys);
+                    for (int i = 0; i < (subscriptionKeys).Count; i++)
+                    {
+                        string subscriptionHash = ((string)subscriptionKeys[i]);
+                        IDictionary<string, object> subscription = this.safeDict(client.subscriptions, subscriptionHash);
+                        string subscriptionId = this.safeString(subscription, "id");
+                        if ((id == subscriptionId))
+                        {
+                            if (!((handled == true)))
+                            {
+                                // the subscription key is the venue's raw selector, while the
+                                // watchers await the message hashes recorded at subscribe time;
+                                // a multi-symbol subscribe shares one id across its raw hashes,
+                                // so reject the shared message hashes once
+                                List<object> messageHashes = this.safeStringList(subscription, new List<object>() { "messageHashes" });
+                                if ((messageHashes != null))
+                                {
+                                    for (int j = 0; j < ((messageHashes)?.Count ?? 0); j++)
+                                    {
+                                        string messageHash = ((string)messageHashes[j]);
+                                        // Rejecting an already settled or repeated hash would fail the next watch.
+                                        if ((client.futures != null && messageHash != null && client.futures.ContainsKey(messageHash)))
+                                        {
+                                            client.reject(e, messageHash);
+                                        }
+                                    }
+                                }
+                                handled = true;
+                            }
+                            // the subscription is dead: dropping it lets a retry re-send it
+                            client.subscriptions.Remove(subscriptionHash);
+                        }
+                    }
+                }
+                if ((!((handled == true)) && (id == null)))
+                {
+                    // no request id to route on: fall back to the connection's pending
+                    // futures, as the other ws venues do
+                    client.reject(e);
+                }
+            }
+            return true;
         }
         return false;
     }

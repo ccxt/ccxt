@@ -320,6 +320,6 @@ Keys accepted in the trailing `params` argument, as documented in the source. Me
 
 ### Implicit API
 
-Every raw endpoint is also a method named `<api><Verb><Path>` (362 here), for example `publicGetAnnouncements`, `privatePostAccountsInnerTransfer`. They take one `params` object and return the exchange's raw response. Use them only when no unified method covers the endpoint; the full list is in the [implicit API page](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api.md).
+Every raw endpoint is also a method named `<api><Verb><Path>` (364 here), for example `publicGetAnnouncements`, `privatePostAccountsInnerTransfer`. They take one `params` object and return the exchange's raw response. Use them only when no unified method covers the endpoint; the full list is in the [implicit API page](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api.md).
 
 <!-- END GENERATED REFERENCE -->

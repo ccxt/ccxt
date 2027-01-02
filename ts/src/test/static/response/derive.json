@@ -996,6 +996,109 @@
         ],
         "fetchTicker": [
             {
+                "description": "option, quoteVolume is the traded premium and vwap is inside low and high",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC/USDC:USDC-270101-52000-C"
+                ],
+                "httpResponse": {
+                    "id": "a058f5a5-50f3-4ae0-a550-9b54b0a3de21",
+                    "result": {
+                        "t": 1798283629233,
+                        "A": "0.4",
+                        "a": "568",
+                        "B": "0.1",
+                        "b": "559",
+                        "f": null,
+                        "option_pricing": {
+                            "d": "0.25803",
+                            "t": "-101.51245",
+                            "g": "0.00008766",
+                            "v": "20.23400",
+                            "i": "0.58852",
+                            "r": "8.86971",
+                            "f": "49402",
+                            "m": "551",
+                            "df": "0.999",
+                            "bi": "0.59206",
+                            "ai": "0.59650"
+                        },
+                        "I": "49360",
+                        "M": "551",
+                        "stats": {
+                            "c": "23.251",
+                            "v": "1154562.557",
+                            "pr": "14262.262",
+                            "n": 46,
+                            "oi": "22.429",
+                            "h": "729",
+                            "l": "426",
+                            "p": "-0.192"
+                        },
+                        "minp": "231",
+                        "maxp": "1042"
+                    }
+                },
+                "parsedResponse": {
+                    "symbol": "BTC/USDC:USDC-270101-52000-C",
+                    "timestamp": 1798283629233,
+                    "datetime": "2026-12-26T11:13:49.233Z",
+                    "high": 729,
+                    "low": 426,
+                    "bid": 559,
+                    "bidVolume": 0.1,
+                    "ask": 568,
+                    "askVolume": 0.4,
+                    "vwap": 613.4042406778203,
+                    "open": null,
+                    "close": null,
+                    "last": null,
+                    "previousClose": null,
+                    "change": null,
+                    "percentage": -19.2,
+                    "average": null,
+                    "baseVolume": 23.251,
+                    "quoteVolume": 14262.262,
+                    "indexPrice": 49360,
+                    "markPrice": 551,
+                    "info": {
+                        "t": 1798283629233,
+                        "A": "0.4",
+                        "a": "568",
+                        "B": "0.1",
+                        "b": "559",
+                        "f": null,
+                        "option_pricing": {
+                            "d": "0.25803",
+                            "t": "-101.51245",
+                            "g": "0.00008766",
+                            "v": "20.23400",
+                            "i": "0.58852",
+                            "r": "8.86971",
+                            "f": "49402",
+                            "m": "551",
+                            "df": "0.999",
+                            "bi": "0.59206",
+                            "ai": "0.59650"
+                        },
+                        "I": "49360",
+                        "M": "551",
+                        "stats": {
+                            "c": "23.251",
+                            "v": "1154562.557",
+                            "pr": "14262.262",
+                            "n": 46,
+                            "oi": "22.429",
+                            "h": "729",
+                            "l": "426",
+                            "p": "-0.192"
+                        },
+                        "minp": "231",
+                        "maxp": "1042"
+                    }
+                }
+            },
+            {
                 "description": "fetchTicker BTC perp slim",
                 "method": "fetchTicker",
                 "input": [
@@ -1037,7 +1140,7 @@
                     "bidVolume": 0,
                     "ask": null,
                     "askVolume": 0,
-                    "vwap": 83933.59360146252,
+                    "vwap": 83918.09092017062,
                     "open": null,
                     "close": null,
                     "last": null,
@@ -1046,7 +1149,7 @@
                     "percentage": null,
                     "average": null,
                     "baseVolume": 16.41,
-                    "quoteVolume": 1377350.271,
+                    "quoteVolume": 1377095.872,
                     "indexPrice": 84196.3,
                     "markPrice": 84193.2,
                     "info": {

@@ -243,8 +243,7 @@ func (this *Polymarket) HandleOrderBook(client ccxt.ClientInterface, message map
 	var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp, "b", "a")
 	snapshot["nonce"] = this.SafeInteger(message, "sq")
 	if !(this.Orderbooks.Get(symbol) != nil) {
-		var ob ccxt.OrderBookInterface = this.OrderBook(snapshot)
-		this.Orderbooks.Store(symbol, ob)
+		this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}))
 	}
 	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 	orderbook.Reset(snapshot)

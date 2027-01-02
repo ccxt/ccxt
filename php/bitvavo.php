@@ -1235,7 +1235,7 @@ class bitvavo extends Exchange {
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.until] the latest time in ms to fetch entries for
+         * @param {int} [$params.until] latest time in ms. With pagination, only candles ending at or before this time are requested
          * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
@@ -1245,9 +1245,34 @@ class bitvavo extends Exchange {
         $market = $this->market($symbol);
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, 1440);
+            $pageParams = $this->extend($paramsPaginate, array(
+                'isPaginated' => true,
+            ));
+            return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $pageParams, 1440);
         }
-        $request = $this->fetch_ohlcv_request($symbol, $timeframe, $since, $limit, $paramsPaginate);
+        list($isPaginated, $paramsOmitted) = $this->handle_option_bool_and_params($paramsPaginate, 'fetchOHLCV', 'isPaginated', false);
+        $request = $this->fetch_ohlcv_request($symbol, $timeframe, $since, $limit, $paramsOmitted);
+        if ($isPaginated && ($since !== null)) {
+            // The paginator overlaps pages by 1 ms. Bitvavo requires candle boundaries.
+            $duration = $this->parse_timeframe($timeframe) * 1000;
+            $pageStart = $this->parse_to_int(((int) ceil($since / $duration))) * $duration;
+            // Bitvavo returns the newest candles in a range. Use until as a ceiling for each page.
+            $pageLimit = $this->safe_integer($request, 'limit', 1440);
+            $pageEnd = ($pageStart + ($pageLimit * $duration));
+            $until = $this->safe_integer_2($paramsOmitted, 'until', 'till', $pageEnd);
+            // Intersect each page with any narrower Bitvavo bounds before sending it.
+            $startTime = $this->safe_integer($paramsOmitted, 'start', $pageStart);
+            $endTime = min($until, $this->safe_integer($paramsOmitted, 'end', $until));
+            $alignedStart = $this->parse_to_int(((int) ceil($startTime / $duration))) * $duration;
+            $alignedEnd = $this->parse_to_int(((int) floor($endTime / $duration))) * $duration;
+            $requestStart = max($pageStart, $alignedStart);
+            $requestEnd = min($pageEnd, $alignedEnd);
+            if ($requestStart >= $requestEnd) {
+                return array();
+            }
+            $request['start'] = $requestStart;
+            $request['end'] = $requestEnd;
+        }
         $response = $this->publicGetMarketCandles($request);
         //
         //     [

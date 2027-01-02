@@ -239,3 +239,68 @@ func TestOrderBookSideIndexTailStaysSentinel(t *testing.T) {
 		}
 	}
 }
+
+func TestOrderBookSideClear(t *testing.T) {
+	assertAllSentinel := func(label string, side IOrderBookSide) {
+		t.Helper()
+		if side.Len() != 0 || len(side.GetData()) != 0 {
+			t.Fatalf("%s: expected empty after Clear, got Len=%d Data=%d", label, side.Len(), len(side.GetData()))
+		}
+		for i, v := range *side.GetIndex() {
+			if v != math.MaxFloat64 {
+				t.Fatalf("%s: index[%d]=%v after Clear, want MaxFloat64", label, i, v)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		name       string
+		side       IOrderBookSide
+		reuseA     []any
+		reuseB     []any
+		wantFirstP float64
+	}{
+		{"Asks", NewAsks([][]any{{101.0, 1.0}, {102.0, 2.0}}, nil), []any{105.0, 3.0}, []any{103.0, 4.0}, 103.0},
+		{"Bids", NewBids([][]any{{100.0, 1.0}, {99.0, 2.0}}, nil), []any{95.0, 3.0}, []any{98.0, 4.0}, 98.0},
+		{"CountedAsks", NewCountedAsks([][]any{{101.0, 1.0, 1.0}, {102.0, 2.0, 2.0}}, nil), []any{105.0, 3.0, 2.0}, []any{103.0, 4.0, 1.0}, 103.0},
+		{"CountedBids", NewCountedBids([][]any{{100.0, 1.0, 1.0}, {99.0, 2.0, 2.0}}, nil), []any{95.0, 3.0, 2.0}, []any{98.0, 4.0, 1.0}, 98.0},
+	} {
+		tc.side.Clear()
+		assertAllSentinel(tc.name, tc.side)
+		tc.side.StoreArray(tc.reuseA)
+		tc.side.StoreArray(tc.reuseB)
+		data := tc.side.GetData()
+		if tc.side.Len() != 2 || normalizeNumber(data[0][0]) != tc.wantFirstP {
+			t.Fatalf("%s reuse after Clear: Len=%d data=%v", tc.name, tc.side.Len(), data)
+		}
+	}
+	for _, tc := range []struct {
+		name       string
+		side       *IndexedOrderBookSide
+		clearedId  string
+		oldPrice   float64
+		reuseA     []any
+		reuseB     []any
+		wantFirstP float64
+	}{
+		{"IndexedAsks", NewIndexedAsks([][]any{{101.0, 1.0, "a1"}, {102.0, 2.0, "a2"}}, nil), "a1", 101.0, []any{105.0, 3.0, "a1"}, []any{103.0, 4.0, "a3"}, 103.0},
+		{"IndexedBids", NewIndexedBids([][]any{{100.0, 1.0, "b1"}, {99.0, 2.0, "b2"}}, nil), "b1", 100.0, []any{95.0, 3.0, "b1"}, []any{98.0, 4.0, "b3"}, 98.0},
+	} {
+		tc.side.Clear()
+		assertAllSentinel(tc.name, tc.side)
+		if len(tc.side.Hashmap) != 0 {
+			t.Fatalf("%s: hashmap len=%d after Clear, want 0", tc.name, len(tc.side.Hashmap))
+		}
+		// cleared ids must not resurrect on nil-price update or fail on delete
+		tc.side.StoreArray([]any{nil, 5.0, tc.clearedId})
+		tc.side.StoreArray([]any{tc.oldPrice, 0.0, tc.clearedId})
+		if tc.side.Len() != 0 || len(tc.side.Hashmap) != 0 {
+			t.Fatalf("%s: stale id mutated cleared side: Len=%d hashmap=%d", tc.name, tc.side.Len(), len(tc.side.Hashmap))
+		}
+		tc.side.StoreArray(tc.reuseA)
+		tc.side.StoreArray(tc.reuseB)
+		data := tc.side.GetData()
+		if tc.side.Len() != 2 || len(tc.side.Hashmap) != 2 || normalizeNumber(data[0][0]) != tc.wantFirstP {
+			t.Fatalf("%s reuse after Clear: Len=%d hashmap=%d data=%v", tc.name, tc.side.Len(), len(tc.side.Hashmap), data)
+		}
+	}
+}

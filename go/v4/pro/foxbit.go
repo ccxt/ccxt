@@ -1546,7 +1546,7 @@ func (this *Foxbit) ParseWsOrder(order map[string]any, optionalArgs ...any) map[
 		"lastUpdateTimestamp": this.SafeInteger(order, "updated_at"),
 		"status":              status,
 		"symbol":              orderMarket["symbol"],
-		"type":                this.SafeStringLower(order, "type"),
+		"type":                this.ParseOrderType(this.SafeString(order, "type")),
 		"timeInForce":         nil,
 		"postOnly":            nil,
 		"reduceOnly":          nil,

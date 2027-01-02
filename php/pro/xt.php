@@ -574,7 +574,7 @@ class xt extends \ccxt\async\xt {
          * @param {string} $symbol unified symbol of the market to fetch the order book for
          * @param {int} [$limit] not used by xt watchOrderBook
          * @param {array} $params extra parameters specific to the exchange API endpoint
-         * @param {int} [$params.levels] 5, 10, 20, or 50
+         * @param {int} [$params.levels] 5, 10, 20, or 50, every update is then a full book of that many levels, do not combine it with a subscription without levels for the same symbol
          * @return {array} an {@link https://docs.ccxt.com/?id=order-book-structure order book structure}
          */
         if ($this->markets === null) {
@@ -587,6 +587,23 @@ class xt extends \ccxt\async\xt {
         $name = 'depth_update@' . $marketId;
         if ($levels !== null) {
             $name = 'depth@' . $marketId . ',' . $levels;
+        } else {
+            $tradeType = $market['spot'] ? 'spot' : 'contract';
+            $tail = $market['spot'] ? 'public' : 'market';
+            $url = $this->safe_string($this->urls['api']['ws'], $tradeType, '') . '/' . $tail;
+            $messageHash = $name . '::' . $tradeType;
+            $symbolValue = $market['symbol'];
+            $subscriptions = array();
+            if (is_array($this->clients) && array_key_exists($url ?? '', $this->clients)) {
+                $client = $this->client($url);
+                $subscriptions = $client->subscriptions;
+            }
+            if ((is_array($this->orderbooks) && array_key_exists($symbolValue ?? '', $this->orderbooks)) && !(is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions))) {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                $stored = $this->orderbooks[$symbolValue];
+                $stored['nonce'] = null;
+                $stored->cache = array();
+            }
         }
         $orderbook = Async\await($this->subscribe($name, 'public', 'watchOrderBook', $market, null, $paramsOmitted));
         return $orderbook->limit();
@@ -1294,11 +1311,16 @@ class xt extends \ccxt\async\xt {
         $data = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($data, 's');
         if ($marketId !== null) {
+            $isLimitedDepth = $this->safe_string($message, 'topic') === 'depth';
             $event = $this->safe_string($message, 'event', '');
-            $splitEvent = explode(',', $event);
-            $event = $this->safe_string($splitEvent, 0, '');
+            if (!$isLimitedDepth) {
+                // contract updates have a suffix that is not in the subscription: depth_update@btc_usdt,100ms
+                $splitEvent = explode(',', $event);
+                $event = $this->safe_string($splitEvent, 0, '');
+            }
+            $contractUrl = $this->safe_string($this->urls['api']['ws'], 'contract', '');
             $tradeType = 'spot';
-            if (($data !== null) && (is_array($data) && array_key_exists('fu', $data))) {
+            if (mb_strpos($client->url, $contractUrl) !== false) {
                 $tradeType = 'contract';
             }
             $market = $this->safe_market($marketId, null, null, $tradeType);
@@ -1312,6 +1334,14 @@ class xt extends \ccxt\async\xt {
                 $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
             }
             $orderbook = $this->orderbooks[$symbol];
+            if ($isLimitedDepth) {
+                // every frame of the limited depth stream is the whole book of the subscribed levels
+                $snapshot = $this->parse_order_book($data, $symbol, $this->safe_integer($data, 't'), 'b', 'a');
+                $snapshot['nonce'] = $this->safe_integer_n($data, array('i', 'u', 'id'));
+                $orderbook->reset($snapshot);
+                $client->resolve($orderbook, $messageHash);
+                return;
+            }
             $nonce = $this->safe_integer($orderbook, 'nonce');
             if ($nonce === null) {
                 $cache = $orderbook->cache;

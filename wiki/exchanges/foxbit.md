@@ -294,13 +294,13 @@ Create an order with the specified characteristics
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified symbol of the market to create an order in |
-| type | <code>string</code> | Yes | 'market', 'limit', 'stop_market', 'stop_limit', 'instant' |
+| type | <code>string</code> | Yes | 'market', 'limit', 'stop_market', 'stop_limit', 'instant', a 'market' or 'limit' order with params.triggerPrice is sent as a stop order |
 | side | <code>string</code> | Yes | 'buy' or 'sell' |
 | amount | <code>float</code> | Yes | how much you want to trade in units of the base currency |
 | price | <code>float</code> | No | the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.timeInForce | <code>string</code> | No | "GTC", "FOK", "IOC", "PO" |
-| params.triggerPrice | <code>float</code> | No | The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details. |
+| params.triggerPrice | <code>float</code> | No | the price at which a stop order is triggered, required for 'stop_market' and 'stop_limit', not supported for 'instant' |
 | params.postOnly | <code>bool</code> | No | true or false whether the order is post-only |
 | params.clientOrderId | <code>string</code> | No | a unique identifier for the order |
 

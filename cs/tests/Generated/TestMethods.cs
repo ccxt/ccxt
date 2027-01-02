@@ -4045,11 +4045,10 @@ public partial class testMainClass
         {
             spotOrderRequest = jsonParse(exchange.last_request_body);
         }
-        IDictionary<string, object> spotOrder = exchange.safeDict(spotOrderRequest, 0, new Dictionary<string, object>());
-        object clientOrderId = (spotOrder?.TryGetValue("clOrdId", out var item1) == true ? item1 : null);
+        object clientOrderId = ((spotOrderRequest as IDictionary<string, object>)?.TryGetValue("clOrdId", out var item1) == true ? item1 : null);
         string idString = id.ToString();
         assert((((string)clientOrderId).StartsWith(idString, StringComparison.Ordinal) == true), ((("okx - spot clientOrderId: " + clientOrderId) + " does not start with id: ") + idString));
-        object spotTag = (spotOrder?.TryGetValue("tag", out var item2) == true ? item2 : null);
+        object spotTag = ((spotOrderRequest as IDictionary<string, object>)?.TryGetValue("tag", out var item2) == true ? item2 : null);
         assert(EqualityComparer<object>.Default.Equals(spotTag, id), ((("okx - id: " + id) + " different from spot tag: ") + spotTag));
         object swapOrderRequest = new Dictionary<string, object>();
         try
@@ -4060,10 +4059,9 @@ public partial class testMainClass
         {
             swapOrderRequest = jsonParse(exchange.last_request_body);
         }
-        IDictionary<string, object> swapOrder = exchange.safeDict(swapOrderRequest, 0, new Dictionary<string, object>());
-        object clientOrderIdSwap = (swapOrder?.TryGetValue("clOrdId", out var item3) == true ? item3 : null);
+        object clientOrderIdSwap = ((swapOrderRequest as IDictionary<string, object>)?.TryGetValue("clOrdId", out var item3) == true ? item3 : null);
         assert((((string)clientOrderIdSwap).StartsWith(idString, StringComparison.Ordinal) == true), ((("okx - swap clientOrderId: " + clientOrderIdSwap) + " does not start with id: ") + idString));
-        object swapTag = (swapOrder?.TryGetValue("tag", out var item4) == true ? item4 : null);
+        object swapTag = ((swapOrderRequest as IDictionary<string, object>)?.TryGetValue("tag", out var item4) == true ? item4 : null);
         assert(EqualityComparer<object>.Default.Equals(swapTag, id), ((("okx - id: " + id) + " different from swap tag: ") + swapTag));
         if (!(isSync()))
         {

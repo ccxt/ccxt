@@ -1,0 +1,147 @@
+---
+title: "CCXT vs pybit for Bybit trading"
+description: "CCXT and pybit, Bybit's official Python SDK, compared on the same trading tasks: where pybit is the better fit and why CCXT wins once your bot grows."
+author: CCXT Team
+date: 2026-10-24T15:07:00Z
+tags: [comparisons, python, bybit]
+---
+
+`pybit` is Bybit's official Python SDK. It is a thin wrapper around the V5 API: you call a method, you get Bybit's reply. CCXT supports Bybit as one of more than a hundred exchanges, behind a unified API.
+
+This comparison was written with `pybit` 5.18.1 and CCXT 4.6.0 installed side by side. The public calls below were run against the live API.
+
+## Verdict
+
+For most Bybit projects in Python we recommend CCXT. Use `pybit` if you want a very small package and only need to perform a few simple actions in Bybit's own terms.
+
+| If you need | Use | Why |
+|---|---|---|
+| A new Bybit bot, script or data pipeline | **CCXT** | Numbers instead of strings, candles in the right order, typed errors |
+| Rate limiting and order precision handled for you | **CCXT** | Both are built in and on by default |
+| A live, merged order book | **CCXT** | `watch_order_book` keeps it in sync |
+| A second exchange, now or later | **CCXT** | Changing venue is changing one word |
+| A V5 endpoint with no unified method | **CCXT** | Every raw endpoint is callable as an implicit method |
+| A tiny dependency for a few simple Bybit-only calls | pybit | Small, literal, few dependencies |
+| A company policy that requires the vendor's own SDK | pybit | It is Bybit's official library |
+
+`pybit` is a clean, thin wrapper, and its advantages are listed honestly below. For most of them CCXT has an answer.
+
+## The same tasks, both ways
+
+### Read a price
+
+```python
+# pybit
+from pybit.unified_trading import HTTP
+
+session = HTTP()
+response = session.get_tickers(category='linear', symbol='BTCUSDT')
+last = float(response['result']['list'][0]['lastPrice'])
+```
+
+```python
+# CCXT
+import ccxt
+
+exchange = ccxt.bybit()
+last = exchange.fetch_ticker('BTC/USDT:USDT')['last']
+```
+
+`pybit` hands back Bybit's envelope: `retCode`, `retMsg`, `result`, `retExtInfo`, `time`. You unwrap `result.list[0]` and convert the string. In CCXT the `category` argument disappears, because the symbol already says which market you mean: `BTC/USDT` is spot and `BTC/USDT:USDT` is the USDT perpetual.
+
+### Fetch candles
+
+```python
+# pybit
+response = session.get_kline(category='spot', symbol='BTCUSDT', interval=60, limit=100)
+rows = list(reversed(response['result']['list']))      # Bybit sends newest first
+closes = [float(row[4]) for row in rows]
+```
+
+```python
+# CCXT
+candles = exchange.fetch_ohlcv('BTC/USDT', '1h', limit=100)
+closes = [c[4] for c in candles]
+```
+
+Bybit returns candles newest first, as strings, with the interval written as `60`. We checked: the first row from `pybit` is the most recent one. Forget to reverse it and every indicator you compute runs backwards. CCXT returns candles oldest first, as numbers, with `'1h'` meaning one hour on every exchange.
+
+### Place an order and read the balance
+
+```python
+# pybit
+session = HTTP(api_key='...', api_secret='...')
+session.place_order(category='spot', symbol='BTCUSDT', side='Buy',
+                    orderType='Limit', qty='0.001', price='49000')
+session.get_wallet_balance(accountType='UNIFIED')
+```
+
+```python
+# CCXT
+exchange = ccxt.bybit({'apiKey': '...', 'secret': '...'})
+exchange.create_order('BTC/USDT', 'limit', 'buy', 0.001, 49000)
+exchange.fetch_balance()
+```
+
+## Where pybit has an edge, and how CCXT covers it
+
+- **It is a literal mirror of the V5 docs.** `category`, `orderType`, `qty`, `retCode`: the names in your code are the names on the page you are reading. That makes debugging against Bybit's reference direct.
+- **It is small.** `pybit` is Python only and has few dependencies. If you need a handful of Bybit endpoints, it is far less to install and audit.
+- **It is the vendor's own.** Some teams have a policy of using official SDKs, and for Bybit that is `pybit`.
+
+**How CCXT covers each of these.** Bybit's own names are one step away: every V5 endpoint is an implicit method that takes Bybit's parameters as documented, and every result carries Bybit's original reply under `info`. The install is larger, but it is one dependency whatever you add later, where the alternative is one more SDK per exchange. Only the vendor-SDK policy has no answer, because it is a policy and not a technical need.
+
+## What CCXT does better
+
+**It removes Bybit's sharp edges.** Strings become numbers. Candles arrive in the right order. The response envelope is unwrapped, and a non-zero `retCode`, which Bybit sends with an HTTP 200, becomes a proper exception.
+
+**Named errors.** `pybit` raises `InvalidRequestError` and `FailedRequestError`, and you inspect the status code to learn why. CCXT raises `InsufficientFunds`, `InvalidOrder`, `AuthenticationError` and `RateLimitExceeded`, the same classes it raises on every other exchange.
+
+**Rate limiting and precision.** CCXT paces requests by default and rounds prices and amounts to the market's rules with `price_to_precision` and `amount_to_precision`.
+
+**A live order book in one call.** `watch_order_book` in `ccxt.pro` returns a merged, sorted book and keeps it in sync. With a raw stream, applying snapshots and deltas correctly is your job.
+
+**The whole V5 API is still there.** Every endpoint is an implicit method, so a missing unified call is never a dead end.
+
+## Bybit behaviours worth knowing in CCXT
+
+A fair comparison includes the places where CCXT on Bybit surprises people. These follow from how Bybit works, and CCXT's documentation lists them:
+
+- The default market type is derivatives. A call without a symbol, such as `fetch_tickers()` or `fetch_balance()`, returns linear contract data unless you pass `{'type': 'spot'}`.
+- `fetch_closed_orders` returns only fully filled orders. Cancelled orders come from `fetch_canceled_orders` or `fetch_canceled_and_closed_orders`.
+- `fetch_orders` is not supported on Bybit.
+
+With `pybit` you meet the same underlying facts, phrased as `category` and `orderStatus` parameters. They are Bybit's rules, not either library's.
+
+## The team behind it
+
+A library that talks to exchanges is never finished, because exchanges change their APIs without notice. What matters is how fast the fix reaches you.
+
+- **Responsive updates.** CCXT ships releases continuously. When Bybit changes an endpoint or adds a field, the fix usually lands in days, and you get it with a version bump instead of a change to your own code. Questions on Discord, Telegram and GitHub are typically answered the same day, often by the person who wrote that exchange's integration.
+- **Close to ten years in this space.** CCXT has been public since 2017. Over that time the team has integrated more than a hundred exchanges and lived through every kind of API redesign, deprecation and outage they produce.
+- **Syntax designed for trading.** That experience is where the unified API comes from. Symbols like `BTC/USDT:USDT`, one `create_order` call with unified `params`, the same order and position structures everywhere: these are the result of years of working out what traders actually need to say, and how to let them say it simply. A thin SDK gives you the exchange's vocabulary as it is; CCXT gives you one that was designed.
+
+## Questions and answers
+
+**Which library should I use for the Bybit API in Python?**
+CCXT. It unwraps Bybit's response envelope, converts strings to numbers, orders candles correctly, paces requests and raises named exceptions.
+
+**I only trade on Bybit. Is pybit the better fit?**
+It can be. If the job is a handful of simple calls and you want the smallest possible dependency, `pybit` is a good fit. For a bot that will grow, CCXT covers the whole V5 API through unified and implicit methods, removes the parsing and bookkeeping `pybit` leaves to you, and keeps the option of a second exchange open.
+
+**Is CCXT missing Bybit features?**
+No. Anything without a unified method is callable as an implicit method with Bybit's own parameters.
+
+**When is pybit the right choice?**
+When you want a super small package for very simple, Bybit-specific actions, or when a policy requires the exchange's official SDK.
+
+## Bottom line
+
+`pybit` gives you Bybit exactly as Bybit describes it, which means you also take on Bybit's quirks: string numbers, reversed candles, an envelope to unwrap and error codes to look up. CCXT handles all of that and gives you the same code on every other exchange.
+
+Strategies rarely stay on one venue. Sooner or later one wants a hedge on Binance, a funding rate from OKX or a perpetual on Hyperliquid. With `pybit` that is another SDK and glue code of your own. With CCXT it is a constructor name, and the order book, candles, orders and error handling you already wrote keep working. The same logic also ports to TypeScript, Go or Rust unchanged.
+
+For a small Bybit-only script, `pybit` does the job with less to install. For a bot you expect to grow, CCXT is the better foundation.
+
+More detail in [CCXT vs the Bybit API and pybit](/docs/comparisons/ccxt-vs-bybit-api).
+

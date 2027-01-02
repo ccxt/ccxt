@@ -467,6 +467,39 @@ function test_ws_order_book() {
     assert(count($noop_deltas['bids']) === 2);
     assert(count($noop_deltas['asks']) === 1);
     // --------------------------------------------------------------------------------------------------------------------
+    // reset () has to drop the ids together with the rows. a leftover id made
+    // python throw as soon as a second snapshot or a delta carried it again
+    $reset_indexed = new IndexedOrderBook(array(
+        'bids' => array(
+            array(100, 1, 'a'),
+            array(99, 2, 'b'),
+        ),
+        'asks' => array(
+            array(101, 1, 'c'),
+            array(102, 2, 'd'),
+        ),
+    ));
+    $reset_indexed->reset(array(
+        'bids' => array(
+            array(100, 3, 'a'),
+        ),
+        'asks' => array(
+            array(103, 4, 'c'),
+        ),
+    ));
+    assert(count($reset_indexed['bids']) === 1);
+    assert(count($reset_indexed['asks']) === 1);
+    $reset_bids = $reset_indexed['bids'];
+    $reset_asks = $reset_indexed['asks'];
+    $reset_bids->store_array(array(98, 5, 'b'));
+    $reset_asks->store_array(array(102, 6, 'd'));
+    $reset_bids->store_array(array(100, 0, 'a'));
+    $reset_asks->store_array(array(103, 0, 'c'));
+    assert(count($reset_bids) === 1);
+    assert(count($reset_asks) === 1);
+    assert($reset_bids[0][0] === 98);
+    assert($reset_asks[0][0] === 102);
+    // --------------------------------------------------------------------------------------------------------------------
     $counted_order_book = new CountedOrderBook($counted_order_book_input);
     $limited_counted_order_book = new CountedOrderBook($counted_order_book_input, 5);
     $counted_order_book->limit();

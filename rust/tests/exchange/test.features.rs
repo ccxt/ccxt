@@ -57,4 +57,9 @@ pub fn testFeaturesInner(exchange: &Value, skippedProperties: Option<&Dict>, fea
         shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::Str("features".into()), Value::from(&featureKeys), Value::Int(i), Value::from(&allMethods)]);
         shared::assert_structure(exchange, &[Value::from(skippedProperties), Value::Str("features".into()), (*featureObj).clone(), Value::from(&format), Value::Null, Value::Bool(true)]);
     }
+    let fetchOHLCV = exchange.safe_dict(featureObj, Value::Str("fetchOHLCV".into()), &[]);
+    if !matches!(&fetchOHLCV, Value::Null) {
+        let allowedVolumeUnits = Arc::new(vec![Value::Str("base".into()), Value::Str("quote".into()), Value::Str("contracts".into())]);
+        shared::assert_in_array(exchange, &[Value::from(skippedProperties), Value::Str("features".into()), fetchOHLCV, Value::Str("volume".into()), Value::Arr(allowedVolumeUnits)]);
+    }
 }

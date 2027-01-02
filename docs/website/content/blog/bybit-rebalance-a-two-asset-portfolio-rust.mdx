@@ -1,0 +1,114 @@
+---
+title: "How to rebalance a crypto portfolio on Bybit in Rust"
+description: "Bring a BTC and USDT spot portfolio on Bybit back to a target weight with CCXT in Rust, trading only when it has drifted past a tolerance."
+author: CCXT Team
+date: 2026-02-18T18:31:00Z
+tags: [tutorials, rust, bybit, portfolio, orders]
+---
+
+A portfolio drifts as prices move: after a rally you hold more BTC, by value, than you planned. Rebalancing trades it back to the target. This program does that for a BTC and USDT spot account on Bybit.
+
+It values both holdings in USDT, computes the BTC weight, and buys or sells the difference.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `TARGET_BTC_PCT` defaults to 50 and `TOLERANCE_PCT` to 2. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let target: f64 = env::var("TARGET_BTC_PCT").unwrap_or("50".into()).parse()?;
+    let tolerance: f64 = env::var("TOLERANCE_PCT").unwrap_or("2".into()).parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Bybit::with_config(
+        Config::new()
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let balance = exchange.fetch_balance(Params::new().with_str("type", "spot")).await?;
+    let btc = balance.total.get("BTC").copied().unwrap_or(0.0);
+    let usdt = balance.total.get("USDT").copied().unwrap_or(0.0);
+    let price = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+
+    let btc_value = btc * price;
+    let total = btc_value + usdt;
+    if total <= 0.0 {
+        return Err("the account holds neither BTC nor USDT".into());
+    }
+    let weight = btc_value / total * 100.0;
+    println!("BTC {btc} = {btc_value:.2} USDT, USDT {usdt:.2}, total {total:.2}");
+    println!("BTC weight {weight:.2}%, target {target}%");
+    if (weight - target).abs() <= tolerance {
+        println!("within {tolerance}% of the target: no trade");
+        return Ok(());
+    }
+    // Positive: buy BTC with USDT. Negative: sell BTC for USDT.
+    let shift = total * target / 100.0 - btc_value;
+    let side = if shift > 0.0 { "buy" } else { "sell" };
+    let wanted = shift.abs() / price;
+    if wanted < market.precision.amount.unwrap_or(0.0) {
+        println!("the adjustment is smaller than the amount step: no trade");
+        return Ok(());
+    }
+    let amount: f64 = exchange
+        .amount_to_precision(Some(symbol), wanted)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    println!("rebalance: {side} {amount} BTC, about {:.2} USDT", amount * price);
+    if !live {
+        println!("Dry run: set SUBMIT=yes to trade");
+        return Ok(());
+    }
+    let order = if side == "buy" {
+        exchange.create_market_buy_order_with_cost(symbol, amount * price, Params::none()).await?
+    } else {
+        exchange.create_market_sell_order(symbol, amount, Params::none()).await?
+    };
+    println!("order {:?} status {:?}", order.id, order.status);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+BTC 0.012 = 612.90 USDT, USDT 410.25, total 1023.15
+BTC weight 59.90%, target 50%
+rebalance: sell 0.001985 BTC, about 101.38 USDT
+Dry run: set SUBMIT=yes to trade
+```
+
+The tolerance stops the program from trading on every small move. Inside the band it prints "no trade". Without a band, fees would eat the portfolio in many tiny adjustments.
+
+The balance is read with `type` set to `spot`, because Bybit's default market type is derivatives. A buy is sent by cost, in USDT, and a sell by amount, in BTC, so neither order leaves room for doubt about its unit.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

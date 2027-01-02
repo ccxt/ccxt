@@ -530,7 +530,6 @@ create a trade order
 **See**
 
 - https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-- https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
 - https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
 
 
@@ -560,6 +559,7 @@ create a trade order
 | params.rpiTakerAccess | <code>bool</code> | No | true to let a taker order match against retail price improvement liquidity |
 | params.rpiPxRound | <code>bool</code> | No | *rpi orders only* true to round the price outward to the nearest placeable non-crossing level |
 | params.selfTradePrevention | <code>string</code> | No | set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders |
+| params.expTime | <code>int</code> | No | request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders |
 
 
 ```javascript
@@ -581,6 +581,7 @@ create a list of trade orders
 | --- | --- | --- | --- |
 | orders | <code>Array</code> | Yes | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.expTime | <code>int</code> | No | request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later |
 
 
 ```javascript
@@ -627,6 +628,7 @@ edit a trade order
 | params.takeProfit.price | <code>float</code> | No | used for take profit limit orders, not used for take profit market price orders |
 | params.takeProfit.type | <code>string</code> | No | 'market' or 'limit' used to specify the take profit price type |
 | params.newTpOrdKind | <code>string</code> | No | 'condition' or 'limit', the default is 'condition' |
+| params.expTime | <code>int</code> | No | request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders |
 
 
 ```javascript
@@ -648,6 +650,7 @@ edit a list of trade orders
 | --- | --- | --- | --- |
 | orders | <code>Array</code> | Yes | list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.expTime | <code>int</code> | No | request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later |
 
 
 ```javascript
@@ -876,7 +879,7 @@ fetches information on multiple closed orders made by the user
 | params.algoId | <code>string</code> | No | Algo ID "'433845797218942976'" |
 | params.until | <code>int</code> | No | timestamp in ms to fetch orders for |
 | params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
-| params.method | <code>string</code> | No | method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory' |
+| params.method | <code>string</code> | No | method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory' |
 | params.trailing | <code>boolean</code> | No | set to true if you want to fetch trailing orders |
 
 

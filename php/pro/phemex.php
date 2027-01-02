@@ -98,8 +98,15 @@ class phemex extends \ccxt\async\phemex {
         $timestamp = $this->safe_integer_product($ticker, 'timestamp', 0.000001);
         $lastString = $this->from_ep($this->safe_string($ticker, 'close'), $marketValue);
         $last = $this->parse_number($lastString);
-        $quoteVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 'turnover'), $marketValue));
-        $baseVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 'volume'), $marketValue));
+        $turnover = $this->safe_string($ticker, 'turnover');
+        $volume = $this->safe_string($ticker, 'volume');
+        $quoteVolume = $this->parse_number($this->from_ev($turnover, $marketValue));
+        $baseVolume = $this->parse_number($this->from_ev($volume, $marketValue));
+        if ($this->safe_bool($marketValue, 'inverse', false)) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            $baseVolume = $this->parse_number($this->from_er($turnover, $marketValue));
+            $quoteVolume = $this->parse_number(Precise::string_mul($volume, $this->safe_string($marketValue, 'contractSize')));
+        }
         $change = null;
         $percentage = null;
         $average = null;
@@ -159,8 +166,8 @@ class phemex extends \ccxt\async\phemex {
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $lastString = $this->from_ep($this->safe_string($ticker, 4), $marketValue);
         $last = $this->parse_number($lastString);
-        $quoteVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 6), $marketValue));
-        $baseVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 5), $marketValue));
+        $quoteVolume = $this->safe_number($ticker, 6);
+        $baseVolume = $this->safe_number($ticker, 5);
         $change = null;
         $percentage = null;
         $average = null;
@@ -1771,7 +1778,10 @@ class phemex extends \ccxt\async\phemex {
         $status = $this->safe_string($result, 'status');
         $messageHash = 'authenticated';
         if ($status === 'success') {
-            $client->resolve($message, $messageHash);
+            if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+                $future = $client->futures[$messageHash];
+                $future->resolve(true);
+            }
         } else {
             $error = new AuthenticationError($this->id . ' ' . $this->json($message));
             $client->reject($error, $messageHash);
@@ -1819,35 +1829,27 @@ class phemex extends \ccxt\async\phemex {
         $this->check_required_credentials();
         $url = $this->urls['api']['ws'];
         $client = $this->client($url);
-        $requestId = $this->request_id();
         $messageHash = 'authenticated';
+        $future = $client->reusableFuture($messageHash);
         $subscriptions = $client->subscriptions;
-        if (is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions)) {
-            $existingFuture = $subscriptions[$messageHash];
-            if ($existingFuture !== null) {
-                return $existingFuture;
-            }
-        }
-        $expiryDelta = $this->safe_integer($this->options, 'expires', 120);
-        $expiration = ($this->seconds() + $expiryDelta);
-        $payload = $this->apiKey . ((string) $expiration);
-        $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
-        $method = 'user.auth';
-        $request = array(
-            'method' => $method,
-            'params' => array('API', $this->apiKey, $signature, $expiration),
-            'id' => $requestId,
-        );
-        $subscriptionHash = ((string) $requestId);
-        $message = $this->extend($request, $params);
         if (!(is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions))) {
+            $requestId = $this->request_id();
+            $expiryDelta = $this->safe_integer($this->options, 'expires', 120);
+            $expiration = ($this->seconds() + $expiryDelta);
+            $payload = $this->apiKey . ((string) $expiration);
+            $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
+            $method = 'user.auth';
+            $request = array(
+                'method' => $method,
+                'params' => array('API', $this->apiKey, $signature, $expiration),
+                'id' => $requestId,
+            );
+            $subscriptionHash = ((string) $requestId);
+            $message = $this->extend($request, $params);
             $subscriptions[$subscriptionHash] = array($this, 'handle_authenticate');
             $client->subscriptions = $subscriptions;
+            $this->watch($url, $messageHash, $message, $messageHash);
         }
-        $future = Async\await($this->watch($url, $messageHash, $message, $messageHash));
-        $updatedSubscriptions = $client->subscriptions;
-        $updatedSubscriptions[$messageHash] = $future;
-        $client->subscriptions = $updatedSubscriptions;
-        return $future;
+        return Async\await($future);
     }
 }

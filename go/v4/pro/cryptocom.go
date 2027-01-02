@@ -420,19 +420,16 @@ func (this *Cryptocom) HandleOrderBook(client ccxt.ClientInterface, message map[
 	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 	var channel *string = this.SafeString(message, "channel")
 	var nonce *int64 = this.SafeInteger2(data, "u", "s")
-	var books map[string]any = data
 	if channel != nil && *channel == "book" {
-		orderbook.Reset(map[string]any{})
-		orderbook.SetSymbol(symbol)
-		orderbook.SetTimestamp(timestamp)
-		orderbook.SetDatetime(this.Iso8601(timestamp))
-		orderbook.SetNonce(nonce)
-	} else {
-		dict2, _ := data["update"].(map[string]any)
-		if dict2 == nil {
-			dict2 = map[string]any{}
+		var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp)
+		if nonce != nil {
+			snapshot["nonce"] = *nonce
+		} else {
+			snapshot["nonce"] = nil
 		}
-		books = dict2
+		orderbook.Reset(snapshot)
+	} else {
+		books, _ := data["update"].(map[string]any)
 		var previousNonce *int64 = this.SafeInteger(data, "pu")
 		var currentNonce *int64 = this.SafeInteger(orderbook, "nonce")
 		if (currentNonce == nil) != (previousNonce == nil) || (currentNonce != nil && previousNonce != nil && *currentNonce != *previousNonce) {
@@ -441,19 +438,18 @@ func (this *Cryptocom) HandleOrderBook(client ccxt.ClientInterface, message map[
 				panic(ccxt.ChecksumError(this.Id + " " + this.OrderbookChecksumMessage(symbol)))
 			}
 		}
+		rows2, _ := books["asks"].([]any)
+		if rows2 == nil {
+			rows2 = []any{}
+		}
+		this.HandleDeltas(orderbook.GetAsks(), rows2)
+		rows3, _ := books["bids"].([]any)
+		if rows3 == nil {
+			rows3 = []any{}
+		}
+		this.HandleDeltas(orderbook.GetBids(), rows3)
+		orderbook.SetNonce(nonce)
 	}
-	rows3, _ := books["asks"].([]any)
-	if rows3 == nil {
-		rows3 = []any{}
-	}
-	this.HandleDeltas(orderbook.GetAsks(), rows3)
-	rows4, _ := books["bids"].([]any)
-	if rows4 == nil {
-		rows4 = []any{}
-	}
-	this.HandleDeltas(orderbook.GetBids(), rows4)
-	orderbook.SetNonce(nonce)
-	this.Orderbooks.Store(symbol, orderbook)
 	var messageHash string = "orderbook:" + *symbol
 	client.Resolve(orderbook, messageHash)
 }

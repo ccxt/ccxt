@@ -4131,12 +4131,11 @@ func (this *testMainClass) TestOkxAsync() <-chan ccxt.AsyncResult[any] {
 				panic(outcome1.Err)
 			}
 		}()
-		spotOrder := exchange.SafeDict(spotOrderRequest, 0, map[string]any{})
-		typed2, _ := spotOrder.(map[string]any)
+		typed2, _ := spotOrderRequest.(map[string]any)
 		clientOrderId := typed2["clOrdId"].(string)
 		idString := id
 		Assert(strings.HasPrefix(clientOrderId, idString) == true, "okx - spot clientOrderId: "+clientOrderId+" does not start with id: "+idString)
-		typed3, _ := spotOrder.(map[string]any)
+		typed3, _ := spotOrderRequest.(map[string]any)
 		spotTag := typed3["tag"]
 		Assert(IsEqual(spotTag, id), "okx - id: "+id+" different from spot tag: "+fmt.Sprint(spotTag))
 		var swapOrderRequest any = map[string]any{}
@@ -4151,11 +4150,10 @@ func (this *testMainClass) TestOkxAsync() <-chan ccxt.AsyncResult[any] {
 				panic(outcome4.Err)
 			}
 		}()
-		swapOrder := exchange.SafeDict(swapOrderRequest, 0, map[string]any{})
-		typed5, _ := swapOrder.(map[string]any)
+		typed5, _ := swapOrderRequest.(map[string]any)
 		clientOrderIdSwap := typed5["clOrdId"].(string)
 		Assert(strings.HasPrefix(clientOrderIdSwap, idString) == true, "okx - swap clientOrderId: "+clientOrderIdSwap+" does not start with id: "+idString)
-		typed6, _ := swapOrder.(map[string]any)
+		typed6, _ := swapOrderRequest.(map[string]any)
 		swapTag := typed6["tag"]
 		Assert(IsEqual(swapTag, id), "okx - id: "+id+" different from swap tag: "+fmt.Sprint(swapTag))
 		if !IsSync() {

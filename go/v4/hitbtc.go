@@ -2557,7 +2557,7 @@ func (this *Hitbtc) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	if limit != nil {
 		request["limit"] = min(*limit, 1000)
 	}
-	requestUntil, paramsUntil := this.HandleUntilOption("until", request, paramsPaginate)
+	requestUntil, paramsUntil := this.HandleUntilOption("till", request, paramsPaginate)
 	var price *string = this.SafeString(paramsUntil, "price")
 	var paramsOmitted map[string]any = this.OmitDict(paramsUntil, "price")
 	r2 := <-this.FetchCandlesByPriceAsync(price, this.Extend(requestUntil, paramsOmitted))

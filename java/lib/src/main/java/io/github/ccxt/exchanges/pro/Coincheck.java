@@ -10,6 +10,7 @@ import io.github.ccxt.Client;
 import io.github.ccxt.types.OrderBook;
 import io.github.ccxt.types.Trade;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,21 @@ public class Coincheck extends io.github.ccxt.exchanges.Coincheck {
         Map<String, Object> market = this.market(symbol);
         String messageHash = ("orderbook:" + ((market) == null ? null : (market).get("symbol")));
         String url = (String) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null));
+        // Let watch create a new client so it applies the reconnect backoff.
+        Boolean subscribed = false;
+        if (((this.clients) != null && (this.clients).containsKey(url))) {
+            Client client = this.client(url);
+            Map<String, Object> _m1 = client.subscriptions;
+            subscribed = (((_m1) != null && (_m1).containsKey(messageHash)));
+        }
+        if (!(Boolean.TRUE.equals(subscribed))) {
+            if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(((market) == null ? null : (market).get("symbol"))))))) {
+                (this.orderbooks).put(String.valueOf(((market) == null ? null : (market).get("symbol"))), this.orderBook());
+            }
+            Map<String, Object> storedOrderBook = ((this.orderbooks) == null ? null : (this.orderbooks).get(((market) == null ? null : (market).get("symbol"))));
+            (storedOrderBook).put("nonce", null);
+            (storedOrderBook).put("cache", new ArrayList<Object>());
+        }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("type", "subscribe");
         request.put("channel", (this.safeString(market, "id", "") + "-orderbook"));
@@ -53,6 +69,8 @@ public class Coincheck extends io.github.ccxt.exchanges.Coincheck {
     }
 
     public void handleOrderBook(Client client, List<Object> message) {
+        //
+        // initial snapshot is fetched with fetchOrderBook, the feed sends only the deltas
         //
         //     [
         //         "btc_jpy",
@@ -74,13 +92,83 @@ public class Coincheck extends io.github.ccxt.exchanges.Coincheck {
         //     ]
         //
         String symbol = this.safeString(this.market(this.safeString(message, 0L)), "symbol", "");
-        Map<String, Object> data = this.safeDict(message, 1L, new HashMap<String, Object>());
-        Long timestamp = this.safeTimestamp(data, "last_update_at");
-        Map<String, Object> snapshot = this.parseOrderBook(data, symbol, timestamp, null, null, null, null, null);
-        io.github.ccxt.ws.WsOrderBook orderbook = this.orderBook(snapshot);
-        (this.orderbooks).put(symbol, orderbook);
+        if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
+            return;
+        }
+        Map<String, Object> storedOrderBook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
+        Long nonce = this.safeInteger(storedOrderBook, "nonce");
+        Map<String, Object> delta = this.safeDict(message, 1L, new HashMap<String, Object>());
         String messageHash = ("orderbook:" + symbol);
-        (client).resolve(orderbook, messageHash);
+        if (((nonce) == null)) {
+            List<Object> cache = (List<Object>) (Object) (((storedOrderBook) == null ? null : (storedOrderBook).get("cache")));
+            Long cacheLength = this.parseToInt((long) (cache).size());
+            Long snapshotDelay = this.parseToInt(this.handleOption("watchOrderBook", "snapshotDelay", 6L));
+            if (java.util.Objects.equals(cacheLength, snapshotDelay)) {
+                Map<String, Object> _m0 = new HashMap<String, Object>();
+                _m0.put("symbol", symbol);
+                this.spawn(this::fetchOrderBookSnapshot, client, messageHash, _m0);
+            }
+            ((List<Object>) (((storedOrderBook) == null ? null : (storedOrderBook).get("cache")))).add(delta);
+            return;
+        }
+        this.handleBookDelta((io.github.ccxt.ws.WsOrderBook) (Object) (storedOrderBook), delta);
+        (client).resolve(storedOrderBook, messageHash);
+    }
+
+    public CompletableFuture<Void> fetchOrderBookSnapshot(Client client, String messageHash, Map<String, Object> subscription) {
+        var sync = new OrderBookSync(client, this.safeString(subscription, "symbol", ""));
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookSnapshotCore(sync, client, messageHash, subscription));
+    }
+
+    private Void fetchOrderBookSnapshotCore(OrderBookSync sync, Client client, String messageHash, Map<String, Object> subscription) {
+        String symbol = this.safeString(subscription, "symbol", "");
+        try {
+            Map<String, Object> snapshot = (Map<String, Object>) (Object) ((this.fetchRestOrderBookSafe(symbol, null, new HashMap<String, Object>())).join());
+            sync.commit(() -> {
+                // Disconnect rejects the pending watch. Its late snapshot must not reset a reconnected book.
+                Map<String, io.github.ccxt.ws.Future> _m0 = client.futures;
+                if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+                    return;
+                }
+                if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
+                    // if the orderbook is dropped before the snapshot is received
+                    return;
+                }
+                io.github.ccxt.ws.WsOrderBook orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
+                (orderbook).reset(snapshot);
+                // the deltas and the rest snapshot have no sequence numbers, replay the whole cache
+                List<Object> messages = (List<Object>) (Object) (orderbook.cache);
+                (orderbook).put("cache", new ArrayList<Object>());
+                for (int i = 0; i < (int) ((long) (messages).size()); i++) {
+                    Map<String, Object> messageItem = this.safeDict(messages, i, new HashMap<String, Object>());
+                    this.handleBookDelta(orderbook, messageItem);
+                }
+                (this.orderbooks).put(symbol, orderbook);
+                (client).resolve(orderbook, messageHash);
+            });
+        } catch (Throwable _ex1) {
+            Throwable e = (_ex1 instanceof java.util.concurrent.CompletionException && _ex1.getCause() != null) ? _ex1.getCause() : _ex1;
+            sync.commit(() -> {
+                (client.subscriptions).remove(messageHash);
+                (client).reject(e, messageHash);
+            });
+        }
+        return null;
+    }
+
+    public void handleBookDelta(io.github.ccxt.ws.WsOrderBook orderbook, Object delta) {
+        Long timestamp = this.safeTimestamp(delta, "last_update_at");
+        Map<String, Object> book = orderbook;
+        (book).put("timestamp", timestamp);
+        (book).put("datetime", this.iso8601(timestamp));
+        (book).put("nonce", this.safeInteger(delta, "last_update_at"));
+        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), this.safeList(delta, "asks", new ArrayList<Object>()));
+        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), this.safeList(delta, "bids", new ArrayList<Object>()));
+    }
+
+    public void handleDelta(io.github.ccxt.ws.OrderBookSide bookside, Object delta) {
+        List<Object> bidAsk = (List<Object>) (Object) (this.parseOrderBookBidAsk(delta, 0L, 1L, null));
+        (bookside).storeArray(bidAsk);
     }
 
     /**

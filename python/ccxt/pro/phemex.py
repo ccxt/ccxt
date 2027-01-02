@@ -93,8 +93,14 @@ class phemex(ccxt.async_support.phemex):
         timestamp = self.safe_integer_product(ticker, 'timestamp', 0.000001)
         lastString = self.from_ep(self.safe_string(ticker, 'close'), marketValue)
         last = self.parse_number(lastString)
-        quoteVolume = self.parse_number(self.from_ev(self.safe_string(ticker, 'turnover'), marketValue))
-        baseVolume = self.parse_number(self.from_ev(self.safe_string(ticker, 'volume'), marketValue))
+        turnover = self.safe_string(ticker, 'turnover')
+        volume = self.safe_string(ticker, 'volume')
+        quoteVolume = self.parse_number(self.from_ev(turnover, marketValue))
+        baseVolume = self.parse_number(self.from_ev(volume, marketValue))
+        if self.safe_bool(marketValue, 'inverse', False):
+            # inverse contracts have the volume in contracts and the turnover in the base currency
+            baseVolume = self.parse_number(self.from_er(turnover, marketValue))
+            quoteVolume = self.parse_number(Precise.string_mul(volume, self.safe_string(marketValue, 'contractSize')))
         change = None
         percentage = None
         average = None
@@ -152,8 +158,8 @@ class phemex(ccxt.async_support.phemex):
         symbol = self.safe_string(marketResolved, 'symbol')
         lastString = self.from_ep(self.safe_string(ticker, 4), marketValue)
         last = self.parse_number(lastString)
-        quoteVolume = self.parse_number(self.from_ev(self.safe_string(ticker, 6), marketValue))
-        baseVolume = self.parse_number(self.from_ev(self.safe_string(ticker, 5), marketValue))
+        quoteVolume = self.safe_number(ticker, 6)
+        baseVolume = self.safe_number(ticker, 5)
         change = None
         percentage = None
         average = None
@@ -1611,7 +1617,9 @@ class phemex(ccxt.async_support.phemex):
         status = self.safe_string(result, 'status')
         messageHash = 'authenticated'
         if status == 'success':
-            client.resolve(message, messageHash)
+            if messageHash in client.futures:
+                future = client.futures[messageHash]
+                future.resolve(True)
         else:
             error = AuthenticationError(self.id + ' ' + self.json(message))
             client.reject(error, messageHash)
@@ -1644,30 +1652,24 @@ class phemex(ccxt.async_support.phemex):
         self.check_required_credentials()
         url = self.urls['api']['ws']
         client = self.client(url)
-        requestId = self.request_id()
         messageHash = 'authenticated'
+        future = client.reusableFuture(messageHash)
         subscriptions = client.subscriptions
-        if messageHash in subscriptions:
-            existingFuture = subscriptions[messageHash]
-            if existingFuture is not None:
-                return existingFuture
-        expiryDelta = self.safe_integer(self.options, 'expires', 120)
-        expiration = (self.seconds() + expiryDelta)
-        payload = self.apiKey + str(expiration)
-        signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256)
-        method = 'user.auth'
-        request = {
-            'method': method,
-            'params': ['API', self.apiKey, signature, expiration],
-            'id': requestId,
-        }
-        subscriptionHash = str(requestId)
-        message = self.extend(request, params)
         if not (messageHash in subscriptions):
+            requestId = self.request_id()
+            expiryDelta = self.safe_integer(self.options, 'expires', 120)
+            expiration = (self.seconds() + expiryDelta)
+            payload = self.apiKey + str(expiration)
+            signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256)
+            method = 'user.auth'
+            request = {
+                'method': method,
+                'params': ['API', self.apiKey, signature, expiration],
+                'id': requestId,
+            }
+            subscriptionHash = str(requestId)
+            message = self.extend(request, params)
             subscriptions[subscriptionHash] = self.handle_authenticate
             client.subscriptions = subscriptions
-        future = await self.watch(url, messageHash, message, messageHash)
-        updatedSubscriptions = client.subscriptions
-        updatedSubscriptions[messageHash] = future
-        client.subscriptions = updatedSubscriptions
-        return future
+            self.watch(url, messageHash, message, messageHash)
+        return await future

@@ -232,7 +232,7 @@ class blofin(ccxt.async_support.blofin):
         channelName = self.safe_string(arg, 'channel')
         data = self.safe_dict(message, 'data')
         marketId = self.safe_string(arg, 'instId')
-        market = self.safe_market(marketId)
+        market = self.safe_market(marketId, None, None, 'swap')
         symbol = market['symbol']
         if not (symbol in self.orderbooks):
             self.orderbooks[symbol] = self.order_book()
@@ -331,10 +331,12 @@ class blofin(ccxt.async_support.blofin):
         """
         if self.markets is None:
             await self.load_markets()
-        symbolsList = self.market_symbols(symbols, None, False)
+        symbolsList = self.market_symbols(symbols, None, False, True)
         firstMarket = self.market(symbolsList[0])
         channel = 'tickers'
         marketType, paramsMarketType = self.handle_market_type_and_params('watchBidsAsks', firstMarket, params)
+        if (marketType != 'swap') or firstMarket['spot']:
+            raise NotSupported(self.id + ' watchBidsAsks() only supports swap markets')
         typeUrls = self.safe_dict(self.urls['api']['ws'], marketType, {})
         url = self.safe_string(typeUrls, 'public')
         messageHashes = []
@@ -367,7 +369,7 @@ class blofin(ccxt.async_support.blofin):
 
     def parse_ws_bid_ask(self, ticker: dict, market: Market = None) -> Ticker:
         marketId = self.safe_string(ticker, 'instId')
-        marketResolved = self.safe_market(marketId, market, '-')
+        marketResolved = self.safe_market(marketId, market, '-', 'swap')
         symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 'ts')
         return self.safe_ticker({
@@ -471,7 +473,7 @@ class blofin(ccxt.async_support.blofin):
         channelName = self.safe_string(arg, 'channel')
         data = self.safe_list(message, 'data')
         marketId = self.safe_string(arg, 'instId')
-        market = self.safe_market(marketId)
+        market = self.safe_market(marketId, None, None, 'swap')
         symbol = self.safe_string(market, 'symbol', '')
         interval = (channelName).replace('candle', '')
         unifiedTimeframe = self.find_timeframe(interval)
@@ -708,6 +710,8 @@ class blofin(ccxt.async_support.blofin):
             await self.load_markets()
         market = self.market(symbol)
         marketType, paramsMarketType = self.handle_market_type_and_params('watchFundingRate', market, params)
+        if (marketType != 'swap') or market['spot']:
+            raise NotSupported(self.id + ' watchFundingRate() only supports swap markets')
         messageHash = 'fundingRate:' + market['symbol']
         requestParams = {
             'channel': 'funding-rate',
@@ -755,6 +759,7 @@ class blofin(ccxt.async_support.blofin):
         firstSymbol = self.safe_string(symbols, 0)
         if firstSymbol is not None:
             firstMarket = self.market(firstSymbol)
+            self.check_spot_market(firstMarket, callerMethodNameOption)
         marketType, paramsMarketType = self.handle_market_type_and_params(callerMethodNameOption, firstMarket, paramsCallerMethodName)
         if marketType is None:
             raise NotSupported(self.id + ' ' + callerMethodNameOption + '() could not resolve the market type')
@@ -813,6 +818,7 @@ class blofin(ccxt.async_support.blofin):
         else:
             symbols = self.market_symbols(symbolsArray, None, False, True)
         firstMarket = self.market(self.safe_string(symbols, 0))
+        self.check_spot_market(firstMarket, callerMethodNameOption)
         marketType, paramsMarketType = self.handle_market_type_and_params(callerMethodNameOption, firstMarket, paramsCallerMethodName)
         if marketType != 'swap':
             raise NotSupported(self.id + ' ' + callerMethodNameOption + '() does not support ' + marketType + ' markets yet')
@@ -851,7 +857,7 @@ class blofin(ccxt.async_support.blofin):
         arg = self.safe_dict(message, 'arg', {})
         channel = self.safe_string(arg, 'channel', '')
         marketId = self.safe_string(arg, 'instId')
-        market = self.safe_market(marketId)
+        market = self.safe_market(marketId, None, None, 'swap')
         symbol = market['symbol']
         subMessageHash = channel + ':' + symbol
         if channel == 'trades':
@@ -946,8 +952,8 @@ class blofin(ccxt.async_support.blofin):
         if authenticated is None:
             milliseconds = self.milliseconds()
             timestamp = str(milliseconds)
-            nonce = 'n_' + timestamp
-            auth = '/users/self/verify' + 'GET' + timestamp + '' + nonce
+            nonce = self.uuid()
+            auth = '/users/self/verify' + 'GET' + timestamp + nonce
             signature = self.string_to_base64(self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256))
             request = {
                 'op': 'login',

@@ -7,6 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.htx import ImplicitAPI
 import asyncio
 import hashlib
+import math
 from typing import Optional
 from ccxt.base.types import ADL, Account, Balances, Bool, BorrowInterest, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, DepositWithdrawFees, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, IsolatedBorrowRate, IsolatedBorrowRates, LastPrice, LastPrices, LedgerEntry, LeverageTier, LeverageTiers, Liquidation, MarginLoan, Market, MarketInterface, Num, OpenInterest, OpenInterests, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, SubType, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
 from ccxt.base.errors import OnMaintenance
@@ -3716,6 +3717,7 @@ class htx(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param int [params.until]: timestamp in ms of the latest candle to fetch on endpoints that support a time range
         :param str [params.useHistoricalEndpointForSpot]: True/False - whether use the historical candles endpoint for spot markets or default klines endpoint
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
@@ -3735,26 +3737,33 @@ class htx(Exchange, ImplicitAPI):
         untilSeconds = None
         if until is not None:
             untilSeconds = self.parse_to_int(until / 1000)
-        isContract = (market['contract'] is True)
-        contractLimit = limit if (limit is not None) else 2000  # only used for from/to calculation
         rangeLimit = limit
-        if isContract:
+        if market['contract']:
+            # HTX refuses ranges wider than 2000 candles
+            contractLimit = min(limit, 2000) if (limit is not None) else 2000
             rangeLimit = contractLimit
-        if isContract:
-            if limit is not None:
-                request['size'] = min(limit, 2000)  # when using limit: from & to are ignored
             if priceType is None:
+                # from & to set the range alone: with size as well, the exchange ignores them and returns the latest candles
+                # https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
                 duration = self.parse_timeframe(timeframe)
-                calcualtedEnd = None
+                span = duration * (contractLimit - 1)
                 if since is None:
-                    now = self.seconds()
-                    request['from'] = now - duration * (contractLimit - 1)
-                    calcualtedEnd = now
+                    rangeEnd = untilSeconds if (untilSeconds is not None) else self.seconds()
+                    request['from'] = rangeEnd - span
+                    request['to'] = rangeEnd
                 else:
                     start = self.parse_to_int(since / 1000)
+                    # HTX rounds from down, losing one candle to the since filter. Daily and longer candles use calendar boundaries in UTC+8.
+                    if duration < 86400:
+                        start = self.parse_to_int(int(math.ceil(since / (duration * 1000)))) * duration
+                    if (untilSeconds is not None) and (start > untilSeconds):
+                        return []
+                    # Pagination passes the same until to every page, so it can shorten but not extend this page.
+                    endByLimit = (start + span)
                     request['from'] = start
-                    calcualtedEnd = (start + (duration * (contractLimit - 1)))
-                request['to'] = untilSeconds if (untilSeconds is not None) else calcualtedEnd
+                    request['to'] = min(endByLimit, untilSeconds) if (untilSeconds is not None) else endByLimit
+            elif limit is not None:
+                request['size'] = contractLimit
         response = await self.fetch_ohlcv_response(market, request, priceType, since, untilSeconds, limit, paramsUntil)
         data = self.safe_list(response, 'data', [])
         return self.parse_ohlcvs(data, market, timeframe, since, rangeLimit)

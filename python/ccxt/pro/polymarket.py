@@ -183,8 +183,7 @@ class polymarket(ccxt.async_support.polymarket):
         snapshot = self.parse_order_book(data, symbol, timestamp, 'b', 'a')
         snapshot['nonce'] = self.safe_integer(message, 'sq')
         if not (symbol in self.orderbooks):
-            ob = self.order_book(snapshot)
-            self.orderbooks[symbol] = ob
+            self.orderbooks[symbol] = self.order_book({})
         orderbook = self.orderbooks[symbol]
         orderbook.reset(snapshot)
         messageHash = 'orderbook:' + symbol

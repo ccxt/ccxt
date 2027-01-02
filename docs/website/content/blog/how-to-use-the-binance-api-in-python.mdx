@@ -1,0 +1,143 @@
+---
+title: "How to use the Binance API in Python"
+description: "A practical guide to the Binance API in Python with CCXT: prices, candles, order books, balances and orders, plus an honest look at when Binance's own SDK is the better fit."
+author: CCXT Team
+date: 2026-08-04T10:01:00Z
+tags: [tutorials, python, binance, best-practices]
+---
+
+There are three ways to use the Binance API from Python. You can call the REST endpoints yourself with `requests`. You can install one of the Binance-specific libraries: the official `binance-sdk-*` packages or the community `python-binance`. Or you can use CCXT, which talks to Binance through an API shared with more than a hundred other exchanges.
+
+This guide uses CCXT, and says plainly where the other options are better.
+
+## Install and read a price
+
+```bash
+pip install ccxt
+```
+
+```python
+import ccxt
+
+exchange = ccxt.binance()
+ticker = exchange.fetch_ticker('BTC/USDT')
+print(ticker['last'], ticker['bid'], ticker['ask'], ticker['percentage'])
+```
+
+Public market data needs no API key. Two things are worth noticing. The symbol is `BTC/USDT`, not Binance's `BTCUSDT`: CCXT uses one symbol format on every exchange. And the numbers are numbers. Binance returns prices as strings; CCXT converts them.
+
+## Candles and the order book
+
+```python
+candles = exchange.fetch_ohlcv('BTC/USDT', '1h', limit=3)
+for timestamp, open_, high, low, close, volume in candles:
+    print(exchange.iso8601(timestamp), open_, high, low, close, volume)
+
+book = exchange.fetch_order_book('BTC/USDT', limit=5)
+print('best bid', book['bids'][0], 'best ask', book['asks'][0])
+```
+
+Candles come back oldest first as `[timestamp, open, high, low, close, volume]`. The last one is the candle still forming, so drop it before computing an indicator. Order book levels are `[price, amount]`, best price first.
+
+## Trading rules before you trade
+
+Every market has a price tick, an amount step and a minimum order value. An order that breaks one is rejected. CCXT loads those rules with the market list and gives you helpers to apply them:
+
+```python
+market = exchange.market('BTC/USDT')
+print(market['limits']['amount']['min'], market['limits']['cost']['min'])
+
+amount = exchange.amount_to_precision('BTC/USDT', 0.00123456789)   # '0.00123'
+price = exchange.price_to_precision('BTC/USDT', 49000.123456)      # '49000.12'
+```
+
+The amount is truncated, never rounded up, so a sell can never exceed what you hold.
+
+## Your account and your first order
+
+Create an API key in your Binance account. Leave withdrawals disabled and add an IP allowlist; a trading bot needs neither exception.
+
+```python
+import os
+import ccxt
+
+exchange = ccxt.binance({
+    'apiKey': os.environ['BINANCE_API_KEY'],
+    'secret': os.environ['BINANCE_SECRET'],
+})
+
+balance = exchange.fetch_balance()
+print(balance['USDT']['free'], balance['BTC']['free'])
+
+order = exchange.create_order('BTC/USDT', 'limit', 'buy', 0.001, 49000)
+print(order['id'], order['status'])
+
+exchange.cancel_order(order['id'], 'BTC/USDT')
+```
+
+You never build a signature, a timestamp or a `recvWindow`. CCXT signs the request, and it also works with RSA and Ed25519 keys: put the private key in `secret`.
+
+To practise without real money, Binance offers demo trading. Create keys in the demo environment and add one line before your first call:
+
+```python
+exchange.enable_demo_trading(True)
+```
+
+## Futures use the same calls
+
+USD-M perpetuals are the same methods with a different symbol:
+
+```python
+ticker = exchange.fetch_ticker('BTC/USDT:USDT')
+order = exchange.create_order('BTC/USDT:USDT', 'market', 'buy', 0.001)
+```
+
+`BTC/USDT` is the spot pair and `BTC/USDT:USDT` is the USDT-margined perpetual. On Binance itself both are called `BTCUSDT` and are told apart by which API host you call. With the official SDKs that is also a different package.
+
+## Errors you can act on
+
+Binance reports problems as numeric codes. CCXT maps them onto named exceptions:
+
+```python
+try:
+    exchange.create_order('BTC/USDT', 'limit', 'buy', 0.001, 49000)
+except ccxt.InsufficientFunds:
+    print('not enough USDT')
+except ccxt.InvalidOrder as e:
+    print('the order breaks a market rule:', e)
+except ccxt.NetworkError:
+    print('temporary problem: check whether the order exists before retrying')
+```
+
+The last case matters. After a timeout you do not know whether Binance accepted the order. Look it up before sending it again, or attach a `clientOrderId` so a duplicate is rejected.
+
+CCXT also throttles your requests to stay inside Binance's weight limits. That is on by default.
+
+## Where Binance's own libraries are better
+
+Being honest about this makes the rest more believable.
+
+- **They match the Binance documentation word for word.** If you are reading Binance's API reference, `new_order`, `timeInForce` and `BTCUSDT` in your code are the names on the page. With CCXT there is one translation step in your head.
+- **New Binance features arrive there first.** A new product line appears in Binance's connector before CCXT has a unified method for it.
+- **`python-binance` has conveniences CCXT lacks.** Its `get_historical_klines` accepts human dates such as `'3 days ago UTC'` and pages for you, and its `DepthCacheManager` is a ready-made local order book.
+- **A single-product install is smaller.** If all you need is spot market data, one `binance-sdk-spot` package is lighter than all of CCXT.
+
+## Why CCXT is still the better default
+
+The first gap is smaller than it looks. Every raw Binance endpoint is callable through CCXT as an implicit method, signed and rate-limited, so a missing unified method never blocks you:
+
+```python
+raw = exchange.public_get_ticker_bookticker({'symbol': 'BTCUSDT'})
+```
+
+The larger point is what happens later. Few projects stay on one exchange. You add Bybit for its perpetuals, or OKX because a pair is more liquid there, and with a Binance-only library that means a second SDK, a second symbol format, a second set of error codes and a translation layer you now maintain. With CCXT it is one changed word:
+
+```python
+for exchange_id in ['binance', 'bybit', 'okx']:
+    exchange = getattr(ccxt, exchange_id)()
+    print(exchange_id, exchange.fetch_ticker('BTC/USDT')['last'])
+```
+
+That loop ran against all three while this article was written. If you are certain Binance is the only venue you will ever touch and you want your code to read like Binance's docs, the official SDK is a fair choice. For everyone else, starting on CCXT costs nothing today and saves a rewrite later.
+
+For a point-by-point comparison see [CCXT vs the Binance API and official SDKs](/docs/comparisons/ccxt-vs-binance-api).

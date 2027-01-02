@@ -629,8 +629,9 @@ func (this *P2b) HandleOrderBook(client ccxt.ClientInterface, message map[string
 	if 1 < len(params) {
 		data, _ = params[1].(map[string]any)
 	}
-	asks, _ := data["asks"].([]any)
-	bids, _ := data["bids"].([]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 	var marketId *string = this.SafeString(params, 2)
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol *string = this.SafeString(market, "symbol", "")
@@ -652,26 +653,28 @@ func (this *P2b) HandleOrderBook(client ccxt.ClientInterface, message map[string
 		// records or only the changed ones, a full set replaces the book,
 		// otherwise stale levels that left the depth window would linger
 		// and cross the book, see https://github.com/ccxt/ccxt/issues/24944
-		orderbook.Reset(map[string]any{
-			"symbol": symbol,
-		})
-	}
-	if bids != nil {
-		for i := int64(0); i < int64(len(bids)); i++ {
-			bid, _ := bids[i].([]any)
-			var price *float64 = this.SafeNumber(bid, 0)
-			var amount *float64 = this.SafeNumber(bid, 1)
-			var bookSide ccxt.IOrderBookSide = orderbook.GetBids()
-			bookSide.Store(price, amount)
+		var snapshot map[string]any = this.ParseOrderBook(data, symbol)
+		orderbook.Reset(snapshot)
+	} else {
+		asks, _ := data["asks"].([]any)
+		bids, _ := data["bids"].([]any)
+		if bids != nil {
+			for i := int64(0); i < int64(len(bids)); i++ {
+				bid, _ := bids[i].([]any)
+				var price *float64 = this.SafeNumber(bid, 0)
+				var amount *float64 = this.SafeNumber(bid, 1)
+				var bookSide ccxt.IOrderBookSide = orderbook.GetBids()
+				bookSide.Store(price, amount)
+			}
 		}
-	}
-	if asks != nil {
-		for i := int64(0); i < int64(len(asks)); i++ {
-			ask, _ := asks[i].([]any)
-			var price *float64 = this.SafeNumber(ask, 0)
-			var amount *float64 = this.SafeNumber(ask, 1)
-			var bookside ccxt.IOrderBookSide = orderbook.GetAsks()
-			bookside.Store(price, amount)
+		if asks != nil {
+			for i := int64(0); i < int64(len(asks)); i++ {
+				ask, _ := asks[i].([]any)
+				var price *float64 = this.SafeNumber(ask, 0)
+				var amount *float64 = this.SafeNumber(ask, 1)
+				var bookside ccxt.IOrderBookSide = orderbook.GetAsks()
+				bookside.Store(price, amount)
+			}
 		}
 	}
 	client.Resolve(orderbook, messageHash)

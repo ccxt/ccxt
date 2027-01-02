@@ -2214,7 +2214,9 @@ impl Htx {
         let mut subscription: Option<Dict> = self.safe_dict_or_o(&(subscriptionsById), &(id), Value::Null);
         if (subscription).is_some() {
             if matches!((subscription).as_ref(), Some(__d) if __d.contains_key("method")) {
-                self.handle_order_book_subscription(&(client), message, (subscription).as_ref().unwrap_or_else(|| empty_dict()));
+                // handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                let method: &Value = (if let Some(__d) = (subscription).as_ref() { __d.get("method").unwrap_or(&NULL) } else { &NULL });
+                { let __da0 = (client).as_value(); let __da1 = Value::from(message); let __da2 = (if let Some(__d) = (subscription).as_ref() { Value::from(__d) } else { Value::Null }); self.dispatch_ws_handler(method, &[&__da0, &__da1, &__da2]); };
             }
             // clean up
             if (client).has_subscription((id).as_deref()) {

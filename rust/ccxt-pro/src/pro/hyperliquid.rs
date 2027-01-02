@@ -232,7 +232,8 @@ impl Hyperliquid {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut url: Value = KeyRead::key_read(&(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws"))), "public");
-            let mut ordersRequest: Dict = self.parent.create_orders_request(&(orders), &(params));
+            let mut unsignedRequest: Dict = self.parent.orders_action_request(&(orders), &(params));
+            let mut ordersRequest: Dict = self.parent.sign_l1_request(&(unsignedRequest)).await;
             let mut wrapped: Dict = self.wrap_as_post_action(&(ordersRequest));
             let mut request: Dict = self.safe_dict_k_t(&(wrapped), "request");
             let mut requestId: Option<String> = self.safe_string_k_opt(&(wrapped), "requestId", &[]);
@@ -290,7 +291,8 @@ impl Hyperliquid {
             let (__d0_1, __d1_2) = self.parent.parse_create_edit_order_args(Some((id).as_str()), (symbol).as_str(), (type_var).as_str(), (side).as_str(), ((amount)).unwrap_or(0.0), price, &(params));
             let mut order: Dict = __d0_1;
             let mut globalParams: Dict = __d1_2;
-            let mut postRequest: Dict = { let __ca0: List = Arc::new(vec![Value::Dict(order)]); self.parent.edit_orders_request(&(__ca0), &(globalParams)) };
+            let mut unsignedRequest: Dict = { let __ca0: List = Arc::new(vec![Value::Dict(order)]); self.parent.modify_action_request(&(__ca0), &(globalParams)) };
+            let mut postRequest: Dict = self.parent.sign_l1_request(&(unsignedRequest)).await;
             let mut wrapped: Dict = self.wrap_as_post_action(&(postRequest));
             let mut request: Dict = self.safe_dict_k_t(&(wrapped), "request");
             let mut requestId: Option<String> = self.safe_string_k_opt(&(wrapped), "requestId", &[]);
@@ -318,7 +320,8 @@ impl Hyperliquid {
             if (self.markets).is_none() {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
-            let mut request: Dict = self.parent.cancel_orders_request(&(ids), (symbol).as_deref(), &(params));
+            let mut unsignedRequest: Dict = self.parent.cancel_orders_request(&(ids), (symbol).as_deref(), &(params), false);
+            let mut request: Dict = self.parent.sign_l1_request(&(unsignedRequest)).await;
             let mut url: Value = KeyRead::key_read(&(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws"))), "public");
             let mut wrapped: Dict = self.wrap_as_post_action(&(request));
             let mut wsRequest: Dict = self.safe_dict_k_t(&(wrapped), "request");

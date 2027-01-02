@@ -1080,6 +1080,12 @@ impl Backpack {
             let mut symbolsNormalized: Option<List> = { let __br0 = Value::Arr(symbols); let __br1 = Value::Null; let __br2 = Value::from(false); self.market_symbols(&[&__br0, &__br1, &__br2]) };
             let mut messageHashes: List = List::default();
             let mut topics: List = List::default();
+            let mut url: String = { let __v = &(KeyRead::key_read(&(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws"))), "public")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
+            let mut subscriptions: Dict = Dict::default();
+            if { let __t: &Value = &(self.clients); let __k = (url).clone(); if let Value::Dict(__d) = __t { __d.contains_key(__k.as_str()) } else if let Value::Arr(__a) = __t { if let Ok(__i) = __k.parse::<usize>() { __i < __a.len() } else { false } } else { false } } {
+                let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
+                subscriptions = Arc::clone(&((client).subscriptions));
+            }
             {
                 let mut i: i64 = 0i64;
                 let __end_1: i64 = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
@@ -1093,6 +1099,11 @@ impl Backpack {
                     Arc::make_mut(&mut topics).push(Value::from(format!("{}{}", "depth.", self.safe_string_k_opt(&(market), "id", &[]).unwrap_or_default())));
                     if !(self.orderbooks.has(&(symbol))) {
                         { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(Dict::default()), Value::from(limit)]); CacheStore::put(&mut self.orderbooks, __key, __book); }
+                    } else if !((subscriptions).contains_key(((format!("{}{}", "orderbook:", symbol))).as_str())) {
+                        // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                        let mut stored: Option<Book> = self.orderbooks.lookup(&(symbol));
+                        stored.set_book_meta("nonce", Value::Null);
+                        stored.set_book_meta("cache", Value::Arr(List::default()));
                     }
                 }
             }

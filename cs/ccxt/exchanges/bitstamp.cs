@@ -301,7 +301,9 @@ public partial class bitstamp : Exchange
         //     "pair": "BTC/USD"
         // }
         //
-        string marketId = this.safeString(ticker, "pair");
+        // the pair is BTC/USD or BTC/USD-PERP, the market ids are btcusd and btcusd-perp
+        string pair = this.safeStringLower(ticker, "pair");
+        string marketId = ((((pair == null))) ? null : (pair).Replace("/", ""));
         string symbol = this.safeSymbol(marketId, market);
         Int64? timestamp = this.safeTimestamp(ticker, "timestamp");
         string vwap = this.safeString(ticker, "vwap");

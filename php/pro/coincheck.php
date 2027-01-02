@@ -68,6 +68,20 @@ class coincheck extends \ccxt\async\coincheck {
         $market = $this->market($symbol);
         $messageHash = 'orderbook:' . $market['symbol'];
         $url = $this->urls['api']['ws'];
+        // Let watch create a new client so it applies the reconnect backoff.
+        $subscribed = false;
+        if (is_array($this->clients) && array_key_exists($url ?? '', $this->clients)) {
+            $client = $this->client($url);
+            $subscribed = (is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions));
+        }
+        if (!$subscribed) {
+            if (!(is_array($this->orderbooks) && array_key_exists($market['symbol'] ?? '', $this->orderbooks))) {
+                $this->orderbooks[$market['symbol']] = $this->order_book();
+            }
+            $storedOrderBook = $this->orderbooks[$market['symbol']];
+            $storedOrderBook['nonce'] = null;
+            $storedOrderBook->cache = array();
+        }
         $request = array(
             'type' => 'subscribe',
             'channel' => $this->safe_string($market, 'id', '') . '-orderbook',
@@ -78,6 +92,8 @@ class coincheck extends \ccxt\async\coincheck {
     }
 
     public function handle_order_book(Client $client, array $message): void {
+        //
+        // initial snapshot is fetched with fetchOrderBook, the feed sends only the deltas
         //
         //     [
         //         "btc_jpy",
@@ -99,13 +115,75 @@ class coincheck extends \ccxt\async\coincheck {
         //     ]
         //
         $symbol = $this->safe_string($this->market($this->safe_string($message, 0)), 'symbol', '');
-        $data = $this->safe_dict($message, 1, array());
-        $timestamp = $this->safe_timestamp($data, 'last_update_at');
-        $snapshot = $this->parse_order_book($data, $symbol, $timestamp);
-        $orderbook = $this->order_book($snapshot);
-        $this->orderbooks[$symbol] = $orderbook;
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            return;
+        }
+        $storedOrderBook = $this->orderbooks[$symbol];
+        $nonce = $this->safe_integer($storedOrderBook, 'nonce');
+        $delta = $this->safe_dict($message, 1, array());
         $messageHash = 'orderbook:' . $symbol;
-        $client->resolve($orderbook, $messageHash);
+        if ($nonce === null) {
+            $cache = $storedOrderBook->cache;
+            $cacheLength = $this->parse_to_int(count($cache));
+            $snapshotDelay = $this->parse_to_int($this->handle_option('watchOrderBook', 'snapshotDelay', 6));
+            if ($cacheLength === $snapshotDelay) {
+                $this->spawn(array($this, 'fetch_order_book_snapshot'), $client, $messageHash, array(
+                    'symbol' => $symbol,
+                ));
+            }
+            $storedOrderBook->cache[] = $delta;
+            return;
+        }
+        $this->handle_book_delta($storedOrderBook, $delta);
+        $client->resolve($storedOrderBook, $messageHash);
+    }
+
+    public function fetch_order_book_snapshot(Client $client, string $messageHash, array $subscription): PromiseInterface {
+        return Async\async(self::do_fetch_order_book_snapshot(...))($client, $messageHash, $subscription);
+    }
+
+    private function do_fetch_order_book_snapshot(Client $client, string $messageHash, array $subscription) {
+        $symbol = $this->safe_string($subscription, 'symbol', '');
+        try {
+            $snapshot = Async\await($this->fetch_rest_order_book_safe($symbol));
+            // Disconnect rejects the pending watch. Its late snapshot must not reset a reconnected book.
+            if (!(is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures))) {
+                return;
+            }
+            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+                // if the orderbook is dropped before the snapshot is received
+                return;
+            }
+            $orderbook = $this->orderbooks[$symbol];
+            $orderbook->reset($snapshot);
+            // the deltas and the rest snapshot have no sequence numbers, replay the whole cache
+            $messages = $orderbook->cache;
+            $orderbook->cache = array();
+            for ($i = 0; $i < count($messages); $i++) {
+                $messageItem = $this->safe_dict($messages, $i, array());
+                $this->handle_book_delta($orderbook, $messageItem);
+            }
+            $this->orderbooks[$symbol] = $orderbook;
+            $client->resolve($orderbook, $messageHash);
+        } catch (Exception $e) {
+            unset($client->subscriptions[$messageHash]);
+            $client->reject($e, $messageHash);
+        }
+    }
+
+    public function handle_book_delta(mixed $orderbook, mixed $delta): void {
+        $timestamp = $this->safe_timestamp($delta, 'last_update_at');
+        $book = $orderbook;
+        $book['timestamp'] = $timestamp;
+        $book['datetime'] = $this->iso8601($timestamp);
+        $book['nonce'] = $this->safe_integer($delta, 'last_update_at');
+        $this->handle_deltas($orderbook['asks'], $this->safe_list($delta, 'asks', array()));
+        $this->handle_deltas($orderbook['bids'], $this->safe_list($delta, 'bids', array()));
+    }
+
+    public function handle_delta(mixed $bookside, mixed $delta): void {
+        $bidAsk = $this->parse_order_book_bid_ask($delta, 0, 1);
+        $bookside->storeArray($bidAsk);
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {

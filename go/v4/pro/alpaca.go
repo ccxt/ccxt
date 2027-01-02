@@ -466,7 +466,6 @@ func (this *Alpaca) HandleTrades(client ccxt.ClientInterface, message map[string
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trade structures to retrieve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {boolean} [params.unifiedMargin] use unified margin account
  * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
 func (this *Alpaca) WatchMyTradesAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.Trade] {
@@ -517,7 +516,7 @@ func (this *Alpaca) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 	if this.NewUpdates {
 		limitResolved = trades.GetLimit(symbolResolved, limit)
 	}
-	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
+	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true))}
 }
 
 /**
@@ -698,23 +697,22 @@ func (this *Alpaca) HandleMyTrade(client ccxt.ClientInterface, message map[strin
 	//      }
 	//
 	data, _ := message["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 	var event *string = this.SafeString(data, "event")
 	if (event == nil || *event != "fill") && (event == nil || *event != "partial_fill") {
 		return
 	}
-	rawOrder, _ := data["order"].(map[string]any)
-	if rawOrder == nil {
-		rawOrder = map[string]any{}
-	}
-	var myTrades ccxt.WsArrayCache = this.MyTrades
-	if myTrades == nil {
-		var limit int64 = *this.SafeInteger(this.Options, "tradesLimit", 1000)
-		myTrades = ccxt.NewArrayCacheBySymbolById(limit)
-	}
-	var trade map[string]any = this.ParseMyTrade(rawOrder)
+	var trade map[string]any = this.ParseMyTrade(data)
 	if trade == nil {
 		return
 	}
+	if this.MyTrades == nil {
+		var limit int64 = *this.SafeInteger(this.Options, "tradesLimit", 1000)
+		this.MyTrades = ccxt.NewArrayCacheBySymbolById(limit)
+	}
+	var myTrades ccxt.WsArrayCache = this.MyTrades
 	myTrades.Append(trade)
 	var tradeSymbol *string = this.SafeString(trade, "symbol", "")
 	var messageHash string = "myTrades:" + *tradeSymbol
@@ -726,45 +724,37 @@ func (this *Alpaca) HandleMyTrade(client ccxt.ClientInterface, message map[strin
 func (this *Alpaca) ParseMyTrade(trade map[string]any, optionalArgs ...any) map[string]any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	//
+	// the fill event envelope, the order snapshot is nested
+	//
 	//    {
-	//        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
-	//        "client_order_id": "0f1f3764-107a-4d09-8b9a-d75a11738f5c",
-	//        "created_at": "2022-12-16T02:28:51.673531798-05:00",
-	//        "updated_at": "2022-12-16T02:28:51.678736847-05:00",
-	//        "submitted_at": "2022-12-16T02:28:51.673015558-05:00",
-	//        "filled_at": null,
-	//        "expired_at": null,
-	//        "cancel_requested_at": null,
-	//        "canceled_at": null,
-	//        "failed_at": null,
-	//        "replaced_at": null,
-	//        "replaced_by": null,
-	//        "replaces": null,
-	//        "asset_id": "276e2673-764b-4ab6-a611-caf665ca6340",
-	//        "symbol": "BTC/USD",
-	//        "asset_class": "crypto",
-	//        "notional": null,
-	//        "qty": "0.01",
-	//        "filled_qty": "0",
-	//        "filled_avg_price": null,
-	//        "order_class": '',
-	//        "order_type": "market",
-	//        "type": "market",
-	//        "side": "buy",
-	//        "time_in_force": "gtc",
-	//        "limit_price": null,
-	//        "stop_price": null,
-	//        "status": "new",
-	//        "extended_hours": false,
-	//        "legs": null,
-	//        "trail_percent": null,
-	//        "trail_price": null,
-	//        "hwm": null
+	//        "at": "2026-09-18T13:19:45.035521Z",
+	//        "event_id": "01M2TARJCBBPGJ4TG85D0VRCKF",
+	//        "event": "fill",
+	//        "timestamp": "2026-09-18T13:19:45.018819297Z",
+	//        "price": "0.08518",
+	//        "qty": "130",
+	//        "position_qty": "259.025",
+	//        "execution_id": "f3af83c1-4855-41f7-aa1a-40a7d248637c",
+	//        "swap_rate": "1",
+	//        "settle_date": "2026-09-18",
+	//        "order": {
+	//            "id": "9e09dabb-c49a-4531-b895-54247a336467",
+	//            "symbol": "DOGE/USD",
+	//            "qty": "130",
+	//            "filled_qty": "130",
+	//            "filled_avg_price": "0.08518",
+	//            "filled_at": "2026-09-18T13:19:45.018819297Z",
+	//            "type": "market",
+	//            "side": "sell",
+	//            "status": "filled",
+	//            ...
+	//        }
 	//    }
 	//
-	var marketId *string = this.SafeString(trade, "symbol")
-	var datetime *string = this.SafeString(trade, "filled_at")
-	var typeVar *string = this.SafeString(trade, "type")
+	order, _ := trade["order"].(map[string]any)
+	var marketId *string = this.SafeString(order, "symbol")
+	var timestamp *int64 = this.Parse8601(this.SafeString(trade, "timestamp"))
+	var typeVar *string = this.SafeString(order, "type")
 	if typeVar == nil {
 		return nil
 	}
@@ -773,25 +763,18 @@ func (this *Alpaca) ParseMyTrade(trade map[string]any, optionalArgs ...any) map[
 		var ptr1 string = "limit"
 		typeVar = &ptr1
 	}
-	var tern2 string
-	if typeVar != nil && *typeVar == "market" {
-		tern2 = "taker"
-	} else {
-		tern2 = "maker"
-	}
-	var takerOrMaker string = tern2
 	return ccxt.TradeToMap(this.SafeTrade(map[string]any{
-		"id":           this.SafeString(trade, "i"),
+		"id":           this.SafeString(trade, "execution_id"),
 		"info":         trade,
-		"timestamp":    this.Parse8601(datetime),
-		"datetime":     datetime,
+		"timestamp":    timestamp,
+		"datetime":     this.Iso8601(timestamp),
 		"symbol":       this.SafeSymbol(marketId, nil, "/"),
-		"order":        this.SafeString(trade, "id"),
+		"order":        this.SafeString(order, "id"),
 		"type":         typeVar,
-		"side":         this.SafeString(trade, "side"),
-		"takerOrMaker": takerOrMaker,
-		"price":        this.SafeString(trade, "filled_avg_price"),
-		"amount":       this.SafeString(trade, "filled_qty"),
+		"side":         this.SafeString(order, "side"),
+		"takerOrMaker": nil,
+		"price":        this.SafeString(trade, "price"),
+		"amount":       this.SafeString(trade, "qty"),
 		"cost":         nil,
 		"fee":          nil,
 	}, market))
@@ -1121,7 +1104,6 @@ func (this *Alpaca) WatchTrades(symbol string, options ...ccxt.WatchTradesOption
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trade structures to retrieve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {boolean} [params.unifiedMargin] use unified margin account
  * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
 func (this *Alpaca) WatchMyTrades(options ...ccxt.WatchMyTradesOptions) ([]ccxt.Trade, error) {

@@ -1196,7 +1196,14 @@ impl Bingx {
             let mut paginate: Option<bool> = __d0_1;
             let mut paramsPaginate: Dict = __d1_2;
             if ((paginate) == Some(true)) {
-                return { let __br0 = Value::Dict(paramsPaginate); self.fetch_paginated_call_deterministic("fetchFundingRateHistory", (symbol).as_deref(), since, limit, Some("8h"), &[&__br0]).await };
+                // The endpoint returns the latest records in a range; settlement intervals can change over time.
+                let until: Option<i64> = self.safe_integer_n_i64(&(paramsPaginate), ["endTime", "until", "untill", "till"]);
+                let mut paramsOmitted: Dict = self.omit_t(paramsPaginate, &["endTime", "until", "untill", "till"], &[]);
+                let mut paramsDynamic: Dict = self.extend_t(paramsOmitted, &[&({ let mut __m = IndexMap::new(); __m.insert("paginationDirection".to_string(), Value::from("backward")); Arc::new(__m) })]);
+                if (until).is_some() {
+                    paramsDynamic = self.extend_t(paramsDynamic, &[&({ let mut __m = IndexMap::new(); __m.insert("until".to_string(), Value::from(until)); Arc::new(__m) })]);
+                }
+                return { let __br0 = Value::from(symbol); let __br1 = Value::from(since); let __br2 = Value::from(limit); let __br3 = Value::Dict(paramsDynamic); let __br4 = Value::from(1000i64); self.fetch_paginated_call_dynamic("fetchFundingRateHistory", &[&__br0, &__br1, &__br2, &__br3, &__br4]).await };
             }
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
             if (since).is_some() {

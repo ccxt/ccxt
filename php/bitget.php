@@ -6553,8 +6553,17 @@ class bitget extends Exchange {
         if ($uta === true) {
             $maxLimitForHistoryEndpoint = 100; // the uta history endpoint rejects a limit above 100
         }
+        $key = 'swap';
+        if ($market['spot']) {
+            $key = 'spot';
+        }
+        $ohlcOptions = $this->safe_dict($this->options['fetchOHLCV'], $key, array());
+        $maxLimitPerTimeframe = $this->safe_dict($ohlcOptions, 'maxLimitPerTimeframe', array());
+        $timeframeLimitValue = $this->safe_integer($maxLimitPerTimeframe, $timeframe);
         if ($paginate) {
-            $limitForPagination = ($useHistoryEndpointForPagination) ? $maxLimitForHistoryEndpoint : $maxLimitForRecentEndpoint;
+            $maxPage = ($useHistoryEndpointForPagination) ? $maxLimitForHistoryEndpoint : $maxLimitForRecentEndpoint;
+            // a page longer than the endpoint gives for this timeframe (90 daily candles of a contract) would leave a hole behind it
+            $limitForPagination = (($timeframeLimitValue !== null) && ($timeframeLimitValue < $maxPage)) ? $timeframeLimitValue : $maxPage;
             $paramsWithUta = $this->extend($paramsUTA, array(
                 'uta' => $uta,
             ));
@@ -6588,13 +6597,6 @@ class bitget extends Exchange {
         // retrievable periods listed here:
         // - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         // - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
-        $key = 'swap';
-        if ($market['spot']) {
-            $key = 'spot';
-        }
-        $ohlcOptions = $this->safe_dict($this->options['fetchOHLCV'], $key, array());
-        $maxLimitPerTimeframe = $this->safe_dict($ohlcOptions, 'maxLimitPerTimeframe', array());
-        $timeframeLimitValue = $this->safe_integer($maxLimitPerTimeframe, $timeframe);
         // the per-timeframe cap only applies to a user-supplied limit
         $timeframeLimit = ($timeframeLimitValue === null) ? $maxLimitForRecentEndpoint : $timeframeLimitValue;
         $requestedLimit = ($limit === null) ? $defaultLimit : $limit;
@@ -6613,7 +6615,7 @@ class bitget extends Exchange {
         $calculatedEndTime = $now;
         if ($since !== null) {
             $request['startTime'] = $since;
-            if ($until === null) {
+            if (($until === null) || $limitDefined) {
                 $sinceEndTime = ($since + $recentDuration);
                 $calculatedEndTime = $sinceEndTime;
                 if ($since > $now - $recentDuration) {
@@ -6627,8 +6629,10 @@ class bitget extends Exchange {
         }
         if ($until !== null) {
             $untilEndTime = ($until > $now) ? $now : $until;
-            $calculatedEndTime = $untilEndTime;
-            $request['endTime'] = $untilEndTime;
+            if ($untilEndTime <= $calculatedEndTime) {
+                $calculatedEndTime = $untilEndTime;
+                $request['endTime'] = $untilEndTime;
+            }
             if ($since === null) {
                 $untilStartTime = $untilEndTime - $recentDuration;
                 // we do not need to set "startTime" here

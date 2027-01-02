@@ -457,9 +457,7 @@ impl P2b {
         //
         let mut params: List = self.safe_list_k_t(message, "params");
         let isFullUpdate: bool = self.safe_bool_opt(&(params), &(0i64), &[]).unwrap_or(false);
-        let mut data: Option<Dict> = self.safe_dict_or_o(&(params), &(1i64), Value::Null);
-        let mut asks: Option<List> = self.safe_list_k_o(&(data), "asks");
-        let mut bids: Option<List> = self.safe_list_k_o(&(data), "bids");
+        let mut data: Dict = self.safe_dict_or(&(params), &(1i64), Value::Null);
         let mut marketId: Option<String> = self.safe_string_opt(&(params), &(2i64), &[]);
         let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
@@ -475,35 +473,39 @@ impl P2b {
             // records or only the changed ones, a full set replaces the book,
             // otherwise stale levels that left the depth window would linger
             // and cross the book, see https://github.com/ccxt/ccxt/issues/24944
-            { (orderbook).reset(Value::Dict({ let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(symbol)); Arc::new(__m) })); };
-        }
-        if (bids).is_some() {
-            {
-                let mut i: i64 = 0i64;
-                let __end_1: i64 = (if let Some(__a) = (bids).as_ref() { __a.len() as i64 } else { 0i64 });
-                let __step_2: i64 = 1i64;
-                let mut __first_3 = true;
-                while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    let mut bid: Option<List> = self.safe_list_o(&(bids), &(i));
-                    let price: Option<f64> = self.safe_number_f64(&(bid), Value::from(0i64));
-                    let amount: Option<f64> = self.safe_number_f64(&(bid), Value::from(1i64));
-                    let mut bookSide: Side = Side::of((orderbook).book_field("bids"));
-                    { (bookSide).store(price, amount); };
+            let mut snapshot: Dict = self.parse_order_book(data, Value::from(symbol), &[]);
+            { (orderbook).reset(Value::Dict(snapshot)); };
+        } else {
+            let mut asks: Option<List> = self.safe_list_k_o(&(data), "asks");
+            let mut bids: Option<List> = self.safe_list_k_o(&(data), "bids");
+            if (bids).is_some() {
+                {
+                    let mut i: i64 = 0i64;
+                    let __end_1: i64 = (if let Some(__a) = (bids).as_ref() { __a.len() as i64 } else { 0i64 });
+                    let __step_2: i64 = 1i64;
+                    let mut __first_3 = true;
+                    while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                        let mut bid: Option<List> = self.safe_list_o(&(bids), &(i));
+                        let price: Option<f64> = self.safe_number_f64(&(bid), Value::from(0i64));
+                        let amount: Option<f64> = self.safe_number_f64(&(bid), Value::from(1i64));
+                        let mut bookSide: Side = Side::of((orderbook).book_field("bids"));
+                        { (bookSide).store(price, amount); };
+                    }
                 }
             }
-        }
-        if (asks).is_some() {
-            {
-                let mut i: i64 = 0i64;
-                let __end_4: i64 = (if let Some(__a) = (asks).as_ref() { __a.len() as i64 } else { 0i64 });
-                let __step_5: i64 = 1i64;
-                let mut __first_6 = true;
-                while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
-                    let mut ask: Option<List> = self.safe_list_o(&(asks), &(i));
-                    let price: Option<f64> = self.safe_number_f64(&(ask), Value::from(0i64));
-                    let amount: Option<f64> = self.safe_number_f64(&(ask), Value::from(1i64));
-                    let mut bookside: Side = Side::of((orderbook).book_field("asks"));
-                    { (bookside).store(price, amount); };
+            if (asks).is_some() {
+                {
+                    let mut i: i64 = 0i64;
+                    let __end_4: i64 = (if let Some(__a) = (asks).as_ref() { __a.len() as i64 } else { 0i64 });
+                    let __step_5: i64 = 1i64;
+                    let mut __first_6 = true;
+                    while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
+                        let mut ask: Option<List> = self.safe_list_o(&(asks), &(i));
+                        let price: Option<f64> = self.safe_number_f64(&(ask), Value::from(0i64));
+                        let amount: Option<f64> = self.safe_number_f64(&(ask), Value::from(1i64));
+                        let mut bookside: Side = Side::of((orderbook).book_field("asks"));
+                        { (bookside).store(price, amount); };
+                    }
                 }
             }
         }

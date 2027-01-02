@@ -1722,8 +1722,17 @@ impl Kucoin {
                 { let __key = &(symbol); let __book = self.order_book(&[]); CacheStore::put(&mut self.orderbooks, __key, __book); }
             }
             let mut storedBook: Option<Book> = self.orderbooks.lookup(&(symbol));
-            { (storedBook).reset(Value::Null); };
-            storedBook.set_book_meta("symbol", Value::from(self.safe_symbol((marketId).as_deref(), None::<&Market>, &[Value::from("-")]).as_text().map(Cow::into_owned)));
+            let mut timestamp: Option<i64> = self.safe_integer_product_k_i64(&(data), "M", Value::from(0.000001f64));
+            if (timestamp).is_none() {
+                timestamp = self.safe_integer2_i64(&(data), Value::from("time"), Value::from("timestamp"));
+            }
+            let mut changes: Option<Dict> = self.safe_dict_k_o(&(data), "changes");
+            let mut bookData: Option<Dict> = (if (changes).is_some() { changes } else { (data).clone() });
+            let mut snapshot: Dict = self.parse_order_book((if let Some(__d) = bookData { Value::Dict(__d) } else { Value::Null }), Value::from(symbol), &[Value::from(timestamp)]);
+            { let __key = ("nonce").to_string(); let __item = Value::from(self.safe_integer_n_i64(&(data), ["sequenceEnd", "sequence", "C"]).or(timestamp)); Arc::make_mut(&mut snapshot).insert(__key, __item); }
+            { (storedBook).reset(Value::Dict(snapshot)); };
+            { (client).resolve(Value::from(storedBook), Some((messageHash).as_str())); };
+            return;
         } else {
             if !(self.orderbooks.has(&(symbol))) {
                 { let __key = &(symbol); let __book = self.order_book(&[]); CacheStore::put(&mut self.orderbooks, __key, __book); }

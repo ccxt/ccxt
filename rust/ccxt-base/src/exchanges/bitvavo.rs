@@ -755,9 +755,34 @@ impl Bitvavo {
             let mut paginate: Option<bool> = __d0_1;
             let mut paramsPaginate: Dict = __d1_2;
             if ((paginate) == Some(true)) {
-                return { let __br0 = Value::Dict(paramsPaginate); let __br1 = Value::from(1440i64); self.fetch_paginated_call_deterministic("fetchOHLCV", Some((symbol).as_str()), since, limit, Some((timeframe).as_str()), &[&__br0, &__br1]).await };
+                let mut pageParams: Dict = self.extend_t(paramsPaginate, &[&({ let mut __m = IndexMap::new(); __m.insert("isPaginated".to_string(), Value::from(true)); Arc::new(__m) })]);
+                return { let __br0 = Value::Dict(pageParams); let __br1 = Value::from(1440i64); self.fetch_paginated_call_deterministic("fetchOHLCV", Some((symbol).as_str()), since, limit, Some((timeframe).as_str()), &[&__br0, &__br1]).await };
             }
-            let mut request: Dict = self.fetch_ohlcv_request(Some((symbol).as_str()), (timeframe).as_str(), since, limit, &(paramsPaginate));
+            let (__d0_3, __d1_4) = self.handle_option_bool_and_params(paramsPaginate, Value::from("fetchOHLCV"), Value::from("isPaginated"), &[Value::from(false)]);
+            let mut isPaginated: Option<bool> = __d0_3;
+            let mut paramsOmitted: Dict = __d1_4;
+            let mut request: Dict = self.fetch_ohlcv_request(Some((symbol).as_str()), (timeframe).as_str(), since, limit, &(paramsOmitted));
+            if ((((isPaginated) == Some(true))) && ((since).is_some())) {
+                // The paginator overlaps pages by 1 ms. Bitvavo requires candle boundaries.
+                let duration: i64 = ((self.parse_timeframe(&(timeframe))) * (1000i64));
+                let pageStart: i64 = (((self.parse_to_int(&(((((((since).unwrap_or(0) as f64)) / (((duration) as f64)))).ceil() as i64)))).unwrap_or(0)) * (duration));
+                // Bitvavo returns the newest candles in a range. Use until as a ceiling for each page.
+                let pageLimit: i64 = self.safe_integer_k_i64(&(request), "limit").unwrap_or(1440i64);
+                let pageEnd: i64 = ((pageStart) + (((pageLimit) * (duration))));
+                let until: i64 = self.safe_integer2_i64(&(paramsOmitted), Value::from("until"), Value::from("till")).unwrap_or(pageEnd);
+                // Intersect each page with any narrower Bitvavo bounds before sending it.
+                let startTime: i64 = self.safe_integer_k_i64(&(paramsOmitted), "start").unwrap_or(pageStart);
+                let endTime: i64 = (until).min(self.safe_integer_k_i64(&(paramsOmitted), "end").unwrap_or(until));
+                let alignedStart: i64 = (((self.parse_to_int(&(((((((startTime) as f64)) / (((duration) as f64)))).ceil() as i64)))).unwrap_or(0)) * (duration));
+                let alignedEnd: i64 = (((self.parse_to_int(&(((((((endTime) as f64)) / (((duration) as f64)))).floor() as i64)))).unwrap_or(0)) * (duration));
+                let requestStart: i64 = (pageStart).max(alignedStart);
+                let requestEnd: i64 = (pageEnd).min(alignedEnd);
+                if ((requestStart) >= (requestEnd)) {
+                    return Value::Arr(List::default());
+                }
+                { let __key = ("start").to_string(); let __item = Value::from(requestStart); Arc::make_mut(&mut request).insert(__key, __item); }
+                { let __key = ("end").to_string(); let __item = Value::from(requestEnd); Arc::make_mut(&mut request).insert(__key, __item); }
+            }
             let mut response: List = ({ let __a0 = Value::Dict(request); self.call_method_owned_as::<crate::value::List>("public_get_market_candles", __a0).await }).unwrap_or_default();
             //
             //     [

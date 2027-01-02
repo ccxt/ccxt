@@ -1191,8 +1191,6 @@ class poloniex(ccxt.async_support.poloniex):
             subscription = self.safe_dict(client.subscriptions, messageHash, {})
             limit = self.safe_integer(subscription, 'limit')
             timestamp = self.safe_integer(item, 'ts')
-            asks = self.safe_list(item, 'asks', [])
-            bids = self.safe_list(item, 'bids', [])
             if snapshot or update:
                 if not (symbol in self.orderbooks):
                     if not snapshot:
@@ -1205,26 +1203,26 @@ class poloniex(ccxt.async_support.poloniex):
                     # replacing it: a consumer awakened earlier keeps a
                     # reference to the old object and would be orphaned
                     # from later updates on a resync/reconnect otherwise
-                    orderbook.reset({
-                        'symbol': symbol,
-                    })
-                if bids is not None:
+                    parsedSnapshot = self.parse_order_book(item, symbol, timestamp)
+                    orderbook.reset(parsedSnapshot)
+                else:
+                    asks = self.safe_list(item, 'asks', [])
+                    bids = self.safe_list(item, 'bids', [])
                     for j in range(0, len(bids)):
                         bid = self.safe_list(bids, j)
                         price = self.safe_number(bid, 0)
                         amount = self.safe_number(bid, 1)
                         bidsSide = orderbook['bids']
                         bidsSide.store(price, amount)
-                if asks is not None:
                     for j in range(0, len(asks)):
                         ask = self.safe_list(asks, j)
                         price = self.safe_number(ask, 0)
                         amount = self.safe_number(ask, 1)
                         asksSide = orderbook['asks']
                         asksSide.store(price, amount)
-                book = orderbook
-                book['timestamp'] = timestamp
-                book['datetime'] = self.iso8601(timestamp)
+                    book = orderbook
+                    book['timestamp'] = timestamp
+                    book['datetime'] = self.iso8601(timestamp)
                 client.resolve(orderbook, messageHash)
 
     def handle_balance(self, client: Client, message: dict):

@@ -1318,7 +1318,7 @@ class okx extends okx$1["default"] {
                 'fetchPositions': {
                     'method': 'privateGetAccountPositions', // privateGetAccountPositions or privateGetAccountPositionsHistory
                 },
-                'createOrder': 'privatePostTradeBatchOrders', // or 'privatePostTradeOrder' or 'privatePostTradeOrderAlgo'
+                'createOrder': 'privatePostTradeOrder', // or 'privatePostTradeOrderAlgo'
                 'createMarketBuyOrderRequiresPrice': false,
                 'fetchMarkets': {
                     'types': ['spot', 'future', 'swap', 'option'], // spot, future, swap, option
@@ -1336,9 +1336,6 @@ class okx extends okx$1["default"] {
                 'fetchOrder': {
                     'method': 'privateGetTradeOrder', // privateGetTradeOrdersAlgoHistory
                 },
-                'fetchOpenOrders': {
-                    'method': 'privateGetTradeOrdersPending', // privateGetTradeOrdersAlgoPending
-                },
                 'cancelOrders': {
                     'method': 'privatePostTradeCancelBatchOrders', // privatePostTradeCancelAlgos
                 },
@@ -1347,7 +1344,7 @@ class okx extends okx$1["default"] {
                     'paginationDirection': 'forward',
                 },
                 'fetchClosedOrders': {
-                    'method': 'privateGetTradeOrdersHistory', // privateGetTradeOrdersAlgoHistory
+                    'method': 'privateGetTradeOrdersHistory', // privateGetTradeOrdersHistoryArchive
                     'paginationDirection': 'forward',
                 },
                 'withdraw': {
@@ -3568,7 +3565,6 @@ class okx extends okx$1["default"] {
      * @name okx#createOrder
      * @description create a trade order
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-     * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit', or 'rpi' for a retail price improvement maker order
@@ -3594,6 +3590,7 @@ class okx extends okx$1["default"] {
      * @param {bool} [params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
      * @param {bool} [params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
      * @param {string} [params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
@@ -3602,7 +3599,7 @@ class okx extends okx$1["default"] {
         }
         const market = this.market(symbol);
         const request = this.createOrderRequest(symbol, type, side, amount, price, params);
-        let method = this.safeString(this.options, 'createOrder', 'privatePostTradeBatchOrders');
+        let method = this.safeString(this.options, 'createOrder', 'privatePostTradeOrder');
         const requestOrdType = this.safeString(request, 'ordType');
         if ((requestOrdType === 'trigger') || (requestOrdType === 'conditional') || (requestOrdType === 'move_order_stop') || (requestOrdType === 'oco') || (type === 'move_order_stop') || (type === 'oco') || (type === 'iceberg') || (type === 'twap')) {
             method = 'privatePostTradeOrderAlgo';
@@ -3623,7 +3620,6 @@ class okx extends okx$1["default"] {
             return await this.privatePostTradeOrderAlgo(request);
         }
         if (method === 'privatePostTradeBatchOrders') {
-            // Submit a single order in an array to the batch endpoint for the lower rate limit.
             return await this.privatePostTradeBatchOrders([request]);
         }
         throw new errors.ExchangeError(this.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo');
@@ -3635,6 +3631,7 @@ class okx extends okx$1["default"] {
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async createOrders(orders, params = {}) {
@@ -3820,6 +3817,7 @@ class okx extends okx$1["default"] {
      * @param {float} [params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
      * @param {string} [params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
      * @param {string} [params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
@@ -3863,6 +3861,7 @@ class okx extends okx$1["default"] {
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
      * @param {Array} orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async editOrders(orders, params = {}) {
@@ -4450,10 +4449,44 @@ class okx extends okx$1["default"] {
         const marketId = this.safeString(order, 'instId');
         const marketResolved = this.safeMarket(marketId, market);
         const symbol = this.safeSymbol(marketId, marketResolved, '-');
-        const filled = this.safeString(order, 'accFillSz');
-        const price = this.safeString2(order, 'px', 'ordPx');
+        let filled = this.safeString(order, 'accFillSz');
+        let price = this.safeString2(order, 'px', 'ordPx');
         const average = this.safeString(order, 'avgPx');
-        const status = this.parseOrderStatus(this.safeString(order, 'state'));
+        const rawState = this.safeString(order, 'state');
+        const status = this.parseOrderStatus(rawState);
+        // Algo orders carry a nonempty algoId and omit accFillSz. "effective" only
+        // closes the algo lifecycle, so safeOrder must not treat that as a child fill.
+        // ordPx "-1" is the market-child placeholder. actualSz, actualPx and child ids
+        // are not fills. A live, canceled or order_failed trigger is zero-filled only
+        // when actualSz is 0 and no child order was created.
+        const algoId = this.safeString(order, 'algoId');
+        const isAlgoOrder = (algoId !== undefined);
+        if (isAlgoOrder && (price === '-1')) {
+            price = undefined;
+        }
+        let statusForSafeOrder = status;
+        let restoreAlgoStatus = false;
+        if (isAlgoOrder && (filled === undefined)) {
+            if (rawState === 'effective') {
+                statusForSafeOrder = undefined;
+                restoreAlgoStatus = true;
+            }
+            if ((type === 'trigger') && ((rawState === 'live') || (rawState === 'canceled') || (rawState === 'order_failed'))) {
+                const actualSz = this.safeString(order, 'actualSz');
+                const childOrderId = this.safeString(order, 'ordId');
+                const ordIdList = this.safeList(order, 'ordIdList');
+                // Assign length on its own so it transpiles as an array count.
+                // A missing ordIdList stays unknown.
+                let ordIdListLength = undefined;
+                if (ordIdList !== undefined) {
+                    ordIdListLength = ordIdList.length;
+                }
+                const noChildOrders = (childOrderId === undefined) && (ordIdListLength === 0);
+                if (noChildOrders && (actualSz !== undefined) && Precise["default"].stringEquals(actualSz, '0')) {
+                    filled = '0';
+                }
+            }
+        }
         const feeCostString = this.safeString(order, 'fee');
         let amount = undefined;
         let cost = undefined;
@@ -4501,7 +4534,7 @@ class okx extends okx$1["default"] {
         if (reduceOnlyRaw !== undefined) {
             reduceOnly = (reduceOnlyRaw === 'true');
         }
-        return this.safeOrder({
+        const parsed = this.safeOrder({
             'info': order,
             'id': id,
             'clientOrderId': clientOrderId,
@@ -4523,11 +4556,15 @@ class okx extends okx$1["default"] {
             'amount': amount,
             'filled': filled,
             'remaining': undefined,
-            'status': status,
+            'status': statusForSafeOrder,
             'fee': fee,
             'trades': undefined,
             'reduceOnly': reduceOnly,
         }, marketResolved);
+        if (restoreAlgoStatus) {
+            parsed['status'] = status;
+        }
+        return parsed;
     }
     /**
      * @method
@@ -4724,16 +4761,18 @@ class okx extends okx$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, maxLimit); // default 100, max 100
         }
-        const options = this.options['fetchOpenOrders'];
         const algoOrderTypes = this.options['algoOrderTypes'];
-        const defaultMethod = this.safeString(options, 'method', 'privateGetTradeOrdersPending');
-        let method = this.safeString(paramsPaginate, 'method', defaultMethod);
         const ordType = this.safeString(paramsPaginate, 'ordType');
         const trigger = this.safeBool2(paramsPaginate, 'stop', 'trigger');
         const trailing = this.safeBool(paramsPaginate, 'trailing', false);
         const isTrigger = (trigger === true);
-        if ((trailing) || isTrigger || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
-            method = 'privateGetTradeOrdersAlgoPending';
+        const isCombinedStop = (ordType === 'conditional,oco') || (ordType === 'oco,conditional');
+        const isAlgoType = (ordType !== undefined) && ((ordType in algoOrderTypes) || (ordType === 'chase') || (ordType === 'smart_iceberg') || isCombinedStop);
+        const isAlgoEndpoint = trailing || isTrigger || isAlgoType;
+        const legacyMethod = this.safeString(paramsPaginate, 'method', this.safeString(this.safeDict(this.options, 'fetchOpenOrders'), 'method'));
+        const matchesAlgo = isAlgoEndpoint && (legacyMethod === 'privateGetTradeOrdersAlgoPending');
+        if ((legacyMethod !== undefined) && (legacyMethod !== 'privateGetTradeOrdersPending') && !matchesAlgo) {
+            throw new errors.BadRequest(this.id + ' fetchOpenOrders no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true');
         }
         if (trailing) {
             request['ordType'] = 'move_order_stop';
@@ -4743,7 +4782,7 @@ class okx extends okx$1["default"] {
         }
         const query = this.omit(paramsPaginate, ['method', 'stop', 'trigger', 'trailing']);
         const payload = this.extend(request, query);
-        const response = (method === 'privateGetTradeOrdersAlgoPending') ? await this.privateGetTradeOrdersAlgoPending(payload) : await this.privateGetTradeOrdersPending(payload);
+        const response = isAlgoEndpoint ? await this.privateGetTradeOrdersAlgoPending(payload) : await this.privateGetTradeOrdersPending(payload);
         //
         //     {
         //         "code": "0",
@@ -5041,7 +5080,7 @@ class okx extends okx$1["default"] {
      * @param {string} [params.algoId] Algo ID "'433845797218942976'"
      * @param {int} [params.until] timestamp in ms to fetch orders for
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
+     * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory'
      * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -5077,17 +5116,18 @@ class okx extends okx$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, maxLimit); // default 100, max 100
         }
-        const options = this.options['fetchClosedOrders'];
         const algoOrderTypes = this.options['algoOrderTypes'];
-        const defaultMethod = this.safeString(options, 'method', 'privateGetTradeOrdersHistory');
-        let method = this.safeString(paramsPaginate, 'method', defaultMethod);
+        const methodString = this.safeString(paramsPaginate, 'method', this.safeString(this.options['fetchClosedOrders'], 'method'));
         const ordType = this.safeString(paramsPaginate, 'ordType');
         const trigger = this.safeBool2(paramsPaginate, 'stop', 'trigger');
         const trailing = this.safeBool(paramsPaginate, 'trailing', false);
-        if ((trailing) || (trigger === true) || ((ordType !== undefined) && (ordType in algoOrderTypes))) {
-            method = 'privateGetTradeOrdersAlgoHistory';
-            request['state'] = 'effective';
+        const isAlgoType = ((ordType !== undefined) && (ordType in algoOrderTypes)) || (ordType === 'chase') || (ordType === 'smart_iceberg');
+        const isCombinedType = (ordType === 'conditional,oco') || (ordType === 'oco,conditional');
+        const isAlgoEndpoint = trailing || (trigger === true) || isAlgoType || isCombinedType;
+        if (!isAlgoEndpoint && (methodString === 'privateGetTradeOrdersAlgoHistory')) {
+            throw new errors.BadRequest(this.id + ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true');
         }
+        request['state'] = isAlgoEndpoint ? 'effective' : 'filled';
         if (trailing) {
             request['ordType'] = 'move_order_stop';
         }
@@ -5105,10 +5145,21 @@ class okx extends okx$1["default"] {
                 request['end'] = until;
                 query = this.omit(query, ['until']);
             }
-            request['state'] = 'filled';
         }
         const send = this.omit(query, ['method', 'stop', 'trigger', 'trailing']);
-        const response = await this.fetchOrderHistoryByMethod(method, this.extend(request, send), true);
+        let responseData = {};
+        if (isAlgoEndpoint) {
+            const response = await this.privateGetTradeOrdersAlgoHistory(this.extend(request, send));
+            responseData = response;
+        }
+        else if (methodString === 'privateGetTradeOrdersHistoryArchive') {
+            const response = await this.privateGetTradeOrdersHistoryArchive(this.extend(request, send));
+            responseData = response;
+        }
+        else {
+            const response = await this.privateGetTradeOrdersHistory(this.extend(request, send));
+            responseData = response;
+        }
         //
         //     {
         //         "code": "0",
@@ -5204,7 +5255,7 @@ class okx extends okx$1["default"] {
         //         "msg": ""
         //     }
         //
-        const data = this.safeList(response, 'data', []);
+        const data = this.safeList(responseData, 'data', []);
         return this.parseOrders(data, market, since, limit);
     }
     async fetchOrderHistoryByMethod(method, request, allowArchive) {
@@ -6888,7 +6939,6 @@ class okx extends okx$1["default"] {
         let privateHeaders = undefined;
         let hasJsonBody = false;
         let jsonBody = '';
-        let batchBody = '';
         // const type = this.getPathAuthenticationType (path);
         if (apiName === 'public') {
             if (!this.isEmpty(query)) {
@@ -6897,42 +6947,53 @@ class okx extends okx$1["default"] {
         }
         else if (apiName === 'private') {
             this.checkRequiredCredentials();
-            // inject id in implicit api call
-            if (method === 'POST' && (path === 'trade/batch-orders' || path === 'trade/order-algo' || path === 'trade/order')) {
+            // expTime is a request header, not a body field, for non-algo order placement and amendment
+            // https://www.okx.com/docs-v5/en/#overview-transaction-timeouts-rest-api
+            let expTime = undefined;
+            const isPlacement = (path === 'trade/order') || (path === 'trade/batch-orders') || (path === 'trade/order-algo');
+            const isAmendment = (path === 'trade/amend-order') || (path === 'trade/amend-batch-orders');
+            hasJsonBody = (method !== 'GET') && (isArray || (!this.isEmpty(query)));
+            if ((method === 'POST') && (isPlacement || isAmendment)) {
+                const supportsExpTime = path !== 'trade/order-algo';
                 const brokerId = this.safeString(this.options, 'brokerId', '6b9ad766b55dBCDE');
                 if (Array.isArray(params)) {
-                    const taggedOrders = [];
+                    const orders = [];
                     for (let i = 0; i < params.length; i++) {
                         const entry = params[i];
+                        if (supportsExpTime) {
+                            const entryExpTime = this.safeString(entry, 'expTime');
+                            if (entryExpTime !== undefined) {
+                                if ((expTime !== undefined) && (expTime !== entryExpTime)) {
+                                    throw new errors.BadRequest(this.id + ' sign() requires the same expTime for every order in a batch request');
+                                }
+                                expTime = entryExpTime;
+                            }
+                        }
+                        const order = (supportsExpTime) ? this.omit(entry, 'expTime') : this.extend({}, entry);
                         const clientOrderId = this.safeString(entry, 'clOrdId');
-                        if (clientOrderId === undefined) {
-                            const taggedEntry = this.extend({}, entry);
-                            taggedEntry['clOrdId'] = brokerId + this.uuid16();
-                            taggedEntry['tag'] = brokerId;
-                            taggedOrders.push(taggedEntry);
+                        if (isPlacement && (clientOrderId === undefined)) {
+                            order['clOrdId'] = brokerId + this.uuid16();
+                            order['tag'] = brokerId;
                         }
-                        else {
-                            taggedOrders.push(entry);
-                        }
+                        orders.push(order);
                     }
-                    batchBody = this.json(taggedOrders);
+                    jsonBody = this.json(orders);
                 }
                 else {
-                    const clientOrderId = this.safeString(params, 'clOrdId');
-                    if (clientOrderId === undefined) {
-                        const taggedOrder = this.extend({}, query);
-                        taggedOrder['clOrdId'] = brokerId + this.uuid16();
-                        taggedOrder['tag'] = brokerId;
-                        batchBody = this.json(taggedOrder);
+                    if (supportsExpTime) {
+                        expTime = this.safeString(params, 'expTime');
                     }
+                    const singleOrder = (supportsExpTime) ? this.omit(query, 'expTime') : this.extend({}, query);
+                    const clientOrderId = this.safeString(params, 'clOrdId');
+                    if (isPlacement && (clientOrderId === undefined)) {
+                        singleOrder['clOrdId'] = brokerId + this.uuid16();
+                        singleOrder['tag'] = brokerId;
+                    }
+                    jsonBody = this.json(singleOrder);
                 }
             }
-            hasJsonBody = (method !== 'GET') && (isArray || (!this.isEmpty(query)));
-            if (hasJsonBody) {
+            else if (hasJsonBody) {
                 jsonBody = this.json(query);
-                if (batchBody !== '') {
-                    jsonBody = batchBody;
-                }
             }
             const timestamp = this.iso8601(this.nonce());
             if (timestamp === undefined) {
@@ -6946,6 +7007,9 @@ class okx extends okx$1["default"] {
                 // 'OK-TO': '',
                 // 'OK-LIMIT': '',
             };
+            if (expTime !== undefined) {
+                privateHeaders['expTime'] = expTime;
+            }
             let auth = timestamp + method + request;
             if (method === 'GET') {
                 if (!this.isEmpty(query)) {

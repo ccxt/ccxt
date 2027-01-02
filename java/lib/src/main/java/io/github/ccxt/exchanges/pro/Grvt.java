@@ -99,16 +99,23 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
 
     private Object subscribeMultipleCore(List<String> messageHashes, Map<String, Object> request, List<String> rawHashes, Boolean publicOrPrivate) {
         if (publicOrPrivate == null) { publicOrPrivate = true; }
+        Long requestId = this.requestId();
         Map<String, Object> payload = new HashMap<String, Object>();
         payload.put("jsonrpc", "2.0");
         payload.put("method", "subscribe");
         payload.put("params", request);
-        payload.put("id", this.requestId());
+        payload.put("id", requestId);
         String apiPart = "privateTrading";
         if (Boolean.TRUE.equals(publicOrPrivate)) {
             apiPart = "publicMarket";
         }
-        return (this.<Object>watchMultiple(this.safeString(((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null), apiPart), messageHashes, payload, rawHashes, null)).join();
+        // the request id and the message hashes are recorded on the subscription so
+        // handleErrorMessage can route an error frame back to the exact subscription
+        // that caused it and reject the futures the watchers are actually awaiting
+        Map<String, Object> _m1 = new HashMap<String, Object>();
+        _m1.put("id", requestId);
+        _m1.put("messageHashes", messageHashes);
+        return (this.<Object>watchMultiple(this.safeString(((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null), apiPart), messageHashes, payload, rawHashes, _m1)).join();
     }
 
     public Long requestId() {
@@ -966,10 +973,57 @@ public class Grvt extends io.github.ccxt.exchanges.Grvt {
             String body = this.json(response);
             String feedback = ((this.id + " ") + body);
             String message = this.safeString(error, "message");
-            this.throwExactlyMatchedException((Map<String, Object>) (((this.exceptions) == null ? null : (this.exceptions).get("exact"))), errorCode, feedback);
-            this.throwExactlyMatchedException((Map<String, Object>) (((this.exceptions) == null ? null : (this.exceptions).get("exact"))), message, feedback);
-            this.throwBroadlyMatchedException((Map<String, Object>) (((this.exceptions) == null ? null : (this.exceptions).get("broad"))), message, feedback);
-            throw new ExchangeError(((this.id + " ") + body));
+            try {
+                this.throwExactlyMatchedException((Map<String, Object>) (((this.exceptions) == null ? null : (this.exceptions).get("exact"))), errorCode, feedback);
+                this.throwExactlyMatchedException((Map<String, Object>) (((this.exceptions) == null ? null : (this.exceptions).get("exact"))), message, feedback);
+                this.throwBroadlyMatchedException((Map<String, Object>) (((this.exceptions) == null ? null : (this.exceptions).get("broad"))), message, feedback);
+                // the ws client calls this from its read loop, which has no recover in the
+                // Go port, so an escaping throw (transpiled to panic) kills the process;
+                // reject the pending future instead, as the other ws venues do
+                throw new ExchangeError(feedback);
+            } catch (Throwable _ex0) {
+                Throwable e = (_ex0 instanceof java.util.concurrent.CompletionException && _ex0.getCause() != null) ? _ex0.getCause() : _ex0;
+                String id = this.safeString(response, "id");
+                Boolean handled = false;
+                if (((id) != null)) {
+                    // error frames echo the subscribe request id, so reject only the
+                    // subscription that caused it instead of every pending future
+                    List<String> subscriptionKeys = new ArrayList<String>((client.subscriptions).keySet());
+                    for (int i = 0; i < (int) ((long) (subscriptionKeys).size()); i++) {
+                        String subscriptionHash = ((subscriptionKeys) == null || (i) < 0 || (i) >= (subscriptionKeys).size() ? null : (subscriptionKeys).get(i));
+                        Map<String, Object> subscription = this.safeDict(client.subscriptions, subscriptionHash, null);
+                        String subscriptionId = this.safeString(subscription, "id");
+                        if (java.util.Objects.equals(id, subscriptionId)) {
+                            if (!(Boolean.TRUE.equals(handled))) {
+                                // the subscription key is the venue's raw selector, while the
+                                // watchers await the message hashes recorded at subscribe time;
+                                // a multi-symbol subscribe shares one id across its raw hashes,
+                                // so reject the shared message hashes once
+                                List<String> messageHashes = (List<String>) (Object) (this.safeStringList(subscription, new ArrayList<String>(Arrays.asList("messageHashes"))));
+                                if (((messageHashes) != null)) {
+                                    for (int j = 0; j < (int) ((long) (messageHashes).size()); j++) {
+                                        String messageHash = ((messageHashes) == null || (j) < 0 || (j) >= (messageHashes).size() ? null : (messageHashes).get(j));
+                                        // Rejecting an already settled or repeated hash would fail the next watch.
+                                        Map<String, io.github.ccxt.ws.Future> _m1 = client.futures;
+                                        if (((_m1) != null && (_m1).containsKey(messageHash))) {
+                                            (client).reject(e, messageHash);
+                                        }
+                                    }
+                                }
+                                handled = true;
+                            }
+                            // the subscription is dead: dropping it lets a retry re-send it
+                            (client.subscriptions).remove(subscriptionHash);
+                        }
+                    }
+                }
+                if (((!(Boolean.TRUE.equals(handled))) && (((id) == null)))) {
+                    // no request id to route on: fall back to the connection's pending
+                    // futures, as the other ws venues do
+                    (client).reject(e);
+                }
+            }
+            return true;
         }
         return false;
     }

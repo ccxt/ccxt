@@ -567,8 +567,7 @@ public class Pacifica extends io.github.ccxt.exchanges.Pacifica {
         }
         String messageHash = ("orderbook:" + symbol);
         if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
-            io.github.ccxt.ws.WsOrderBook ob = this.orderBook(snapshot);
-            (this.orderbooks).put(symbol, ob);
+            (this.orderbooks).put(symbol, this.orderBook(new HashMap<String, Object>()));
         }
         Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
         ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(snapshot);
