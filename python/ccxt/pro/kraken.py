@@ -1024,18 +1024,29 @@ class kraken(ccxt.async_support.kraken):
             # reset in place so that references held by users keep receiving
             # updates after a reconnect snapshot (a new object would orphan them)
             orderbook = self.orderbooks[symbol]
-            orderbook.reset({})
-            snapshotStoredAsks = orderbook['asks']
-            snapshotStoredBids = orderbook['bids']
-            snapshotAsks = self.safe_list(first, 'asks', [])
-            snapshotAsksLength = len(snapshotAsks)
-            if snapshotAsksLength > 0:
-                self.custom_handle_deltas(snapshotStoredAsks, snapshotAsks)
-            snapshotBids = self.safe_list(first, 'bids', [])
-            snapshotBidsLength = len(snapshotBids)
-            if snapshotBidsLength > 0:
-                self.custom_handle_deltas(snapshotStoredBids, snapshotBids)
-            orderbook['symbol'] = symbol
+            snapshotBids = []
+            for i in range(0, len(b)):
+                bid = self.safe_dict(b, i)
+                price = self.safe_number(bid, 'price')
+                amount = self.safe_number(bid, 'qty')
+                if (price is not None) and (amount is not None):
+                    snapshotBids.append([price, amount])
+            snapshotAsks = []
+            for i in range(0, len(a)):
+                ask = self.safe_dict(a, i)
+                price = self.safe_number(ask, 'price')
+                amount = self.safe_number(ask, 'qty')
+                if (price is not None) and (amount is not None):
+                    snapshotAsks.append([price, amount])
+            snapshot = {
+                'symbol': symbol,
+                'bids': self.sort_by(snapshotBids, 0, True),
+                'asks': self.sort_by(snapshotAsks, 0),
+                'timestamp': None,
+                'datetime': None,
+                'nonce': None,
+            }
+            orderbook.reset(snapshot)
         orderbook.limit()
         # checksum temporarily disabled because the exchange checksum was not reliable
         checksum = self.handle_option('watchOrderBook', 'checksum', False)

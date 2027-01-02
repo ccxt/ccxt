@@ -2276,7 +2276,7 @@ class okx(Exchange, ImplicitAPI):
                 'fetchPositions': {
                     'method': 'privateGetAccountPositions',
                 },
-                'createOrder': 'privatePostTradeBatchOrders',
+                'createOrder': 'privatePostTradeOrder',
                 'createMarketBuyOrderRequiresPrice': False,
                 'fetchMarkets': {
                     'types': ['spot', 'future', 'swap', 'option'],
@@ -2293,9 +2293,6 @@ class okx(Exchange, ImplicitAPI):
                 # 6: Funding account, 18: Trading account
                 'fetchOrder': {
                     'method': 'privateGetTradeOrder',
-                },
-                'fetchOpenOrders': {
-                    'method': 'privateGetTradeOrdersPending',
                 },
                 'cancelOrders': {
                     'method': 'privatePostTradeCancelBatchOrders',
@@ -4366,7 +4363,6 @@ class okx(Exchange, ImplicitAPI):
         create a trade order
 
         https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-        https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
         https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
 
         :param str symbol: unified symbol of the market to create an order in
@@ -4400,7 +4396,7 @@ class okx(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         request = self.create_order_request(symbol, type, side, amount, price, params)
-        method = self.safe_string(self.options, 'createOrder', 'privatePostTradeBatchOrders')
+        method = self.safe_string(self.options, 'createOrder', 'privatePostTradeOrder')
         requestOrdType = self.safe_string(request, 'ordType')
         if (requestOrdType == 'trigger') or (requestOrdType == 'conditional') or (requestOrdType == 'move_order_stop') or (requestOrdType == 'oco') or (type == 'move_order_stop') or (type == 'oco') or (type == 'iceberg') or (type == 'twap'):
             method = 'privatePostTradeOrderAlgo'
@@ -4418,7 +4414,6 @@ class okx(Exchange, ImplicitAPI):
         if method == 'privatePostTradeOrderAlgo':
             return self.privatePostTradeOrderAlgo(request)
         if method == 'privatePostTradeBatchOrders':
-            # Submit a single order in an array to the batch endpoint for the lower rate limit.
             return self.privatePostTradeBatchOrders([request])
         raise ExchangeError(self.id + ' createOrder() this.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo')
 
@@ -5461,23 +5456,25 @@ class okx(Exchange, ImplicitAPI):
             request['instId'] = market['id']
         if limit is not None:
             request['limit'] = min(limit, maxLimit)  # default 100, max 100
-        options = self.options['fetchOpenOrders']
         algoOrderTypes = self.options['algoOrderTypes']
-        defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrdersPending')
-        method = self.safe_string(paramsPaginate, 'method', defaultMethod)
         ordType = self.safe_string(paramsPaginate, 'ordType')
         trigger = self.safe_bool_2(paramsPaginate, 'stop', 'trigger')
         trailing = self.safe_bool(paramsPaginate, 'trailing', False)
         isTrigger = (trigger is True)
-        if (trailing) or isTrigger or ((ordType is not None) and (ordType in algoOrderTypes)):
-            method = 'privateGetTradeOrdersAlgoPending'
+        isCombinedStop = (ordType == 'conditional,oco') or (ordType == 'oco,conditional')
+        isAlgoType = (ordType is not None) and ((ordType in algoOrderTypes) or (ordType == 'chase') or (ordType == 'smart_iceberg') or isCombinedStop)
+        isAlgoEndpoint = trailing or isTrigger or isAlgoType
+        legacyMethod = self.safe_string(paramsPaginate, 'method', self.safe_string(self.safe_dict(self.options, 'fetchOpenOrders'), 'method'))
+        matchesAlgo = isAlgoEndpoint and (legacyMethod == 'privateGetTradeOrdersAlgoPending')
+        if (legacyMethod is not None) and (legacyMethod != 'privateGetTradeOrdersPending') and not matchesAlgo:
+            raise BadRequest(self.id + ' fetchOpenOrders no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true')
         if trailing:
             request['ordType'] = 'move_order_stop'
         elif isTrigger and (ordType is None):
             request['ordType'] = 'trigger'
         query = self.omit(paramsPaginate, ['method', 'stop', 'trigger', 'trailing'])
         payload = self.extend(request, query)
-        response = self.privateGetTradeOrdersAlgoPending(payload) if (method == 'privateGetTradeOrdersAlgoPending') else self.privateGetTradeOrdersPending(payload)
+        response = self.privateGetTradeOrdersAlgoPending(payload) if isAlgoEndpoint else self.privateGetTradeOrdersPending(payload)
         #
         #     {
         #         "code": "0",
@@ -5755,7 +5752,7 @@ class okx(Exchange, ImplicitAPI):
         :param str [params.algoId]: Algo ID "'433845797218942976'"
         :param int [params.until]: timestamp in ms to fetch orders for
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :param str [params.method]: method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
+        :param str [params.method]: method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory'
         :param boolean [params.trailing]: set to True if you want to fetch trailing orders
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -5776,16 +5773,17 @@ class okx(Exchange, ImplicitAPI):
         request['instType'] = self.convert_to_instrument_type(type)
         if limit is not None:
             request['limit'] = min(limit, maxLimit)  # default 100, max 100
-        options = self.options['fetchClosedOrders']
         algoOrderTypes = self.options['algoOrderTypes']
-        defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrdersHistory')
-        method = self.safe_string(paramsPaginate, 'method', defaultMethod)
+        methodString = self.safe_string(paramsPaginate, 'method', self.safe_string(self.options['fetchClosedOrders'], 'method'))
         ordType = self.safe_string(paramsPaginate, 'ordType')
         trigger = self.safe_bool_2(paramsPaginate, 'stop', 'trigger')
         trailing = self.safe_bool(paramsPaginate, 'trailing', False)
-        if (trailing) or (trigger is True) or ((ordType is not None) and (ordType in algoOrderTypes)):
-            method = 'privateGetTradeOrdersAlgoHistory'
-            request['state'] = 'effective'
+        isAlgoType = ((ordType is not None) and (ordType in algoOrderTypes)) or (ordType == 'chase') or (ordType == 'smart_iceberg')
+        isCombinedType = (ordType == 'conditional,oco') or (ordType == 'oco,conditional')
+        isAlgoEndpoint = trailing or (trigger is True) or isAlgoType or isCombinedType
+        if not isAlgoEndpoint and (methodString == 'privateGetTradeOrdersAlgoHistory'):
+            raise BadRequest(self.id + ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true')
+        request['state'] = 'effective' if isAlgoEndpoint else 'filled'
         if trailing:
             request['ordType'] = 'move_order_stop'
         elif trigger is True:
@@ -5798,9 +5796,17 @@ class okx(Exchange, ImplicitAPI):
             if until is not None:
                 request['end'] = until
                 query = self.omit(query, ['until'])
-            request['state'] = 'filled'
         send = self.omit(query, ['method', 'stop', 'trigger', 'trailing'])
-        response = self.fetch_order_history_by_method(method, self.extend(request, send), True)
+        responseData = {}
+        if isAlgoEndpoint:
+            response = self.privateGetTradeOrdersAlgoHistory(self.extend(request, send))
+            responseData = response
+        elif methodString == 'privateGetTradeOrdersHistoryArchive':
+            response = self.privateGetTradeOrdersHistoryArchive(self.extend(request, send))
+            responseData = response
+        else:
+            response = self.privateGetTradeOrdersHistory(self.extend(request, send))
+            responseData = response
         #
         #     {
         #         "code": "0",
@@ -5896,7 +5902,7 @@ class okx(Exchange, ImplicitAPI):
         #         "msg": ""
         #     }
         #
-        data = self.safe_list(response, 'data', [])
+        data = self.safe_list(responseData, 'data', [])
         return self.parse_orders(data, market, since, limit)
 
     def fetch_order_history_by_method(self, method: str, request: dict, allowArchive: bool) -> dict:

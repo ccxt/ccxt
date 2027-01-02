@@ -3456,8 +3456,10 @@ class bybit(Exchange, ImplicitAPI):
         open = self.safe_string(ticker, 'prevPrice24h')
         percentage = self.safe_string(ticker, 'price24hPcnt')
         percentage = Precise.string_mul(percentage, '100')
-        quoteVolume = self.safe_string(ticker, 'turnover24h')
-        baseVolume = self.safe_string(ticker, 'volume24h')
+        # inverse contracts report volume24h in the quote currency and turnover24h in the base currency
+        isInverse = self.safe_bool(marketResolved, 'inverse', False)
+        baseVolume = self.safe_string(ticker, 'turnover24h') if isInverse else self.safe_string(ticker, 'volume24h')
+        quoteVolume = self.safe_string(ticker, 'volume24h') if isInverse else self.safe_string(ticker, 'turnover24h')
         bid = self.safe_string(ticker, 'bid1Price')
         ask = self.safe_string(ticker, 'ask1Price')
         high = self.safe_string(ticker, 'highPrice24h')
@@ -7552,7 +7554,11 @@ class bybit(Exchange, ImplicitAPI):
         else:
             notional = self.safe_string_2(position, 'positionValue', 'cumExitValue')
         unrealisedPnl = self.omit_zero(self.safe_string(position, 'unrealisedPnl'))
-        initialMarginString = self.safe_string_2(position, 'positionIM', 'cumEntryValue')
+        initialMarginString = self.safe_string(position, 'positionIM')
+        if (initialMarginString is None) and isHistory:
+            # cumEntryValue is the entry notional (qty * avgEntryPrice), not the
+            # margin locked up, so the margin is that value over the leverage
+            initialMarginString = Precise.string_div(self.safe_string(position, 'cumEntryValue'), self.safe_string(position, 'leverage'))
         maintenanceMarginString = self.safe_string(position, 'positionMM')
         timestamp = self.safe_integer_2(position, 'createdTime', 'createdAt')
         lastUpdateTimestamp = self.parse8601(self.safe_string(position, 'updated_at'))

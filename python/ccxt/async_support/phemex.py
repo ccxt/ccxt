@@ -1770,10 +1770,15 @@ class phemex(Exchange, ImplicitAPI):
         timestamp = self.safe_integer_product(ticker, 'timestamp', 0.000001)
         last = self.from_ep(self.safe_string_2(ticker, 'lastEp', 'closeRp'), marketResolved)
         quoteVolume = self.from_er(self.safe_string_2(ticker, 'turnoverEv', 'turnoverRv'), marketResolved)
-        volume = self.safe_string(ticker, 'volume')
-        baseVolume = volume
-        if volume is None:
-            baseVolume = self.from_ev(self.safe_string_2(ticker, 'volumeEv', 'volumeRq'), marketResolved)
+        # only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+        baseVolume = self.safe_string_2(ticker, 'volume', 'volumeRq')
+        if baseVolume is None:
+            baseVolume = self.from_ev(self.safe_string(ticker, 'volumeEv'), marketResolved)
+        if self.safe_bool(marketResolved, 'inverse', False):
+            # inverse contracts have the volume in contracts and the turnover in the base currency
+            contracts = baseVolume
+            baseVolume = quoteVolume
+            quoteVolume = Precise.string_mul(contracts, self.safe_string(marketResolved, 'contractSize'))
         open = self.from_ep(self.safe_string(ticker, 'openEp'), marketResolved)
         return self.safe_ticker({
             'symbol': symbol,

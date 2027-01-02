@@ -261,12 +261,18 @@ class upbit(ccxt.async_support.upbit):
                 bidsSnapshot.append([bidPrice, bidSize])
             if (askPrice is not None) and (askSize is not None):
                 asksSnapshot.append([askPrice, askSize])
-        snapshot = self.parse_order_book({
-            'bids': bidsSnapshot,
-            'asks': asksSnapshot,
-        }, symbol, timestamp)
-        orderbook = self.order_book(snapshot, limit)
-        self.orderbooks[symbol] = orderbook
+        snapshot = {
+            'symbol': symbol,
+            'bids': self.sort_by(bidsSnapshot, 0, True),
+            'asks': self.sort_by(asksSnapshot, 0),
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'nonce': None,
+        }
+        if not (symbol in self.orderbooks):
+            self.orderbooks[symbol] = self.order_book({}, limit)
+        orderbook = self.orderbooks[symbol]
+        orderbook.reset(snapshot)
         messageHash = 'orderbook:' + symbol
         client.resolve(orderbook, messageHash)
 

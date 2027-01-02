@@ -6,6 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitvavo import ImplicitAPI
 import hashlib
+import math
 from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFees, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadRequest
@@ -1217,7 +1218,7 @@ class bitvavo(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: the latest time in ms to fetch entries for
+        :param int [params.until]: latest time in ms. With pagination, only candles ending at or before this time are requested
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
@@ -1226,8 +1227,31 @@ class bitvavo(Exchange, ImplicitAPI):
         market = self.market(symbol)
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1440)
-        request = self.fetch_ohlcv_request(symbol, timeframe, since, limit, paramsPaginate)
+            pageParams = self.extend(paramsPaginate, {
+                'isPaginated': True,
+            })
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, pageParams, 1440)
+        isPaginated, paramsOmitted = self.handle_option_bool_and_params(paramsPaginate, 'fetchOHLCV', 'isPaginated', False)
+        request = self.fetch_ohlcv_request(symbol, timeframe, since, limit, paramsOmitted)
+        if isPaginated and (since is not None):
+            # The paginator overlaps pages by 1 ms. Bitvavo requires candle boundaries.
+            duration = self.parse_timeframe(timeframe) * 1000
+            pageStart = self.parse_to_int(int(math.ceil(since / duration))) * duration
+            # Bitvavo returns the newest candles in a range. Use until as a ceiling for each page.
+            pageLimit = self.safe_integer(request, 'limit', 1440)
+            pageEnd = (pageStart + (pageLimit * duration))
+            until = self.safe_integer_2(paramsOmitted, 'until', 'till', pageEnd)
+            # Intersect each page with any narrower Bitvavo bounds before sending it.
+            startTime = self.safe_integer(paramsOmitted, 'start', pageStart)
+            endTime = min(until, self.safe_integer(paramsOmitted, 'end', until))
+            alignedStart = self.parse_to_int(int(math.ceil(startTime / duration))) * duration
+            alignedEnd = self.parse_to_int(int(math.floor(endTime / duration))) * duration
+            requestStart = max(pageStart, alignedStart)
+            requestEnd = min(pageEnd, alignedEnd)
+            if requestStart >= requestEnd:
+                return []
+            request['start'] = requestStart
+            request['end'] = requestEnd
         response = await self.publicGetMarketCandles(request)
         #
         #     [

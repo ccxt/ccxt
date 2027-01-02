@@ -561,8 +561,7 @@ class pacifica(ccxt.async_support.pacifica):
             snapshot['nonce'] = nonce
         messageHash = 'orderbook:' + symbol
         if not (symbol in self.orderbooks):
-            ob = self.order_book(snapshot)
-            self.orderbooks[symbol] = ob
+            self.orderbooks[symbol] = self.order_book({})
         orderbook = self.orderbooks[symbol]
         orderbook.reset(snapshot)
         client.resolve(orderbook, messageHash)

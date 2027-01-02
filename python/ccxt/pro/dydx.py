@@ -239,11 +239,16 @@ class dydx(ccxt.async_support.dydx):
         if orderbook is None:
             orderbook = self.order_book()
         orderbookDict = orderbook
+        if self.safe_string(message, 'type') == 'subscribed':
+            # A subscription snapshot replaces any levels kept across a reconnect.
+            snapshot = self.parse_order_book(content, symbol, None, 'bids', 'asks', 'price', 'size')
+            orderbook.reset(snapshot)
+        else:
+            asks = self.safe_list(content, 'asks', [])
+            bids = self.safe_list(content, 'bids', [])
+            self.handle_deltas(orderbookDict['asks'], asks)
+            self.handle_deltas(orderbookDict['bids'], bids)
         orderbookDict['symbol'] = symbol
-        asks = self.safe_list(content, 'asks', [])
-        bids = self.safe_list(content, 'bids', [])
-        self.handle_deltas(orderbookDict['asks'], asks)
-        self.handle_deltas(orderbookDict['bids'], bids)
         orderbookDict['nonce'] = self.safe_integer(message, 'message_id')
         messageHash = 'orderbook:' + symbol
         orderbooks[symbol] = orderbook

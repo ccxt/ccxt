@@ -278,13 +278,10 @@ class cryptocom(ccxt.async_support.cryptocom):
         orderbook = self.orderbooks[symbol]
         channel = self.safe_string(message, 'channel')
         nonce = self.safe_integer_2(data, 'u', 's')
-        books = data
         if channel == 'book':
-            orderbook.reset({})
-            orderbook['symbol'] = symbol
-            orderbook['timestamp'] = timestamp
-            orderbook['datetime'] = self.iso8601(timestamp)
-            orderbook['nonce'] = nonce
+            snapshot = self.parse_order_book(data, symbol, timestamp)
+            snapshot['nonce'] = nonce
+            orderbook.reset(snapshot)
         else:
             books = self.safe_dict(data, 'update', {})
             previousNonce = self.safe_integer(data, 'pu')
@@ -293,10 +290,9 @@ class cryptocom(ccxt.async_support.cryptocom):
                 checksum = self.handle_option('watchOrderBook', 'checksum', True)
                 if checksum is True:
                     raise ChecksumError(self.id + ' ' + self.orderbook_checksum_message(symbol))
-        self.handle_deltas(orderbook['asks'], self.safe_list(books, 'asks', []))
-        self.handle_deltas(orderbook['bids'], self.safe_list(books, 'bids', []))
-        orderbook['nonce'] = nonce
-        self.orderbooks[symbol] = orderbook
+            self.handle_deltas(orderbook['asks'], self.safe_list(books, 'asks', []))
+            self.handle_deltas(orderbook['bids'], self.safe_list(books, 'bids', []))
+            orderbook['nonce'] = nonce
         messageHash = 'orderbook:' + symbol
         client.resolve(orderbook, messageHash)
 

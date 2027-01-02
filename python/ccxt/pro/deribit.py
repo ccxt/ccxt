@@ -753,12 +753,42 @@ class deribit(ccxt.async_support.deribit):
         storedOrderBook = self.orderbooks[symbol]
         asks = self.safe_list(data, 'asks', [])
         bids = self.safe_list(data, 'bids', [])
-        self.handle_deltas(storedOrderBook['asks'], asks)
-        self.handle_deltas(storedOrderBook['bids'], bids)
-        storedOrderBook['nonce'] = timestamp
-        storedOrderBook['timestamp'] = timestamp
-        storedOrderBook['datetime'] = self.iso8601(timestamp)
-        storedOrderBook['symbol'] = symbol
+        frameType = self.safe_string(data, 'type')
+        if frameType == 'snapshot':
+            bidsSnapshot = []
+            for i in range(0, len(bids)):
+                bid = self.safe_list(bids, i, [])
+                action = self.safe_string(bid, 0)
+                if (action == 'new') or (action == 'change'):
+                    price = self.safe_number(bid, 1)
+                    amount = self.safe_number(bid, 2)
+                    if (price is not None) and (amount is not None):
+                        bidsSnapshot.append([price, amount, 1])
+            asksSnapshot = []
+            for i in range(0, len(asks)):
+                ask = self.safe_list(asks, i, [])
+                action = self.safe_string(ask, 0)
+                if (action == 'new') or (action == 'change'):
+                    price = self.safe_number(ask, 1)
+                    amount = self.safe_number(ask, 2)
+                    if (price is not None) and (amount is not None):
+                        asksSnapshot.append([price, amount, 1])
+            snapshot = {
+                'symbol': symbol,
+                'bids': self.sort_by(bidsSnapshot, 0, True),
+                'asks': self.sort_by(asksSnapshot, 0),
+                'timestamp': timestamp,
+                'datetime': self.iso8601(timestamp),
+                'nonce': timestamp,
+            }
+            storedOrderBook.reset(snapshot)
+        else:
+            self.handle_deltas(storedOrderBook['asks'], asks)
+            self.handle_deltas(storedOrderBook['bids'], bids)
+            storedOrderBook['nonce'] = timestamp
+            storedOrderBook['timestamp'] = timestamp
+            storedOrderBook['datetime'] = self.iso8601(timestamp)
+            storedOrderBook['symbol'] = symbol
         messageHash = 'book|' + symbol + '|' + descriptor
         client.resolve(storedOrderBook, messageHash)
 

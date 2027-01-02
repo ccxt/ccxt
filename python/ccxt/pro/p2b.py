@@ -399,9 +399,7 @@ class p2b(ccxt.async_support.p2b):
         #
         params = self.safe_list(message, 'params', [])
         isFullUpdate = self.safe_bool(params, 0, False)
-        data = self.safe_dict(params, 1)
-        asks = self.safe_list(data, 'asks')
-        bids = self.safe_list(data, 'bids')
+        data = self.safe_dict(params, 1, {})
         marketId = self.safe_string(params, 2)
         market = self.safe_market(marketId)
         symbol = self.safe_string(market, 'symbol', '')
@@ -418,23 +416,25 @@ class p2b(ccxt.async_support.p2b):
             # records or only the changed ones, a full set replaces the book,
             # otherwise stale levels that left the depth window would linger
             # and cross the book, see https://github.com/ccxt/ccxt/issues/24944
-            orderbook.reset({
-                'symbol': symbol,
-            })
-        if bids is not None:
-            for i in range(0, len(bids)):
-                bid = self.safe_list(bids, i)
-                price = self.safe_number(bid, 0)
-                amount = self.safe_number(bid, 1)
-                bookSide = orderbook['bids']
-                bookSide.store(price, amount)
-        if asks is not None:
-            for i in range(0, len(asks)):
-                ask = self.safe_list(asks, i)
-                price = self.safe_number(ask, 0)
-                amount = self.safe_number(ask, 1)
-                bookside = orderbook['asks']
-                bookside.store(price, amount)
+            snapshot = self.parse_order_book(data, symbol)
+            orderbook.reset(snapshot)
+        else:
+            asks = self.safe_list(data, 'asks')
+            bids = self.safe_list(data, 'bids')
+            if bids is not None:
+                for i in range(0, len(bids)):
+                    bid = self.safe_list(bids, i)
+                    price = self.safe_number(bid, 0)
+                    amount = self.safe_number(bid, 1)
+                    bookSide = orderbook['bids']
+                    bookSide.store(price, amount)
+            if asks is not None:
+                for i in range(0, len(asks)):
+                    ask = self.safe_list(asks, i)
+                    price = self.safe_number(ask, 0)
+                    amount = self.safe_number(ask, 1)
+                    bookside = orderbook['asks']
+                    bookside.store(price, amount)
         client.resolve(orderbook, messageHash)
 
     def handle_message(self, client: Client, message: dict):

@@ -373,6 +373,7 @@ class coinmate(Exchange, ImplicitAPI):
                 },
             },
             'options': {
+                'createMarketBuyOrderRequiresPrice': True,
                 'withdraw': {
                     'fillResponsefromRequest': True,
                     'methods': {
@@ -408,8 +409,8 @@ class coinmate(Exchange, ImplicitAPI):
                         'hedged': False,
                         'trailing': True,
                         'leverage': False,
-                        'marketBuyByCost': False,
-                        'marketBuyRequiresPrice': False,
+                        'marketBuyByCost': True,
+                        'marketBuyRequiresPrice': True,
                         'selfTradePrevention': False,
                         'iceberg': True,
                     },
@@ -1270,8 +1271,10 @@ class coinmate(Exchange, ImplicitAPI):
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, for market buy orders it is only used to calculate the cost (amount * price)
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param float [params.cost]: *market buy only* the amount of quote currency to spend, used instead of amount * price
+        :param boolean [params.createMarketBuyOrderRequiresPrice]: *market buy only* default is True, set to False to pass the cost to spend in the amount argument
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -1281,17 +1284,30 @@ class coinmate(Exchange, ImplicitAPI):
         request = {
             'currencyPair': market['id'],
         }
+        paramsRemaining = params
         if type == 'market':
             if side == 'buy':
-                request['total'] = self.amount_to_precision(symbol, amount)  # amount in fiat
+                # buyInstant takes the total amount of quote currency to spend
+                createMarketBuyOrderRequiresPrice = True
+                createMarketBuyOrderRequiresPrice, paramsRemaining = self.handle_option_bool_and_params(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
+                cost = self.safe_string(paramsRemaining, 'cost')
+                paramsRemaining = self.omit(paramsRemaining, 'cost')
+                quoteAmount = self.number_to_string(amount)
+                if cost is not None:
+                    quoteAmount = cost
+                elif createMarketBuyOrderRequiresPrice:
+                    if price is None:
+                        raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively pass the cost param, or set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument')
+                    quoteAmount = Precise.string_mul(quoteAmount, self.number_to_string(price))
+                request['total'] = self.cost_to_precision(symbol, quoteAmount)
             else:
-                request['amount'] = self.amount_to_precision(symbol, amount)  # amount in fiat
+                request['amount'] = self.amount_to_precision(symbol, amount)  # amount in crypto
             method += 'Instant'
         else:
             request['amount'] = self.amount_to_precision(symbol, amount)  # amount in crypto
             request['price'] = self.price_to_precision(symbol, price)
             method += self.capitalize(type)
-        response = self.create_order_by_method(method, type, self.extend(request, params))
+        response = self.create_order_by_method(method, type, self.extend(request, paramsRemaining))
         id = self.safe_string(response, 'data')
         return self.safe_order({
             'info': response,

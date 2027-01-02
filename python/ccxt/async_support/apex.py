@@ -807,7 +807,7 @@ class apex(ZklinkExchange, ImplicitAPI):
         marketResolved = self.safe_market(marketId, market)
         symbol = self.safe_symbol(marketId, marketResolved)
         last = self.safe_string(ticker, 'lastPrice')
-        percentage = self.safe_string(ticker, 'price24hPcnt')
+        percentage = Precise.string_mul(self.safe_string(ticker, 'price24hPcnt'), '100')
         quoteVolume = self.safe_string(ticker, 'turnover24h')
         baseVolume = self.safe_string(ticker, 'volume24h')
         high = self.safe_string(ticker, 'highPrice24h')

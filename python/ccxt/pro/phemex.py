@@ -93,8 +93,14 @@ class phemex(ccxt.async_support.phemex):
         timestamp = self.safe_integer_product(ticker, 'timestamp', 0.000001)
         lastString = self.from_ep(self.safe_string(ticker, 'close'), marketValue)
         last = self.parse_number(lastString)
-        quoteVolume = self.parse_number(self.from_ev(self.safe_string(ticker, 'turnover'), marketValue))
-        baseVolume = self.parse_number(self.from_ev(self.safe_string(ticker, 'volume'), marketValue))
+        turnover = self.safe_string(ticker, 'turnover')
+        volume = self.safe_string(ticker, 'volume')
+        quoteVolume = self.parse_number(self.from_ev(turnover, marketValue))
+        baseVolume = self.parse_number(self.from_ev(volume, marketValue))
+        if self.safe_bool(marketValue, 'inverse', False):
+            # inverse contracts have the volume in contracts and the turnover in the base currency
+            baseVolume = self.parse_number(self.from_er(turnover, marketValue))
+            quoteVolume = self.parse_number(Precise.string_mul(volume, self.safe_string(marketValue, 'contractSize')))
         change = None
         percentage = None
         average = None
@@ -152,8 +158,8 @@ class phemex(ccxt.async_support.phemex):
         symbol = self.safe_string(marketResolved, 'symbol')
         lastString = self.from_ep(self.safe_string(ticker, 4), marketValue)
         last = self.parse_number(lastString)
-        quoteVolume = self.parse_number(self.from_ev(self.safe_string(ticker, 6), marketValue))
-        baseVolume = self.parse_number(self.from_ev(self.safe_string(ticker, 5), marketValue))
+        quoteVolume = self.safe_number(ticker, 6)
+        baseVolume = self.safe_number(ticker, 5)
         change = None
         percentage = None
         average = None
