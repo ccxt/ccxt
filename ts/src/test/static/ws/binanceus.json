@@ -1,0 +1,67 @@
+{
+    "exchange": "binanceus",
+    "skipKeys": [],
+    "options": {},
+    "methods": {
+        "fetchOHLCVWs": [
+            {
+                "description": "spot ohlcv 1d is requested from the binance.us ws api, not from binance.com",
+                "input": [
+                    "BTC/USDT",
+                    "1d",
+                    1798675200000,
+                    1
+                ],
+                "url": "wss://ws-api.binance.us:443/ws-api/v3",
+                "messages": [
+                    {
+                        "id": "1",
+                        "status": 200,
+                        "result": [
+                            [
+                                1798675200000,
+                                "50000.47000000",
+                                "51693.00000000",
+                                "48883.78000000",
+                                "49393.40000000",
+                                "444.52849000",
+                                1798761599999,
+                                "22407556.65463690",
+                                122878,
+                                "231.43120000",
+                                "11656401.24285540",
+                                "0"
+                            ]
+                        ]
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "id": "1",
+                        "method": "klines",
+                        "params": {
+                            "symbol": "BTCUSDT",
+                            "returnRateLimits": false,
+                            "interval": "1d",
+                            "startTime": 1798675200000,
+                            "limit": 1
+                        }
+                    }
+                ],
+                "parsedResponses": [
+                    [
+                        [
+                            1798675200000,
+                            50000.47,
+                            51693,
+                            48883.78,
+                            49393.4,
+                            444.52849
+                        ]
+                    ]
+                ],
+                "disabledJava": "java: pro.Binanceus extends the rest Binanceus instead of pro.Binance so it has no ws methods - needs a generator fix"
+            }
+        ]
+    }
+}

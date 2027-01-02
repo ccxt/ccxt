@@ -124,4 +124,57 @@ class TypedViewTest {
         assertEquals("closed", handed.get("status"));
         assertSame(first, handed.raw());
     }
+
+    /** Most parseWsOrder overrides return an Order, so the cache receives typed rows. */
+    @Test
+    void typedRowReadAfterAnUpdateHasTheNewFields() {
+        ArrayCache.ArrayCacheBySymbolById cache = new ArrayCache.ArrayCacheBySymbolById();
+        cache.append(new Order(order("open", 0.0, 10.0)));
+        Order handed = new Order(cache.get(0));
+        Map<String, Object> update = order("closed", 1.0, null);
+        update.remove("price");
+        cache.append(new Order(update));
+        assertEquals(1, cache.size());
+        Object row = cache.get(0);
+        Order read = row instanceof Order o ? o : new Order(row); // what BaseExchange.toArray does
+        assertEquals("closed", read.status);
+        assertEquals(1.0, read.filled);
+        assertEquals(10.0, read.price); // absent from the update, so it survives the merge
+        assertEquals("open", handed.status);
+        assertEquals("closed", handed.get("status"));
+    }
+
+    @Test
+    void typedPositionReadAfterAnUpdateHasTheNewFields() {
+        ArrayCache.ArrayCacheBySymbolBySide cache = new ArrayCache.ArrayCacheBySymbolBySide();
+        for (double contracts : new double[] { 2.0, 0.0 }) {
+            cache.append(new Position(new LinkedHashMap<>(Map.of("symbol", "BTC/USDT:USDT", "side", "long", "contracts", contracts))));
+        }
+        assertEquals(1, cache.size());
+        Object row = cache.get(0);
+        Position read = row instanceof Position p ? p : new Position(row);
+        assertEquals(0.0, read.contracts);
+    }
+
+    @Test
+    void typedPredictionOrderReadAfterAnUpdateHasTheNewFields() {
+        ArrayCache.ArrayCacheByOutcomeById cache = new ArrayCache.ArrayCacheByOutcomeById();
+        for (String status : new String[] { "open", "closed" }) {
+            cache.append(new PredictionOrder(new LinkedHashMap<>(Map.of("outcome", "YES", "id", "1", "status", status))));
+        }
+        assertEquals(1, cache.size());
+        Object row = cache.get(0);
+        PredictionOrder read = row instanceof PredictionOrder o ? o : new PredictionOrder(row);
+        assertEquals("closed", read.status);
+    }
+
+    private static Map<String, Object> order(String status, Double filled, Double price) {
+        Map<String, Object> raw = new LinkedHashMap<>();
+        raw.put("id", "1");
+        raw.put("symbol", "BTC/USDT");
+        raw.put("status", status);
+        raw.put("filled", filled);
+        raw.put("price", price);
+        return raw;
+    }
 }

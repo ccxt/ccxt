@@ -1276,6 +1276,8 @@ class BaseExchange(object):
                 for offset, value in enumerate(params):
                     encode_key = '{}[{}]'.format(p_key, offset)
                     encode_params[encode_key] = value
+            elif isinstance(params, bool):
+                result[p_key] = 'true' if params else 'false'
             else:
                 result[p_key] = params
             for key in encode_params:

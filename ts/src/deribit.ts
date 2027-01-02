@@ -2811,9 +2811,9 @@ export default class deribit extends Exchange {
             'datetime': undefined,
             'lastUpdateTimestamp': undefined,
             'initialMargin': this.parseNumber (initialMarginString),
-            'initialMarginPercentage': this.parseNumber (Precise.stringMul (Precise.stringDiv (initialMarginString, notionalStringAbs), '100')),
+            'initialMarginPercentage': this.parseNumber (Precise.stringDiv (initialMarginString, notionalStringAbs)),
             'maintenanceMargin': this.parseNumber (maintenanceMarginString),
-            'maintenanceMarginPercentage': this.parseNumber (Precise.stringMul (Precise.stringDiv (maintenanceMarginString, notionalStringAbs), '100')),
+            'maintenanceMarginPercentage': this.parseNumber (Precise.stringDiv (maintenanceMarginString, notionalStringAbs)),
             'entryPrice': this.safeNumber (position, 'average_price'),
             'notional': this.parseNumber (notionalStringAbs),
             'leverage': this.safeInteger (position, 'leverage'),
@@ -3386,7 +3386,7 @@ export default class deribit extends Exchange {
             const rate = this.parseFundingRate (fr, market);
             rates.push (rate);
         }
-        return this.filterBySymbolSinceLimit (rates, symbol, sinceResolved, limit) as FundingRateHistory[];
+        return this.filterBySymbolSinceLimit (rates, symbol, since, limit) as FundingRateHistory[];
     }
 
     override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {

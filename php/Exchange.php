@@ -797,7 +797,7 @@ class BaseExchange {
                 $monday = $date->modify('monday this week')->setTime(0, 0, 0);
                 $epochMonday = new \DateTimeImmutable('1970-01-05T00:00:00Z');
                 $weeksSinceEpochMonday = (int) (($monday->getTimestamp() - $epochMonday->getTimestamp()) / 604800);
-                $rounded = $epochMonday->modify('+' . ((int) (floor($weeksSinceEpochMonday / $amount) * $amount)) . ' weeks');
+                $rounded = $epochMonday->modify(((int) (floor($weeksSinceEpochMonday / $amount) * $amount)) . ' weeks');
                 if ($direction === ROUND_UP) {
                     $rounded = $rounded->modify('+' . $amount . ' weeks');
                 }
@@ -1068,6 +1068,11 @@ class BaseExchange {
     }
 
     public function urlencode_nested($array) {
+        array_walk_recursive($array, function (&$value) {
+            if (is_bool($value)) {
+                $value = var_export($value, true);
+            }
+        });
         return str_replace(array('%5B', '%5D'), array('[', ']'), $this->urlencode($array));
     }
 
@@ -1338,6 +1343,10 @@ class BaseExchange {
         // handle edgecase: fetchADLRank -> fetch_adl_rank
         if ($camelcase == 'fetchADLRank') {
             return 'fetch_adl_rank';
+        }
+        // handle edgecase: fetchOHLCVWs -> fetch_ohlcv_ws
+        if ($camelcase == 'fetchOHLCVWs') {
+            return 'fetch_ohlcv_ws';
         }
         if ($camelcase == 'fetchPositionADLRank') {
             return 'fetch_position_adl_rank';
@@ -2471,6 +2480,14 @@ class BaseExchange {
                 }
                 return static::decimal_to_precision($x, ROUND, $newNumPrecisionDigits, DECIMAL_PLACES, $paddingMode);
             }
+            if ($newNumPrecisionDigits > 4) {
+                // Offset by half a tick away from zero, then truncate the decimal tick count.
+                $price = is_float($x) ? var_export($x, true) : (string) $x;
+                $halfTick = Precise::string_mul($tickString, ($x < 0) ? '-0.5' : '0.5');
+                $ticks = Precise::string_div(Precise::string_add($price, $halfTick), $tickString, 0);
+                $rounded = Precise::string_mul($ticks, $tickString);
+                return static::decimal_to_precision($rounded, TRUNCATE, $newNumPrecisionDigits, DECIMAL_PLACES, $paddingMode);
+            }
             // inlined equivalent of
             //     floatval(decimal_to_precision(fmod($x, $numPrecisionDigits), ROUND, 8, DECIMAL_PLACES))
             $missing = round(fmod($x, $numPrecisionDigits), 8, PHP_ROUND_HALF_UP);
@@ -2645,6 +2662,10 @@ class BaseExchange {
             return null;
         }
         $s = (string) $x;
+        if (is_float($x) && is_finite($x)) {
+            // (string) rounds to the 'precision' ini setting (14 digits), var_export round-trips
+            $s = preg_replace('/\.0(?=$|E)/', '', var_export($x, true));
+        }
         if (!is_float($x) && !is_int($x)) {
             return $s;
         }
@@ -2790,6 +2811,9 @@ class BaseExchange {
         if ($value === null) {
             return $default;
         } else {
+            if ($this->number === 'floatval' && !is_numeric($value)) {
+                return $default;
+            }
             try {
                 return $this->number($value);
             } catch (Exception $e) {

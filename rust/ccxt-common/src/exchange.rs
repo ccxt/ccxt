@@ -1975,7 +1975,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     /// Base `loadOrderBook`: fetch the REST depth snapshot, splice the buffered
     /// WS cache onto it, and resolve the watcher. Venues spawn this after
     /// buffering enough deltas (bitstamp, …). Runs in the drive loop so it can
-    /// reach the venue's `get_cache_index` / `handle_deltas` overrides.
+    /// reach the venue's `get_cache_index` / `handle_book_delta` overrides.
     fn ws_load_order_book(
         &mut self,
         args: Vec<Value>,
@@ -2011,9 +2011,10 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             if idx >= 0 {
                 crate::pro::order_book::BookSlot::reset(&mut book, snapshot);
                 let items = crate::pro::order_book::BookSlot::cache_items(&book);
-                let deltas: Vec<Value> = items.iter().skip(idx as usize).cloned().collect();
                 let stored = Value::from(&book);
-                self.dispatch_to_derived("handle_deltas", &[stored.clone(), Value::from(deltas)]).await;
+                for delta in items.iter().skip(idx as usize) {
+                    self.dispatch_to_derived("handle_book_delta", &[stored.clone(), delta.clone()]).await;
+                }
                 crate::pro::order_book::BookSlot::set_book_meta(&mut book, "cache", Value::from(Vec::<Value>::new()));
                 client_handle.resolve(stored, message_hash.as_str());
                 return;

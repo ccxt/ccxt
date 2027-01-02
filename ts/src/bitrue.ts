@@ -3417,10 +3417,10 @@ export default class bitrue extends Exchange {
                 const entry = byLimit[i];
                 const threshold = this.safeInteger (entry, 0);
                 if (limit !== undefined && threshold !== undefined && limit <= threshold) {
-                    return this.safeNumber (entry, 1);
+                    return this.parseToNumeric (this.safeString (entry, 1, '1'));
                 }
             }
         }
-        return this.safeNumber (config, 'cost', 1);
+        return this.parseToNumeric (this.safeString (config, 'cost', '1'));
     }
 }

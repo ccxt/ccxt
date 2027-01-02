@@ -4188,10 +4188,21 @@ export class BaseExchange {
         let after = this.safeString (entry, 'after');
         const amount = this.safeString (entry, 'amount');
         if (amount !== undefined) {
+            // the unified amount is absolute and direction carries the sign,
+            // so the balance change of an outgoing entry is negative. A few
+            // exchanges still pass a signed amount, taking the absolute value
+            // first keeps those from flipping sign twice. Without a direction
+            // the amount is already the signed balance change.
+            let change: Str = amount;
+            if (direction === 'out') {
+                change = Precise.stringNeg (Precise.stringAbs (amount));
+            } else if (direction === 'in') {
+                change = Precise.stringAbs (amount);
+            }
             if (before === undefined && after !== undefined) {
-                before = Precise.stringSub (after, amount);
+                before = Precise.stringSub (after, change);
             } else if (before !== undefined && after === undefined) {
-                after = Precise.stringAdd (before, amount);
+                after = Precise.stringAdd (before, change);
             }
         }
         if (before !== undefined && after !== undefined) {
@@ -4939,7 +4950,23 @@ export class BaseExchange {
         }
         let cost: Str = this.numberToString (amount);
         let key: Str = undefined;
-        if (useQuote) {
+        const isContract = this.safeBool (market, 'contract', false) && !this.safeBool (market, 'option', false);
+        if (isContract) {
+            if (price === undefined || price <= 0) {
+                throw new ArgumentsRequired (this.id + ' calculateFee() requires a positive price for contract markets to value the fee in settle currency.');
+            }
+            // amount is in contracts, so scale it by the contract size to get
+            // the notional in settle currency (same formula as safeTrade)
+            const contractSize = this.safeString (market, 'contractSize', '1');
+            cost = Precise.stringMul (cost, contractSize);
+            const priceString = this.numberToString (price);
+            if (this.safeBool (market, 'inverse', false)) {
+                cost = Precise.stringDiv (cost, priceString);
+            } else {
+                cost = Precise.stringMul (cost, priceString);
+            }
+            key = 'settle';
+        } else if (useQuote) {
             const priceString = this.numberToString (price);
             cost = Precise.stringMul (cost, priceString);
             key = 'quote';

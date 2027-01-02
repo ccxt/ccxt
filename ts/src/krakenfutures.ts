@@ -5,7 +5,7 @@ import Exchange from './abstract/krakenfutures.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, ContractUnavailable, DDoSProtection, DuplicateOrderId, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidNonce, InvalidOrder, NotSupported, OrderImmediatelyFillable, OrderNotFillable, OrderNotFound, RateLimitExceeded } from './base/errors.js';
 import { Precise } from './base/Precise.js';
-import type { BalanceAccount, Balances, Bool, Currency, Dict, FundingHistory, FundingRate, FundingRateHistory, FundingRates, int, Int, LedgerEntry, Leverage, Leverages, LeverageTier, LeverageTiers, List, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, TransferEntry, NullableDict, FeeString, Endpoint } from './base/types.js';
+import type { BalanceAccount, Balances, Bool, Currency, Dict, FundingHistory, FundingRate, FundingRateHistory, FundingRates, int, Int, LedgerEntry, Leverage, Leverages, LeverageTier, LeverageTiers, List, Market, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry, NullableDict, FeeString, Endpoint } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -82,8 +82,8 @@ export default class krakenfutures extends Exchange {
                 'fetchTicker': true,
                 'fetchTickers': true,
                 'fetchTrades': true,
-                'fetchTradingFee': 'emulated',
-                'fetchTradingFees': true,
+                'fetchTradingFee': false,
+                'fetchTradingFees': false, // the futures api no longer returns the fees charged, only the spot TradeVolume endpoint does
                 'sandbox': true,
                 'setLeverage': true,
                 'setMarginMode': false,
@@ -134,7 +134,8 @@ export default class krakenfutures extends Exchange {
                         'accounts': { 'cost': 1 } as Endpoint<Dict>,
                         'openorders': { 'cost': 1 } as Endpoint<Dict>,
                         'fills': { 'cost': 1 } as Endpoint<Dict>,
-                        'transfers': { 'cost': 1 } as Endpoint<Dict>,
+                        'transfers': { 'cost': 1 } as Endpoint<Dict>, // deprecated, only lists transfers of the legacy system
+                        'transfer/assets': { 'cost': 1 } as Endpoint<Dict>,
                         'leveragepreferences': { 'cost': 1 } as Endpoint<Dict>,
                         'pnlpreferences': { 'cost': 1 } as Endpoint<Dict>,
                         'assignmentprogram/current': { 'cost': 1 } as Endpoint<Dict>,
@@ -155,7 +156,7 @@ export default class krakenfutures extends Exchange {
                         'batchorder': { 'cost': 1 } as Endpoint<Dict>,
                         'cancelallorders': { 'cost': 1 } as Endpoint<Dict>,
                         'cancelallordersafter': { 'cost': 1 } as Endpoint<Dict>,
-                        'withdrawal': { 'cost': 1 } as Endpoint<Dict>,
+                        'withdrawal': { 'cost': 1 } as Endpoint<Dict>, // deprecated, use transfer with toAccount=spot
                         'assignmentprogram/add': { 'cost': 1 } as Endpoint<Dict>,
                         'assignmentprogram/delete': { 'cost': 1 } as Endpoint<Dict>,
                     },
@@ -809,109 +810,6 @@ export default class krakenfutures extends Exchange {
             'indexPrice': this.safeString (ticker, 'indexPrice'),
             'info': ticker,
         });
-    }
-
-    /**
-     * @method
-     * @name krakenfutures#fetchTradingFees
-     * @description fetch the trading fees for multiple markets, resolving the account's 30-day usd volume tier when API credentials are set
-     * @see https://docs.kraken.com/api-reference/fee-schedules/get-fee-schedules
-     * @see https://docs.kraken.com/api-reference/fee-schedules/get-fee-schedule-volumes
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
-     */
-    override async fetchTradingFees (params: Dict = {}): Promise<TradingFees> {
-        await this.loadMarkets ();
-        const response = await this.publicGetFeeschedules (params);
-        //
-        //    {
-        //        "result": "success",
-        //        "serverTime": "2026-08-11T13:08:44Z",
-        //        "feeSchedules": [
-        //            {
-        //                "uid": "723888f7-0a8e-4183-8648-f920a22339e3",
-        //                "name": "MTF Linear Rebate Fees",
-        //                "tiers": [
-        //                    { "makerFee": 0.02, "takerFee": 0.05, "usdVolume": 0.0 },
-        //                    { "makerFee": 0.0175, "takerFee": 0.045, "usdVolume": 5000000.0 }
-        //                ]
-        //            }
-        //        ]
-        //    }
-        //
-        let volumes: Dict = {};
-        if (this.checkRequiredCredentials (false)) {
-            const volumesResponse = await this.privateGetFeeschedulesVolumes ();
-            //
-            //    {
-            //        "result": "success",
-            //        "serverTime": "2026-08-11T13:08:44Z",
-            //        "volumesByFeeSchedule": {
-            //            "723888f7-0a8e-4183-8648-f920a22339e3": 217587.88
-            //        }
-            //    }
-            //
-            volumes = this.safeDict (volumesResponse, 'volumesByFeeSchedule', {});
-        }
-        const feeSchedules: Dict[] = this.safeList (response, 'feeSchedules', []);
-        const schedulesByUid: Dict = {};
-        for (let i = 0; i < feeSchedules.length; i++) {
-            const schedule = feeSchedules[i];
-            const uid = this.safeString (schedule, 'uid');
-            if (uid !== undefined) {
-                schedulesByUid[uid] = schedule;
-            }
-        }
-        const result: Dict = {};
-        const symbols = this.symbols;
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
-            const market = this.market (symbol);
-            const uid = this.safeString (market['info'], 'feeScheduleUid');
-            const schedule = this.safeDict (schedulesByUid, uid);
-            if (schedule === undefined) {
-                continue;
-            }
-            const volume = this.safeString (volumes, uid, '0');
-            result[symbol] = this.parseTradingFee (schedule, market, volume);
-        }
-        return result;
-    }
-
-    parseTradingFee (fee: Dict, market: Market = undefined, volume: Str = undefined): TradingFeeInterface {
-        //
-        //    {
-        //        "uid": "723888f7-0a8e-4183-8648-f920a22339e3",
-        //        "name": "MTF Linear Rebate Fees",
-        //        "tiers": [
-        //            { "makerFee": 0.02, "takerFee": 0.05, "usdVolume": 0.0 },
-        //            { "makerFee": 0.0175, "takerFee": 0.045, "usdVolume": 5000000.0 }
-        //        ]
-        //    }
-        //
-        // fees are expressed in percent, tiers are sorted by ascending usdVolume
-        const tiers: Dict[] = this.safeList (fee, 'tiers', []);
-        let makerFee: Str = undefined;
-        let takerFee: Str = undefined;
-        for (let i = 0; i < tiers.length; i++) {
-            const tier = this.safeDict (tiers, i);
-            const tierVolume = this.safeString (tier, 'usdVolume');
-            if ((volume === undefined) || Precise.stringGe (volume, tierVolume)) {
-                makerFee = this.safeString (tier, 'makerFee');
-                takerFee = this.safeString (tier, 'takerFee');
-                if (volume === undefined) {
-                    break;
-                }
-            }
-        }
-        return {
-            'info': fee,
-            'symbol': this.safeSymbol (undefined, market),
-            'maker': this.parseNumber (Precise.stringDiv (makerFee, '100')),
-            'taker': this.parseNumber (Precise.stringDiv (takerFee, '100')),
-            'percentage': true,
-            'tierBased': true,
-        } as TradingFeeInterface;
     }
 
     /**
@@ -3668,12 +3566,12 @@ export default class krakenfutures extends Exchange {
     /**
      * @method
      * @name krakenfutures#transfer
-     * @see https://docs.kraken.com/api/docs/futures-api/trading/transfer
+     * @see https://docs.kraken.com/api-reference/transfers/initiate-wallet-transfer
      * @see https://docs.kraken.com/api/docs/futures-api/trading/sub-account-transfer
-     * @description transfers currencies between sub-accounts
+     * @description transfers currencies between futures wallets, or between a futures wallet and the spot wallet
      * @param {string} code Unified currency code
      * @param {float} amount Size of the transfer
-     * @param {string} fromAccount 'main'/'funding'/'future', 'flex', or a unified market symbol
+     * @param {string} fromAccount 'main'/'funding'/'future', 'flex', 'spot' or a unified market symbol
      * @param {string} toAccount 'main'/'funding', 'flex', 'spot' or a unified market symbol
      * @param {object} [params] Exchange specific parameters
      * @returns a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
@@ -3683,24 +3581,13 @@ export default class krakenfutures extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        if (fromAccount === 'spot') {
-            throw new BadRequest (this.id + ' transfer does not yet support transfers from spot');
-        }
         const request: Dict = {
             'amount': amount,
+            'fromAccount': this.parseKrakenAccountName (fromAccount),
+            'toAccount': this.parseKrakenAccountName (toAccount),
+            'unit': currency['id'],
         };
-        if (toAccount === 'spot') {
-            if (this.parseKrakenAccountName (fromAccount) !== 'cash') {
-                throw new BadRequest (this.id + ' transfer cannot transfer from ' + fromAccount + ' to ' + toAccount);
-            }
-            request['currency'] = currency['id'];
-        } else {
-            request['fromAccount'] = this.parseKrakenAccountName (fromAccount);
-            request['toAccount'] = this.parseKrakenAccountName (toAccount);
-            request['unit'] = currency['id'];
-        }
-        const requestParams: Dict = this.extend (request, params);
-        const response: Dict = (toAccount === 'spot') ? await this.privatePostWithdrawal (requestParams) : await this.privatePostTransfer (requestParams);
+        const response = await this.privatePostTransfer (this.extend (request, params));
         //
         //    {
         //        "result": "success",

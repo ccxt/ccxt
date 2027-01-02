@@ -182,9 +182,9 @@
                         "datetime": null,
                         "lastUpdateTimestamp": null,
                         "initialMargin": 0.000010965,
-                        "initialMarginPercentage": 2.0000218880644383,
+                        "initialMarginPercentage": 0.020000218880644384,
                         "maintenanceMargin": 0.000005482,
-                        "maintenanceMarginPercentage": 0.9999197437637256,
+                        "maintenanceMarginPercentage": 0.009999197437637256,
                         "entryPrice": 21731.29,
                         "notional": 0.000548244,
                         "leverage": 50,
@@ -3456,6 +3456,110 @@
                     "baseVolume": null,
                     "quoteVolume": null
                 }
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "latest entries when only a limit is given",
+                "disabledGO": true,
+                "disabledCS": true,
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USD:BTC",
+                    null,
+                    2
+                ],
+                "httpResponse": {
+                    "jsonrpc": "2.0",
+                    "result": [
+                        {
+                            "timestamp": 1798628400000,
+                            "index_price": 48788.41,
+                            "interest_8h": 0.00004361404128165948,
+                            "interest_1h": 0.000008531075823416378,
+                            "prev_index_price": 48620.51
+                        },
+                        {
+                            "timestamp": 1798632000000,
+                            "index_price": 48627.35,
+                            "interest_8h": 0.00005041670749661697,
+                            "interest_1h": 0.000009384242695963846,
+                            "prev_index_price": 48788.41
+                        },
+                        {
+                            "timestamp": 1798635600000,
+                            "index_price": 48632.81,
+                            "interest_8h": 0.00006480917263169829,
+                            "interest_1h": 0.000014696455792371584,
+                            "prev_index_price": 48627.35
+                        },
+                        {
+                            "timestamp": 1798639200000,
+                            "index_price": 48759.84,
+                            "interest_8h": 0.00007494684544499744,
+                            "interest_1h": 0.000011228308085853958,
+                            "prev_index_price": 48632.81
+                        }
+                    ],
+                    "usIn": 1798641724419703,
+                    "usOut": 1798641724917688,
+                    "usDiff": 497985,
+                    "testnet": false
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "timestamp": 1798635600000,
+                            "index_price": 48632.81,
+                            "interest_8h": 0.00006480917263169829,
+                            "interest_1h": 0.000014696455792371584,
+                            "prev_index_price": 48627.35
+                        },
+                        "symbol": "BTC/USD:BTC",
+                        "markPrice": null,
+                        "indexPrice": 48632.81,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1798635600000,
+                        "datetime": "2026-12-30T13:00:00.000Z",
+                        "fundingRate": 0.00006480917263169829,
+                        "fundingTimestamp": null,
+                        "fundingDatetime": null,
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": null,
+                        "previousFundingDatetime": null,
+                        "interval": "8h"
+                    },
+                    {
+                        "info": {
+                            "timestamp": 1798639200000,
+                            "index_price": 48759.84,
+                            "interest_8h": 0.00007494684544499744,
+                            "interest_1h": 0.000011228308085853958,
+                            "prev_index_price": 48632.81
+                        },
+                        "symbol": "BTC/USD:BTC",
+                        "markPrice": null,
+                        "indexPrice": 48759.84,
+                        "interestRate": null,
+                        "estimatedSettlePrice": null,
+                        "timestamp": 1798639200000,
+                        "datetime": "2026-12-30T14:00:00.000Z",
+                        "fundingRate": 0.00007494684544499744,
+                        "fundingTimestamp": null,
+                        "fundingDatetime": null,
+                        "nextFundingRate": null,
+                        "nextFundingTimestamp": null,
+                        "nextFundingDatetime": null,
+                        "previousFundingRate": null,
+                        "previousFundingTimestamp": null,
+                        "previousFundingDatetime": null,
+                        "interval": "8h"
+                    }
+                ]
             }
         ]
     }

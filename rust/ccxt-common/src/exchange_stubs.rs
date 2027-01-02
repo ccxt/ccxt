@@ -344,6 +344,16 @@ fn decimal_to_precision_impl(
                 padding_mode,
             );
         }
+        if new_npd > 4 {
+            // Truncate the decimal tick count to tenths before rounding it to a whole tick.
+            use crate::precise::Precise;
+            if let Value::Str(quotient) = Precise::stringDivPrec(x, &precision_digits_string, &Value::Int(1)) {
+                let ticks = decimal_to_precision_impl(&quotient, ROUND, 0.0, DECIMAL_PLACES, NO_PADDING);
+                if let Some(rounded) = Precise::string_mul(&ticks, &precision_digits_string) {
+                    return decimal_to_precision_impl(&rounded, ROUND, new_npd as f64, DECIMAL_PLACES, padding_mode);
+                }
+            }
+        }
         let mut x_num: f64 = x.parse().unwrap_or(0.0);
         let mut missing = x_num % num_precision_digits;
         missing = decimal_to_precision_impl(
