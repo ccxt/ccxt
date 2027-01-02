@@ -1,0 +1,18 @@
+{
+  "id": "backpack",
+  "kind": "exchange",
+  "name": "Backpack",
+  "domains": ["backpack.exchange"],
+  "sources": [
+    {
+      "id": "backpack-changelog",
+      "type": "html",
+      "url": "https://docs.backpack.exchange/",
+      "link": "https://docs.backpack.exchange/#section/Changelog",
+      "scope": "all (REST, websocket)",
+      "split": { "heading": "h2[id^=\"section/Changelog/\"]" },
+      "date": { "from": "title" },
+      "minEntries": 20
+    }
+  ]
+}

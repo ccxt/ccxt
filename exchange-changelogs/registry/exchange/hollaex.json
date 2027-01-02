@@ -1,0 +1,15 @@
+{
+  "id": "hollaex",
+  "kind": "exchange",
+  "name": "HollaEx",
+  "domains": ["hollaex.com", "github.com"],
+  "sources": [
+    {
+      "id": "hollaex-apidoc",
+      "type": "hash",
+      "url": "https://apidocs.hollaex.com/",
+      "scope": "API reference (REST + websocket, error codes)",
+      "slice": { "selector": ".content" }
+    }
+  ]
+}

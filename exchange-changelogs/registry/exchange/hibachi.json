@@ -1,0 +1,52 @@
+{
+  "id": "hibachi",
+  "kind": "exchange",
+  "name": "Hibachi",
+  "domains": ["hibachi.xyz"],
+  "sources": [
+    {
+      "id": "hibachi-account-api",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/accountapi.md",
+      "link": "https://api-doc.hibachi.xyz/accountapi",
+      "scope": "REST API v1 (account and trading)"
+    },
+    {
+      "id": "hibachi-market-api",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/marketapi.md",
+      "link": "https://api-doc.hibachi.xyz/marketapi",
+      "scope": "REST API v1 (market data)"
+    },
+    {
+      "id": "hibachi-migration",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/migration.md",
+      "link": "https://api-doc.hibachi.xyz/migration",
+      "scope": "v1 to v2 migration guide"
+    },
+    {
+      "id": "hibachi-v2-openapi",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/api/v2/openapi.md",
+      "link": "https://api-doc.hibachi.xyz/api/v2/openapi",
+      "scope": "REST API v2"
+    },
+    {
+      "id": "hibachi-docs-index",
+      "type": "hash",
+      "url": "https://api-doc.hibachi.xyz/llms.txt",
+      "link": "https://api-doc.hibachi.xyz/",
+      "role": "secondary",
+      "scope": "docs page index (new or renamed pages)"
+    },
+    {
+      "id": "hibachi-limits",
+      "type": "hash",
+      "url": "https://docs.hibachi.xyz/hibachi-docs/trading/limits.md",
+      "link": "https://docs.hibachi.xyz/hibachi-docs/trading/limits",
+      "role": "secondary",
+      "scope": "order size, transfer and rate limits"
+    }
+  ]
+}

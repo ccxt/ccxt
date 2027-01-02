@@ -1,0 +1,65 @@
+{
+  "id": "onetrading",
+  "kind": "exchange",
+  "name": "One Trading",
+  "domains": ["onetrading.com"],
+  "sources": [
+    {
+      "id": "onetrading-llms",
+      "type": "hash",
+      "url": "https://docs.onetrading.com/llms.txt",
+      "link": "https://docs.onetrading.com/",
+      "scope": "docs index (pages and endpoint descriptions)"
+    },
+    {
+      "id": "onetrading-api-keys",
+      "type": "hash",
+      "url": "https://docs.onetrading.com/llms.mdx/docs/exchange/rest/api-keys.md",
+      "link": "https://docs.onetrading.com/docs/exchange/rest/api-keys",
+      "scope": "authentication (API keys, HMAC signing)"
+    },
+    {
+      "id": "onetrading-create-order",
+      "type": "hash",
+      "url": "https://docs.onetrading.com/llms.mdx/docs/exchange/rest/trading/create-order.md",
+      "link": "https://docs.onetrading.com/docs/exchange/rest/trading/create-order",
+      "role": "secondary",
+      "scope": "REST create order"
+    },
+    {
+      "id": "onetrading-instruments",
+      "type": "hash",
+      "url": "https://docs.onetrading.com/llms.mdx/docs/exchange/rest/public/instruments.md",
+      "link": "https://docs.onetrading.com/docs/exchange/rest/public/instruments",
+      "scope": "REST instruments"
+    },
+    {
+      "id": "onetrading-market-ticker",
+      "type": "hash",
+      "url": "https://docs.onetrading.com/llms.mdx/docs/exchange/rest/public/market-ticker.md",
+      "link": "https://docs.onetrading.com/docs/exchange/rest/public/market-ticker",
+      "scope": "REST market ticker"
+    },
+    {
+      "id": "onetrading-get-order",
+      "type": "hash",
+      "url": "https://docs.onetrading.com/llms.mdx/docs/exchange/rest/trading/get-order-by-order-id.md",
+      "link": "https://docs.onetrading.com/docs/exchange/rest/trading/get-order-by-order-id",
+      "scope": "REST get order"
+    },
+    {
+      "id": "onetrading-futures",
+      "type": "hash",
+      "url": "https://docs.onetrading.com/llms.mdx/docs/exchange/futures-introduction.md",
+      "link": "https://docs.onetrading.com/docs/exchange/futures-introduction",
+      "scope": "futures summary"
+    },
+    {
+      "id": "onetrading-ws-subscribe",
+      "type": "hash",
+      "url": "https://docs.onetrading.com/llms.mdx/docs/exchange/websocket/connection/subscribe.md",
+      "link": "https://docs.onetrading.com/docs/exchange/websocket/connection/subscribe",
+      "scope": "websocket subscribe (channels)"
+    }
+  ]
+}

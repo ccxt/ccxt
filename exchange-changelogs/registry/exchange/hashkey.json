@@ -1,0 +1,52 @@
+{
+  "id": "hashkey",
+  "kind": "exchange",
+  "name": "HashKey Global",
+  "domains": ["hashkey.com", "hashkeyglobal-apidoc.readme.io"],
+  "sources": [
+    {
+      "id": "hashkey-overview",
+      "type": "hash",
+      "url": "https://docs.hashkey.com/glb/en/overview.md",
+      "link": "https://docs.hashkey.com/glb/en/overview",
+      "scope": "docs overview"
+    },
+    {
+      "id": "hashkey-rest-start",
+      "type": "hash",
+      "url": "https://docs.hashkey.com/glb/en/restapi/get-started.md",
+      "link": "https://docs.hashkey.com/glb/en/restapi/get-started",
+      "scope": "REST API basics (hosts, signing, limits)"
+    },
+    {
+      "id": "hashkey-error-codes",
+      "type": "hash",
+      "url": "https://docs.hashkey.com/glb/en/restapi/error-codes.md",
+      "link": "https://docs.hashkey.com/glb/en/restapi/error-codes",
+      "scope": "REST error codes"
+    },
+    {
+      "id": "hashkey-websocket",
+      "type": "hash",
+      "url": "https://docs.hashkey.com/glb/en/websocket.md",
+      "link": "https://docs.hashkey.com/glb/en/websocket",
+      "scope": "websocket market data"
+    },
+    {
+      "id": "hashkey-ws-user-data",
+      "type": "hash",
+      "url": "https://docs.hashkey.com/glb/en/websocket/user-data-stream.md",
+      "link": "https://docs.hashkey.com/glb/en/websocket/user-data-stream",
+      "scope": "websocket user data stream"
+    },
+    {
+      "id": "hashkey-readme",
+      "type": "html",
+      "url": "https://hashkeyglobal-apidoc.readme.io/reference/change-log",
+      "role": "secondary",
+      "scope": "legacy readme.io changelog (stale since 2024-10-08)",
+      "slice": { "selector": ".rm-Markdown" },
+      "split": { "heading": "h2" }
+    }
+  ]
+}

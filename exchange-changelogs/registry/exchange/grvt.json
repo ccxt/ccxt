@@ -1,0 +1,36 @@
+{
+  "id": "grvt",
+  "kind": "exchange",
+  "name": "GRVT",
+  "domains": ["grvt.io", "github.com"],
+  "sources": [
+    {
+      "id": "grvt-trading-api",
+      "type": "hash",
+      "url": "https://api-docs.grvt.io/trading_api/",
+      "scope": "trading REST API",
+      "slice": { "selector": "article.md-content__inner" }
+    },
+    {
+      "id": "grvt-market-data-api",
+      "type": "hash",
+      "url": "https://api-docs.grvt.io/market_data_api/",
+      "scope": "market data REST API",
+      "slice": { "selector": "article.md-content__inner" }
+    },
+    {
+      "id": "grvt-trading-streams",
+      "type": "hash",
+      "url": "https://api-docs.grvt.io/trading_streams/",
+      "scope": "trading websocket streams",
+      "slice": { "selector": "article.md-content__inner" }
+    },
+    {
+      "id": "grvt-market-data-streams",
+      "type": "hash",
+      "url": "https://api-docs.grvt.io/market_data_streams/",
+      "scope": "market data websocket streams",
+      "slice": { "selector": "article.md-content__inner" }
+    }
+  ]
+}

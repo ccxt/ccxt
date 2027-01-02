@@ -1,0 +1,24 @@
+{
+  "id": "coinbaseinternational",
+  "kind": "exchange",
+  "name": "Coinbase International",
+  "domains": ["coinbase.com"],
+  "sources": [
+    {
+      "id": "coinbaseinternational-openapi",
+      "type": "spec",
+      "url": "https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/adv-starbase-openapi.json",
+      "link": "https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/overview",
+      "scope": "Coinbase gateway to Deribit: REST (OpenAPI)",
+      "specFormat": "openapi"
+    },
+    {
+      "id": "coinbaseinternational-asyncapi",
+      "type": "spec",
+      "url": "https://docs.cdp.coinbase.com/api-reference/coinbase-deribit-app-api/adv-starbase-asyncapi.json",
+      "link": "https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/overview",
+      "scope": "Coinbase gateway to Deribit: websocket (AsyncAPI)",
+      "specFormat": "asyncapi"
+    }
+  ]
+}
