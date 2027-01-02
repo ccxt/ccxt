@@ -58,21 +58,18 @@ func NewPrecise(number2 any, dec2 ...int) *PreciseStruct {
 
 	if dec == math.MinInt32 {
 		modified := 0
-		numberLowerCase := strings.ToLower(number)
-		if strings.Contains(numberLowerCase, "e") {
-			parts := strings.Split(numberLowerCase, "e")
+		if strings.IndexAny(number, "eE") >= 0 {
+			parts := strings.Split(strings.ToLower(number), "e")
 			number = parts[0]
 			modified, _ = strconv.Atoi(parts[1])
 		}
-		decimalIndex := strings.Index(number, ".")
+		decimalIndex := strings.IndexByte(number, '.')
 		var newDecimals int
+		integerString := number
 		if decimalIndex > -1 {
 			newDecimals = len(number) - decimalIndex - 1
-		} else {
-			newDecimals = 0
+			integerString = strings.ReplaceAll(number, ".", "")
 		}
-		p.Decimals = newDecimals
-		integerString := strings.Replace(number, ".", "", -1)
 		p.integer = new(big.Int)
 		p.integer.SetString(integerString, 10)
 		p.Decimals = newDecimals - modified
@@ -134,10 +131,16 @@ func (p *PreciseStruct) Add(other *PreciseStruct) *PreciseStruct {
 }
 
 func (p *PreciseStruct) Mod(other *PreciseStruct) *PreciseStruct {
-	rationizerNumerator := int(math.Max(float64(-p.Decimals+other.Decimals), 0))
-	numerator := new(big.Int).Mul(p.integer, precisePow10(rationizerNumerator))
-	rationizerDenominator := int(math.Max(float64(-other.Decimals+p.Decimals), 0))
-	denominator := new(big.Int).Mul(other.integer, precisePow10(rationizerDenominator))
+	rationizerNumerator := max(other.Decimals-p.Decimals, 0)
+	numerator := p.integer
+	if rationizerNumerator > 0 {
+		numerator = new(big.Int).Mul(p.integer, precisePow10(rationizerNumerator))
+	}
+	rationizerDenominator := max(p.Decimals-other.Decimals, 0)
+	denominator := other.integer
+	if rationizerDenominator > 0 {
+		denominator = new(big.Int).Mul(other.integer, precisePow10(rationizerDenominator))
+	}
 	result := new(big.Int).Mod(numerator, denominator)
 	return newPrecise(result, rationizerDenominator+other.Decimals)
 }
@@ -173,12 +176,12 @@ func (p *PreciseStruct) Max(other *PreciseStruct) *PreciseStruct {
 
 func (p *PreciseStruct) Gt(other *PreciseStruct) bool {
 	sum := p.Sub(other)
-	return sum.integer.Cmp(big.NewInt(0)) > 0
+	return sum.integer.Sign() > 0
 }
 
 func (p *PreciseStruct) Ge(other *PreciseStruct) bool {
 	sum := p.Sub(other)
-	return sum.integer.Cmp(big.NewInt(0)) >= 0
+	return sum.integer.Sign() >= 0
 }
 
 func (p *PreciseStruct) Lt(other *PreciseStruct) bool {
@@ -190,23 +193,21 @@ func (p *PreciseStruct) Le(other *PreciseStruct) bool {
 }
 
 func (p *PreciseStruct) Abs() *PreciseStruct {
-	var result *big.Int
-	if p.integer.Cmp(big.NewInt(0)) < 0 {
-		result = new(big.Int).Mul(p.integer, big.NewInt(-1))
-	} else {
-		result = p.integer
+	result := p.integer
+	if p.integer.Sign() < 0 {
+		result = new(big.Int).Neg(p.integer)
 	}
 	return newPrecise(result, p.Decimals)
 }
 
-func (p *PreciseStruct) Reduce() *PreciseStruct {
+func (p *PreciseStruct) reduceDigits() string {
 	str := p.integer.String()
 	start := len(str) - 1
 	if start == 0 {
 		if str == "0" {
 			p.Decimals = 0
 		}
-		return p
+		return str
 	}
 	i := start
 	for ; i >= 0; i-- {
@@ -214,13 +215,19 @@ func (p *PreciseStruct) Reduce() *PreciseStruct {
 			break
 		}
 	}
-	difference := int64(start - i)
+	difference := start - i
 	if difference == 0 {
-		return p
+		return str
 	}
-	p.Decimals -= int(difference)
+	p.Decimals -= difference
+	trimmed := str[:i+1]
 	p.integer = new(big.Int)
-	p.integer.SetString(str[:i+1], 10)
+	p.integer.SetString(trimmed, 10)
+	return trimmed
+}
+
+func (p *PreciseStruct) Reduce() *PreciseStruct {
+	p.reduceDigits()
 	return p
 }
 
@@ -231,22 +238,20 @@ func (p *PreciseStruct) Equals(other *PreciseStruct) bool {
 }
 
 func (p *PreciseStruct) String() string {
-	p.Reduce()
+	digits := p.reduceDigits()
 	sign := ""
-	var abs *big.Int
-	if p.integer.Cmp(big.NewInt(0)) < 0 {
+	if strings.HasPrefix(digits, "-") {
 		sign = "-"
-		abs = new(big.Int).Mul(p.integer, big.NewInt(-1))
-	} else {
-		abs = p.integer
+		digits = digits[1:]
 	}
-	digits := fmt.Sprintf("%0*s", max(p.Decimals, 0), abs.String())
-	index := len(digits) - p.Decimals
-	if p.Decimals <= 0 {
-		return sign + digits + strings.Repeat("0", -p.Decimals)
-	} else if index == 0 {
-		return sign + "0." + digits
+	decimals := p.Decimals
+	if decimals <= 0 {
+		return sign + digits + strings.Repeat("0", -decimals)
 	}
+	if len(digits) <= decimals {
+		return sign + "0." + strings.Repeat("0", decimals-len(digits)) + digits
+	}
+	index := len(digits) - decimals
 	return sign + digits[:index] + "." + digits[index:]
 }
 
@@ -291,7 +296,7 @@ func StringDiv(string1, string2 any, precision ...int) *string {
 		}
 	}
 	pa, pb := precisePair(string1, string2)
-	if pa == nil || pb.integer.Cmp(big.NewInt(0)) == 0 {
+	if pa == nil || pb.integer.Sign() == 0 {
 		return nil
 	}
 	res := pa.Div(pb, precision...).String()
@@ -458,6 +463,9 @@ func StringGe(a, b any) bool {
 }
 
 func StringMod(a, b any) *string {
+	if x, y, ok := parseSmallPair(a, b); ok && y.lo != 0 {
+		return x.mod(y).text()
+	}
 	pa, pb := precisePair(a, b)
 	if pa == nil {
 		return nil
@@ -467,23 +475,7 @@ func StringMod(a, b any) *string {
 }
 
 func (p *PreciseStruct) ToString() string {
-	p.Reduce()
-	// mirrors ts/src/base/Precise.ts toString: pad with zeros only when every digit is fractional
-	digits := p.integer.String()
-	sign := ""
-	if strings.HasPrefix(digits, "-") {
-		sign = "-"
-		digits = digits[1:]
-	}
-	decimals := p.Decimals
-	if decimals <= 0 {
-		return sign + digits + strings.Repeat("0", -decimals)
-	}
-	if len(digits) <= decimals {
-		return sign + "0." + strings.Repeat("0", decimals-len(digits)) + digits
-	}
-	index := len(digits) - decimals
-	return sign + digits[:index] + "." + digits[index:]
+	return p.String()
 }
 
 // wrappers
