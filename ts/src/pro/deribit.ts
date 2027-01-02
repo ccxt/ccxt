@@ -810,12 +810,49 @@ export default class deribit extends deribitRest {
         const storedOrderBook = this.orderbooks[symbol];
         const asks = this.safeList (data, 'asks', []);
         const bids = this.safeList (data, 'bids', []);
-        this.handleDeltas (storedOrderBook['asks'], asks);
-        this.handleDeltas (storedOrderBook['bids'], bids);
-        storedOrderBook['nonce'] = timestamp;
-        storedOrderBook['timestamp'] = timestamp;
-        storedOrderBook['datetime'] = this.iso8601 (timestamp);
-        storedOrderBook['symbol'] = symbol;
+        const frameType = this.safeString (data, 'type');
+        if (frameType === 'snapshot') {
+            const bidsSnapshot: List[] = [];
+            for (let i = 0; i < bids.length; i++) {
+                const bid = this.safeList (bids, i, []);
+                const action = this.safeString (bid, 0);
+                if ((action === 'new') || (action === 'change')) {
+                    const price = this.safeNumber (bid, 1);
+                    const amount = this.safeNumber (bid, 2);
+                    if ((price !== undefined) && (amount !== undefined)) {
+                        bidsSnapshot.push ([ price, amount, 1 ]);
+                    }
+                }
+            }
+            const asksSnapshot: List[] = [];
+            for (let i = 0; i < asks.length; i++) {
+                const ask = this.safeList (asks, i, []);
+                const action = this.safeString (ask, 0);
+                if ((action === 'new') || (action === 'change')) {
+                    const price = this.safeNumber (ask, 1);
+                    const amount = this.safeNumber (ask, 2);
+                    if ((price !== undefined) && (amount !== undefined)) {
+                        asksSnapshot.push ([ price, amount, 1 ]);
+                    }
+                }
+            }
+            const snapshot: Dict = {
+                'symbol': symbol,
+                'bids': this.sortBy (bidsSnapshot, 0, true),
+                'asks': this.sortBy (asksSnapshot, 0),
+                'timestamp': timestamp,
+                'datetime': this.iso8601 (timestamp),
+                'nonce': timestamp,
+            };
+            storedOrderBook.reset (snapshot);
+        } else {
+            this.handleDeltas (storedOrderBook['asks'], asks);
+            this.handleDeltas (storedOrderBook['bids'], bids);
+            storedOrderBook['nonce'] = timestamp;
+            storedOrderBook['timestamp'] = timestamp;
+            storedOrderBook['datetime'] = this.iso8601 (timestamp);
+            storedOrderBook['symbol'] = symbol;
+        }
         const messageHash = 'book|' + symbol + '|' + descriptor;
         client.resolve (storedOrderBook, messageHash);
     }
