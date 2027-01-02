@@ -1,0 +1,59 @@
+---
+title: "How to test your Binance and Bybit API keys in Go"
+description: "Use CCXT FetchBalance in Go on Binance and Bybit. Run the checks separately and print each failure."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, binance, bybit, security]
+---
+
+Run the checks separately. A failure at one venue should leave the other result visible. A successful read shows that the key works. It does not show that the key is read-only.
+
+In CCXT, `FetchBalance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `main.go`. Set `BINANCE_API_KEY`, `BINANCE_SECRET`, `BYBIT_API_KEY` and `BYBIT_SECRET` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func main() {
+	e := ccxt.NewBinance(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BINANCE_API_KEY"), "secret": os.Getenv("BINANCE_SECRET")})
+	a := ccxt.NewBybit(map[string]any{"timeout": 10000, "apiKey": os.Getenv("BYBIT_API_KEY"), "secret": os.Getenv("BYBIT_SECRET")})
+	_, x := e.FetchBalance()
+	_, y := a.FetchBalance()
+	for id, err := range map[string]error{"Binance": x, "Bybit": y} {
+		if err != nil {
+			fmt.Println(id, "read failed:", err)
+		} else {
+			fmt.Println(id, "readable")
+		}
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. Confirm in each exchange’s API settings that trading and withdrawals are disabled for the key. If a private read fails, read the printed error and check the selected account, network, key permissions and local clock before rotating the key.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

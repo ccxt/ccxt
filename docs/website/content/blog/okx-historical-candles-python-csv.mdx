@@ -1,0 +1,100 @@
+---
+title: "How to download a year of OKX candles to CSV with Python"
+description: "Export 365 closed BTC/USDT daily candles from OKX with CCXT and Python. Paginate by timestamp, detect gaps and write UTC dates without an API key."
+author: CCXT Team
+date: 2026-12-28T11:00:00Z
+tags: [tutorials, python, okx, market-data]
+---
+
+A file with 365 rows can still be missing a day. If your script writes
+today's unfinished candle and drops the oldest one, the count looks right
+until you rerun the backtest and the last close has changed.
+
+Here we'll define a year as **the last 365 complete UTC days**. The first
+row starts at midnight 365 days ago. The last row is yesterday. We check
+every timestamp before writing the CSV.
+
+## Download the data
+
+Run `python -m pip install ccxt` in your Python environment. Save the
+following as `okx_candles.py` and run `python okx_candles.py`. OKX's public
+market data requires no API key. Python's standard library handles the CSV.
+
+```python
+import csv
+from datetime import datetime, timezone
+from pathlib import Path
+
+import ccxt
+
+DAY = 86_400_000
+symbol = "BTC/USDT"
+exchange = ccxt.okx({"options": {"fetchOHLCV": {"timezone": "UTC"}}})
+end = exchange.milliseconds() // DAY * DAY
+start = end - 365 * DAY
+cursor = start
+rows = {}
+
+while cursor < end:
+    page = exchange.fetch_ohlcv(symbol, "1d", since=cursor, limit=100)
+    for candle in page:
+        timestamp = candle[0]
+        if cursor <= timestamp < end:
+            rows[timestamp] = candle
+
+    if not rows or max(rows) < cursor:
+        break
+    cursor = max(rows) + DAY
+
+expected = set(range(start, end, DAY))
+missing = expected.difference(rows)
+unexpected = set(rows).difference(expected)
+if missing or unexpected:
+    raise RuntimeError(
+        f"Invalid history: {len(missing)} missing, "
+        f"{len(unexpected)} off-grid. First missing timestamp: "
+        f"{min(missing, default=None)}"
+    )
+
+path = Path("okx-btc-usdt-1d.csv")
+with path.open("w", newline="", encoding="utf-8") as file:
+    writer = csv.writer(file)
+    writer.writerow(["date_utc", "open", "high", "low", "close", "volume"])
+    for ts in sorted(rows):
+        day = datetime.fromtimestamp(ts / 1000, tz=timezone.utc).date()
+        writer.writerow([day.isoformat(), *rows[ts][1:6]])
+
+print(f"Wrote {len(rows)} closed candles to {path}")
+```
+
+On success, the file has one header and 365 data rows. The date identifies
+the **opening** day of each candle. Running the script again replaces the
+file after the timestamp check passes.
+
+## Why the cursor follows the data
+
+OKX uses `BTC-USDT` for this spot instrument. CCXT takes the unified symbol
+`BTC/USDT`, maps it to the native instrument and returns rows in the order
+timestamp, open, high, low, close, volume. The timestamp is in milliseconds.
+
+Suppose you request 100 candles and get 73. Advancing by 100 days could skip
+27 days. Stopping immediately could truncate a valid history. The example
+continues from the day after the latest candle actually received. A dictionary
+keyed by timestamp also prevents overlapping pages from producing duplicate
+rows.
+
+If the endpoint keeps returning the previous page, the cursor check ends the
+loop. The final validation then makes missing dates visible. For a recently
+listed pair, move the start date forward rather than filling the missing
+candles with zeroes.
+
+## Reuse the export
+
+For another OKX spot pair, change `symbol` and the filename together. To
+switch exchanges, check daily candle boundaries and available history on
+that venue. For intraday data, update the timeframe, step size and CSV
+timestamp format together. A date alone cannot identify an hourly candle.
+
+See the [OKX reference](/docs/exchanges/okx), the
+[CCXT candle format](/docs/manual#ohlcv-structure) and the
+[backtesting guide](/blog/backtest-before-you-bet).

@@ -133,10 +133,10 @@ fetches historical candlestick data containing the open, high, low, and close pr
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified symbol of the market to fetch OHLCV data for |
 | timeframe | <code>string</code> | Yes | the length of time each candle represents |
-| since | <code>int</code> | No | *only used for USDT settled contracts, otherwise is emulated and not supported by the exchange* timestamp in ms of the earliest candle to fetch |
+| since | <code>int</code> | No | timestamp in ms of the earliest candle to fetch |
 | limit | <code>int</code> | No | the maximum amount of candles to fetch |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | *USDT settled/ linear swaps only* end time in ms |
+| params.until | <code>int</code> | No | end time in ms (or params.to); explicit since/until ranges must not exceed 2000 candles |
 
 
 ```javascript

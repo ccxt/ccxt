@@ -3543,7 +3543,7 @@ public partial class binance : ccxt.binance
         Dictionary<string, object> payload = new Dictionary<string, object>() { { "returnRateLimits", returnRateLimits } };
         (string method, IDictionary<string, object> paramsMethod) = this.handleOptionStringAndParams(paramsReturnRateLimits, "fetchBalanceWs", "method", "account.status");
         Dictionary<string, object> message = new Dictionary<string, object>() { { "id", messageHash }, { "method", method }, { "params", this.signParams(this.extend(payload, paramsMethod)) } };
-        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "method", this.handleBalanceWs } };
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "method", this.handleBalanceWs }, { "type", type } };
         if ((method == "account.status"))
         {
             subscription["method"] = this.handleAccountStatusWs;
@@ -3556,17 +3556,19 @@ public partial class binance : ccxt.binance
         //
         //
         string messageHash = this.safeString(message, "id");
+        IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
+        string marketType = this.safeString(subscription, "type");
         IDictionary<string, object> result = this.safeDict(message, "result");
         if ((result == null))
         {
             // account.balance
             List<object> rawBalance = this.safeList(message, "result", new List<object>() {});
-            client.resolve(this.parseBalanceList(rawBalance), messageHash);
+            client.resolve(this.parseBalanceList(rawBalance, marketType), messageHash);
             return;
         }
         // account.status
         List<object> assets = this.safeList(result, "assets", new List<object>() {});
-        client.resolve(this.parseBalanceList(assets), messageHash);
+        client.resolve(this.parseBalanceList(assets, marketType), messageHash);
     }
 
     public virtual void handleAccountStatusWs(WebSocketClient client, IDictionary<string, object> message)
@@ -3618,8 +3620,12 @@ public partial class binance : ccxt.binance
         // swap
         //
         string messageHash = this.safeString(message, "id");
+        IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
+        string marketType = this.safeString(subscription, "type");
         IDictionary<string, object> result = this.safeDict(message, "result", new Dictionary<string, object>() {});
-        Dictionary<string, object> parsedBalances = this.parseBalanceCustom(result);
+        // spot passes no type, so its output is unchanged
+        string balanceType = ((((marketType == "spot"))) ? null : marketType);
+        Dictionary<string, object> parsedBalances = this.parseBalanceCustom(result, balanceType);
         client.resolve(parsedBalances, messageHash);
     }
 
@@ -5337,11 +5343,26 @@ public partial class binance : ccxt.binance
             return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
         IList<object> newPositions = await this.watch<IList<object>>(url, messageHash, null, type);
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot load replaces it
+        ccxt.pro.ArrayCache positionsCache = (this.positionsByType != null && type != null && this.positionsByType.ContainsKey(type) ? this.positionsByType[type] : null);
         if (this.newUpdates)
         {
-            return ccxt.BaseExchange.ToPositionList(newPositions);
+            if (this.isEmpty(newPositions))
+            {
+                // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                // nothing, while the cache's update count still holds the last call's rows
+                return ccxt.BaseExchange.ToPositionList(newPositions);
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            Int64? newRowsCount = positionsCache.getLimit(null, null);
+            List<object> newRows = this.filterBySinceLimit(positionsCache, null, newRowsCount, "timestamp", true);
+            IList<object> symbolRows = ((IList<object>)this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true));
         }
-        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true));
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true));
     }
 
     public virtual void setPositionsCache(WebSocketClient client, string type, IList<object> symbols = null, bool? isPortfolioMargin = false)
@@ -5413,6 +5434,11 @@ public partial class binance : ccxt.binance
             {
                 cache.append(position);
             }
+        }
+        if (this.newUpdates)
+        {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            cache.getLimit(null, null);
         }
         // don't remove the future from the .futures cache
         if ((client.futures != null && messageHash != null && client.futures.ContainsKey(messageHash)))

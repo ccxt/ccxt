@@ -1940,10 +1940,23 @@ public class Okx extends io.github.ccxt.exchanges.Okx {
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instType", "ANY");
         List<Object> newPositions = (List<Object>) (Object) ((this.subscribeMultiple("private", "positions", symbolsNormalized, this.extend(request, params))).join());
-        if (this.newUpdates) {
-            return BaseExchange.toArray(newPositions, Position.class, Position::new);
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone
+        io.github.ccxt.ws.ArrayCache positionsCache = (io.github.ccxt.ws.ArrayCache) (this.positions);
+        if (((this.newUpdates) && ((((positionsCache) != null))))) {
+            if (this.isEmpty(newPositions)) {
+                // a push without position rows appended nothing, while the cache's
+                // update count still holds the last call's rows
+                return BaseExchange.toArray(newPositions, Position.class, Position::new);
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            Long newRowsCount = io.github.ccxt.ws.ArrayCache.getLimitOf(positionsCache, null, null);
+            List<Object> newRows = this.filterBySinceLimit(positionsCache, null, newRowsCount, "timestamp", true);
+            List<Object> symbolRows = (List<Object>) (this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return BaseExchange.toArray(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true), Position.class, Position::new);
         }
-        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true), Position.class, Position::new);
+        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true), Position.class, Position::new);
     }
 
     public void handlePositions(Client client, Map<String, Object> message) {

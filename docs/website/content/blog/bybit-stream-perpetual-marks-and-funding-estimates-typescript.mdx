@@ -1,0 +1,53 @@
+---
+title: "How to stream mark prices and funding rates from Bybit in TypeScript"
+description: "Use CCXT watchTicker in TypeScript on Bybit. Mark price is distinct from the last execution."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, funding, websockets, derivatives]
+---
+
+Mark price is distinct from the last execution. Keep the funding event timestamp alongside the rate so a change of settlement window is visible.
+
+In CCXT, `watchTicker` waits for the next ticker update.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.pro.bybit({})
+const s = 'BTC/USDT:USDT'
+try {
+  while (true) {
+    const t = await e.watchTicker(s)
+    console.log(
+      t.timestamp,
+      t.info.markPrice,
+      t.info.fundingRate,
+      t.info.nextFundingTime,
+    )
+  }
+} finally {
+  await e.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+A funding rate of 0.0001 equals 0.01% per interval. Multiply by position notional and check the position side to estimate the transfer. Actual cash flows come from account history.
+
+CCXT Pro handles the subscription and parses exchange messages into unified fields. For exchange-specific behavior, check the subscription parameters supported by the adapter.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

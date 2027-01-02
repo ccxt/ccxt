@@ -253,7 +253,7 @@ impl Backpack {
                 let mut __first_5 = true;
                 while { if !__first_5 { i += __step_4; } __first_5 = false; i < __end_3 } {
                     let mut currency: Option<Dict> = Self::__slot_parse_currency(self, Value::Dict(self.safe_dict_or(&(response), &(i), Value::Null)));
-                    if ((!(((stock) == Some(true)))) || ((((self.safe_string_k_opt(&(currency), "type", &[])).as_deref()) == Some("stock")))) {
+                    if ((!(((stock) == Some(true)))) || ((((self.safe_string_k_opt(&(currency), "type", &[])).as_deref()) == Some("other")))) {
                         let mut currencyCode: String = self.safe_string_k_opt(&(currency), "code", &[]).unwrap_or_default();
                         { let __key = currencyCode; let __item = (if let Some(__d) = currency { Value::Dict(__d) } else { Value::Null }); currencies.insert(__key, __item); }
                     }
@@ -297,7 +297,7 @@ impl Backpack {
             deposit = Some(false);
             withdraw = Some(false);
         }
-        let mut assetType: String = ((if stock { "stock" } else { "crypto" })).to_string();
+        let mut assetType: String = ((if stock { "other" } else { "crypto" })).to_string();
         return Some(self.safe_currency_structure(Value::Dict({ let mut __m = IndexMap::with_capacity(12); __m.insert("id".to_string(), Value::from(currencyId)); __m.insert("code".to_string(), Value::from(code)); __m.insert("precision".to_string(), Value::Null); __m.insert("type".to_string(), Value::from(assetType)); __m.insert("name".to_string(), Value::from(self.safe_string_k_opt(&(rawCurrency), "displayName", &[]))); __m.insert("active".to_string(), (if let Some(__b) = active { Value::Bool(__b) } else { Value::Null })); __m.insert("deposit".to_string(), (if let Some(__b) = deposit { Value::Bool(__b) } else { Value::Null })); __m.insert("withdraw".to_string(), (if let Some(__b) = withdraw { Value::Bool(__b) } else { Value::Null })); __m.insert("fee".to_string(), Value::Null); __m.insert("limits".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("deposit".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); __m.insert("withdraw".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("min".to_string(), Value::Null); __m.insert("max".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("networks".to_string(), Value::Map(parsedNetworks)); __m.insert("info".to_string(), Value::Dict(rawCurrency)); Arc::new(__m) })));
     }
 
@@ -1167,24 +1167,36 @@ impl Backpack {
             let untilResolved: Option<i64> = (if (until).is_some() { until } else { Some(now) });
             let defaultStart: i64 = (((untilResolved).unwrap_or(0)) - (windowLength));
             let mut startSeconds: Option<i64> = self.parse_to_int(&(((((defaultStart) as f64)) / (((1000i64) as f64)))));
-            if (since).is_some() {
-                startSeconds = self.parse_to_int(&(((((since).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
-            }
             let mut endSeconds: Option<i64> = self.parse_to_int(&(((((untilResolved).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
-            if (((since).is_some()) && ((until).is_none())) {
-                let windowEnd: Option<i64> = self.parse_to_int(&((if let (Some(__n0), Some(__n1),) = (since, Some(windowLength),) { Some(__n0 + __n1) } else { None })));
-                let cappedEnd: Option<i64> = (if matches!((windowEnd, Some(now)), (Some(__a), Some(__b)) if __a > __b) { Some(now) } else { windowEnd });
-                endSeconds = self.parse_to_int(&(((((cappedEnd).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
+            if (since).is_some() {
+                let mut windowStart: Option<i64> = since;
+                // Align intraday and daily windows to the first requested candle.
+                let fixedWindow: bool = ((duration) <= (86400000i64));
+                if fixedWindow {
+                    windowStart = Some((((self.parse_to_int(&(((((((since).unwrap_or(0) as f64)) / (((duration) as f64)))).ceil() as i64)))).unwrap_or(0)) * (duration)));
+                }
+                startSeconds = self.parse_to_int(&(((((windowStart).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
+                if (((until).is_none()) || (((fixedWindow) && ((limit).is_some())))) {
+                    // Cap the exclusive end to the requested number of intervals.
+                    let windowEnd: Option<i64> = self.parse_to_int(&((if let (Some(__n0), Some(__n1),) = (windowStart, Some(windowLength),) { Some(__n0 + __n1) } else { None })));
+                    let windowEndSeconds: Option<i64> = self.parse_to_int(&(((((windowEnd).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
+                    if matches!((windowEndSeconds, endSeconds), (Some(__a), Some(__b)) if __a < __b) {
+                        endSeconds = windowEndSeconds;
+                    }
+                }
             }
-            { let __key = ("startTime").to_string(); let __item = Value::from(startSeconds); request.insert(__key, __item); }
-            { let __key = ("endTime").to_string(); let __item = Value::from(endSeconds); request.insert(__key, __item); }
-            let mut price: Option<String> = self.safe_string_k_opt(&(paramsUntil), "price", &[]);
-            let mut paramsOmitted: Dict = (if (price).is_some() { self.omit_t(paramsUntil, &["price"], &[]) } else { paramsUntil });
-            if (price).is_some() {
-                { let __key = ("priceType").to_string(); let __item = Value::from(self.capitalize(Value::from(price))); request.insert(__key, __item); }
+            let mut ohlcvs: List = List::default();
+            if matches!((startSeconds, endSeconds), (Some(__a), Some(__b)) if __a < __b) {
+                { let __key = ("startTime").to_string(); let __item = Value::from(startSeconds); request.insert(__key, __item); }
+                { let __key = ("endTime").to_string(); let __item = Value::from(endSeconds); request.insert(__key, __item); }
+                let mut price: Option<String> = self.safe_string_k_opt(&(paramsUntil), "price", &[]);
+                let mut paramsOmitted: Dict = (if (price).is_some() { self.omit_t(paramsUntil, &["price"], &[]) } else { paramsUntil });
+                if (price).is_some() {
+                    { let __key = ("priceType").to_string(); let __item = Value::from(self.capitalize(Value::from(price))); request.insert(__key, __item); }
+                }
+                let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method_owned_as::<crate::value::List>("public_get_api_v1_klines", __a0).await }).unwrap_or_default();
+                ohlcvs = self.to_array_t(Value::Arr(response));
             }
-            let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method_owned_as::<crate::value::List>("public_get_api_v1_klines", __a0).await }).unwrap_or_default();
-            let mut ohlcvs: List = self.to_array_t(Value::Arr(response));
             return Value::Arr(self.parse_ohlc_vs(Value::Arr(ohlcvs), Some(&(market)), &[Value::from(timeframe), Value::from(since), Value::from(limitResolved)]));
         }).await?))
     }

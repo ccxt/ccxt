@@ -27,6 +27,16 @@ export default class cex extends cexRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    /**
+     * @method
+     * @name cex#unWatchTrades
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://cex.io/websocket-api#old-pair-room
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once the unsubscribe request has been sent (cex does not acknowledge it)
+     */
+    unWatchTrades(symbol: string, params?: Dict): Promise<boolean>;
     handleTradesSnapshot(client: Client, message: Dict): void;
     parseWsOldTrade(trade: string | List, market?: Market): Trade;
     handleTrade(client: Client, message: Dict): void;

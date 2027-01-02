@@ -1747,7 +1747,10 @@ impl Phemex {
         let mut status: Option<String> = self.safe_string_k_opt(&(result), "status", &[]);
         let mut messageHash: String = ("authenticated").to_string();
         if (((status).as_deref()) == Some("success")) {
-            { (client).resolve(message, Some((messageHash).as_str())); };
+            if (client).has_future(Some((messageHash).as_str())) {
+                let mut future: Flight = (client).get_future(Some((messageHash).as_str()));
+                { (future).resolve(true, None::<&str>); };
+            }
         } else {
             let mut error: ExchangeError = authentication_error(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = &(self.json(message)); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }));
             { (client).reject(error, Some((messageHash).as_str())); };
@@ -1783,32 +1786,24 @@ impl Phemex {
         let _ = self.check_required_credentials(&[]);
         let mut url: String = { let __v = &(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
         let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
-        let requestId: i64 = self.request_id();
         let mut messageHash: String = ("authenticated").to_string();
+        let mut future: Flight = (client).reusable_future((messageHash).as_str());
         let mut subscriptions: Dict = Arc::clone(&((client).subscriptions));
-        if (subscriptions).contains_key((messageHash).as_str()) {
-            let mut existingFuture: Value = ((subscriptions).get((messageHash).as_str()).unwrap_or(&NULL)).clone();
-            if !matches!(&(existingFuture), Value::Null) {
-                return existingFuture;
-            }
-        }
-        let expiryDelta: i64 = self.safe_integer_k_i64(&(self.options), "expires").unwrap_or(120i64);
-        let expiration: i64 = ((self.seconds()) + (expiryDelta));
-        let mut payload: String = format!("{}{}", (self.apiKey).as_deref().unwrap_or(""), (expiration).to_string());
-        let mut signature: String = self.hmac(self.encode(&(payload)), self.encode(&(self.secret)), "sha256", &[]);
-        let mut method: String = ("user.auth").to_string();
-        let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Arr(Arc::new(vec![Value::from("API"), Value::from((self.apiKey).as_deref()), Value::from(signature), Value::from(expiration)]))); __m.insert("id".to_string(), Value::from(requestId)); __m };
-        let mut subscriptionHash: String = (requestId).to_string();
-        let mut message: Dict = self.extend_t(Value::Map(request), &[params]);
         if !((subscriptions).contains_key((messageHash).as_str())) {
+            let requestId: i64 = self.request_id();
+            let expiryDelta: i64 = self.safe_integer_k_i64(&(self.options), "expires").unwrap_or(120i64);
+            let expiration: i64 = ((self.seconds()) + (expiryDelta));
+            let mut payload: String = format!("{}{}", (self.apiKey).as_deref().unwrap_or(""), (expiration).to_string());
+            let mut signature: String = self.hmac(self.encode(&(payload)), self.encode(&(self.secret)), "sha256", &[]);
+            let mut method: String = ("user.auth").to_string();
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Arr(Arc::new(vec![Value::from("API"), Value::from((self.apiKey).as_deref()), Value::from(signature), Value::from(expiration)]))); __m.insert("id".to_string(), Value::from(requestId)); __m };
+            let mut subscriptionHash: String = (requestId).to_string();
+            let mut message: Dict = self.extend_t(Value::Map(request), &[params]);
             { let __key = subscriptionHash; let __item = Value::from("handle_authenticate"); Arc::make_mut(&mut subscriptions).insert(__key, __item); }
             { let __nd = subscriptions; let __old = client.subscriptions.clone(); for __ok in __old.keys() { if !__nd.contains_key(__ok) { client.remove_subscription(__ok.as_str()); } } for (__nk, __nv) in __nd.iter() { if __old.get(__nk) != Some(__nv) { client.add_subscription(__nk.as_str(), __nv.clone()); } } }
+            let _ = self.watch(Some((url).as_str()), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
         }
-        let mut future: Value = self.watch(Some((url).as_str()), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
-        let mut updatedSubscriptions: Dict = Arc::clone(&((client).subscriptions));
-        { let __key = messageHash; let __item = (future).clone(); Arc::make_mut(&mut updatedSubscriptions).insert(__key, __item); }
-        { let __nd = updatedSubscriptions; let __old = client.subscriptions.clone(); for __ok in __old.keys() { if !__nd.contains_key(__ok) { client.remove_subscription(__ok.as_str()); } } for (__nk, __nv) in __nd.iter() { if __old.get(__nk) != Some(__nv) { client.add_subscription(__nk.as_str(), __nv.clone()); } } }
-        return future;
+        return ws_await_flight(future).await;
     }
 
 }

@@ -1145,7 +1145,7 @@ impl Hitbtc {
             if (limit).is_some() {
                 { let __key = ("limit").to_string(); let __item = Value::from(((limit).unwrap_or(0)).min(1000i64)); request.insert(__key, __item); }
             }
-            let (__d0_3, __d1_4) = self.handle_until_option(Value::from("until"), Arc::new(request), paramsPaginate, &[]);
+            let (__d0_3, __d1_4) = self.handle_until_option(Value::from("till"), Arc::new(request), paramsPaginate, &[]);
             let mut requestUntil: Dict = __d0_3;
             let mut paramsUntil: Dict = __d1_4;
             let mut price: Option<String> = self.safe_string_k_opt(&(paramsUntil), "price", &[]);

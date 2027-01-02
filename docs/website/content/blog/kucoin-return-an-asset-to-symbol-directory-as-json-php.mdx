@@ -1,0 +1,46 @@
+---
+title: "How to list the trading pairs for each asset on KuCoin in PHP"
+description: "Use CCXT load_markets in PHP on KuCoin. Build the reverse index from active markets and retain every quote option."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, php, kucoin, market-data]
+---
+
+Build the reverse index from active markets and retain every quote option. One asset can trade against several currencies.
+
+In CCXT, `load_markets` caches the exchange’s instrument definitions on the client.
+
+## Run the example
+
+Save the code as `example.php`. Public market data requires no API key.
+
+```bash
+composer require ccxt/ccxt
+```
+
+```php
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$e = new \ccxt\kucoin([]);
+$index = [];
+foreach ($e->load_markets() as $m) {
+    if ($m['spot'] && $m['active']) {
+        $index[$m['base']][] = $m['symbol'];
+    }
+}
+echo json_encode($index, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
+```
+
+```bash
+php example.php
+```
+
+## Check the result
+
+Use the unified symbol when calling CCXT. Keep the native market ID for matching the instrument to its exchange documentation. Refresh the market cache when listings change.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

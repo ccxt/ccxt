@@ -1,0 +1,69 @@
+---
+title: "How to record the Bybit order book with automatic reconnects in TypeScript"
+description: "Use CCXT watchOrderBook in TypeScript on Bybit. Start a new observation after a disconnect."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, bybit, order-books, websockets]
+---
+
+Start a new observation after a disconnect. Keep both the receive time and the exchange timestamp to identify periods that need backfilling. Bybit’s stream provides no book nonce through CCXT.
+
+In CCXT, `watchOrderBook` maintains a local order book from WebSocket updates.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { appendFile } from 'node:fs/promises'
+const e = new ccxt.pro.bybit({})
+const s = 'BTC/USDT'
+try {
+  let last = Date.now()
+  while (true) {
+    try {
+      const book = await e.watchOrderBook(s)
+      last = Date.now()
+      const bid = book.bids[0]?.[0],
+        ask = book.asks[0]?.[0]
+      if (bid != null && ask != null)
+        console.log(last, book.timestamp, bid, ask, ask - bid)
+      await appendFile(
+        'books.jsonl',
+        JSON.stringify({
+          last,
+          timestamp: book.timestamp,
+          bids: book.bids,
+          asks: book.asks,
+        }) + '\n',
+      )
+    } catch (err) {
+      if (!(err instanceof ccxt.NetworkError)) throw err
+      await sleep(2000)
+    }
+  }
+} finally {
+  await e.close()
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

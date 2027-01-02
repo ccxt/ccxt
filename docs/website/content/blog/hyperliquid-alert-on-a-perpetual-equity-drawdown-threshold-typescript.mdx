@@ -1,0 +1,55 @@
+---
+title: "How to build an account equity alert for Hyperliquid in TypeScript"
+description: "Use CCXT fetchBalance in TypeScript on Hyperliquid. Once below the configured level, suppress duplicate alerts until equity recovers."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, hyperliquid, portfolio, derivatives]
+---
+
+Once below the configured level, suppress duplicate alerts until equity recovers. Check for the perpetual margin summary before interpreting USDC as account equity.
+
+In CCXT, `fetchBalance` returns the wallet amounts grouped by currency.
+
+## Run the example
+
+Save the code as `example.mts`. Set `HL_ADDRESS` in the process environment. Configure `MIN_EQUITY` for this run.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+const e = new ccxt.hyperliquid({})
+const threshold = Number(process.env.MIN_EQUITY)
+if (!(threshold > 0)) throw Error('Set MIN_EQUITY')
+let low = false
+while (true) {
+  const balance = await e.fetchBalance({
+    type: 'swap',
+    user: process.env.HL_ADDRESS,
+  })
+  const value = balance.USDC?.total
+  if (!balance.info.marginSummary || value == null)
+    throw Error('Check perpetual account mode')
+  if (value < threshold && !low) console.warn('Equity alert', value)
+  low = value < threshold
+  await sleep(30000)
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Keep the account, currency and observation time alongside each value. When reconciling changes, separate transfers from trading activity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

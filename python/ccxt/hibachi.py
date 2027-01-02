@@ -310,6 +310,9 @@ class hibachi(Exchange, ImplicitAPI):
                 'swap': {
                     'linear': {
                         'extends': 'default',
+                        'fetchOHLCV': {
+                            'volume': 'quote',
+                        },
                     },
                     'inverse': None,
                 },

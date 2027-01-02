@@ -1,0 +1,43 @@
+---
+title: "How to check a Hyperliquid agent wallet key in TypeScript"
+description: "Derive the address of an agent private key locally in TypeScript with CCXT on Hyperliquid. Compare it with the expected agent before trading."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, hyperliquid, security, testnet]
+---
+
+The private key belongs to an approved agent. Compare its derived address with the expected agent before using it for trading. The check is local. It does not confirm that the account has approved the agent.
+
+## Run the example
+
+Save the code as `example.mts`. This example runs locally without sending a request. Use credentials and account identifiers from the test network only. Set `TEST_HL_ADDRESS` and `TEST_HL_AGENT_KEY` in the process environment. Configure `AGENT_ADDRESS` for this run.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.hyperliquid({
+  walletAddress: process.env.TEST_HL_ADDRESS,
+  privateKey: process.env.TEST_HL_AGENT_KEY,
+})
+e.checkRequiredCredentials()
+const agent = e.ethGetAddressFromPrivateKey(e.privateKey!)
+if (agent.toLowerCase() !== process.env.AGENT_ADDRESS?.toLowerCase())
+  throw Error('Wrong agent')
+console.log('Agent address matched. Verify approval in the testnet account.')
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Keep credentials and signed request data out of logs. If a private read fails, check the selected account, network, key permissions and local clock before rotating the key.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

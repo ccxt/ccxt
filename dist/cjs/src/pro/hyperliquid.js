@@ -83,7 +83,8 @@ class hyperliquid extends hyperliquid$1["default"] {
             await this.loadMarkets();
         }
         const url = this.urls['api']['ws']['public'];
-        const ordersRequest = this.createOrdersRequest(orders, params);
+        const unsignedRequest = this.ordersActionRequest(orders, params);
+        const ordersRequest = await this.signL1Request(unsignedRequest);
         const wrapped = this.wrapAsPostAction(ordersRequest);
         const request = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
@@ -158,7 +159,8 @@ class hyperliquid extends hyperliquid$1["default"] {
         const market = this.market(symbol);
         const url = this.urls['api']['ws']['public'];
         const [order, globalParams] = this.parseCreateEditOrderArgs(id, symbol, type, side, amount, price, params);
-        const postRequest = this.editOrdersRequest([order], globalParams);
+        const unsignedRequest = this.modifyActionRequest([order], globalParams);
+        const postRequest = await this.signL1Request(unsignedRequest);
         const wrapped = this.wrapAsPostAction(postRequest);
         const request = this.safeDict(wrapped, 'request', {});
         const requestId = this.safeString(wrapped, 'requestId');
@@ -192,7 +194,8 @@ class hyperliquid extends hyperliquid$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const request = this.cancelOrdersRequest(ids, symbol, params);
+        const unsignedRequest = this.cancelOrdersRequest(ids, symbol, params, false);
+        const request = await this.signL1Request(unsignedRequest);
         const url = this.urls['api']['ws']['public'];
         const wrapped = this.wrapAsPostAction(request);
         const wsRequest = this.safeDict(wrapped, 'request', {});

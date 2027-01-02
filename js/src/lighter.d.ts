@@ -115,11 +115,22 @@ export default class lighter extends Exchange {
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.lighter.xyz/reference/orderbookorders
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
+    /**
+     * @method
+     * @ignore
+     * @name lighter#aggregateBookSide
+     * @description sums the resting orders of one book side into unified price levels
+     * @param {object[]} orders resting orders as returned by orderBookOrders
+     * @param {int} requestedLimit the number of orders the request asked for
+     * @returns {object[]} one entry per price, holding the summed remaining amount
+     */
+    aggregateBookSide(orders: List, requestedLimit: Int): List;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method

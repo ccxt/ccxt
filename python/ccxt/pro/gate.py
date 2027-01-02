@@ -1532,11 +1532,22 @@ class gate(ccxt.async_support.gate):
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
         awaitPositionsSnapshot = self.handle_option('watchPositions', 'awaitPositionsSnapshot', True)
         if (fetchPositionsSnapshot is True) and (awaitPositionsSnapshot is True) and not (type in self.positionsByType):
-            return await client.future(type + ':fetchPositionsSnapshot')
-        positions = await self.subscribe_private(url, messageHash, payload, channel, query, True)
-        if self.newUpdates:
-            return positions
+            snapshot = await client.future(type + ':fetchPositionsSnapshot')
+            return self.filter_by_symbols_since_limit(snapshot, symbolsNormalized, since, limit, True)
+        newPositions = await self.subscribe_private(url, messageHash, payload, channel, query, True)
+        # One socket read can carry several pushes, but only the first resolves the future.
         cache = self.positionsByType[type] if (type in self.positionsByType) else None
+        if self.newUpdates:
+            if (cache is None) or self.is_empty(newPositions):
+                # An empty push leaves the previous update count in the cache.
+                return newPositions
+            # The update count spans every symbol, so take the new rows before the symbol filter.
+            newRowsCount = cache.getLimit(None, None)
+            newRows = self.filter_by_since_limit(cache, None, newRowsCount, 'timestamp', True)
+            if self.is_empty(symbolsNormalized):
+                return self.filter_by_since_limit(newRows, since, limit, 'timestamp', True)
+            symbolRows = self.filter_by_array(newRows, 'symbol', symbolsNormalized, False)
+            return self.filter_by_since_limit(symbolRows, since, limit, 'timestamp', True)
         return self.filter_by_symbols_since_limit(cache, symbolsNormalized, since, limit, True)
 
     def set_positions_cache(self, client: Client, type: str, symbols: Strings = None):
@@ -1562,6 +1573,9 @@ class gate(ccxt.async_support.gate):
             contracts = self.safe_number(position, 'contracts', 0)
             if (contracts is not None) and (contracts > 0):
                 cache.append(position)
+        if self.newUpdates:
+            # Count only subsequent pushes, even when the caller did not await the snapshot.
+            cache.getLimit(None, None)
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
             future = client.futures[messageHash]

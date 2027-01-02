@@ -1,0 +1,81 @@
+---
+title: "How to create an OKX price alert over WebSocket in Rust"
+description: "Watch the live BTC/USDT ticker on OKX with watch_ticker from the ccxt-pro crate in Rust and print an alert when the last price crosses a chosen level."
+author: CCXT Team
+date: 2026-12-04T13:57:00Z
+tags: [tutorials, rust, okx, websockets, alerts]
+---
+
+This program watches the live BTC/USDT ticker on OKX and prints an alert the moment the price crosses a level you set, in either direction.
+
+It first notes which side of the level the price starts on. After that, every update from `watch_ticker` is compared with the level, and the alert fires when the price is on the other side.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add ccxt-pro --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `LEVEL` to the price to watch; it is required. Public market data needs no API key.
+
+```rust
+use std::env;
+
+use ccxt::Params;
+use ccxt_pro::{ExchangeRuntime, Okx};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let level: f64 = env::var("LEVEL").expect("set LEVEL").parse()?;
+
+    let mut exchange = Okx::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    // Which side of the level are we starting on?
+    let first = exchange.watch_ticker(symbol, Params::none()).await?;
+    let start = first.last.ok_or("ticker has no last price")?;
+    let started_below = start < level;
+    println!("{symbol} last {start}, watching for a cross of {level}");
+
+    loop {
+        let ticker = exchange.watch_ticker(symbol, Params::none()).await?;
+        let Some(last) = ticker.last else { continue };
+        if (last < level) != started_below {
+            let direction = if started_below { "above" } else { "below" };
+            println!(
+                "ALERT {symbol} crossed {direction} {level}: last {last} at {}",
+                ticker.datetime.as_deref().unwrap_or("-")
+            );
+            break;
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+LEVEL=49000 cargo run
+```
+
+## Check the result
+
+The program prints the starting price, waits, and exits on the cross:
+
+```text
+BTC/USDT last 48947.7, watching for a cross of 48950
+ALERT BTC/USDT crossed above 48950: last 48950 at 2026-12-30T15:51:40.362Z
+```
+
+Because the direction is taken from the starting price, the same program works for a level above or below the market. A price exactly at the level counts as having reached it from below.
+
+Replace the `println!` with whatever should happen on the alert: a notification, a log line, or an order. The program exits after the first cross so that it cannot fire repeatedly while the price hovers around the level.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

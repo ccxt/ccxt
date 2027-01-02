@@ -557,10 +557,10 @@ export default class kucoin extends Exchange {
                         'market/kline': { 'cost': 6 },
                         'market/funding-rate': { 'cost': 4 },
                         'market/funding-rate-history': { 'cost': 10 },
-                        'market/cross-config': { 'cost': 50 },
+                        'market/cross-config': { 'cost': 50 }, // v1 only
                         'market/collateral-discount-ratio': { 'cost': 20 },
-                        'market/index-price': { 'cost': 20 },
-                        'market/position-tiers': { 'cost': 40 },
+                        'market/index-price': { 'cost': 4 },
+                        'market/position-tiers': { 'cost': 30 },
                         'market/open-interest': { 'cost': 20 },
                         'server/status': { 'cost': 6 },
                         'market/borrowable-currency': { 'cost': 30 },
@@ -596,7 +596,8 @@ export default class kucoin extends Exchange {
                         '{accountMode}/position/tiers': { 'cost': 40 },
                         'sub-account/balance': { 'cost': 10 },
                         'user/fee-rate': { 'cost': 6 },
-                        'dcp/query': { 'cost': 4 },
+                        'dcp/query': { 'cost': 4 }, // v1 only, replaced by account/get-dcp
+                        'account/get-dcp': { 'cost': 4 },
                         'unified/account/leverage': { 'cost': 20 }, // returns {"code":"404","msg":"Not Found","retry":false,"success":false}
                         'position/funding-history': { 'cost': 30 },
                         'account/interest-limits': { 'cost': 20 },
@@ -610,8 +611,9 @@ export default class kucoin extends Exchange {
                         '{accountMode}/order/cancel': { 'cost': 2 },
                         '{accountMode}/order/cancel-batch': { 'cost': 8 },
                         '{accountMode}/order/cancel-all': { 'cost': 40 },
-                        'sub-account/canTransferOut': { 'cost': 10 },
-                        'dcp/set': { 'cost': 4 },
+                        'sub-account/canTransferOut': { 'cost': 30 },
+                        'dcp/set': { 'cost': 4 }, // v1 only, replaced by account/set-dcp
+                        'account/set-dcp': { 'cost': 4 },
                         '{accountMode}/account/modify-leverage-margin-cross': { 'cost': 40 },
                     },
                 },
@@ -766,6 +768,7 @@ export default class kucoin extends Exchange {
                     '330012': InvalidOrder, // {"msg":"Your order is in One-Way Mode, while your account is set to Hedge Mode. Update your settings so they match and try again.","code":"330012"}
                     '330005': InvalidOrder, // {"msg":"The order's margin mode does not match the selected one. Please switch and try again.","code":"330005"}
                     '100001': OrderNotFound, // {"msg":"error.getOrder.orderNotExist","code":"100001"}
+                    '100040': OrderNotFound, // {"msg":"orderId is invalid. Please check if it is too long or contains special characters.","code":"100040"}
                     '100004': BadRequest, // {"code":"100004","msg":"Order is in not cancelable state"}
                     '300003': InsufficientFunds,
                     '300012': InvalidOrder,
@@ -773,6 +776,40 @@ export default class kucoin extends Exchange {
                     '300011': InvalidOrder,
                     '300009': InvalidOrder, // {"msg":"No open positions to close.","code":"300009"}
                     '330008': InsufficientFunds, // {"msg":"Your current margin and leverage have reached the maximum open limit. Please increase your margin or raise your leverage to open larger positions.","code":"330008"}
+                    // uta v2 errors, see https://www.kucoin.com/docs-new/v2/error-code/uta-api
+                    '116052': OrderNotFound, // Order not found.
+                    '116101': OrderNotFound, // Order ID not found.
+                    '116102': OrderNotFound, // Client order ID not found.
+                    '110179': OrderNotFound, // Order not found.
+                    '110103': OrderNotFound, // The orderId parameter does not exist.
+                    '116150': InsufficientFunds, // Insufficient available margin.
+                    '116307': InsufficientFunds, // Insufficient available margin.
+                    '116355': InsufficientFunds, // Insufficient funds.
+                    '331035': InsufficientFunds, // Insufficient available balance.
+                    '331036': InsufficientFunds, // Insufficient balance. Some of your funds are currently locked.
+                    '332009': InsufficientFunds, // Insufficient balance.
+                    '110126': InvalidOrder, // The amount is below the minimum requirement.
+                    '110130': InvalidOrder, // The quantity exceeds the allowed limit.
+                    '110148': InvalidOrder, // The visible size is below the minimum requirement.
+                    '110184': InvalidOrder, // The quantity is below the minimum requirement.
+                    '116206': InvalidOrder, // The number of active orders exceeds the limit.
+                    '116190': BadSymbol, // Trading pair not found.
+                    '116403': BadSymbol, // Trading pair not found.
+                    '138004': BadSymbol, // Unsupported trading pair.
+                    '140100': BadSymbol, // Contract does not exist.
+                    '148000': BadSymbol, // This contract does not exist.
+                    '148001': BadSymbol, // Funding rate of this contract is not supported.
+                    '138003': BadRequest, // Incorrect candlestick type.
+                    '138006': BadRequest, // Exceeded the time range, please try again.
+                    '148029': BadRequest, // The query time range cannot exceed 90 days.
+                    '148011': ExchangeNotAvailable, // Server busy, please retry later.
+                    '330011': ExchangeNotAvailable, // The service is temporarily unavailable. Please try again later.
+                    '110188': RateLimitExceeded, // Too many requests right now. The system is busy. Please try again late.
+                    '111235': RateLimitExceeded, // Service busy, please reduce request frequency and retry later.
+                    '330003': RateLimitExceeded, // Too many requests. Please slow down and try again.
+                    '400305': RateLimitExceeded, // The number of requests from your IP address has exceeded the limit. Please try again later.
+                    '429001': RateLimitExceeded, // Too many requests. System-level rate limit exceeded, please retry later.
+                    '411400': PermissionDenied, // Sub account has no permission to visit the resource.
                 },
                 'broad': {
                     'pageSize should not greater than 500': BadRequest,
@@ -949,7 +986,7 @@ export default class kucoin extends Exchange {
                 'timeframes': {
                     'swap': {
                         '1m': 1,
-                        '3m': undefined,
+                        '3m': 3, // undocumented but served by the venue
                         '5m': 5,
                         '15m': 15,
                         '30m': 30,
@@ -961,6 +998,7 @@ export default class kucoin extends Exchange {
                         '12h': 720,
                         '1d': 1440,
                         '1w': 10080,
+                        '1M': 43200, // undocumented but served by the venue
                     },
                 },
                 // endpoint versions
@@ -1557,7 +1595,7 @@ export default class kucoin extends Exchange {
      * @description the latest known information on the availability of the exchange API
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-service-status
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-service-status
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-service-status
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-service-status
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] spot or swap
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -1635,7 +1673,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#fetchMarkets
      * @description retrieves data on all markets for kucoin
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-symbols
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-symbol
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/instrument
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -2066,10 +2104,9 @@ export default class kucoin extends Exchange {
         //                     "quoteOrderStep": "0.0001",
         //                     "tickSize": "0.0001",
         //                     "feeCurrency": "USDT",
-        //                     "tradingStatus": "1",
-        //                     "marginMode": "2",
+        //                     "tradingStatus": "TradingEnabled",
         //                     "priceLimitRatio": "0.05",
-        //                     "feeCategory": 1,
+        //                     "feeCategory": "classA",
         //                     "makerFeeCoefficient": "1.00",
         //                     "takerFeeCoefficient": "1.00",
         //                     "st": false
@@ -2091,11 +2128,11 @@ export default class kucoin extends Exchange {
         //                     "quoteCurrency": "USDT",
         //                     "maxBaseOrderSize": "1000000",
         //                     "tickSize": "0.1",
-        //                     "tradingStatus": "1",
+        //                     "tradingStatus": "Open",
         //                     "settlementCurrency": "USDT",
         //                     "contractType": "0",
         //                     "isInverse": false,
-        //                     "launchTime": 1585555200000,
+        //                     "tradingStartTime": "1585555200000",
         //                     "expiryTime": null,
         //                     "settlementTime": null,
         //                     "maxPrice": "1000000.0",
@@ -2104,7 +2141,7 @@ export default class kucoin extends Exchange {
         //                     "makerFeeRate": "0.00020",
         //                     "takerFeeRate": "0.00060",
         //                     "settlementFeeRate": null,
-        //                     "maxLeverage": 125,
+        //                     "maxLeverage": "125",
         //                     "indexSourceExchanges": ["okex","binance","kucoin","bybit","bitmart","gateio"],
         //                     "k": "490.0",
         //                     "m": "300.0",
@@ -2135,18 +2172,13 @@ export default class kucoin extends Exchange {
                 continue;
             }
             const settle = this.safeCurrencyCode(settleId);
-            const hasMargin = this.safeString(market, 'marginMode');
-            let isMarginable = false;
-            if (hasMargin === '1') {
-                isMarginable = true;
-            }
             let symbol = base + '/' + quote;
             if (settle !== undefined) {
                 symbol += ':' + settle;
             }
             const contractType = this.safeString(market, 'contractType');
             const expiry = this.safeInteger(market, 'expiryTime');
-            const active = this.safeString(market, 'tradingStatus');
+            const tradingStatus = this.safeString(market, 'tradingStatus');
             let type = undefined;
             let spot = false;
             let swap = false;
@@ -2154,6 +2186,7 @@ export default class kucoin extends Exchange {
             let contract = false;
             let linear = false;
             let inverse = false;
+            let isMarginable = false;
             if (contractType !== undefined) {
                 contract = true;
                 if (quote === settle) {
@@ -2174,6 +2207,7 @@ export default class kucoin extends Exchange {
             else {
                 type = 'spot';
                 spot = true;
+                isMarginable = undefined; // v2 does not tell which spot pairs support margin trading
             }
             result.push({
                 'id': id,
@@ -2190,12 +2224,12 @@ export default class kucoin extends Exchange {
                 'swap': swap,
                 'future': future,
                 'option': false,
-                'active': (active === '1'),
+                'active': (tradingStatus === 'TradingEnabled') || (tradingStatus === 'Open'),
                 'contract': contract,
                 'linear': linear,
                 'inverse': inverse,
-                'taker': this.safeNumber(market, 'makerFeeRate'),
-                'maker': this.safeNumber(market, 'takerFeeRate'),
+                'taker': this.safeNumber(market, 'takerFeeRate'),
+                'maker': this.safeNumber(market, 'makerFeeRate'),
                 'contractSize': this.safeNumber(market, 'unitSize'),
                 'expiry': expiry,
                 'expiryDatetime': this.iso8601(expiry),
@@ -2223,7 +2257,7 @@ export default class kucoin extends Exchange {
                         'max': this.safeNumber(market, 'maxQuoteOrderSize'),
                     },
                 },
-                'created': this.safeInteger(market, 'launchTime'),
+                'created': this.safeInteger(market, 'tradingStartTime'),
                 'info': market,
             });
         }
@@ -2264,7 +2298,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#fetchCurrencies
      * @description fetches all available currencies on an exchange
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-currencies
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-currencies
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/currencies
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} an associative dictionary of currencies
@@ -2290,7 +2324,7 @@ export default class kucoin extends Exchange {
             //                 "precision": 8,
             //                 "isMarginEnabled": false,
             //                 "isDebitEnabled": false,
-            //                 "items": [
+            //                 "list": [
             //                     {
             //                         "chainName": "ERC20",
             //                         "minWithdrawSize": "2999",
@@ -2306,7 +2340,7 @@ export default class kucoin extends Exchange {
             //                         "maxWithdrawSize": null,
             //                         "maxDepositSize": null,
             //                         "isMemoRequired": false,
-            //                         "chainId": "eth"
+            //                         "chain": "eth"
             //                     }
             //                 ]
             //             }
@@ -2363,11 +2397,11 @@ export default class kucoin extends Exchange {
         const id = this.safeString(currency, 'currency');
         const code = this.safeCurrencyCode(id);
         const networks = {};
-        const chains = this.safeList2(currency, 'chains', 'items', []);
+        const chains = this.safeList2(currency, 'chains', 'list', []);
         const chainsLength = chains.length;
         for (let j = 0; j < chainsLength; j++) {
             const chain = this.safeDict(chains, j, {});
-            const chainId = this.safeString(chain, 'chainId');
+            const chainId = this.safeString2(chain, 'chainId', 'chain');
             const networkCode = this.networkIdToCode(chainId, code);
             if (networkCode !== undefined) {
                 networks[networkCode] = {
@@ -2788,7 +2822,10 @@ export default class kucoin extends Exchange {
         }
         const baseVolume = this.safeString2(ticker, 'vol', 'baseVolume');
         const quoteVolume = this.safeString2(ticker, 'volValue', 'quoteVolume');
-        const timestamp = this.safeIntegerN(ticker, ['time', 'datetime', 'timePoint']);
+        let timestamp = this.safeIntegerN(ticker, ['time', 'datetime', 'timePoint']);
+        if (timestamp === undefined) {
+            timestamp = this.safeIntegerProduct(ticker, 'ts', 0.000001); // uta futures tickers have their own time in nanoseconds
+        }
         return this.safeTicker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -2955,7 +2992,7 @@ export default class kucoin extends Exchange {
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-all-tickers
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-all-tickers
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
      * @param {string[]|undefined} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -3052,7 +3089,10 @@ export default class kucoin extends Exchange {
     parseSpotOrUtaTickers(response, symbolsNormalized) {
         const data = this.safeDict(response, 'data', {});
         const tickers = this.safeList2(data, 'ticker', 'list', []);
-        const time = this.safeInteger2(data, 'time', 'ts');
+        let time = this.safeInteger(data, 'time');
+        if (time === undefined) {
+            time = this.safeIntegerProduct(data, 'ts', 0.000001); // uta returns nanoseconds
+        }
         const result = {};
         for (let i = 0; i < tickers.length; i++) {
             const ticker = this.parseSpotOrUtaTicker(this.extend(tickers[i], { 'time': time }));
@@ -3156,7 +3196,7 @@ export default class kucoin extends Exchange {
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-24hr-stats
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-ticker
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-ticker
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-ticker
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -3305,7 +3345,7 @@ export default class kucoin extends Exchange {
         //
         const timestampString = this.safeString(ohlcv, 0);
         if (timestampString !== undefined && timestampString.length <= 10) {
-            // kucoin spot and uta return seconds timestamps
+            // kucoin spot returns seconds timestamps
             return [
                 this.safeTimestamp(ohlcv, 0),
                 this.safeNumber(ohlcv, 1),
@@ -3316,7 +3356,7 @@ export default class kucoin extends Exchange {
             ];
         }
         else {
-            // kucoin futures return milliseconds timestamps
+            // kucoin futures and fetchUTAOHLCV () return milliseconds timestamps
             return [
                 this.safeInteger(ohlcv, 0),
                 this.safeNumber(ohlcv, 1),
@@ -3333,7 +3373,7 @@ export default class kucoin extends Exchange {
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-klines
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-klines
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -3366,7 +3406,7 @@ export default class kucoin extends Exchange {
      * @ignore
      * @name kucoin#fetchUTAOHLCV
      * @description helper method for fetchOHLCV
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-klines
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-klines
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
@@ -3418,15 +3458,15 @@ export default class kucoin extends Exchange {
         const [priceTypePrice, paramsPrice] = this.handleOptionStringAndParams(paramsMarketType, 'fetchOHLCV', 'price', priceType);
         if (priceTypePrice !== undefined) {
             const priceTypes = {
-                'mark': 'mark-price',
-                'index': 'index-price',
-                'premiumIndex': 'premium-index',
+                'mark': 'MARK_PRICE',
+                'index': 'INDEX_PRICE',
+                'premiumIndex': 'PREMIUM_INDEX',
             };
-            const suffix = this.safeString(priceTypes, priceTypePrice);
-            if (suffix === undefined) {
+            const klineType = this.safeString(priceTypes, priceTypePrice);
+            if (klineType === undefined) {
                 throw new NotSupported(this.id + ' fetchOHLCV() price parameter must be one of "mark", "index", or "premiumIndex"');
             }
-            request['symbol'] = this.safeString(market, 'id', '') + '-' + suffix;
+            request['klineType'] = klineType;
         }
         const response = await this.utaGetMarketKline(this.extend(request, paramsPrice));
         //
@@ -3436,16 +3476,31 @@ export default class kucoin extends Exchange {
         //             "tradeType": "SPOT",
         //             "symbol": "BTC-USDT",
         //             "list": [
-        //                 ["1762240200","104581.4","104527.1","104620.1","104526.4","5.57665554","583263.661804122"],
-        //                 ["1762240140","104565.6","104581.3","104601.7","104511.3","6.48505114","677973.775916968"],
-        //                 ["1762240080","104621.5","104571.3","104704.7","104571.3","14.51713618","1519468.954060838"]
+        //                 [1798138800,"48581.3","48618.4","48250","48273.8","93.48112454","4524605.628424288"], // time, open, high, low, close, volume, turnover
+        //                 [1798135200,"49469.6","49474.9","48424.3","48581.3","176.1924524","8599147.526171594"]
         //             ]
         //         }
         //     }
         //
         const data = this.safeDict(response, 'data', {});
         const result = this.safeList(data, 'list', []);
-        return this.parseOHLCVs(result, market, timeframe, sinceResolved, limitResolved);
+        const candles = [];
+        for (let i = 0; i < result.length; i++) {
+            // uta candles are ordered as open, high, low, close, while classic spot candles are ordered as open, close, high, low
+            // so the time is converted to milliseconds and the rows are parsed like the futures candles
+            // uta counts both sides of every trade, so its volume is twice the volume of the classic candles
+            const candle = this.safeList(result, i, []);
+            const volume = this.safeString(candle, 5);
+            candles.push([
+                this.safeTimestamp(candle, 0),
+                this.safeString(candle, 1),
+                this.safeString(candle, 2),
+                this.safeString(candle, 3),
+                this.safeString(candle, 4),
+                Precise.stringDiv(volume, '2'),
+            ]);
+        }
+        return this.parseOHLCVs(candles, market, timeframe, sinceResolved, limitResolved);
     }
     /**
      * @method
@@ -3621,7 +3676,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
      * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
      * @param {string} code unified currency code
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.network] the blockchain network name
@@ -3730,7 +3785,11 @@ export default class kucoin extends Exchange {
                 this.checkAddress(address);
             }
         }
-        const chainId = this.safeString(depositAddress, 'chainId');
+        let chainId = this.safeString(depositAddress, 'chainId');
+        if ((chainId === undefined) && (this.safeString(depositAddress, 'toAccountType') !== undefined)) {
+            // uta returns the chain id as "chain", while classic v2 returns the chain name there
+            chainId = this.safeString(depositAddress, 'chain');
+        }
         return {
             'info': depositAddress,
             'currency': code,
@@ -3743,7 +3802,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchDepositAddressesByNetwork
      * @see https://www.kucoin.com/docs-new/rest/account-info/deposit/get-deposit-address-v3/en
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-deposit-address
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/deposit-address
      * @description fetch the deposit address for a currency associated with this account
      * @param {string} code unified currency code
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -3779,8 +3838,8 @@ export default class kucoin extends Exchange {
             //                 "address": "0xf30a9b6968183668dbce515bd6449438ab3252b3",
             //                 "memo": "",
             //                 "remark": "",
-            //                 "chainId": "eth",
-            //                 "to": "FUNDING",
+            //                 "chain": "eth",
+            //                 "toAccountType": "FUNDING",
             //                 "expirationDate": 0,
             //                 "currency": "USDT",
             //                 "contractAddress": "0xdac17f958d2ee523a2206206994597c13d831ec7",
@@ -4011,7 +4070,7 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-order-test
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/add-take-profit-and-stop-loss-order
-     * @see https://www.kucoin.com/docs-new/rest/ua/place-order
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/place-order
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} type 'limit' or 'market'
      * @param {string} side 'buy' or 'sell'
@@ -4453,7 +4512,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#createUtaOrder
      * @description helper method for creating uta orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/place-order
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/place-order
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} type 'limit' or 'market'
      * @param {string} side 'buy' or 'sell'
@@ -4993,7 +5052,7 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/cancel-stop-order-by-clientoid
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-orderld
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-order-by-clientoid
-     * @see https://www.kucoin.com/docs-new/rest/ua/cancel-order
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -5239,7 +5298,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#cancelUtaOrder
      * @description helper method for cancelling uta orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/cancel-order
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/cancel-order
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -5306,7 +5365,7 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/batch-cancel-stop-orders
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-orders
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/cancel-all-stop-orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
      * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'spot' or 'swap', used if symbol is not provided (default is 'spot')
@@ -5437,7 +5496,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#cancelAllUtaOrders
      * @description helper method for cancelling all uta orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-symbol
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-symbol
      * @param {string} symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.trigger] true if cancelling all stop orders
@@ -5500,8 +5559,8 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-list
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
      * @param {string} status 'active' or 'closed', only 'active' is valid for stop orders
      * @param {string} symbol unified symbol for the market to retrieve orders from
      * @param {int} [since] timestamp in ms of the earliest order to retrieve
@@ -5822,8 +5881,8 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchUtaOrdersByStatus
      * @description helper method for fetching orders by status with uta endpoint
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
      * @param {string} status 'active' or 'closed', only 'active' is valid for stop orders
      * @param {string} symbol unified symbol for the market to retrieve orders from
      * @param {int} [since] timestamp in ms of the earliest order to retrieve
@@ -5961,7 +6020,7 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-stop-order-list
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-history
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
      * @param {int} [limit] the maximum number of order structures to retrieve
@@ -5996,7 +6055,7 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-open-orders
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-closed-orders
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-open-order-list
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-open-order-list
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
@@ -6036,7 +6095,7 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-stop-order-by-clientoid
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-order-by-orderld
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/get-stop-order-by-clientoid
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-details
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -6251,7 +6310,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchUtaOrder
      * @description fetch uta order
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-order-details
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-order-details
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -6826,7 +6885,7 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/orders/get-trade-history
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
      * @param {string} id order id
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
@@ -6847,7 +6906,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#fetchMyTrades
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/orders/get-trade-history
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/orders/get-trade-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
      * @description fetch all trades made by the user
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
@@ -7092,7 +7151,7 @@ export default class kucoin extends Exchange {
     /**
      * @method
      * @name kucoin#fetchMyUtaTrades
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-trade-history
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trade-history
      * @description fetch all trades made by the user
      * @param {string} symbol unified market symbol
      * @param {int} [since] the earliest time in ms to fetch trades for
@@ -7185,7 +7244,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#fetchTrades
      * @description get the list of most recent trades for a particular symbol
      * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-trade-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-trades
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-trades
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-trade-history
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
@@ -7405,7 +7464,7 @@ export default class kucoin extends Exchange {
         }
         const priceString = this.safeString2(trade, 'price', 'dealPrice');
         const amountString = this.safeString2(trade, 'size', 'amount');
-        const side = this.safeString(trade, 'side');
+        const side = this.safeStringLower(trade, 'side'); // uta returns BUY or SELL
         let fee = undefined;
         const feeCostString = this.safeString(trade, 'fee');
         if (feeCostString !== undefined) {
@@ -7534,7 +7593,7 @@ export default class kucoin extends Exchange {
         }
         const priceString = this.safeString2(trade, 'price', 'dealPrice');
         const amountString = this.safeString2(trade, 'size', 'amount');
-        const side = this.safeString(trade, 'side');
+        const side = this.safeStringLower(trade, 'side'); // uta returns BUY or SELL
         let fee = undefined;
         const feeCostString = this.safeString(trade, 'fee');
         if (feeCostString !== undefined) {
@@ -8234,7 +8293,7 @@ export default class kucoin extends Exchange {
     }
     parseBalanceHelper(entry) {
         const account = this.account();
-        account['used'] = this.safeString2(entry, 'holdBalance', 'hold');
+        account['used'] = this.safeStringN(entry, ['holdBalance', 'hold', 'locked']);
         account['free'] = this.safeString2(entry, 'availableBalance', 'available');
         account['total'] = this.safeString2(entry, 'totalBalance', 'total');
         const debt = this.safeString(entry, 'liability');
@@ -8250,8 +8309,8 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-cross-margin
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-isolated-margin
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-futures
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {object} [params.marginMode] 'cross' or 'isolated', margin type for fetching margin balance
      * @param {object} [params.type] extra parameters specific to the exchange API endpoint
@@ -8501,8 +8560,8 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchUtaBalance
      * @description helper method for fetching balance with unified trading account (uta) endpoint
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-uta
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-currency-assets-classic
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-currency-assets-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/classic-account-balance
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.type] 'unified', 'spot', 'funding', 'cross', 'isolated' or 'swap' (default is 'unified')
      * @param {string} [params.marginMode] 'cross' or 'isolated', margin type for fetching margin balance, only applicable if type is margin (default is cross)
@@ -8576,13 +8635,13 @@ export default class kucoin extends Exchange {
             //                     "currencies": [
             //                         {
             //                             "currency": "LTC",
-            //                             "hold": "0",
+            //                             "locked": "0",
             //                             "available": "0",
             //                             "liability": "0",
             //                             "balance": "0",
             //                             "equity": "0"},{
             //                             "currency": "USDT",
-            //                             "hold": "0",
+            //                             "locked": "0",
             //                             "available": "6",
             //                             "liability": "0",
             //                             "balance": "6",
@@ -8638,7 +8697,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#transfer
      * @description transfer currency internally between wallets on the same account
      * @see https://www.kucoin.com/docs-new/rest/account-info/transfer/flex-transfer?lang=en_US&
-     * @see https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
      * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
@@ -8663,7 +8722,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#transferUta
      * @description transfer currency internally between wallets on the same account with uta endpoint
-     * @see https://www.kucoin.com/docs-new/rest/ua/flex-transfer
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/flex-transfer
      * @param {string} code unified currency code
      * @param {float} amount amount to transfer
      * @param {string} fromAccount account to transfer from
@@ -8714,12 +8773,14 @@ export default class kucoin extends Exchange {
         const exchangeIds = (this.ids === undefined) ? [] : this.ids;
         const fromIsolated = this.inArray(fromId, exchangeIds);
         const toIsolated = this.inArray(toId, exchangeIds);
+        let fromAccountTag = 'DEFAULT';
+        let toAccountTag = 'DEFAULT';
         if (fromIsolated) {
-            request['fromAccountSymbol'] = fromId;
+            fromAccountTag = fromId;
             fromId = 'ISOLATED';
         }
         if (toIsolated) {
-            request['toAccountSymbol'] = toId;
+            toAccountTag = toId;
             toId = 'ISOLATED';
         }
         const utaAccountsByType = this.options['utaAccountsByType'];
@@ -8727,13 +8788,15 @@ export default class kucoin extends Exchange {
         toId = this.safeString(utaAccountsByType, toId, toId);
         request['fromAccountType'] = fromId.toUpperCase();
         request['toAccountType'] = toId.toUpperCase();
-        const types = {
-            'INTERNAL': '0',
-            'PARENT_TO_SUB': '1',
-            'SUB_TO_PARENT': '2',
-            'SUB_TO_SUB': '3',
+        request['fromAccountTag'] = fromAccountTag; // required, the market id for isolated margin accounts
+        request['toAccountTag'] = toAccountTag;
+        const transferTypes = {
+            '0': 'INTERNAL',
+            '1': 'PARENT_TO_SUB',
+            '2': 'SUB_TO_PARENT',
+            '3': 'SUB_TO_SUB',
         };
-        request['type'] = this.safeString(types, transferTypeOption, transferTypeOption);
+        request['transferType'] = this.safeString(transferTypes, transferTypeOption, transferTypeOption);
         const response = await this.utaPrivatePostAccountTransfer(this.extend(request, paramsClientOid));
         //
         //
@@ -9161,7 +9224,7 @@ export default class kucoin extends Exchange {
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-tradehf
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-marginhf
      * @see https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-ledgers-futures
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-ledger
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/account-ledger
      * @param {string} [code] unified currency code, default is undefined
      * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
      * @param {int} [limit] max number of ledger entries to return, default is undefined
@@ -9345,7 +9408,8 @@ export default class kucoin extends Exchange {
         const methodVersions = this.safeDict(apiVersions, method, {});
         const defaultVersion = this.safeString(methodVersions, path, this.options['version']);
         const version = this.safeString(params, 'version', defaultVersion);
-        if ((this.safeString(api, 0) === 'utaV2') && (path === 'market/orderbook')) {
+        const apiName = this.safeString(api, 0);
+        if (((apiName === 'utaV2') || (apiName === 'utaPrivate')) && (path === 'market/orderbook')) {
             // https://www.kucoin.com/docs-new/change-log 2026.11.02: weight depends on the requested depth
             // 5PW <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, doubled like every other cost in this file
             const depth = this.safeInteger(params, 'limit'); // undefined for 'FULL'
@@ -9756,7 +9820,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchCrossBorrowRate
      * @description fetch the rate of interest to borrow a currency for margin trading
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-borrowing-rates-and-limits
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-borrowing-rates-and-limits
      * @param {string} code unified currency code
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [borrow rate structure]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
@@ -10066,8 +10130,8 @@ export default class kucoin extends Exchange {
      * @description set the level of leverage for a market
      * @see https://www.kucoin.com/docs-new/rest/margin-trading/debit/modify-leverage // margin
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage // contract
-     * @see https://www.kucoin.com/docs-new/rest/ua/modify-cross-margin-leverage-uta // margin uta
-     * @see https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta // contract uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-cross-margin-leverage-uta // margin uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta // contract uta
      * @param {int } [leverage] New leverage multiplier. Must be greater than 1 and up to two decimal places, and cannot be less than the user's current debt leverage or greater than the system's maximum leverage
      * @param {string} [symbol] unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -10132,7 +10196,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#setContractLeverage
      * @description set the level of leverage for a market
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/modify-cross-margin-leverage
-     * @see https://www.kucoin.com/docs-new/rest/ua/modify-leverage-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/modify-leverage-uta
      * @param {float} leverage the rate of leverage
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -10183,7 +10247,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchFundingInterval
      * @description fetch the current funding rate interval
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -10196,7 +10260,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchFundingRate
      * @description fetch the current funding rate
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-current-funding-rate
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-current-funding
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-current-funding-rate
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -10217,20 +10281,23 @@ export default class kucoin extends Exchange {
             //
             //     {
             //         "code": "200000",
-            //         "data": {
-            //             "symbol": ".ETHUSDTMFPI8H",
-            //             "nextFundingRate": -3.4E-5,
-            //             "fundingTime": 1776700800000,
-            //             "fundingRateCap": 0.00375,
-            //             "fundingRateFloor": -0.00375,
-            //             "currentGranularity": 28800000,
-            //             "newGranularity": 28800000,
-            //             "newGranularityStartTime": 1750147200000
-            //         }
+            //         "data": [
+            //             {
+            //                 "symbol": "ETHUSDTM",
+            //                 "nextFundingRate": "-0.000034",
+            //                 "fundingTime": 1776700800000,
+            //                 "fundingRateCap": "0.00375",
+            //                 "fundingRateFloor": "-0.00375",
+            //                 "currentGranularity": 28800000,
+            //                 "newGranularity": 28800000,
+            //                 "newGranularityStartTime": 1750147200000
+            //             }
+            //         ]
             //     }
             //
             const response = await this.utaGetMarketFundingRate(this.extend(request, paramsUta));
-            const data = this.safeDict(response, 'data', {});
+            const rates = this.safeList(response, 'data', []);
+            const data = this.safeDict(rates, 0, {});
             return this.parseFundingRate(data, market);
         }
         else {
@@ -10305,11 +10372,11 @@ export default class kucoin extends Exchange {
     parseFundingRate(data, market = undefined) {
         // uta
         //     {
-        //         "symbol": ".ETHUSDTMFPI8H",
-        //         "nextFundingRate": -3.4E-5,
+        //         "symbol": "ETHUSDTM",
+        //         "nextFundingRate": "-0.000034",
         //         "fundingTime": 1776700800000,
-        //         "fundingRateCap": 0.00375,
-        //         "fundingRateFloor": -0.00375,
+        //         "fundingRateCap": "0.00375",
+        //         "fundingRateFloor": "-0.00375",
         //         "currentGranularity": 28800000,
         //         "newGranularity": 28800000,
         //         "newGranularityStartTime": 1750147200000
@@ -10330,7 +10397,6 @@ export default class kucoin extends Exchange {
         //
         const fundingTimestamp = this.safeInteger(data, 'fundingTime');
         const previousFundingTimestamp = this.safeInteger(data, 'timePoint');
-        const nextFundingTimestamp = this.safeInteger(data, 'newGranularityStartTime');
         const marketId = this.safeString(data, 'symbol');
         const granularity = this.safeString2(data, 'granularity', 'currentGranularity');
         return {
@@ -10346,8 +10412,8 @@ export default class kucoin extends Exchange {
             'fundingTimestamp': fundingTimestamp,
             'fundingDatetime': this.iso8601(fundingTimestamp),
             'nextFundingRate': undefined,
-            'nextFundingTimestamp': nextFundingTimestamp,
-            'nextFundingDatetime': this.iso8601(nextFundingTimestamp),
+            'nextFundingTimestamp': undefined, // newGranularityStartTime is when the current funding interval took effect, not the next funding time
+            'nextFundingDatetime': undefined,
             'previousFundingRate': undefined,
             'previousFundingTimestamp': previousFundingTimestamp,
             'previousFundingDatetime': this.iso8601(previousFundingTimestamp),
@@ -10369,7 +10435,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/funding-fees/get-public-funding-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-history-funding-rate
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-history-funding-rate
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] not used by kucuoinfutures
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
@@ -10586,7 +10652,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchPosition
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-details
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
      * @description fetch data on an open position
      * @param {string} symbol unified market symbol of the market the position is held in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -10690,7 +10756,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#fetchPositions
      * @description fetch all open positions
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-position-list
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-position-list-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-list-uta
      * @param {string[]|undefined} symbols list of unified market symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
@@ -10705,7 +10771,7 @@ export default class kucoin extends Exchange {
         const uta = await this.isUTAEnabled();
         const [utaOption, paramsUta] = this.handleOptionBoolAndParams(params, 'fetchPositions', 'uta', uta);
         if (utaOption) {
-            const response = await this.utaPrivateGetAccountModePositionOpenList(this.extend({ 'accountMode': 'unified', 'limit': 200 }, paramsUta));
+            const response = await this.utaPrivateGetAccountModePositionOpenList(this.extend({ 'accountMode': 'unified', 'pageSize': 200 }, paramsUta));
             const data = this.safeList(response, 'data', []);
             return this.parsePositions(data, symbols);
         }
@@ -10766,7 +10832,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#fetchPositionsHistory
      * @description fetches historical positions
      * @see https://www.kucoin.com/docs-new/rest/futures-trading/positions/get-positions-history
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-position-history-uta
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-history-uta
      * @param {string[]} [symbols] list of unified market symbols
      * @param {int} [since] the earliest time in ms to fetch position history for
      * @param {int} [limit] the maximum number of entries to retrieve
@@ -11093,7 +11159,7 @@ export default class kucoin extends Exchange {
      * @name kucoin#cancelOrders
      * @description cancel multiple orders for contract markets
      * @see https://www.kucoin.com/docs-new/3470241e0
-     * @see https://www.kucoin.com/docs-new/rest/ua/batch-cancel-order-by-id
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/batch-cancel-order-by-id
      * @param {string[]} ids order ids
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -11653,7 +11719,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchLeverageTiers
      * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-position-tiers
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-position-tiers
      * @param {string[]} symbols list of unified market symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
@@ -11723,7 +11789,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchOpenInterests
      * @description Retrieves the open interest for a list of symbols
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
      * @param {string[]} [symbols] Unified CCXT market symbol
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
@@ -11783,7 +11849,7 @@ export default class kucoin extends Exchange {
      * @method
      * @name kucoin#fetchOpenInterestHistory
      * @description Retrieves the open interest history of a currency
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-futures-open-interset
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-futures-open-interest
      * @param {string} symbol Unified CCXT market symbol
      * @param {string} timeframe '5m', '15m', '30m', '1h', '4h' or '1d'
      * @param {int} [since] the time(ms) of the earliest record to retrieve as a unix timestamp
@@ -11893,7 +11959,9 @@ export default class kucoin extends Exchange {
         }
         let isUtaPrivate = false;
         if ((apiName === 'uta') || (apiName === 'utaPrivate')) {
-            const utaVersion = ((apiName === 'utaPrivate') && (path === 'account/mode')) ? 'v2' : 'v1';
+            // these endpoints were not carried over to v2 under the same path
+            const isUtaV1Only = this.inArray(path, ['market/cross-config', 'dcp/query', 'dcp/set']);
+            const utaVersion = isUtaV1Only ? 'v1' : 'v2';
             endpoint = '/api/ua/' + utaVersion + '/' + this.implodeParams(path, paramsOmitted);
             if (apiName === 'utaPrivate') {
                 isUtaPrivate = true;
@@ -11913,7 +11981,7 @@ export default class kucoin extends Exchange {
                 endpoint += '?' + this.rawencode(query);
             }
             else {
-                if ((endpoint === '/api/ua/v1/classic/order/place') || (endpoint === '/api/ua/v1/classic/order/place/batch') || (endpoint === '/api/ua/v1/classic/order/cancel') || (endpoint === '/api/ua/v1/classic/order/cancel/batch')) {
+                if ((endpoint === '/api/ua/v2/classic/order/place') || (endpoint === '/api/ua/v2/classic/order/place/batch') || (endpoint === '/api/ua/v2/classic/order/cancel') || (endpoint === '/api/ua/v2/classic/order/cancel/batch')) {
                     endpoint += '?tradeType=' + tradeType;
                 }
                 endpart = this.json(query);

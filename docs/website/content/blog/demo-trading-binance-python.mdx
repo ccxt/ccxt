@@ -1,0 +1,80 @@
+---
+title: "How to use demo trading at Binance?"
+description: "Migrate Binance Futures code from the deprecated sandbox route to Demo Trading in CCXT Python. Verify the API host, read a demo balance and submit an optional demo order."
+author: CCXT Team
+date: 2026-12-28T15:51:00Z
+tags: [tutorials, python, binance, demo-trading]
+---
+
+If a Binance Futures script raises `NotSupported` when it tries to sign a
+sandbox request, changing the symbol or regenerating the same testnet key
+won't fix the route. Create a Binance Demo Trading key and call
+`exchange.enable_demo_trading(True)` on a fresh CCXT client.
+
+## What changed for Futures?
+
+The [CCXT deprecation announcement](https://t.me/ccxt_announcements/92)
+concerns the legacy **Binance Futures** sandbox. Binance Spot Testnet
+remains a separate environment. Here's how the distinction affects Python code.
+
+| Environment | CCXT behavior | Example API host |
+| --- | --- | --- |
+| Legacy Futures sandbox | The old `set_sandbox_mode` route rejects signed Futures requests by default | `testnet.binancefuture.com` |
+| Binance Spot Testnet | Separate spot sandbox with its own API keys | `testnet.binance.vision` |
+| Binance Demo Trading | `enable_demo_trading(True)` selects demo endpoints for the chosen market | `demo-fapi.binance.com` for USDⓈ-M, `demo-api.binance.com` for spot |
+
+Remove the old sandbox call when migrating. Enabling both modes on the
+same instance raises an error. Start with a new client so it has no
+market data cached from a different environment.
+
+## Read the USDⓈ-M demo balance
+
+1. Open [Binance Demo Trading API Management](https://demo.binance.com/en/my/settings/api-management) and create credentials in the demo account.
+2. Set `BINANCE_DEMO_KEY` and `BINANCE_DEMO_SECRET` in your environment. Keep live credentials out of this project.
+3. Run `python -m pip install -U ccxt`. Save the example as `demo.py` and run `python demo.py`.
+
+```python
+import os
+from urllib.parse import urlparse
+import ccxt
+
+exchange = ccxt.binanceusdm({
+    "apiKey": os.environ["BINANCE_DEMO_KEY"],
+    "secret": os.environ["BINANCE_DEMO_SECRET"],
+})
+exchange.enable_demo_trading(True)
+
+for name, url in exchange.urls["api"].items():
+    if name.startswith("fapi") and urlparse(url).hostname != "demo-fapi.binance.com":
+        raise RuntimeError(f"Unexpected USD-M route for {name}")
+
+symbol = "BTC/USDT:USDT"
+exchange.load_markets()
+balance = exchange.fetch_balance()
+print("Demo USDT available", balance["free"].get("USDT"))
+
+if os.getenv("SUBMIT_DEMO_ORDER") == "yes":
+    bid = exchange.fetch_order_book(symbol)["bids"][0][0]
+    price = float(exchange.price_to_precision(symbol, bid * 0.98))
+    amount = float(exchange.amount_to_precision(symbol, 0.01))
+    order = exchange.create_limit_buy_order(symbol, amount, price)
+    print("Demo order ID", order["id"])
+    print("Status", exchange.fetch_order(order["id"], symbol)["status"])
+```
+
+The first run reads the demo balance. A public ticker alone cannot verify
+whether your credentials belong to the correct environment. A successful
+private balance request tests that part too.
+
+## Try a demo order
+
+For a demo account in one-way position mode with Futures trading permission,
+set `SUBMIT_DEMO_ORDER=yes` and run the script once. The limit buy is
+priced 2% below the observed bid. It can remain open or fill if the price
+moves. Check Demo Trading for the order and cancel any unwanted remainder.
+Unset the flag after the run. Each invocation can create another order.
+
+If you see an invalid-key error, check where the key was created, its
+permissions and any IP restrictions. If the order request times out,
+inspect the demo order history before retrying. For more on the environments,
+see [Binance's comparison](https://www.binance.com/en/support/faq/detail/9be58f73e5e14338809e3b705b9687dd).

@@ -2322,6 +2322,9 @@ class bybit(Exchange, ImplicitAPI):
                 'swap': {
                     'linear': {
                         'extends': 'default',
+                        'fetchOHLCV': {
+                            'volume': 'base',
+                        },
                     },
                     'inverse': {
                         'extends': 'default',

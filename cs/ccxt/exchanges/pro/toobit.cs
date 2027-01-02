@@ -8,7 +8,7 @@ public partial class toobit : ccxt.toobit
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchMyTrades", true }, { "watchOHLCV", true }, { "watchOHLCVForSymbols", true }, { "watchOrderBook", true }, { "watchOrderBookForSymbols", true }, { "watchOrders", true }, { "watchPositions", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchTrades", true }, { "watchTradesForSymbols", true } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "common", "wss://stream.toobit.com" } } } } } } }, { "options", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "3m", "3m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1h" }, { "2h", "2h" }, { "4h", "4h" }, { "6h", "6h" }, { "8h", "8h" }, { "12h", "12h" }, { "1d", "1d" }, { "1w", "1w" }, { "1M", "1M" } } }, { "watchOrderBookForSymbols", new Dictionary<string, object>() { { "channel", "depth" } } }, { "listenKeyRefreshRate", 1200000 } } } } }, { "streaming", new Dictionary<string, object>() { { "keepAlive", ((((60L - 1L)) * 5L) * 1000L) }, { "ping", this.ping } } }, { "exceptions", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() {} } } } } } });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchMyTrades", true }, { "watchOHLCV", true }, { "watchOHLCVForSymbols", true }, { "watchOrderBook", true }, { "watchOrderBookForSymbols", true }, { "watchOrders", true }, { "watchPositions", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchTrades", true }, { "watchTradesForSymbols", true }, { "unWatchOHLCV", true }, { "unWatchOHLCVForSymbols", true }, { "unWatchOrderBook", true }, { "unWatchOrderBookForSymbols", true }, { "unWatchTicker", true }, { "unWatchTickers", true }, { "unWatchTrades", true }, { "unWatchTradesForSymbols", true } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "common", "wss://stream.toobit.com" } } } } } } }, { "options", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "timeframes", new Dictionary<string, object>() { { "1m", "1m" }, { "3m", "3m" }, { "5m", "5m" }, { "15m", "15m" }, { "30m", "30m" }, { "1h", "1h" }, { "2h", "2h" }, { "4h", "4h" }, { "6h", "6h" }, { "8h", "8h" }, { "12h", "12h" }, { "1d", "1d" }, { "1w", "1w" }, { "1M", "1M" } } }, { "watchOrderBookForSymbols", new Dictionary<string, object>() { { "channel", "depth" } } }, { "listenKeyRefreshRate", 1200000 } } } } }, { "streaming", new Dictionary<string, object>() { { "keepAlive", ((((60L - 1L)) * 5L) * 1000L) }, { "ping", this.ping } } }, { "exceptions", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "exact", new Dictionary<string, object>() {} } } } } } });
     }
 
     public override object ping(WebSocketClient client)
@@ -196,6 +196,126 @@ public partial class toobit : ccxt.toobit
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
+    /**
+    * @method
+    * @name toobit#unWatchTrades
+    * @description unsubscribes from the trades channel
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+    * @param {string} symbol unified symbol of the market to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+    */
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchTradesForSymbols(new List<object>() { symbol }, parameters);
+    }
+
+    /**
+    * @method
+    * @name toobit#unWatchTradesForSymbols
+    * @description unsubscribes from the trades channel for a list of symbols
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+    * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+    */
+    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        if ((symbols == null))
+        {
+            throw new ArgumentsRequired((this.id + " unWatchTradesForSymbols() requires a symbols argument"));
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
+        List<object> subHashes = new List<object>();
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        {
+            subHashes.Add(("trade::" + ((string)symbolsNormalized[i])));
+        }
+        IList<object> marketIds = this.marketIds(symbolsNormalized);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "trades" }, { "symbols", symbolsNormalized }, { "subHashes", subHashes } };
+        return await this.unSubscribePublic("trade", String.Join(",", marketIds), subscription, parameters);
+    }
+
+    /**
+    * @ignore
+    * @method
+    * @name toobit#unSubscribePublic
+    * @description sends a single cancel request for the symbols of a public topic and drops the subscriptions and their cache
+    * @param {string} rawTopic exchange topic name: trade, kline_1m, realtimes, depth or diffDepth
+    * @param {string} symbolValue comma-separated market ids
+    * @param {object} subscription watch hashes and cache keys to clean after sending
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true
+    */
+    public async virtual Task<bool> unSubscribePublic(string rawTopic, string symbolValue, IDictionary<string, object> subscription, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item3) == true ? _item3 : null)?.TryGetValue("common", out var _item4) == true ? _item4 : null))) + "/quote/ws/v1");
+        WebSocketClient client = this.client(url);
+        List<object> subHashes = this.safeList(subscription, "subHashes", new List<object>() {});
+        bool? subscribed = false;
+        for (int i = 0; i < (subHashes).Count; i++)
+        {
+            string subHash = this.safeString(subHashes, i, "");
+            if ((client.subscriptions != null && subHash != null && client.subscriptions.ContainsKey(subHash)))
+            {
+                subscribed = true;
+                break;
+            }
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", symbolValue }, { "topic", rawTopic }, { "event", "cancel" } };
+        Dictionary<string, object> message = this.extend(request, parameters);
+        if ((subscribed == true))
+        {
+            // Queue behind the subscribe. Toobit sends no acknowledgement, so wait for the write.
+            await this.sendWsMessage(url, message);
+        }
+        else
+        {
+            // A repeated cancel is harmless on an open socket. Do not connect just to cancel.
+            try
+            {
+                await client.send(message);
+            }
+            catch (Exception e)
+            {
+                return true;
+            }
+        }
+        for (int i = 0; i < (subHashes).Count; i++)
+        {
+            string subHash = this.safeString(subHashes, i, "");
+            string unsubHash = ("unsubscribe::" + subHash);
+            this.cleanUnsubscription(client, subHash, unsubHash);
+        }
+        if ((((rawTopic == "depth")) || ((rawTopic == "diffDepth"))))
+        {
+            // Both book channels share the cache for a symbol.
+            string otherChannel = ((((rawTopic == "depth"))) ? "diffDepth" : "depth");
+            List<object> symbols = this.safeList(subscription, "symbols", new List<object>() {});
+            for (int i = 0; i < (symbols).Count; i++)
+            {
+                string symbol = this.safeString(symbols, i, "");
+                string otherHash = ((("orderBook::" + symbol) + "::") + otherChannel);
+                if (!(((client.subscriptions != null && otherHash != null && client.subscriptions.ContainsKey(otherHash)))))
+                {
+                    this.cleanCache(new Dictionary<string, object>() { { "topic", "orderbook" }, { "symbols", new List<object>() { symbol } } });
+                }
+            }
+        }
+        else
+        {
+            this.cleanCache(subscription);
+        }
+        return true;
+    }
+
     public virtual void handleTrades(WebSocketClient client, IDictionary<string, object> message)
     {
         //
@@ -224,6 +344,12 @@ public partial class toobit : ccxt.toobit
         string marketId = this.safeString(message, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
         string symbol = this.safeString(market, "symbol", "");
+        string messageHash = ("trade::" + symbol);
+        if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+        {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         if (!(((this.trades != null && symbol != null && this.trades.ContainsKey(symbol)))))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
@@ -236,7 +362,6 @@ public partial class toobit : ccxt.toobit
         {
             stored.append(parsedTrades[i]);
         }
-        string messageHash = ("trade::" + symbol);
         client.resolve(stored, messageHash);
     }
 
@@ -265,7 +390,7 @@ public partial class toobit : ccxt.toobit
         parameters["callerMethodName"] = "watchOHLCV";
         Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = await this.WatchOHLCVForSymbols(new List<object>() { new List<object>() { symbol, timeframe } }, since, limit, parameters);
         Dictionary<string, List<ccxt.OHLCV>> bySymbol = (result != null && symbol != null && result.ContainsKey(symbol) ? result[symbol] : null);
-        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item3) == true ? _item3 : default(List<ccxt.OHLCV>));
+        return (timeframe != null && bySymbol?.TryGetValue(timeframe, out var _item5) == true ? _item5 : default(List<ccxt.OHLCV>));
     }
 
     /**
@@ -287,7 +412,7 @@ public partial class toobit : ccxt.toobit
         {
             await this.loadMarkets();
         }
-        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item4) == true ? _item4 : null)?.TryGetValue("common", out var _item5) == true ? _item5 : null))) + "/quote/ws/v1");
+        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item6) == true ? _item6 : null)?.TryGetValue("common", out var _item7) == true ? _item7 : null))) + "/quote/ws/v1");
         List<object> messageHashes = new List<object>();
         IDictionary<string, object> timeframes = this.safeDict((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "timeframes", new Dictionary<string, object>() {});
         List<object> marketIds = new List<object>();
@@ -312,10 +437,10 @@ public partial class toobit : ccxt.toobit
             messageHashes.Add(((("ohlcv::" + symbolStr) + "::") + unfiedTimeframe));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", String.Join(",", marketIds) }, { "topic", ("kline_" + selectedTimeframe) }, { "event", "sub" } };
-        IList<object> _tuple6 = await this.watchMultiple<IList<object>>(url, messageHashes, this.extend(request, parameters), messageHashes);
-        string symbol = ((string)_tuple6[0]);
-        string timeframe = ((string)_tuple6[1]);
-        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)_tuple6[2]);
+        IList<object> _tuple8 = await this.watchMultiple<IList<object>>(url, messageHashes, this.extend(request, parameters), messageHashes);
+        string symbol = ((string)_tuple8[0]);
+        string timeframe = ((string)_tuple8[1]);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)_tuple8[2]);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
@@ -323,6 +448,75 @@ public partial class toobit : ccxt.toobit
         }
         List<object> filtered = this.filterBySinceLimit(stored, since, limitResolved, 0, true);
         return this.createOHLCVObject(symbol, timeframe, filtered);
+    }
+
+    /**
+    * @method
+    * @name toobit#unWatchOHLCV
+    * @description unsubscribes from the candlestick channel
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+    * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+    * @param {string} symbol unified symbol of the market to unsubscribe from
+    * @param {string} timeframe the length of time each candle represents
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+    */
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
+    {
+        timeframe ??= "1m";
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchOHLCVForSymbols(new List<object>() { new List<object>() { symbol, timeframe } }, parameters);
+    }
+
+    /**
+    * @method
+    * @name toobit#unWatchOHLCVForSymbols
+    * @description unsubscribes from the candlestick channel for a list of symbols
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+    * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+    * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+    */
+    public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IDictionary<string, object> timeframes = this.safeDict((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "timeframes", new Dictionary<string, object>() {});
+        List<object> symbols = new List<object>();
+        List<object> subHashes = new List<object>();
+        List<object> cleanedPairs = new List<object>();
+        string selectedTimeframe = null;
+        for (int i = 0; i < ((symbolsAndTimeframes)?.Count ?? 0); i++)
+        {
+            List<object> data = this.safeList(symbolsAndTimeframes, i);
+            string symbolStr = this.safeString(data, 0, "");
+            Dictionary<string, object> market = this.market(symbolStr);
+            string symbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+            string unifiedTimeframe = this.safeString(data, 1, "1m");
+            string rawTimeframe = this.safeString(timeframes, unifiedTimeframe, unifiedTimeframe);
+            if (((selectedTimeframe != null) && (selectedTimeframe != rawTimeframe)))
+            {
+                throw new NotSupported((this.id + " unWatchOHLCVForSymbols() only supports a single timeframe for all symbols"));
+            }
+            else
+            {
+                selectedTimeframe = rawTimeframe;
+            }
+            symbols.Add(symbol);
+            subHashes.Add(((("ohlcv::" + symbolStr) + "::") + unifiedTimeframe));
+            cleanedPairs.Add(new List<object>() { symbol, unifiedTimeframe });
+        }
+        if ((selectedTimeframe == null))
+        {
+            throw new ArgumentsRequired((this.id + " unWatchOHLCVForSymbols() requires at least one symbol and timeframe"));
+        }
+        IList<object> marketIds = this.marketIds(symbols);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "ohlcv" }, { "symbolsAndTimeframes", cleanedPairs }, { "subHashes", subHashes } };
+        return await this.unSubscribePublic(("kline_" + selectedTimeframe), String.Join(",", marketIds), subscription, parameters);
     }
 
     public virtual void handleOHLCV(WebSocketClient client, IDictionary<string, object> message)
@@ -362,21 +556,26 @@ public partial class toobit : ccxt.toobit
         {
             return;
         }
-        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key8 && this.ohlcvs?.TryGetValue(_key8, out var _item7) == true ? _item7 : new Dictionary<string, object>() {});
+        string messageHash = ((("ohlcv::" + symbol) + "::") + timeframe);
+        if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+        {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
+        IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : new Dictionary<string, object>() {});
         if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
         {
             Int64? limit = this.safeInteger((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "OHLCVLimit", 1000);
-            this.ohlcvs[symbol] = ((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : new Dictionary<string, object>() {});
-            ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol] = ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : new Dictionary<string, object>() {});
+            ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key16 && ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null)?.TryGetValue(_key16, out var _item15) == true && _item15 is ccxt.pro.ArrayCacheByTimestamp _found17 ? _found17 : null);
+        ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key18 && ((symbol) is string _key16 && this.ohlcvs?.TryGetValue(_key16, out var _item15) == true ? _item15 : null)?.TryGetValue(_key18, out var _item17) == true && _item17 is ccxt.pro.ArrayCacheByTimestamp _found19 ? _found19 : null);
         List<object> data = this.safeList(message, "data", new List<object>() {});
         for (int i = 0; i < (data).Count; i++)
         {
             List<object> parsed = this.parseWsOHLCV(data[i], market);
             stored.append(parsed);
         }
-        string messageHash = ((("ohlcv::" + symbol) + "::") + timeframe);
         List<object> resolveData = new List<object>() { symbol, timeframe, stored };
         client.resolve(resolveData, messageHash);
     }
@@ -419,7 +618,7 @@ public partial class toobit : ccxt.toobit
         }
         string symbolValue = this.symbol(symbol);
         ccxt.Tickers tickers = await this.WatchTickers(new List<object>() { symbolValue }, parameters);
-        return ((symbolValue) is string _key19 && (tickers).tickers?.TryGetValue(_key19, out var _item18) == true ? _item18 : default(ccxt.Ticker));
+        return ((symbolValue) is string _key21 && (tickers).tickers?.TryGetValue(_key21, out var _item20) == true ? _item20 : default(ccxt.Ticker));
     }
 
     /**
@@ -448,7 +647,7 @@ public partial class toobit : ccxt.toobit
         }
         IList<object> marketIds = this.marketIds(symbolsNormalized);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", String.Join(",", marketIds) }, { "topic", "realtimes" }, { "event", "sub" } };
-        IDictionary<string, object> ticker = await this.watchMultiple<IDictionary<string, object>>(((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("common", out var _item21) == true ? _item21 : null))) + "/quote/ws/v1"), messageHashes, this.extend(request, parameters), messageHashes);
+        IDictionary<string, object> ticker = await this.watchMultiple<IDictionary<string, object>>(((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item22) == true ? _item22 : null)?.TryGetValue("common", out var _item23) == true ? _item23 : null))) + "/quote/ws/v1"), messageHashes, this.extend(request, parameters), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -460,6 +659,54 @@ public partial class toobit : ccxt.toobit
             return ccxt.BaseExchange.ToTickers(result);
         }
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized));
+    }
+
+    /**
+    * @method
+    * @name toobit#unWatchTicker
+    * @description unsubscribes from the ticker channel
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+    * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+    * @param {string} symbol unified symbol of the market to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+    */
+    public async override Task<object> unWatchTicker(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchTickers(new List<object>() { symbol }, parameters);
+    }
+
+    /**
+    * @method
+    * @name toobit#unWatchTickers
+    * @description unsubscribes from the ticker channel for a list of symbols
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+    * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+    * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+    */
+    public async override Task<object> unWatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        if ((symbols == null))
+        {
+            throw new ArgumentsRequired((this.id + " unWatchTickers() requires a symbols argument"));
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
+        List<object> subHashes = new List<object>();
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        {
+            subHashes.Add(("ticker::" + ((string)symbolsNormalized[i])));
+        }
+        IList<object> marketIds = this.marketIds(symbolsNormalized);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "ticker" }, { "symbols", symbolsNormalized }, { "subHashes", subHashes } };
+        return await this.unSubscribePublic("realtimes", String.Join(",", marketIds), subscription, parameters);
     }
 
     public virtual void handleTickers(WebSocketClient client, IDictionary<string, object> message)
@@ -510,6 +757,12 @@ public partial class toobit : ccxt.toobit
             IDictionary<string, object> ticker = this.safeDict(data, i, new Dictionary<string, object>() {});
             ccxt.Ticker parsed = this.parseWsTicker(ticker);
             string symbol = parsed.symbol;
+            string messageHash = ("ticker::" + (parsed.symbol is { Length: > 0 } _text24 ? _text24 : ""));
+            if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+            {
+                // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue;
+            }
             if ((symbol != null))
             {
                 this.tickers[symbol] = ccxt.BaseExchange.FromTicker(parsed);
@@ -518,7 +771,7 @@ public partial class toobit : ccxt.toobit
             {
                 newTickers[symbol] = ccxt.BaseExchange.FromTicker(parsed);
             }
-            client.resolve(ccxt.BaseExchange.FromTicker(parsed), ("ticker::" + (parsed.symbol is { Length: > 0 } _text22 ? _text22 : "")));
+            client.resolve(ccxt.BaseExchange.FromTicker(parsed), messageHash);
         }
         client.resolve(newTickers, "tickers");
     }
@@ -576,10 +829,65 @@ public partial class toobit : ccxt.toobit
             messageHashes.Add(((("orderBook::" + symbol) + "::") + channel));
         }
         IList<object> marketIds = this.marketIds(symbolsNormalized);
-        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item23) == true ? _item23 : null)?.TryGetValue("common", out var _item24) == true ? _item24 : null))) + "/quote/ws/v1");
+        string url = ((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item25) == true ? _item25 : null)?.TryGetValue("common", out var _item26) == true ? _item26 : null))) + "/quote/ws/v1");
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", String.Join(",", marketIds) }, { "topic", channel }, { "event", "sub" } };
         ccxt.pro.IOrderBook orderbook = await this.watchMultiple<ccxt.pro.IOrderBook>(url, messageHashes, this.extend(request, paramsChannel), messageHashes);
         return orderbook.limit().Copy();
+    }
+
+    /**
+    * @method
+    * @name toobit#unWatchOrderBook
+    * @description unsubscribes from the order book channel
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+    * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+    * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+    * @param {string} symbol unified symbol of the market to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+    * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+    */
+    public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchOrderBookForSymbols(new List<object>() { symbol }, parameters);
+    }
+
+    /**
+    * @method
+    * @name toobit#unWatchOrderBookForSymbols
+    * @description unsubscribes from the order book channel for a list of symbols
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+    * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+    * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+    * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+    * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+    * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+    */
+    public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        if ((symbols == null))
+        {
+            throw new ArgumentsRequired((this.id + " unWatchOrderBookForSymbols() requires a symbols argument"));
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
+        (string channel, IDictionary<string, object> paramsChannel) = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "channel", "depth");
+        List<object> subHashes = new List<object>();
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        {
+            subHashes.Add(((("orderBook::" + ((string)symbolsNormalized[i])) + "::") + channel));
+        }
+        IList<object> marketIds = this.marketIds(symbolsNormalized);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "orderbook" }, { "symbols", symbolsNormalized }, { "subHashes", subHashes } };
+        return await this.unSubscribePublic(channel, String.Join(",", marketIds), subscription, paramsChannel);
     }
 
     public virtual void handleOrderBook(WebSocketClient client, IDictionary<string, object> message)
@@ -614,11 +922,16 @@ public partial class toobit : ccxt.toobit
         string marketId = this.safeString(message, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
         string symbol = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+        string messageHash = ((("orderBook::" + symbol) + "::") + "diffDepth");
+        if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+        {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         List<object> data = this.safeList(message, "data", new List<object>() {});
         for (int i = 0; i < (data).Count; i++)
         {
             IDictionary<string, object> entry = this.safeDict(data, i);
-            string messageHash = ((("orderBook::" + symbol) + "::") + "diffDepth");
             if (!(((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
             {
                 Int64? limit = this.safeInteger((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "orderBookLimit", 1000);
@@ -683,6 +996,11 @@ public partial class toobit : ccxt.toobit
             string marketId = this.safeString(entry, "s");
             string symbol = this.safeSymbol(marketId);
             string messageHash = ((("orderBook::" + symbol) + "::") + channel);
+            if (!(((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+            {
+                // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue;
+            }
             if (!(((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
             {
                 Int64? limit = this.safeInteger((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "orderBookLimit", 1000);
@@ -929,7 +1247,7 @@ public partial class toobit : ccxt.toobit
         orders.append(ccxt.BaseExchange.FromOrder(order));
         string messageHash = "orders";
         client.resolve(orders, messageHash);
-        messageHash = ("orders:" + (order.symbol is { Length: > 0 } _text25 ? _text25 : ""));
+        messageHash = ("orders:" + (order.symbol is { Length: > 0 } _text27 ? _text27 : ""));
         client.resolve(orders, messageHash);
     }
 
@@ -1022,7 +1340,7 @@ public partial class toobit : ccxt.toobit
         }
         ccxt.Trade trade = this.parseMyTrade(message);
         myTrades.append(ccxt.BaseExchange.FromTrade(trade));
-        string messageHash = ("myTrades:" + (trade.symbol is { Length: > 0 } _text26 ? _text26 : ""));
+        string messageHash = ("myTrades:" + (trade.symbol is { Length: > 0 } _text28 ? _text28 : ""));
         client.resolve(myTrades, messageHash);
         messageHash = "myTrades";
         client.resolve(myTrades, messageHash);
@@ -1292,7 +1610,7 @@ public partial class toobit : ccxt.toobit
 
     public virtual string getUserStreamUrl()
     {
-        string wsBaseUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item27) == true ? _item27 : null)?.TryGetValue("common", out var _item28) == true ? _item28 : null));
+        string wsBaseUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item29) == true ? _item29 : null)?.TryGetValue("common", out var _item30) == true ? _item30 : null));
         string listenKey = this.safeString((this.options != null && this.options.ContainsKey("ws") ? this.options["ws"] : null), "listenKey", "");
         return ((wsBaseUrl + "/api/v1/ws/") + listenKey);
     }

@@ -1,0 +1,79 @@
+---
+title: "Binance API vs CCXT in Python — how to check a spot balance"
+description: "Compare a signed Binance account request with fetch_balance in Python and read free and locked USDT without writing custom signing code."
+author: CCXT Team
+date: 2026-12-28T16:11:00Z
+tags: [tutorials, python, binance, balances]
+---
+
+You want two numbers from Binance Spot. How much USDT can you spend, and how much is already reserved? The [account endpoint](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/account-endpoints) returns both, but even a read requires authentication.
+
+The first script signs the exact query string that goes on the wire. The second delegates the same job to CCXT. Both leave an absent USDT row visible as `None`.
+
+Use a read-only Binance HMAC key. Set `BINANCE_KEY` and `BINANCE_SECRET` in your environment. Keep the output private.
+
+Install `python -m pip install requests ccxt`. Save the two scripts as `direct.py` and `unified.py` and run them with `python direct.py` and `python unified.py`.
+
+**47% fewer lines in this example.** The adapter signs each request and maps reserved funds to `used`.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `GET /api/v3/account` | 19 |
+| CCXT | `fetch_balance({"type": "spot"})` | 10 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```python
+import hashlib
+import hmac
+import os
+import time
+from urllib.parse import urlencode
+import requests
+
+query = urlencode({"timestamp": time.time_ns() // 1_000_000})
+secret = os.environ["BINANCE_SECRET"].encode()
+signature = hmac.new(secret, query.encode(), hashlib.sha256).hexdigest()
+response = requests.get(
+    f"https://api.binance.com/api/v3/account?{query}&signature={signature}",
+    headers={"X-MBX-APIKEY": os.environ["BINANCE_KEY"]},
+    timeout=10,
+)
+if not response.ok:
+    raise RuntimeError(f"Binance account request failed ({response.status_code})")
+balances = response.json()["balances"]
+row = next((b for b in balances if b["asset"] == "USDT"), None)
+print((float(row["free"]), float(row["locked"])) if row else None)
+```
+
+## With CCXT
+
+```python
+import os
+import ccxt
+
+exchange = ccxt.binance({
+    "apiKey": os.environ["BINANCE_KEY"],
+    "secret": os.environ["BINANCE_SECRET"],
+    "options": {"fetchMarkets": {"types": ["spot"]}},
+})
+balance = exchange.fetch_balance({"type": "spot"})
+row = balance.get("USDT")
+print((row["free"], row["used"]) if row else None)
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Choose the spot account with `fetch_balance` and read `free` and `used` by currency. Binance calls reserved funds `locked`.
+- **Rate limiting is enabled by default** — Reuse `exchange` across balance refreshes so its built-in limiter can pace signed requests.
+- **API upgrades** — If Binance revises its signing rules, installing the CCXT release that implements them lets you keep the same balance script.
+- **Custom parameters** — Pass `{"type": "spot", "omitZeroBalances": "true"}` to `fetch_balance` to exclude empty assets. A missing USDT row can then mean a zero balance.
+- **Raw exchange data** — Read the original rows in `balance["info"]["balances"]`. For a separate request with native Binance parameters, use `exchange.private_get_account({"omitZeroBalances": "true"})`. Keep account data out of logs.
+
+## What changes when you add a second account?
+
+For an account with 80 available and 20 locked, both scripts print `(80.0, 20.0)`. You can reuse the same reporting code for [other exchange balances](/blog/multi-exchange-balances-python) while each adapter handles its own authentication.
+
+The direct version is a single account request. CCXT may load market and currency metadata first. Keep one client alive across refreshes so it can reuse that work. In either version, keep the machine clock synchronized and avoid logging signed URLs.

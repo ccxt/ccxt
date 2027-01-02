@@ -1,0 +1,78 @@
+---
+title: "How to buy ETH below a target price on Bitget in TypeScript"
+description: "Read the Bitget spot order book with CCXT and preview a limit buy only when the ETH/USDT ask falls below 3,000 USDT."
+author: CCXT Team
+date: 2026-12-28T15:20:00Z
+tags: [tutorials, typescript, bitget, orders]
+---
+
+The last trade on Bitget was 2,999 USDT, but the lowest seller now wants
+3,001. A bot that checks the last trade and submits a market buy could
+pay more than its 3,000 USDT ceiling.
+
+Check the lowest ask with `fetchOrderBook`. If it qualifies, use that
+price as the limit for `createLimitBuyOrder`. The ask tells you when to
+act and the limit caps the unit price if the book changes.
+
+## Check the ask once in demo mode
+
+Run `npm install ccxt` and `npm install -D tsx`. Save as `trigger.mts`
+and run `npx tsx trigger.mts`. The public preview needs no credentials.
+The script checks once and exits so it won't submit a new order every
+few seconds while ETH stays below the threshold.
+
+```typescript
+import ccxt from 'ccxt'
+
+const submit = process.env.SUBMIT_BITGET_DEMO === 'yes'
+const exchange = new ccxt.bitget(submit ? {
+    apiKey: process.env.BITGET_DEMO_KEY,
+    secret: process.env.BITGET_DEMO_SECRET,
+    password: process.env.BITGET_DEMO_PASSPHRASE,
+} : {})
+exchange.setSandboxMode(true)
+
+try {
+    const symbol = 'ETH/USDT'
+    const ceiling = 3000
+    await exchange.loadMarkets()
+    const market = exchange.market(symbol)
+    if (!market.spot) throw new Error('Expected spot')
+    const book = await exchange.fetchOrderBook(symbol)
+    const ask = book.asks[0]?.[0]
+    if (ask == null || ask <= 0) throw new Error('No usable ask')
+    if (ask >= ceiling) {
+        console.log('Skipping at', ask, 'USDT')
+    } else {
+        const price = Number(exchange.priceToPrecision(symbol, ask))
+        const amount = Number(exchange.amountToPrecision(symbol, 0.01))
+        if (price >= ceiling || amount <= 0 ||
+            amount < (market.limits?.amount?.min ?? 0) ||
+            price * amount < (market.limits?.cost?.min ?? 0)) {
+            throw new Error('Check price ceiling and market minimums')
+        }
+        console.log({ symbol, amount, price, maxCostBeforeFees: price * amount })
+        if (submit) {
+            const order = await exchange.createLimitBuyOrder(symbol, amount, price)
+            console.log('Demo order ID', order.id)
+        }
+    }
+} finally {
+    await exchange.close()
+}
+```
+
+## Test the boundary and check the fill
+
+An ask of exactly 3,000 skips the order. At 2,999 the preview prices
+0.01 ETH at 29.99 USDT before fees. If only 0.004 ETH remains at that
+price when the order arrives, the other 0.006 ETH can stay open.
+
+For a demo submission set `BITGET_DEMO_KEY`, `BITGET_DEMO_SECRET` and
+`BITGET_DEMO_PASSPHRASE` using Bitget demo credentials. Explicitly set
+`SUBMIT_BITGET_DEMO=yes`. CCXT's Bitget adapter supplies the demo header
+when sandbox mode is enabled. Check demo order history before repeating
+the command because each invocation can submit another order.
+
+For an example that monitors the remaining quantity and cancels after
+a deadline, see [Binance limit orders in TypeScript](/blog/binance-spot-trading-typescript).

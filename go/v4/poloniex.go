@@ -62,7 +62,7 @@ func (this *Poloniex) Describe() map[string]any {
 			"fetchFundingInterval":           false,
 			"fetchFundingIntervals":          false,
 			"fetchFundingRate":               true,
-			"fetchFundingRateHistory":        false,
+			"fetchFundingRateHistory":        true,
 			"fetchFundingRates":              nil,
 			"fetchGreeks":                    false,
 			"fetchLedger":                    nil,
@@ -3837,6 +3837,99 @@ func (this *Poloniex) ParseFundingRate(contract map[string]any, optionalArgs ...
 	})
 }
 
+/**
+ * @method
+ * @name poloniex#fetchFundingRateHistory
+ * @description fetches historical funding rate prices. The exchange chooses which rows it returns: the row limit defaults to 100, its ordering and boundaries are not documented, and its Chinese docs say the start time defaults to the start of the current day (timezone not stated, not independently verified), so pass since to ask for older data. since and until are sent as milliseconds although the English docs say seconds. The result is not guaranteed to be complete or to start at since
+ * @see https://api-docs.poloniex.com/v3/futures/api/market/get-the-historical-funding-rates
+ * @param {string} symbol unified symbol of the swap market to fetch the funding rate history for (required)
+ * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
+ * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch, max 1000, the exchange default is 100
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
+ * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
+ */
+func (this *Poloniex) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingRateHistory] {
+	ch := make(chan AsyncResult[[]FundingRateHistory], 1)
+	go this.fetchFundingRateHistoryBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Poloniex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
+	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
+	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
+	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
+	if symbol == nil {
+		panic(ArgumentsRequired(this.Id + " fetchFundingRateHistory() requires a symbol argument"))
+	}
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var market map[string]any = this.Market(symbol)
+	if !(*this.SafeBool(market, "swap", false)) {
+		panic(BadSymbol(this.Id + " fetchFundingRateHistory() supports swap contracts only"))
+	}
+	var request map[string]any = map[string]any{
+		"symbol": market["id"],
+	}
+	if since != nil {
+		request["sT"] = *since
+	}
+	if limit != nil {
+		request["limit"] = *limit
+	}
+	var until *int64 = this.SafeInteger2(params, "until", "till")
+	if until != nil {
+		request["eT"] = *until
+	}
+	r1 := <-this.SwapPublicGetV3MarketFundingRateHistory(this.Extend(request, this.OmitDict(params, []string{"until", "till"})))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
+	//
+	//    {
+	//        "code": 200,
+	//        "data": [
+	//            {
+	//                "fR": "0.000004",
+	//                "fT": "1719964800000",
+	//                "s": "BTC_USDT_PERP"
+	//            }
+	//        ],
+	//        "msg": "Success"
+	//    }
+	//
+	data, _ := response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
+	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.ParseFundingRateHistories(data, market, since, limit))}
+}
+
+func (this *Poloniex) ParseFundingRateHistory(contract any, optionalArgs ...any) FundingRateHistory {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
+	//
+	//    {
+	//        "fR": "0.000004",
+	//        "fT": "1719964800000",
+	//        "s": "BTC_USDT_PERP"
+	//    }
+	//
+	var marketId *string = this.SafeString(contract, "s")
+	var timestamp *int64 = this.SafeInteger(contract, "fT")
+	return FundingRateHistoryFromMap(map[string]any{
+		"info":        contract,
+		"symbol":      this.SafeSymbol(marketId, market),
+		"fundingRate": this.SafeNumber(contract, "fR"),
+		"timestamp":   timestamp,
+		"datetime":    this.Iso8601(timestamp),
+	})
+}
+
 func (this *Poloniex) ParseFundingInterval(interval *string) *string {
 	var intervals map[string]any = map[string]any{
 		"3600000":  "1h",
@@ -6122,6 +6215,33 @@ func (this *Poloniex) FetchFundingRate(symbol string, options ...FetchFundingRat
 		return FundingRate{}, r.Err
 	}
 	var res FundingRate = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name poloniex#fetchFundingRateHistory
+ * @description fetches historical funding rate prices. The exchange chooses which rows it returns: the row limit defaults to 100, its ordering and boundaries are not documented, and its Chinese docs say the start time defaults to the start of the current day (timezone not stated, not independently verified), so pass since to ask for older data. since and until are sent as milliseconds although the English docs say seconds. The result is not guaranteed to be complete or to start at since
+ * @see https://api-docs.poloniex.com/v3/futures/api/market/get-the-historical-funding-rates
+ * @param {string} symbol unified symbol of the swap market to fetch the funding rate history for (required)
+ * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
+ * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch, max 1000, the exchange default is 100
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
+ * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
+ */
+func (this *Poloniex) FetchFundingRateHistory(options ...FetchFundingRateHistoryOptions) ([]FundingRateHistory, error) {
+
+	opts := FetchFundingRateHistoryOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchFundingRateHistoryAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []FundingRateHistory = r.Value
 	return res, nil
 }
 

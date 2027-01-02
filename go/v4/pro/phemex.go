@@ -2140,7 +2140,11 @@ func (this *Phemex) HandleAuthenticate(client ccxt.ClientInterface, message map[
 	var status *string = this.SafeString(result, "status")
 	var messageHash string = "authenticated"
 	if status != nil && *status == "success" {
-		client.Resolve(message, messageHash)
+		_, ok1 := client.GetFutures()[messageHash]
+		if ok1 {
+			var future *ccxt.Future = client.GetFutures()[messageHash]
+			future.Resolve(true)
+		}
 	} else {
 		var errorVar error = ccxt.AuthenticationError(this.Id + " " + this.Json(message))
 		client.Reject(errorVar, messageHash)
@@ -2208,37 +2212,30 @@ func (this *Phemex) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	v1, _ := this.UrlsApi["ws"].(string)
 	var url string = v1
 	var client ccxt.ClientInterface = this.Client(url)
-	var requestId int64 = this.RequestId()
 	var messageHash string = "authenticated"
-	if client.SubscriptionHas(messageHash) {
-		var existingFuture any = client.SubscriptionGet(messageHash)
-		if existingFuture != nil {
-			ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](existingFuture)}
-			return
-		}
-	}
-	var expiryDelta int64 = *this.SafeInteger(this.Options, "expires", 120)
-	var expiration int64 = (this.Seconds() + expiryDelta)
-	var payload string = this.ApiKey + strconv.FormatInt(expiration, 10)
-	var signature string = this.Hmac(this.Encode(payload), this.Encode(this.Secret), ccxt.Sha256)
-	var method string = "user.auth"
-	var request map[string]any = map[string]any{
-		"method": method,
-		"params": []any{"API", this.ApiKey, signature, expiration},
-		"id":     requestId,
-	}
-	var subscriptionHash string = strconv.FormatInt(requestId, 10)
-	var message map[string]any = this.Extend(request, params)
+	var future *ccxt.Future = client.ReusableFuture(messageHash)
 	if !(client.SubscriptionHas(messageHash)) {
+		var requestId int64 = this.RequestId()
+		var expiryDelta int64 = *this.SafeInteger(this.Options, "expires", 120)
+		var expiration int64 = (this.Seconds() + expiryDelta)
+		var payload string = this.ApiKey + strconv.FormatInt(expiration, 10)
+		var signature string = this.Hmac(this.Encode(payload), this.Encode(this.Secret), ccxt.Sha256)
+		var method string = "user.auth"
+		var request map[string]any = map[string]any{
+			"method": method,
+			"params": []any{"API", this.ApiKey, signature, expiration},
+			"id":     requestId,
+		}
+		var subscriptionHash string = strconv.FormatInt(requestId, 10)
+		var message map[string]any = this.Extend(request, params)
 		client.SubscriptionSet(subscriptionHash, this.HandleAuthenticate)
+		this.Watch(url, messageHash, message, messageHash)
 	}
-	r := <-this.Watch(url, messageHash, message, messageHash)
+	r := <-future.Await()
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var future any = r.Value
-	client.SubscriptionSet(messageHash, future)
-	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](future)}
+	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r.Value)}
 }
 
 func NewPhemex(userConfig map[string]any) *Phemex {

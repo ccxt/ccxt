@@ -293,3 +293,18 @@ test('Rust only shares literal nested defaults on the lazy initialization path',
     assert.match(out, /static DEFAULT: .*"cost".*"min"/);
     assert.match(out, /"precision".*"step"/);
 });
+
+test('Rust keeps the type of an error held in a variable, whatever its class name ends with', () => {
+    for (const [cls, ctor] of [['InvalidNonce', 'invalid_nonce'], ['RequestTimeout', 'request_timeout'], ['ChecksumError', 'checksum_error']]) {
+        const { sourceFile, checker } = createInMemoryIRProgram(`
+            import { ${cls} } from '../base/errors.js';
+            class demo {
+                handle(client: any, messageHash: string) {
+                    const error = new ${cls} ('skipped a message');
+                    client.reject (error, messageHash);
+                }
+            }`, 'ts/src/pro/virtual.ts');
+        const out = new RustPrinter().printModule(lowerSourceFile(sourceFile, checker, { strict: true }));
+        assert.match(out, new RegExp(`error: ExchangeError = ${ctor}\\(`), cls);
+    }
+});

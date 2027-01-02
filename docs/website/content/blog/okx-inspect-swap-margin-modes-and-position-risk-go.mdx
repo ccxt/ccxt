@@ -1,0 +1,63 @@
+---
+title: "How to check margin mode and position risk on OKX in Go"
+description: "Use CCXT FetchPositions in Go on OKX. Print the venue margin mode alongside collateral and liquidation estimates."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, okx, derivatives]
+---
+
+Print the venue margin mode alongside collateral and liquidation estimates. Positions on the same account can use different margin configurations.
+
+In CCXT, `FetchPositions` reads position sizes, margin information and PnL for the selected account.
+
+## Run the example
+
+Save the code as `main.go`. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. Use a read-only key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"os"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func val[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+func main() {
+	e := ccxt.NewOkx(map[string]any{"timeout": 10000, "apiKey": os.Getenv("OKX_API_KEY"), "secret": os.Getenv("OKX_SECRET"), "password": os.Getenv("OKX_PASSPHRASE")})
+	for _, p := range must(e.FetchPositions(ccxt.WithFetchPositionsParams(map[string]any{"instType": "SWAP"}))) {
+		fmt.Println(val(p.Symbol), val(p.MarginMode), val(p.MarginRatio), val(p.Collateral), val(p.LiquidationPrice))
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Read the settlement asset after the colon in a CCXT contract symbol. For example, `BTC/USDT:USDT` settles in USDT. Check `contractSize` before interpreting a contract count as BTC.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

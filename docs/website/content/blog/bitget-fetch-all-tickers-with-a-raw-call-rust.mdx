@@ -1,0 +1,72 @@
+---
+title: "How to call the Bitget API directly through CCXT in Rust"
+description: "Call Bitget's spot tickers endpoint through CCXT's implicit API in Rust and rank the markets by 24-hour USDT volume from the raw response."
+author: CCXT Team
+date: 2026-09-06T14:17:00Z
+tags: [tutorials, rust, bitget, rest-api, market-data]
+---
+
+This program calls a Bitget endpoint directly through CCXT and works with the raw reply: all spot tickers in one request, ranked by 24-hour volume.
+
+`GET /api/v2/spot/market/tickers` on the public spot API is `public_spot_get_v2_spot_market_tickers`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bitget, Params, TypedExchange, Value};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Bitget::new(None);
+
+    // GET /api/v2/spot/market/tickers without a symbol returns every spot ticker.
+    let raw: Value = exchange
+        .call("public_spot_get_v2_spot_market_tickers", vec![Params::new().into()])
+        .await?;
+    let rows = raw.at("data").as_array().ok_or("no data array")?;
+
+    // Raw rows use Bitget's field names and string numbers.
+    let mut volumes: Vec<(&str, f64)> = rows
+        .iter()
+        .filter_map(|row| Some((row.at("symbol").as_str()?, row.at("usdtVolume").as_str()?.parse().ok()?)))
+        .collect();
+    volumes.sort_by(|a, b| b.1.total_cmp(&a.1));
+
+    println!("{} spot tickers in one raw call", rows.len());
+    for (id, volume) in volumes.iter().take(5) {
+        println!("{id:<12} {:>10.1}M USDT in 24h", volume / 1e6);
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+3628 spot tickers in one raw call
+RSPYUSDT        31671.4M USDT in 24h
+RQQQUSDT        16252.9M USDT in 24h
+RNVDAUSDT       15220.9M USDT in 24h
+```
+
+Note that `load_markets` is never called. A raw endpoint needs no symbol translation, so the program makes exactly one request.
+
+The price of that directness is in the parsing. Rows are identified by Bitget's ids, such as `BTCUSDT`, and `usdtVolume` is a string that has to be converted. `filter_map` with `?` skips any row where a field is missing or not a number. The top of the list here is not coins: the ids look like tokenized stock products, which the raw ticker data does not label. The unified market list has flags for that.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

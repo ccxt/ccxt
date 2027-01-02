@@ -510,7 +510,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		if !reload {
 			if !SafeMapIsNil(this.Markets) {
 				if SafeMapIsNil(this.Markets_by_id) {
-					this.SetMarkets(SafeMapView(this.Markets), nil) // returns SafeMapView(this.Markets)
+					this.DerivedExchange.SetMarkets(SafeMapView(this.Markets), nil) // returns SafeMapView(this.Markets)
 					ch <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
 					return
 				}
@@ -537,15 +537,9 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 
 		this.DeleteOption("cachedCurrencies")
 
-		this.SetMarkets(markets, currencies) // returns SafeMapView(this.Markets) (panics when unset)
-		// prediction exchanges build an outcome lookup from the loaded markets via the
-		// PredictionExchange.SetMarkets override. Go has no virtual dispatch, so the base
-		// SetMarkets above bypasses it — invoke setOutcomesFromMarkets on the concrete
-		// instance when it implements it (non-prediction exchanges do not, so they are
-		// unaffected). Mirrors the TS override that runs inside setMarkets.
-		if pred, ok := this.Itf.(interface{ SetOutcomesFromMarkets() }); ok {
-			pred.SetOutcomesFromMarkets()
-		}
+		// through DerivedExchange, so that the overrides run (deepcoin adds market ids, the
+		// prediction exchanges build their outcome lookup)
+		this.DerivedExchange.SetMarkets(markets, currencies) // returns SafeMapView(this.Markets) (panics when unset)
 
 		ch <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
 	}()
@@ -1899,6 +1893,22 @@ func (this *BaseExchange) CallEndpointAsync(endpointName string, args ...any) <-
 	return this.callEndpointAsync(endpointName, args...)
 }
 
+// throttleWs applies the per-client limiter or the callback supplied in options.ws.
+func (this *BaseExchange) throttleWs(client *WSClient) error {
+	if !this.EnableRateLimit || client.Throttle == nil {
+		return nil
+	}
+	options := SafeValue(this.Options, "ws", nil)
+	cost := SafeValue(options, "cost", 1)
+	switch throttle := client.Throttle.(type) {
+	case *Throttler:
+		<-throttle.Throttle(cost)
+	case func(any) error:
+		return throttle(cost)
+	}
+	return nil
+}
+
 // SendWsMessageAsync waits for the write without registering a subscription or waiting for a reply.
 func (this *BaseExchange) SendWsMessageAsync(url any, message map[string]any) <-chan AsyncResult[any] {
 	ch := make(chan AsyncResult[any], 1)
@@ -1916,15 +1926,8 @@ func (this *BaseExchange) SendWsMessageAsync(url any, message map[string]any) <-
 		if err == nil {
 			err = (<-connected.Await()).Err
 		}
-		if err == nil && this.EnableRateLimit && client.Throttle != nil {
-			options := SafeValue(this.Options, "ws", map[string]any{})
-			cost := SafeValue(options, "cost", 1)
-			switch throttle := client.Throttle.(type) {
-			case *Throttler:
-				<-throttle.Throttle(cost)
-			case func(any) error:
-				err = throttle(cost)
-			}
+		if err == nil {
+			err = this.throttleWs(client)
 		}
 		if err == nil {
 			err = (<-client.SendAsync(message)).Err
@@ -2010,19 +2013,10 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(this.Options, "ws", make(map[string]any))
-			cost := SafeValue(options, "cost", 1)
 			if message != nil {
-				if this.EnableRateLimit && client.Throttle != nil {
-					// add cost here |
-					//               |
-					//               V
-					if throttleFunc, ok := client.Throttle.(func(any) error); ok {
-						if err := throttleFunc(cost); err != nil {
-							client.OnError(err)
-							return
-						}
-					}
+				if err := this.throttleWs(client); err != nil {
+					client.OnError(err)
+					return
 				}
 				if err := (<-client.SendAsync(message)).Err; err != nil {
 					client.OnError(err)
@@ -2310,18 +2304,10 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(this.Options, "ws", make(map[string]any))
-			cost := SafeValue(options, "cost", 1)
 			if message != nil {
-				if this.EnableRateLimit && client.Throttle != nil {
-					// add cost here |
-					//               |
-					//               V
-					if throttleFunc, ok := client.Throttle.(func(any) error); ok {
-						if err := throttleFunc(cost); err != nil {
-							client.OnError(err)
-						}
-					}
+				if err := this.throttleWs(client); err != nil {
+					client.OnError(err)
+					return
 				}
 				if err := (<-client.SendAsync(message)).Err; err != nil {
 					for _, subscribeHash := range missingSubscriptions {

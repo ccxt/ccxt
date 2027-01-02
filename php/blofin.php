@@ -19,7 +19,7 @@ class blofin extends Exchange {
             'pro' => true,
             'has' => array(
                 'CORS' => null,
-                'spot' => false,
+                'spot' => true,
                 'margin' => false,
                 'swap' => true,
                 'future' => false,
@@ -504,6 +504,12 @@ class blofin extends Exchange {
                 ),
             ),
             'fees' => array(
+                'spot' => array(
+                    // regular tier, https://blofin.com/en/academy/guides/blofin-vip/what-is-blofin-vip
+                    // (high-risk spot symbols are charged double, with no per-market flag in the instruments payload)
+                    'taker' => $this->parse_number('0.00100'),
+                    'maker' => $this->parse_number('0.00100'),
+                ),
                 'swap' => array(
                     'taker' => $this->parse_number('0.00060'),
                     'maker' => $this->parse_number('0.00020'),
@@ -574,6 +580,8 @@ class blofin extends Exchange {
                     'fetchCurrencies' => array(
                         'private' => true,
                     ),
+                    // private spot trading (spot/trade/*) is not implemented yet, only public spot data, fetchBalance and fetchMyTrades,
+                    // private spot methods throw NotSupported, the structures below only declare the unsupported shape
                     'createOrder' => array(
                         'marginMode' => false,
                         'triggerPrice' => false,
@@ -583,6 +591,32 @@ class blofin extends Exchange {
                         'takeProfitPrice' => false,
                         'attachedStopLossTakeProfit' => null,
                         'hedged' => false,
+                    ),
+                    'createOrders' => array(
+                        'max' => 0,
+                    ),
+                    'fetchOrder' => array(
+                        'marginMode' => false,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOpenOrders' => array(
+                        'marginMode' => false,
+                        'limit' => 0,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchClosedOrders' => array(
+                        'marginMode' => false,
+                        'limit' => 0,
+                        'daysBack' => 0,
+                        'daysBackCanceled' => 0,
+                        'untilDays' => 0,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => true,
                     ),
                 ),
                 'forDerivatives' => array(
@@ -820,6 +854,31 @@ class blofin extends Exchange {
         ));
     }
 
+    public function check_spot_market(?array $market, string $methodName): void {
+        /**
+         * @ignore
+         * throws if the market is a spot market, for methods that only support swap markets
+         * @param {array} $market market structure
+         * @param {string} $methodName name of the calling method
+         */
+        if (($market !== null) && $this->safe_bool($market, 'spot', false)) {
+            throw new NotSupported($this->id . ' ' . $methodName . '() is not supported for spot markets yet');
+        }
+    }
+
+    public function check_spot_params(array $params, string $methodName): void {
+        /**
+         * @ignore
+         * throws if params request the spot market type, for methods that only support swap markets
+         * @param {array} $params extra parameters specific to the exchange API endpoint
+         * @param {string} $methodName name of the calling method
+         */
+        $type = $this->safe_string_2($params, 'type', 'defaultType');
+        if ($type === 'spot') {
+            throw new NotSupported($this->id . ' ' . $methodName . '() is not supported for spot markets yet');
+        }
+    }
+
     public function fetch_markets($params = array()): array {
         /**
          * retrieves data on all markets for blofin
@@ -829,8 +888,18 @@ class blofin extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        $response = $this->publicGetMarketInstruments($params);
-        $data = $this->safe_list($response, 'data', array());
+        $paramsOmitted = $this->omit($params, array('type', 'defaultType'));
+        $swapResponse = $this->publicGetMarketInstruments($paramsOmitted);
+        $swapData = $this->safe_list($swapResponse, 'data', array());
+        // spot instruments live under a separate endpoint family and require instType,
+        // spot and swap share instIds (e.g. BTC-USDT is both BTC/USDT and BTC/USDT:USDT),
+        // so every parse path below passes the market explicitly instead of resolving by raw id
+        $spotRequest = array(
+            'instType' => 'SPOT',
+        );
+        $spotResponse = $this->publicGetSpotMarketInstruments($this->extend($paramsOmitted, $spotRequest));
+        $spotData = $this->safe_list($spotResponse, 'data', array());
+        $data = array_merge($swapData, $spotData);
         return $this->parse_markets($data);
     }
 
@@ -845,6 +914,9 @@ class blofin extends Exchange {
         $baseId = $this->safe_string($market, 'baseCurrency');
         $quoteId = $this->safe_string($market, 'quoteCurrency');
         $settleId = $this->safe_string($market, 'settleCurrency', $quoteId);
+        if ($spot) {
+            $settleId = null;
+        }
         $settle = $this->safe_currency_code($settleId);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
@@ -859,7 +931,11 @@ class blofin extends Exchange {
         $fees = $this->safe_dict_2($this->fees, $type, 'trading', array());
         $taker = $this->safe_number($fees, 'taker');
         $maker = $this->safe_number($fees, 'maker');
-        $maxLeverage = $this->safe_string($market, 'maxLeverage', '100');
+        $defaultMaxLeverage = '100';
+        if ($spot) {
+            $defaultMaxLeverage = '1';
+        }
+        $maxLeverage = $this->safe_string($market, 'maxLeverage', $defaultMaxLeverage);
         $maxLeverage = Precise::string_max($maxLeverage, '1');
         $isActive = ($this->safe_string($market, 'state') === 'live');
         $contractType = $this->safe_string($market, 'contractType');
@@ -944,9 +1020,13 @@ class blofin extends Exchange {
         $request = array(
             'instId' => $market['id'],
         );
+        $isSpot = $this->safe_bool($market, 'spot', false);
+        if ($isSpot) {
+            $request['instType'] = 'SPOT';
+        }
         $limitValue = ($limit === null) ? 50 : $limit;
         $request['size'] = $limitValue; // max 100
-        $response = $this->publicGetMarketBooks($this->extend($request, $params));
+        $response = ($isSpot) ? $this->publicGetSpotMarketBooks($this->extend($request, $params)) : $this->publicGetMarketBooks($this->extend($request, $params));
         //
         //     {
         //         "code": "0",
@@ -996,15 +1076,16 @@ class blofin extends Exchange {
         //
         $timestamp = $this->safe_integer($ticker, 'ts');
         $marketId = $this->safe_string($ticker, 'instId');
-        $marketResolved = $this->safe_market($marketId, $market, '-');
+        // spot and swap share instIds, so without an explicit market this resolves as swap (the historical default)
+        $marketType = ($market !== null) ? $this->safe_string($market, 'type') : 'swap';
+        $marketResolved = $this->safe_market($marketId, $market, '-', $marketType);
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $last = $this->safe_string($ticker, 'last');
         $open = $this->safe_string($ticker, 'open24h');
         $spot = $marketResolved['spot'];
         $linear = $this->safe_bool($marketResolved, 'linear', false);
-        $quoteVolume = ($spot) ? $this->safe_string($ticker, 'volCurrency24h') : null;
-        // vol24h is in contracts for swaps, volCurrency24h is in base currency
-        $baseVolume = ($linear) ? $this->safe_string($ticker, 'volCurrency24h') : $this->safe_string($ticker, 'vol24h');
+        // vol24h is in contracts for swaps (null for spot), volCurrency24h is in base currency for both spot and linear swaps
+        $baseVolume = ($spot || $linear) ? $this->safe_string($ticker, 'volCurrency24h') : $this->safe_string($ticker, 'vol24h');
         $high = $this->safe_string($ticker, 'high24h');
         $low = $this->safe_string($ticker, 'low24h');
         return $this->safe_ticker(array(
@@ -1026,7 +1107,7 @@ class blofin extends Exchange {
             'percentage' => null,
             'average' => null,
             'baseVolume' => $baseVolume,
-            'quoteVolume' => $quoteVolume,
+            'quoteVolume' => null,
             'indexPrice' => $this->safe_string($ticker, 'indexPrice'),
             'markPrice' => $this->safe_string($ticker, 'markPrice'),
             'info' => $ticker,
@@ -1050,7 +1131,11 @@ class blofin extends Exchange {
         $request = array(
             'instId' => $market['id'],
         );
-        $response = $this->publicGetMarketTickers($this->extend($request, $params));
+        $isSpot = $this->safe_bool($market, 'spot', false);
+        if ($isSpot) {
+            $request['instType'] = 'SPOT';
+        }
+        $response = ($isSpot) ? $this->publicGetSpotMarketTickers($this->extend($request, $params)) : $this->publicGetMarketTickers($this->extend($request, $params));
         $data = $this->safe_list($response, 'data', array());
         $first = $this->safe_dict($data, 0, array());
         return $this->parse_ticker($first, $market);
@@ -1071,6 +1156,10 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        if ($this->safe_bool($market, 'spot', false)) {
+            // there is no spot mark price endpoint, the spot ticker last price is the closest equivalent
+            return $this->fetch_ticker($symbol, $params);
+        }
         $request = array(
             'instId' => $market['id'],
         );
@@ -1088,15 +1177,71 @@ class blofin extends Exchange {
          *
          * @param {string[]} [$symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.type] 'spot' or 'swap', defaults to the type of the first symbol, spot and swap tickers are merged when no symbols and no type are assigned
          * @return {array} a dictionary of {@link https://docs.ccxt.com/?id=ticker-structure ticker structures}
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $response = $this->publicGetMarketTickers($params);
+        $typeParam = $this->safe_string($params, 'type');
+        $defaultTypeParam = $this->safe_string($params, 'defaultType');
+        if (($symbolsNormalized === null) && ($typeParam === null) && ($defaultTypeParam === null)) {
+            // no symbols and no explicit type, return tickers for all markets, spot and swap combined
+            $spotParams = $this->extend($params, array(
+                'type' => 'spot',
+            ));
+            $swapParams = $this->extend($params, array(
+                'type' => 'swap',
+            ));
+            $spotTickers = $this->fetch_tickers(null, $spotParams);
+            $swapTickers = $this->fetch_tickers(null, $swapParams);
+            return $this->extend($spotTickers, $swapTickers);
+        }
+        $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
+        list($type, $query) = $this->handle_market_type_and_params('fetchTickers', $firstMarket, $params);
+        if (($type !== 'spot') && ($type !== 'swap')) {
+            throw new NotSupported($this->id . ' fetchTickers() does not support ' . $type . ' markets');
+        }
+        if ($symbolsNormalized !== null) {
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $symbolMarket = $this->market($symbolsNormalized[$i]);
+                if ($this->safe_string($symbolMarket, 'type') !== $type) {
+                    throw new NotSupported($this->id . ' fetchTickers() requires symbols of a single market type, fetch spot and swap tickers separately');
+                }
+            }
+        }
+        $request = array();
+        if ($type === 'spot') {
+            $request['instType'] = 'SPOT';
+        }
+        $response = ($type === 'spot') ? $this->publicGetSpotMarketTickers($this->extend($request, $query)) : $this->publicGetMarketTickers($query);
         $tickers = $this->safe_list($response, 'data', array());
-        return $this->parse_tickers($tickers, $symbolsNormalized);
+        // spot and swap share instIds and the spot tickers endpoint returns more rows than there are spot instruments,
+        // so resolve each row against markets of the requested type only and skip unknown ids
+        $marketsById = array();
+        $markets = $this->markets;
+        $marketSymbolsList = (is_array($markets) ? array_keys($markets) : array());
+        for ($i = 0; $i < count($marketSymbolsList); $i++) {
+            $currentMarket = $this->safe_dict($markets, $marketSymbolsList[$i], array());
+            if ($this->safe_string($currentMarket, 'type') === $type) {
+                $marketsById[$this->safe_string($currentMarket, 'id', '')] = $currentMarket;
+            }
+        }
+        $result = array();
+        for ($i = 0; $i < count($tickers); $i++) {
+            $ticker = $this->safe_dict($tickers, $i, array());
+            $marketId = $this->safe_string($ticker, 'instId');
+            $tickerMarket = $this->safe_dict($marketsById, $marketId);
+            if ($tickerMarket === null) {
+                continue;
+            }
+            $tickerSymbol = $this->safe_string($tickerMarket, 'symbol', '');
+            if (($symbolsNormalized === null) || in_array($tickerSymbol, $symbolsNormalized, true)) {
+                $result[$tickerSymbol] = $this->parse_ticker($ticker, $tickerMarket);
+            }
+        }
+        return $result;
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -1144,7 +1289,15 @@ class blofin extends Exchange {
         //
         $id = $this->safe_string($trade, 'tradeId');
         $marketId = $this->safe_string($trade, 'instId');
-        $marketResolved = $this->safe_market($marketId, $market, '-');
+        // spot and swap share instIds: an explicit market wins, spot my-trades are marked by feeCurrency, otherwise swap
+        $feeCurrencyRaw = $this->safe_string($trade, 'feeCurrency');
+        $marketType = 'swap';
+        if ($market !== null) {
+            $marketType = $this->safe_string($market, 'type');
+        } elseif ($feeCurrencyRaw !== null) {
+            $marketType = 'spot';
+        }
+        $marketResolved = $this->safe_market($marketId, $market, '-', $marketType);
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($trade, 'ts');
         $price = $this->safe_string_2($trade, 'price', 'fillPrice');
@@ -1236,10 +1389,13 @@ class blofin extends Exchange {
             $request['limit'] = $limit; // default 100
         }
         list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsNoPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades');
-        if ($method !== 'publicGetMarketTrades') {
+        $isSpot = $this->safe_bool($market, 'spot', false);
+        if ($isSpot) {
+            $request['instType'] = 'SPOT';
+        } elseif ($method !== 'publicGetMarketTrades') {
             return $this->parse_trades(array(), $market, $since, $limit);
         }
-        $response = $this->publicGetMarketTrades($this->extend($request, $paramsMethod));
+        $response = ($isSpot) ? $this->publicGetSpotMarketTrades($this->extend($request, $paramsMethod)) : $this->publicGetMarketTrades($this->extend($request, $paramsMethod));
         $data = $this->safe_list($response, 'data', array());
         return $this->parse_trades($data, $market, $since, $limit);
     }
@@ -1291,6 +1447,11 @@ class blofin extends Exchange {
         }
         $market = $this->market($symbol);
         list($paginate, $query) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
+        $isSpot = $this->safe_bool($market, 'spot', false);
+        $price = $this->safe_string($query, 'price');
+        if ($isSpot && ($price !== null)) {
+            throw new NotSupported($this->id . ' fetchOHLCV() does not support mark or index candles for spot markets');
+        }
         if ($paginate) {
             return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $query, 100);
         }
@@ -1309,10 +1470,15 @@ class blofin extends Exchange {
         if ($until !== null) {
             $request['after'] = $until;
         }
-        $price = $this->safe_string($query, 'price');
+        if ($isSpot) {
+            $request['instType'] = 'SPOT';
+        }
         $requestParams = $this->extend($request, $this->omit($query, array('until', 'price')));
         $data = array();
-        if ($price === 'mark') {
+        if ($isSpot) {
+            $spotResponse = $this->publicGetSpotMarketCandles($requestParams);
+            $data = $this->safe_list($spotResponse, 'data', array());
+        } elseif ($price === 'mark') {
             $markResponse = $this->publicGetMarketMarkPriceCandles($requestParams);
             $data = $this->safe_list($markResponse, 'data', array());
         } elseif ($price === 'index') {
@@ -1345,13 +1511,14 @@ class blofin extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
+        $market = $this->market($symbol);
+        $this->check_spot_market($market, 'fetchFundingRateHistory');
         $paginate = false;
         $query = array();
         list($paginate, $query) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
             return $this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $query, 100);
         }
-        $market = $this->market($symbol);
         $request = array(
             'instId' => $market['id'],
         );
@@ -1393,7 +1560,7 @@ class blofin extends Exchange {
         //    }
         //
         $marketId = $this->safe_string($contract, 'instId');
-        $symbol = $this->safe_symbol($marketId, $market);
+        $symbol = $this->safe_symbol($marketId, $market, null, 'swap');
         $fundingTime = $this->safe_integer($contract, 'fundingTime');
         $fundingInterval = $this->safe_string($contract, 'fundingInterval');
         $intervalUnits = array(
@@ -1442,6 +1609,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'fetchFundingRate');
         if (!$market['swap']) {
             throw new ExchangeError($this->id . ' fetchFundingRate() is only valid for swap markets');
         }
@@ -1634,6 +1802,7 @@ class blofin extends Exchange {
         $isMarketOrder = $type === 'market';
         $query = $this->omit($query, array('timeInForce'));
         $ioc = ($timeInForce === 'IOC') || ($type === 'ioc');
+        $fok = ($timeInForce === 'FOK') || ($type === 'fok');
         $marketIOC = ($isMarketOrder && $ioc);
         if ($isMarketOrder || $marketIOC) {
             $request['orderType'] = 'market';
@@ -1647,7 +1816,11 @@ class blofin extends Exchange {
         $postOnly = false;
         list($postOnly, $query) = $this->handle_post_only($isMarketOrder, $type === 'post_only', $query);
         if ($postOnly) {
-            $request['type'] = 'post_only';
+            $request['orderType'] = 'post_only';
+        } elseif ($ioc && !$marketIOC) {
+            $request['orderType'] = 'ioc';
+        } elseif ($fok && !$isMarketOrder) {
+            $request['orderType'] = 'fok';
         }
         $stopLoss = $this->safe_dict($query, 'stopLoss');
         $takeProfit = $this->safe_dict($query, 'takeProfit');
@@ -1750,7 +1923,14 @@ class blofin extends Exchange {
             $type = 'trigger';
         }
         $marketId = $this->safe_string($order, 'instId');
-        $marketResolved = $this->safe_market($marketId, $market);
+        // spot and swap share instIds: an explicit market wins, then the instType field when present, otherwise swap
+        $marketType = $this->safe_string_lower($order, 'instType');
+        if ($market !== null) {
+            $marketType = $this->safe_string($market, 'type');
+        } elseif ($marketType === null) {
+            $marketType = 'swap';
+        }
+        $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
         $symbol = $this->safe_symbol($marketId, $marketResolved, '-');
         $filled = $this->safe_string($order, 'filledSize');
         $price = $this->safe_string_n($order, array('px', 'price', 'orderPrice'));
@@ -1852,6 +2032,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'createOrder');
         $isStopLossPriceDefined = $this->safe_string($params, 'stopLossPrice') !== null;
         $isTakeProfitPriceDefined = $this->safe_string($params, 'takeProfitPrice') !== null;
         $isTriggerOrder = $this->safe_string($params, 'triggerPrice') !== null;
@@ -1963,6 +2144,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'cancelOrder');
         $request = array(
             'instId' => $market['id'],
         );
@@ -2015,6 +2197,7 @@ class blofin extends Exchange {
             $side = $this->safe_string($rawOrder, 'side');
             $amount = $this->safe_number($rawOrder, 'amount');
             $price = $this->safe_number($rawOrder, 'price');
+            $this->check_spot_market($this->market($marketId), 'createOrders');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $extendedParams = $this->extend($orderParams, $params); // the request does not accept extra params since it's a list, so we're extending each order with the common params
             $orderRequest = $this->create_order_request($marketId, $type, $side, $amount, $price, $extendedParams);
@@ -2054,6 +2237,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'editOrder');
         $request = array(
             'instId' => $market['id'],
         );
@@ -2162,6 +2346,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'fetchOrder');
         $response = $this->request_order_detail($id, $market['id'], $params);
         $data = $this->safe_dict($response, 'data');
         if ($data === null) {
@@ -2208,6 +2393,10 @@ class blofin extends Exchange {
          */
         if ($this->markets === null) {
             $this->load_markets();
+        }
+        $this->check_spot_params($params, 'fetchOpenOrders');
+        if ($symbol !== null) {
+            $this->check_spot_market($this->market($symbol), 'fetchOpenOrders');
         }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOpenOrders', 'paginate', false);
         if ($paginate) {
@@ -3102,6 +3291,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'cancelOrders');
         $request = array();
         $method = $this->handle_option('cancelOrders', 'method', 'privatePostTradeCancelBatchOrders');
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
@@ -3211,6 +3401,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'fetchPosition');
         $request = array(
             'instId' => $market['id'],
         );
@@ -3238,6 +3429,12 @@ class blofin extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
+        $this->check_spot_params($params, 'fetchPositions');
+        if ($symbols !== null) {
+            for ($i = 0; $i < count($symbols); $i++) {
+                $this->check_spot_market($this->market($symbols[$i]), 'fetchPositions');
+            }
+        }
         $symbolsNormalized = $this->market_symbols($symbols);
         $response = $this->privateGetAccountPositions($params);
         $data = $this->safe_list($response, 'data', array());
@@ -3263,9 +3460,13 @@ class blofin extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
+        $this->check_spot_params($params, 'fetchPositionsHistory');
         $request = array();
         $market = null;
         if ($symbols !== null) {
+            for ($i = 0; $i < count($symbols); $i++) {
+                $this->check_spot_market($this->market($symbols[$i]), 'fetchPositionsHistory');
+            }
             $symbolsLength = count($symbols);
             if ($symbolsLength > 0) {
                 $market = $this->market($symbols[0]);
@@ -3363,7 +3564,13 @@ class blofin extends Exchange {
         //            },
         //
         $marketId = $this->safe_string($position, 'instId');
-        $marketResolved = $this->safe_market($marketId, $market);
+        $marketType = $this->safe_string_lower($position, 'instType');
+        if ($market !== null) {
+            $marketType = $this->safe_string($market, 'type');
+        } elseif ($marketType === null) {
+            $marketType = 'swap';
+        }
+        $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
         $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $pos = $this->safe_string($position, 'positions');
         $contractsAbs = Precise::string_abs($pos);
@@ -3487,6 +3694,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'fetchMarketLeverageTiers');
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchMarketLeverageTiers', $params, 'cross');
         $request = array(
             'instId' => $market['id'],
@@ -3520,7 +3728,7 @@ class blofin extends Exchange {
             $marketId = $this->safe_string($tier, 'symbol');
             $tiers[] = array(
                 'tier' => ($i + 1),
-                'symbol' => $this->safe_symbol($marketId, $market),
+                'symbol' => $this->safe_symbol($marketId, $market, null, 'swap'),
                 'currency' => $this->safe_string($market, 'quote'),
                 'minNotional' => $this->safe_number($tier, 'minSize'),
                 'maxNotional' => $this->safe_number($tier, 'maxSize'),
@@ -3552,6 +3760,9 @@ class blofin extends Exchange {
         list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchLeverages', $params, 'cross');
         if (($marginMode !== 'cross') && ($marginMode !== 'isolated')) {
             throw new BadRequest($this->id . ' fetchLeverages() requires a marginMode parameter that must be either cross or isolated');
+        }
+        for ($i = 0; $i < count($symbols); $i++) {
+            $this->check_spot_market($this->market($symbols[$i]), 'fetchLeverages');
         }
         $symbolsNormalized = $this->market_symbols($symbols);
         $marketIds = $this->market_ids($symbolsNormalized);
@@ -3596,6 +3807,7 @@ class blofin extends Exchange {
             throw new BadRequest($this->id . ' fetchLeverage() requires a marginMode parameter that must be either cross or isolated');
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'fetchLeverage');
         $request = array(
             'instId' => $market['id'],
             'marginMode' => $marginMode,
@@ -3621,7 +3833,7 @@ class blofin extends Exchange {
         $leverageValue = $this->safe_integer($leverage, 'leverage');
         return array(
             'info' => $leverage,
-            'symbol' => $this->safe_symbol($marketId, $market),
+            'symbol' => $this->safe_symbol($marketId, $market, null, 'swap'),
             'marginMode' => $this->safe_string_lower($leverage, 'marginMode'),
             'longLeverage' => $leverageValue,
             'shortLeverage' => $leverageValue,
@@ -3653,6 +3865,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'setLeverage');
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('setLeverage', $params, 'cross');
         if (($marginMode !== 'cross') && ($marginMode !== 'isolated')) {
             throw new BadRequest($this->id . ' setLeverage() requires a marginMode parameter that must be either cross or isolated');
@@ -3688,6 +3901,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'closePosition');
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('closePosition', $params, 'cross');
         $request = array(
@@ -3720,6 +3934,10 @@ class blofin extends Exchange {
          */
         if ($this->markets === null) {
             $this->load_markets();
+        }
+        $this->check_spot_params($params, 'fetchClosedOrders');
+        if ($symbol !== null) {
+            $this->check_spot_market($this->market($symbol), 'fetchClosedOrders');
         }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchClosedOrders', 'paginate', false);
         if ($paginate) {
@@ -3762,6 +3980,7 @@ class blofin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $this->check_spot_market($market, 'fetchMarginMode');
         $response = $this->privateGetAccountMarginMode($params);
         //
         //     {
@@ -3802,6 +4021,7 @@ class blofin extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
+            $this->check_spot_market($market, 'setMarginMode');
         }
         $request = array(
             'marginMode' => $marginMode,
@@ -3830,6 +4050,12 @@ class blofin extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an object detailing whether the market is in hedged or one-way mode
          */
+        if ($symbol !== null) {
+            if ($this->markets === null) {
+                $this->load_markets();
+            }
+            $this->check_spot_market($this->market($symbol), 'fetchPositionMode');
+        }
         $response = $this->privateGetAccountPositionMode($params);
         $data = $this->safe_dict($response, 'data', array());
         $positionMode = $this->safe_string($data, 'positionMode');
@@ -3859,6 +4085,12 @@ class blofin extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} response from the exchange
          */
+        if ($symbol !== null) {
+            if ($this->markets === null) {
+                $this->load_markets();
+            }
+            $this->check_spot_market($this->market($symbol), 'setPositionMode');
+        }
         $positionMode = $hedged ? 'long_short_mode' : 'net_mode';
         $request = array(
             'positionMode' => $positionMode,
@@ -3887,6 +4119,12 @@ class blofin extends Exchange {
          */
         if ($this->markets === null) {
             $this->load_markets();
+        }
+        $this->check_spot_params($params, 'fetchPositionsADLRank');
+        if ($symbols !== null) {
+            for ($i = 0; $i < count($symbols); $i++) {
+                $this->check_spot_market($this->market($symbols[$i]), 'fetchPositionsADLRank');
+            }
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         $response = $this->privateGetAccountPositions($params);
@@ -4015,11 +4253,12 @@ class blofin extends Exchange {
         } elseif ($apiName === 'private') {
             $this->check_required_credentials();
             $timestamp = ((string) $this->milliseconds());
+            $nonce = $this->uuid();
             $signedHeaders = array(
                 'ACCESS-KEY' => $this->apiKey,
                 'ACCESS-PASSPHRASE' => $this->password,
                 'ACCESS-TIMESTAMP' => $timestamp,
-                'ACCESS-NONCE' => $timestamp,
+                'ACCESS-NONCE' => $nonce,
             );
             $sign_body = '';
             $signedBody = null;
@@ -4036,7 +4275,7 @@ class blofin extends Exchange {
                 }
                 $signedHeaders['Content-Type'] = 'application/json';
             }
-            $auth = $request . $method . $timestamp . $timestamp . $sign_body;
+            $auth = $request . $method . $timestamp . $nonce . $sign_body;
             $signature = base64_encode($this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256'));
             $signedHeaders['ACCESS-SIGN'] = $signature;
             $bodyResolved = $signedBody;

@@ -1007,7 +1007,9 @@ public partial class bingx : Exchange
     * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch (max 1000)
     * @param {object} [params] extra parameters specific to the exchange API endpoint
     * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
-    * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @param {boolean} [params.paginate] default false, when true will automatically paginate backwards from params.until (or the latest record) using funding timestamps, independently of the settlement interval
+    * @param {int} [params.paginationCalls] maximum number of requests when paginating (default 10); without since, pagination can use the full budget even when limit is small
+    * @param {string} [params.paginationDirection] ignored, funding rate history always paginates backwards
     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
     */
     public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -1029,7 +1031,15 @@ public partial class bingx : Exchange
         (bool? paginate, IDictionary<string, object> paramsPaginate) = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         if ((paginate == true))
         {
-            return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
+            // The endpoint returns the latest records in a range; settlement intervals can change over time.
+            Int64? until = this.safeIntegerN(paramsPaginate, new List<object>() { "endTime", "until", "untill", "till" });
+            Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, new List<object>() { "endTime", "until", "untill", "till" });
+            IDictionary<string, object> paramsDynamic = this.extend(paramsOmitted, new Dictionary<string, object>() { { "paginationDirection", "backward" } });
+            if ((until != null))
+            {
+                paramsDynamic = this.extend(paramsDynamic, new Dictionary<string, object>() { { "until", until } });
+            }
+            return await this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsDynamic, 1000);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() { { "symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) } };
         if ((since != null))

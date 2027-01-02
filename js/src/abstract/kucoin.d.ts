@@ -349,6 +349,7 @@ declare abstract class Exchange extends _Exchange {
     utaPrivateGetSubAccountBalance(params?: {}): Promise<Dict>;
     utaPrivateGetUserFeeRate(params?: {}): Promise<Dict>;
     utaPrivateGetDcpQuery(params?: {}): Promise<Dict>;
+    utaPrivateGetAccountGetDcp(params?: {}): Promise<Dict>;
     utaPrivateGetUnifiedAccountLeverage(params?: {}): Promise<Dict>;
     utaPrivateGetPositionFundingHistory(params?: {}): Promise<Dict>;
     utaPrivateGetAccountInterestLimits(params?: {}): Promise<Dict>;
@@ -362,6 +363,7 @@ declare abstract class Exchange extends _Exchange {
     utaPrivatePostAccountModeOrderCancelAll(params?: {}): Promise<Dict>;
     utaPrivatePostSubAccountCanTransferOut(params?: {}): Promise<Dict>;
     utaPrivatePostDcpSet(params?: {}): Promise<Dict>;
+    utaPrivatePostAccountSetDcp(params?: {}): Promise<Dict>;
     utaPrivatePostAccountModeAccountModifyLeverageMarginCross(params?: {}): Promise<Dict>;
 }
 export default Exchange;

@@ -560,6 +560,7 @@ create a trade order
 | params.rpiTakerAccess | <code>bool</code> | No | true to let a taker order match against retail price improvement liquidity |
 | params.rpiPxRound | <code>bool</code> | No | *rpi orders only* true to round the price outward to the nearest placeable non-crossing level |
 | params.selfTradePrevention | <code>string</code> | No | set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders |
+| params.expTime | <code>int</code> | No | request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders |
 
 
 ```javascript
@@ -581,6 +582,7 @@ create a list of trade orders
 | --- | --- | --- | --- |
 | orders | <code>Array</code> | Yes | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.expTime | <code>int</code> | No | request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later |
 
 
 ```javascript
@@ -627,6 +629,7 @@ edit a trade order
 | params.takeProfit.price | <code>float</code> | No | used for take profit limit orders, not used for take profit market price orders |
 | params.takeProfit.type | <code>string</code> | No | 'market' or 'limit' used to specify the take profit price type |
 | params.newTpOrdKind | <code>string</code> | No | 'condition' or 'limit', the default is 'condition' |
+| params.expTime | <code>int</code> | No | request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders |
 
 
 ```javascript
@@ -648,6 +651,7 @@ edit a list of trade orders
 | --- | --- | --- | --- |
 | orders | <code>Array</code> | Yes | list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.expTime | <code>int</code> | No | request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later |
 
 
 ```javascript

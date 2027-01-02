@@ -1,0 +1,96 @@
+---
+title: "How to calculate the break-even price of a futures position in Rust"
+description: "Compute the exit price at which a Bitget BTC/USDT perpetual position breaks even after taker fees on entry and exit, with CCXT in Rust."
+author: CCXT Team
+date: 2026-02-27T11:59:00Z
+tags: [tutorials, rust, bitget, derivatives, positions]
+---
+
+A position is not at break-even at its entry price. You paid a fee to open it and you will pay another to close it. This program computes the exit price at which a Bitget perpetual position makes exactly nothing after both fees.
+
+For a long, the exit must satisfy `exit * (1 - fee) = entry * (1 + fee)`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+
+    let mut exchange = Bitget::with_config(
+        Config::new()
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let taker = market.taker.ok_or("the market has no taker fee")?;
+    let positions = exchange
+        .fetch_positions(Some(vec![symbol.to_string()]), Params::none())
+        .await?;
+    let Some(position) = positions.iter().find(|p| p.contracts.unwrap_or(0.0) > 0.0) else {
+        println!("No open position on {symbol}");
+        return Ok(());
+    };
+    let entry = position.entry_price.ok_or("the position has no entry price")?;
+    let side = position.side.as_deref().ok_or("the position has no side")?;
+
+    // Fees are paid on the entry and on the exit. Solve exit * (1 -/+ fee) = entry * (1 +/- fee).
+    let break_even = if side == "long" {
+        entry * (1.0 + taker) / (1.0 - taker)
+    } else {
+        entry * (1.0 - taker) / (1.0 + taker)
+    };
+    println!("{side} {:?} contracts on {symbol}, entry {entry}", position.contracts);
+    println!("taker fee {:.3}% per side", taker * 100.0);
+    println!(
+        "break-even exit {break_even:.2}, {:.3}% {} the entry",
+        (break_even / entry - 1.0).abs() * 100.0,
+        if side == "long" { "above" } else { "below" }
+    );
+    if let Some(mark) = position.mark_price {
+        let ahead = if side == "long" { mark > break_even } else { mark < break_even };
+        println!("mark price {mark}: closing now would {} after fees", if ahead { "be a profit" } else { "be a loss" });
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+long Some(0.01) contracts on BTC/USDT:USDT, entry 50000
+taker fee 0.060% per side
+break-even exit 50060.04, 0.120% above the entry
+mark price 50810.5: closing now would be a profit after fees
+```
+
+With a 0.06% taker fee on each side, the price has to move about 0.12% in your favour before the trade earns anything.
+
+The fee rate is the market's default taker rate from CCXT's market data. Your account may pay less, and a maker exit costs less than a taker one, so treat the result as the conservative case. Funding payments made while the position is open are not included; on a long-held position they can outweigh the fees.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

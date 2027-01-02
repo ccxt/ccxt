@@ -1,0 +1,98 @@
+---
+title: "How to calculate realized and unrealized PnL on Bybit in Rust"
+description: "Fetch your ETH/USDT fills on Bybit with CCXT in Rust and compute realized PnL with the average-cost method plus the unrealized PnL of what you still hold."
+author: CCXT Team
+date: 2026-05-16T10:13:00Z
+tags: [tutorials, rust, bybit, trades, portfolio]
+---
+
+Your result on a coin has two parts: the profit already taken by selling, and the paper profit on what you still hold. This program computes both for ETH/USDT on Bybit with the average-cost method.
+
+Every buy updates the average cost of the holding. Every sell realizes the difference between its price and that average.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+
+use ccxt::{Bybit, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+
+    let mut exchange = Bybit::with_config(
+        Config::new()
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let mut trades = exchange
+        .fetch_my_trades(Some(symbol), None, Some(100), Params::none())
+        .await?;
+    trades.sort_by_key(|t| t.timestamp);
+
+    // Average cost: every buy moves the average, every sell realizes against it.
+    let (mut held, mut average, mut realized) = (0.0, 0.0, 0.0);
+    for t in &trades {
+        let (Some(price), Some(amount)) = (t.price, t.amount) else { continue };
+        match t.side.as_deref() {
+            Some("buy") => {
+                average = (held * average + amount * price) / (held + amount);
+                held += amount;
+            }
+            Some("sell") => {
+                let closing = amount.min(held);
+                realized += closing * (price - average);
+                held -= closing;
+            }
+            _ => {}
+        }
+    }
+    let last = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+    let unrealized = held * (last - average);
+    println!("{} fills on {symbol}", trades.len());
+    println!("realized   {realized:+.2} USDT");
+    println!("unrealized {unrealized:+.2} USDT on {held:.5} ETH at an average cost of {average:.2} (last {last})");
+    println!("total      {:+.2} USDT before fees", realized + unrealized);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+9 fills on ETH/USDT
+realized   +12.40 USDT
+unrealized +6.85 USDT on 0.25000 ETH at an average cost of 1606.60 (last 1634.00)
+total      +19.25 USDT before fees
+```
+
+The average-cost method is simpler than FIFO: there is one running average instead of a queue of lots. The two methods give the same total over a whole position, but split it differently between realized and unrealized along the way.
+
+Unrealized PnL uses the last price, so it changes every second and becomes real only when you sell. The result covers the fills fetched, 100 here, and ignores fees. One request returns only recent fills, so page through the history for a complete figure.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

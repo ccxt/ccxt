@@ -1,0 +1,85 @@
+---
+title: "OKX API vs CCXT in TypeScript — how to list open spot orders"
+description: "Compare a signed OKX REST request with CCXT fetchOpenOrders to list working BTC/USDT orders and their executed quantities."
+author: CCXT Team
+date: 2026-12-28T16:17:00Z
+tags: [tutorials, typescript, okx, orders]
+---
+
+An open order may already be partly filled. To display the working orders for BTC/USDT, we'll print each order ID, side and quantity filled so far.
+
+The [OKX private API](https://www.okx.com/docs-v5/en/#overview-rest-authentication) requires a timestamp, API key, passphrase and signature. For a GET request the signed path must include the query string exactly as sent.
+
+Set `OKX_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` using read-only credentials. These examples assume an account served by the global OKX API domain.
+
+Use Node.js 20 or newer. Run `npm install ccxt` and `npm install -D tsx`. Save the scripts as `direct.mts` and `unified.mts` and run `npx tsx direct.mts` and `npx tsx unified.mts`.
+
+**33% fewer lines in this example.** The adapter signs the full request path and maps each executed quantity to `filled`.
+
+| Integration | Request | Nonblank lines |
+| --- | --- | ---: |
+| Direct REST | `GET /api/v5/trade/orders-pending` | 21 |
+| CCXT | `fetchOpenOrders('BTC/USDT', undefined, 100)` | 14 |
+
+The counts include imports and cleanup.
+
+## Direct API calls
+
+```typescript
+import { createHmac } from 'node:crypto'
+
+type Order = { ordId: string, side: string, accFillSz: string }
+const timestamp = new Date().toISOString()
+const path = '/api/v5/trade/orders-pending?instType=SPOT&instId=BTC-USDT&limit=100'
+const signature = createHmac('sha256', process.env.OKX_SECRET!)
+    .update(timestamp + 'GET' + path)
+    .digest('base64')
+const response = await fetch('https://www.okx.com' + path, {
+    headers: {
+        'OK-ACCESS-KEY': process.env.OKX_KEY!,
+        'OK-ACCESS-SIGN': signature,
+        'OK-ACCESS-TIMESTAMP': timestamp,
+        'OK-ACCESS-PASSPHRASE': process.env.OKX_PASSPHRASE!,
+    },
+})
+if (!response.ok) throw new Error(response.statusText)
+const body = await response.json() as { code: string, data: Order[] }
+if (body.code !== '0') throw new Error(body.code)
+for (const order of body.data) {
+    console.log(order.ordId, order.side, Number(order.accFillSz))
+}
+```
+
+## With CCXT
+
+```typescript
+import ccxt from 'ccxt'
+
+const exchange = new ccxt.okx({
+    apiKey: process.env.OKX_KEY,
+    secret: process.env.OKX_SECRET,
+    password: process.env.OKX_PASSPHRASE,
+})
+try {
+    const orders = await exchange.fetchOpenOrders('BTC/USDT', undefined, 100)
+    for (const order of orders) {
+        console.log(order.id, order.side, order.filled)
+    }
+} finally {
+    await exchange.close()
+}
+```
+
+### What CCXT handles for you
+
+- **Unified requests and responses** — Ask for open orders by symbol. The display reads `id`, `side` and `filled` regardless of how the venue names those fields.
+- **Rate limiting is enabled by default** — Use one OKX client for all the markets you monitor. Its limiter spaces private requests across symbols. Separate processes sharing an account still need to coordinate their usage.
+- **API upgrades** — If OKX revises its authentication scheme, an updated CCXT adapter can sign the new request without changes to your order monitor.
+- **Custom parameters** — Use `exchange.fetchOpenOrders('BTC/USDT', undefined, 100, { state: "partially_filled" })` to filter orders. CCXT includes the custom parameter when signing the request.
+- **Raw exchange data** — Compare numeric `order.filled` with the original string in `order.info.accFillSz`. For the full native response, call `await exchange.privateGetTradeOrdersPending({ instType: "SPOT", instId: "BTC-USDT" })`.
+
+## What you can remove from your application
+
+CCXT handles the timestamp, path serialization, signing and authentication headers. That leaves the order query and the fields needed by the display. Adding a filter no longer means checking that a separately constructed signature still covers the same URL.
+
+Compare the rows by ID because the two clients may sort them differently. For a buy of 0.1 BTC with `filled` equal to 0.04, only 0.06 BTC remains. The scripts cover one page of up to 100 ordinary open orders. An empty page cannot tell you whether an earlier order filled or was canceled. Check [your OKX executions](/blog/fills-okx-csv-python) for completed fills.

@@ -7,6 +7,7 @@ import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
+import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
 import io.github.ccxt.types.Status;
@@ -31,7 +32,7 @@ public class Coincheck extends CoincheckApi {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "coincheck"); put("name", "Coincheck"); put("countries", new ArrayList<String>(Arrays.asList("JP", "ID"))); put("rateLimit", 1500L); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", false); put("future", false); put("option", false); put("addMargin", false); put("borrowCrossMargin", false); put("borrowIsolatedMargin", false); put("borrowMargin", false); put("cancelOrder", true); put("closeAllPositions", false); put("closePosition", false); put("createOrder", true); put("createOrderWithTakeProfitAndStopLoss", false); put("createOrderWithTakeProfitAndStopLossWs", false); put("createPostOnlyOrder", false); put("createReduceOnlyOrder", false); put("fetchBalance", true); put("fetchBorrowInterest", false); put("fetchBorrowRate", false); put("fetchBorrowRateHistories", false); put("fetchBorrowRateHistory", false); put("fetchBorrowRates", false); put("fetchBorrowRatesPerSymbol", false); put("fetchCrossBorrowRate", false); put("fetchCrossBorrowRates", false); put("fetchDeposits", true); put("fetchFundingHistory", false); put("fetchFundingInterval", false); put("fetchFundingIntervals", false); put("fetchFundingRate", false); put("fetchFundingRateHistory", false); put("fetchFundingRates", false); put("fetchGreeks", false); put("fetchIndexOHLCV", false); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchIsolatedPositions", false); put("fetchLeverage", false); put("fetchLeverages", false); put("fetchLeverageTiers", false); put("fetchLiquidations", false); put("fetchLongShortRatio", false); put("fetchLongShortRatioHistory", false); put("fetchMarginAdjustmentHistory", false); put("fetchMarginMode", false); put("fetchMarginModes", false); put("fetchMarketLeverageTiers", false); put("fetchMarkOHLCV", false); put("fetchMarkPrices", false); put("fetchMyLiquidations", false); put("fetchMySettlementHistory", false); put("fetchMyTrades", true); put("fetchOpenInterest", false); put("fetchOpenInterestHistory", false); put("fetchOpenInterests", false); put("fetchOpenOrders", true); put("fetchOption", false); put("fetchOptionChain", false); put("fetchOrderBook", true); put("fetchPosition", false); put("fetchPositionHistory", false); put("fetchPositionMode", false); put("fetchPositions", false); put("fetchPositionsForSymbol", false); put("fetchPositionsHistory", false); put("fetchPositionsRisk", false); put("fetchPremiumIndexOHLCV", false); put("fetchSettlementHistory", false); put("fetchStatus", true); put("fetchTicker", true); put("fetchTrades", true); put("fetchTradingFee", false); put("fetchTradingFees", true); put("fetchVolatilityHistory", false); put("fetchWithdrawals", true); put("reduceMargin", false); put("repayCrossMargin", false); put("repayIsolatedMargin", false); put("repayMargin", false); put("setLeverage", false); put("setMargin", false); put("setMarginMode", false); put("setPositionMode", false); put("ws", true); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/51840849/87182088-1d6d6380-c2ec-11ea-9c64-8ab9f9b289f5.jpg"); put("api", new HashMap<String, Object>() {{ put("rest", "https://coincheck.com/api"); }}); put("www", "https://coincheck.com"); put("doc", "https://coincheck.com/documents/exchange/api"); put("fees", new ArrayList<String>(Arrays.asList("https://coincheck.com/exchange/fee", "https://coincheck.com/info/fee"))); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("exchange/orders/rate", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange_status", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("order_books", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("rate/{pair}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("ticker", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("accounts/balance", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("accounts/leverage_balance", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("bank_accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deposit_money", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/opens", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/cancel_status", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/transactions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/transactions_pagination", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/leverage/positions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("lending/borrows/matches", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("send_money", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdraws", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("bank_accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deposit_money/{id}/fast", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/transfers/to_leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/transfers/from_leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("lending/borrows", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("lending/borrows/{id}/repay", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("send_money", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdraws", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("bank_accounts/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdraws/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("markets", new HashMap<String, Object>() {{ put("BTC/JPY", Coincheck.this.safeMarketStructure(new HashMap<String, Object>() {{ put("id", "btc_jpy"); put("symbol", "BTC/JPY"); put("base", "BTC"); put("quote", "JPY"); put("baseId", "btc"); put("quoteId", "jpy"); put("type", "spot"); put("spot", true); }})); put("ETC/JPY", Coincheck.this.safeMarketStructure(new HashMap<String, Object>() {{ put("id", "etc_jpy"); put("symbol", "ETC/JPY"); put("base", "ETC"); put("quote", "JPY"); put("baseId", "etc"); put("quoteId", "jpy"); put("type", "spot"); put("spot", true); }})); put("FCT/JPY", Coincheck.this.safeMarketStructure(new HashMap<String, Object>() {{ put("id", "fct_jpy"); put("symbol", "FCT/JPY"); put("base", "FCT"); put("quote", "JPY"); put("baseId", "fct"); put("quoteId", "jpy"); put("type", "spot"); put("spot", true); }})); put("MONA/JPY", Coincheck.this.safeMarketStructure(new HashMap<String, Object>() {{ put("id", "mona_jpy"); put("symbol", "MONA/JPY"); put("base", "MONA"); put("quote", "JPY"); put("baseId", "mona"); put("quoteId", "jpy"); put("type", "spot"); put("spot", true); }})); put("ETC/BTC", Coincheck.this.safeMarketStructure(new HashMap<String, Object>() {{ put("id", "etc_btc"); put("symbol", "ETC/BTC"); put("base", "ETC"); put("quote", "BTC"); put("baseId", "etc"); put("quoteId", "btc"); put("type", "spot"); put("spot", true); }})); }}); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", false); put("FOK", false); put("PO", true); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", null); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", null); put("daysBack", null); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", null); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", null); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOrders", null); put("fetchClosedOrders", null); put("fetchOHLCV", null); }}); put("swap", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); put("future", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", false); put("percentage", true); put("maker", Coincheck.this.parseNumber("0")); put("taker", Coincheck.this.parseNumber("0")); }}); }}); put("precisionMode", TICK_SIZE); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("disabled API Key", AuthenticationError.class); put("invalid authentication", AuthenticationError.class); }}); put("broad", new HashMap<String, Object>()); }}); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("id", "coincheck"); put("name", "Coincheck"); put("countries", new ArrayList<String>(Arrays.asList("JP", "ID"))); put("rateLimit", 1500L); put("has", new HashMap<String, Object>() {{ put("CORS", null); put("spot", true); put("margin", false); put("swap", false); put("future", false); put("option", false); put("addMargin", false); put("borrowCrossMargin", false); put("borrowIsolatedMargin", false); put("borrowMargin", false); put("cancelOrder", true); put("closeAllPositions", false); put("closePosition", false); put("createOrder", true); put("createOrderWithTakeProfitAndStopLoss", false); put("createOrderWithTakeProfitAndStopLossWs", false); put("createPostOnlyOrder", false); put("createReduceOnlyOrder", false); put("fetchBalance", true); put("fetchBorrowInterest", false); put("fetchBorrowRate", false); put("fetchBorrowRateHistories", false); put("fetchBorrowRateHistory", false); put("fetchBorrowRates", false); put("fetchBorrowRatesPerSymbol", false); put("fetchCrossBorrowRate", false); put("fetchCrossBorrowRates", false); put("fetchCurrencies", false); put("fetchDeposits", true); put("fetchFundingHistory", false); put("fetchFundingInterval", false); put("fetchFundingIntervals", false); put("fetchFundingRate", false); put("fetchFundingRateHistory", false); put("fetchFundingRates", false); put("fetchGreeks", false); put("fetchIndexOHLCV", false); put("fetchIsolatedBorrowRate", false); put("fetchIsolatedBorrowRates", false); put("fetchIsolatedPositions", false); put("fetchLeverage", false); put("fetchLeverages", false); put("fetchLeverageTiers", false); put("fetchLiquidations", false); put("fetchLongShortRatio", false); put("fetchLongShortRatioHistory", false); put("fetchMarginAdjustmentHistory", false); put("fetchMarginMode", false); put("fetchMarginModes", false); put("fetchMarketLeverageTiers", false); put("fetchMarkOHLCV", false); put("fetchMarkPrices", false); put("fetchMyLiquidations", false); put("fetchMySettlementHistory", false); put("fetchMyTrades", true); put("fetchOpenInterest", false); put("fetchOpenInterestHistory", false); put("fetchOpenInterests", false); put("fetchOpenOrders", true); put("fetchOption", false); put("fetchOptionChain", false); put("fetchOrderBook", true); put("fetchPosition", false); put("fetchPositionHistory", false); put("fetchPositionMode", false); put("fetchPositions", false); put("fetchPositionsForSymbol", false); put("fetchPositionsHistory", false); put("fetchPositionsRisk", false); put("fetchPremiumIndexOHLCV", false); put("fetchSettlementHistory", false); put("fetchStatus", true); put("fetchTicker", true); put("fetchTrades", true); put("fetchTradingFee", false); put("fetchTradingFees", true); put("fetchVolatilityHistory", false); put("fetchWithdrawals", true); put("reduceMargin", false); put("repayCrossMargin", false); put("repayIsolatedMargin", false); put("repayMargin", false); put("setLeverage", false); put("setMargin", false); put("setMarginMode", false); put("setPositionMode", false); put("ws", true); }}); put("urls", new HashMap<String, Object>() {{ put("logo", "https://user-images.githubusercontent.com/51840849/87182088-1d6d6380-c2ec-11ea-9c64-8ab9f9b289f5.jpg"); put("api", new HashMap<String, Object>() {{ put("rest", "https://coincheck.com/api"); }}); put("www", "https://coincheck.com"); put("doc", "https://coincheck.com/documents/exchange/api"); put("fees", new ArrayList<String>(Arrays.asList("https://coincheck.com/exchange/fee", "https://coincheck.com/info/fee"))); }}); put("api", new HashMap<String, Object>() {{ put("public", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("exchange/orders/rate", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange_status", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("order_books", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("rate/{pair}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("ticker", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("trades", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); put("private", new HashMap<String, Object>() {{ put("get", new HashMap<String, Object>() {{ put("accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("accounts/balance", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("accounts/leverage_balance", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("bank_accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deposit_money", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/opens", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/cancel_status", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/transactions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/transactions_pagination", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/leverage/positions", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("lending/borrows/matches", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("send_money", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdraws", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("post", new HashMap<String, Object>() {{ put("bank_accounts", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("deposit_money/{id}/fast", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/transfers/to_leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/transfers/from_leverage", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("lending/borrows", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("lending/borrows/{id}/repay", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("send_money", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdraws", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); put("delete", new HashMap<String, Object>() {{ put("bank_accounts/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("exchange/orders/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); put("withdraws/{id}", new HashMap<String, Object>() {{ put("cost", 1L); }}); }}); }}); }}); put("features", new HashMap<String, Object>() {{ put("spot", new HashMap<String, Object>() {{ put("sandbox", false); put("createOrder", new HashMap<String, Object>() {{ put("marginMode", false); put("triggerPrice", false); put("triggerPriceType", null); put("triggerDirection", false); put("stopLossPrice", false); put("takeProfitPrice", false); put("attachedStopLossTakeProfit", null); put("timeInForce", new HashMap<String, Object>() {{ put("IOC", false); put("FOK", false); put("PO", true); put("GTD", false); }}); put("hedged", false); put("trailing", false); put("leverage", false); put("marketBuyByCost", false); put("marketBuyRequiresPrice", false); put("selfTradePrevention", false); put("iceberg", false); }}); put("createOrders", null); put("fetchMyTrades", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", null); put("daysBack", null); put("untilDays", null); put("symbolRequired", true); }}); put("fetchOrder", null); put("fetchOpenOrders", new HashMap<String, Object>() {{ put("marginMode", false); put("limit", null); put("trigger", false); put("trailing", false); put("symbolRequired", false); }}); put("fetchOrders", null); put("fetchClosedOrders", null); put("fetchOHLCV", null); }}); put("swap", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); put("future", new HashMap<String, Object>() {{ put("linear", null); put("inverse", null); }}); }}); put("fees", new HashMap<String, Object>() {{ put("trading", new HashMap<String, Object>() {{ put("tierBased", false); put("percentage", true); put("maker", Coincheck.this.parseNumber("0")); put("taker", Coincheck.this.parseNumber("0")); }}); }}); put("precisionMode", TICK_SIZE); put("exceptions", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>() {{ put("disabled API Key", AuthenticationError.class); put("invalid authentication", AuthenticationError.class); }}); put("broad", new HashMap<String, Object>()); }}); }});
     }
 
     public Balances parseBalance(Map<String, Object> response) {
@@ -52,6 +53,99 @@ public class Coincheck extends CoincheckApi {
             }
         }
         return this.safeBalance(result);
+    }
+
+    /**
+     * @description retrieves data on all markets for coincheck
+     * @see https://coincheck.com/documents/exchange/api#status-retrieval
+     */
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(params));
+    }
+
+    private List<Object> fetchMarketsCore(Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        Map<String, Object> response = (this.publicGetExchangeStatus(params)).join();
+        //
+        //     {
+        //         "exchange_status": [
+        //             {
+        //                 "pair": "btc_jpy",
+        //                 "status": "available",
+        //                 "timestamp": 1797610166,
+        //                 "availability": {
+        //                     "order": true,
+        //                     "market_order": true,
+        //                     "cancel": true
+        //                 }
+        //             }
+        //         ]
+        //     }
+        //
+        List<Object> markets = this.safeList(response, "exchange_status", new ArrayList<Object>());
+        return this.parseMarkets(markets);
+    }
+
+    public MarketInterface parseMarket(Object market) {
+        String id = this.safeString(market, "pair");
+        List<String> parts = new ArrayList<String>(Arrays.asList(((id)).split(java.util.regex.Pattern.quote("_"), -1)));
+        String baseId = this.safeString(parts, 0L);
+        String quoteId = this.safeString(parts, 1L);
+        String base = this.safeCurrencyCode(baseId, null);
+        String quote = this.safeCurrencyCode(quoteId, null);
+        if ((((((base) == null))) || ((((quote) == null))))) {
+            return null;
+        }
+        String status = this.safeString(market, "status");
+        Map<String, Object> _m0 = new HashMap<String, Object>();
+        _m0.put("id", id);
+        _m0.put("symbol", ((base + "/") + quote));
+        _m0.put("base", base);
+        _m0.put("quote", quote);
+        _m0.put("settle", null);
+        _m0.put("baseId", baseId);
+        _m0.put("quoteId", quoteId);
+        _m0.put("settleId", null);
+        _m0.put("type", "spot");
+        _m0.put("spot", true);
+        _m0.put("margin", false);
+        _m0.put("swap", false);
+        _m0.put("future", false);
+        _m0.put("option", false);
+        _m0.put("active", (java.util.Objects.equals(status, "available")));
+        _m0.put("contract", false);
+        _m0.put("linear", null);
+        _m0.put("inverse", null);
+        _m0.put("contractSize", null);
+        _m0.put("expiry", null);
+        _m0.put("expiryDatetime", null);
+        _m0.put("strike", null);
+        _m0.put("optionType", null);
+        Map<String, Object> _m1 = new HashMap<String, Object>();
+        _m1.put("amount", null);
+        _m1.put("price", null);
+        _m0.put("precision", _m1);
+        Map<String, Object> _m2 = new HashMap<String, Object>();
+        Map<String, Object> _m3 = new HashMap<String, Object>();
+        _m3.put("min", null);
+        _m3.put("max", null);
+        _m2.put("leverage", _m3);
+        Map<String, Object> _m4 = new HashMap<String, Object>();
+        _m4.put("min", null);
+        _m4.put("max", null);
+        _m2.put("amount", _m4);
+        Map<String, Object> _m5 = new HashMap<String, Object>();
+        _m5.put("min", null);
+        _m5.put("max", null);
+        _m2.put("price", _m5);
+        Map<String, Object> _m6 = new HashMap<String, Object>();
+        _m6.put("min", null);
+        _m6.put("max", null);
+        _m2.put("cost", _m6);
+        _m0.put("limits", _m2);
+        _m0.put("created", null);
+        _m0.put("info", market);
+        return this.safeMarketStructure(_m0);
     }
 
     /**
@@ -268,9 +362,6 @@ public class Coincheck extends CoincheckApi {
 
     private Ticker fetchTickerCore(String symbol, Map<String, Object> params) {
         if (params == null) { params = new HashMap<String, Object>(); }
-        if (!java.util.Objects.equals(symbol, "BTC/JPY")) {
-            throw new BadSymbol((this.id + " fetchTicker() supports BTC/JPY only"));
-        }
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }

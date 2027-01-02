@@ -250,7 +250,7 @@ export default class blofin extends blofinRest {
         const channelName = this.safeString (arg, 'channel');
         const data = this.safeDict (message, 'data');
         const marketId = this.safeString (arg, 'instId');
-        const market = this.safeMarket (marketId);
+        const market = this.safeMarket (marketId, undefined, undefined, 'swap');
         const symbol = market['symbol'];
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ();
@@ -362,10 +362,13 @@ export default class blofin extends blofinRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const symbolsList: string[] = this.marketSymbols (symbols, undefined, false);
+        const symbolsList: string[] = this.marketSymbols (symbols, undefined, false, true);
         const firstMarket = this.market (symbolsList[0]);
         const channel = 'tickers';
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchBidsAsks', firstMarket, params);
+        if ((marketType !== 'swap') || firstMarket['spot']) {
+            throw new NotSupported (this.id + ' watchBidsAsks() only supports swap markets');
+        }
         const typeUrls: Dict = this.safeDict (this.urls['api']['ws'], marketType, {});
         const url = this.safeString (typeUrls, 'public');
         const messageHashes: List = [];
@@ -404,7 +407,7 @@ export default class blofin extends blofinRest {
 
     parseWsBidAsk (ticker: Dict, market: Market = undefined): Ticker {
         const marketId = this.safeString (ticker, 'instId');
-        const marketResolved: Market = this.safeMarket (marketId, market, '-');
+        const marketResolved: Market = this.safeMarket (marketId, market, '-', 'swap');
         const symbol = this.safeString (marketResolved, 'symbol');
         const timestamp = this.safeInteger (ticker, 'ts');
         return this.safeTicker ({
@@ -515,7 +518,7 @@ export default class blofin extends blofinRest {
         const channelName = this.safeString (arg, 'channel');
         const data: List = this.safeList (message, 'data') as List;
         const marketId = this.safeString (arg, 'instId');
-        const market = this.safeMarket (marketId);
+        const market = this.safeMarket (marketId, undefined, undefined, 'swap');
         const symbol: string = this.safeString (market, 'symbol', '');
         const interval = (channelName as string).replace ('candle', '');
         const unifiedTimeframe = this.findTimeframe (interval);
@@ -822,6 +825,9 @@ export default class blofin extends blofinRest {
         }
         const market = this.market (symbol);
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('watchFundingRate', market, params);
+        if ((marketType !== 'swap') || market['spot']) {
+            throw new NotSupported (this.id + ' watchFundingRate() only supports swap markets');
+        }
         const messageHash = 'fundingRate:' + market['symbol'];
         const requestParams: Dict = {
             'channel': 'funding-rate',
@@ -872,6 +878,7 @@ export default class blofin extends blofinRest {
         const firstSymbol = this.safeString (symbols, 0);
         if (firstSymbol !== undefined) {
             firstMarket = this.market (firstSymbol);
+            this.checkSpotMarket (firstMarket, callerMethodNameOption);
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams (callerMethodNameOption, firstMarket, paramsCallerMethodName);
         if (marketType === undefined) {
@@ -936,6 +943,7 @@ export default class blofin extends blofinRest {
             symbols = this.marketSymbols (symbolsArray, undefined, false, true);
         }
         const firstMarket = this.market (this.safeString (symbols, 0));
+        this.checkSpotMarket (firstMarket, callerMethodNameOption);
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams (callerMethodNameOption, firstMarket, paramsCallerMethodName);
         if (marketType !== 'swap') {
             throw new NotSupported (this.id + ' ' + callerMethodNameOption + '() does not support ' + marketType + ' markets yet');
@@ -978,7 +986,7 @@ export default class blofin extends blofinRest {
         const arg = this.safeDict (message, 'arg', {});
         const channel = this.safeString (arg, 'channel', '');
         const marketId = this.safeString (arg, 'instId');
-        const market = this.safeMarket (marketId);
+        const market = this.safeMarket (marketId, undefined, undefined, 'swap');
         const symbol = market['symbol'];
         const subMessageHash = channel + ':' + symbol;
         if (channel === 'trades') {
@@ -1076,8 +1084,8 @@ export default class blofin extends blofinRest {
         if (authenticated === undefined) {
             const milliseconds = this.milliseconds ();
             const timestamp = milliseconds.toString ();
-            const nonce = 'n_' + timestamp;
-            const auth = '/users/self/verify' + 'GET' + timestamp + '' + nonce;
+            const nonce = this.uuid ();
+            const auth = '/users/self/verify' + 'GET' + timestamp + nonce;
             const signature = this.stringToBase64 (this.hmac (this.encode (auth), this.encode (this.secret), sha256));
             const request: Dict = {
                 'op': 'login',

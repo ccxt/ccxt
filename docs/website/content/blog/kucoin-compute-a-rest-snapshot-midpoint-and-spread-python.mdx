@@ -1,0 +1,49 @@
+---
+title: "How to calculate the midpoint and spread on KuCoin in Python"
+description: "Use CCXT fetch_order_book in Python on KuCoin. Take both prices from one book."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, order-books, rest-api]
+---
+
+Take both prices from one book. A crossed or empty snapshot warrants another read before publishing a midpoint.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import ccxt
+
+exchange = ccxt.kucoin({})
+symbol = "BTC/USDT"
+book = exchange.fetch_order_book(symbol)
+if book["bids"] and book["asks"]:
+    bid, ask = book["bids"][0][0], book["asks"][0][0]
+    if ask >= bid:
+        print("spread", ask - bid, "mid", (bid + ask) / 2)
+    else:
+        print("Crossed book, read again")
+else:
+    print("Empty side, read again")
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+With a bid of 99 and an ask of 101, the spread is 2 and the midpoint is 100. Neither side offers an immediate trade at the midpoint.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

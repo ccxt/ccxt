@@ -168,6 +168,16 @@ public partial class BaseTest
         Assert((exchange.decimalToPrecision("-165", ROUND, 110, TICK_SIZE) == "-220"));
         Assert((exchange.decimalToPrecision("-1650", TRUNCATE, 1100, TICK_SIZE) == "-1100"));
         Assert((exchange.decimalToPrecision("-1650", ROUND, 1100, TICK_SIZE) == "-2200"));
+        // a negative remainder under half a tick rounds toward zero, as a positive one does
+        Assert((exchange.decimalToPrecision("-0.000123456700", ROUND, 0.00012, TICK_SIZE) == "-0.00012"));
+        Assert((exchange.decimalToPrecision("-101.000123456700", ROUND, 100, TICK_SIZE) == "-100"));
+        Assert((exchange.decimalToPrecision("-1.23454", ROUND, 0.0001, TICK_SIZE) == "-1.2345"));
+        Assert((exchange.decimalToPrecision("-1.23456", ROUND, 0.0001, TICK_SIZE) == "-1.2346"));
+        Assert((exchange.decimalToPrecision("-2.55", ROUND, 0.5, TICK_SIZE) == "-2.5"));
+        Assert((exchange.decimalToPrecision("-2.75", ROUND, 0.5, TICK_SIZE) == "-3"));
+        Assert((exchange.decimalToPrecision("-0.05", ROUND, 0.1, TICK_SIZE) == "-0.1"));
+        Assert((exchange.decimalToPrecision("-0.04", ROUND, 0.1, TICK_SIZE) == "0"));
+        Assert((exchange.decimalToPrecision("-0.000123456700", ROUND, 100, TICK_SIZE) == "0"));
         Assert((exchange.decimalToPrecision("0.0006", TRUNCATE, 0.0001, TICK_SIZE) == "0.0006"));
         Assert((exchange.decimalToPrecision("-0.0006", TRUNCATE, 0.0001, TICK_SIZE) == "-0.0006"));
         Assert((exchange.decimalToPrecision("0.6", TRUNCATE, 0.2, TICK_SIZE) == "0.6"));

@@ -2447,6 +2447,13 @@ public partial class kucoinfutures : kucoin
         return await this.callAsync<Dictionary<string, object>> ("utaPrivateGetDcpQuery",parameters);
     }
 
+    /// <summary>Calls the utaPrivateGetAccountGetDcp endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> utaPrivateGetAccountGetDcp (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("utaPrivateGetAccountGetDcp",parameters);
+    }
+
     /// <summary>Calls the utaPrivateGetUnifiedAccountLeverage endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> utaPrivateGetUnifiedAccountLeverage (object parameters = null)
@@ -2536,6 +2543,13 @@ public partial class kucoinfutures : kucoin
     public async Task<Dictionary<string, object>> utaPrivatePostDcpSet (object parameters = null)
     {
         return await this.callAsync<Dictionary<string, object>> ("utaPrivatePostDcpSet",parameters);
+    }
+
+    /// <summary>Calls the utaPrivatePostAccountSetDcp endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> utaPrivatePostAccountSetDcp (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("utaPrivatePostAccountSetDcp",parameters);
     }
 
     /// <summary>Calls the utaPrivatePostAccountModeAccountModifyLeverageMarginCross endpoint.</summary>

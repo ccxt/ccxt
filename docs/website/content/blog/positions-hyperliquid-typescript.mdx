@@ -1,0 +1,61 @@
+---
+title: "How to fetch Hyperliquid positions and unrealized PnL in TypeScript"
+description: "Read open Hyperliquid perpetual positions from a public account address with CCXT and print side, size, entry price and unrealized PnL."
+author: CCXT Team
+date: 2026-12-28T15:50:00Z
+tags: [tutorials, typescript, hyperliquid, positions]
+---
+
+You can build a Hyperliquid position monitor with a public address.
+There is no reason to put a signing key on a server that only displays
+positions. Pass the trading account's address to CCXT's `fetchPositions`
+and let the adapter read the clearinghouse state.
+
+## Print open positions on the main perpetual DEX
+
+Run `npm install ccxt` and `npm install -D tsx`. Save as `positions.mts`
+and run `npx tsx positions.mts YOUR_PUBLIC_ADDRESS`. For a subaccount,
+pass the address of the subaccount that owns the position.
+
+```typescript
+import ccxt from 'ccxt'
+
+const user = process.argv[2]
+if (!/^0x[0-9a-fA-F]{40}$/.test(user ?? '')) {
+    throw new Error('Expected a public 0x address with 40 hex digits')
+}
+const exchange = new ccxt.hyperliquid()
+try {
+    const positions = await exchange.fetchPositions(undefined, { user })
+    const rows = []
+    for (const p of positions) {
+        if (p.contracts == null) throw new Error('Missing contract count')
+        if (p.contracts === 0) continue
+        rows.push({
+            symbol: p.symbol,
+            side: p.side,
+            contracts: p.contracts,
+            entry: p.entryPrice ?? 'unknown',
+            unrealizedPnl: p.unrealizedPnl ?? 'unknown',
+        })
+    }
+    if (rows.length) console.table(rows)
+    else console.log('No open positions returned for this address on the main DEX')
+} finally {
+    await exchange.close()
+}
+```
+
+## Why can a valid address return an empty list?
+
+An API wallet can submit orders on behalf of another account. Querying
+the agent's address looks at the agent's own positions. Check the
+address against the selected account in Hyperliquid. Also check the
+market. The main perpetual DEX query does not describe a spot wallet
+or every builder-deployed DEX.
+
+Read `side` and `contracts` together. A row with `short` and 2 contracts
+describes short exposure even though the displayed quantity is positive.
+A zero PnL is a real observation, so the example preserves it and prints
+`unknown` only for missing values. Unrealized PnL can change while the
+position remains open.

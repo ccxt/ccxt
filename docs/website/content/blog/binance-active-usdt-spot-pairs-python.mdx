@@ -1,0 +1,53 @@
+---
+title: "How to list all active Binance USDT spot trading pairs in Python"
+description: "Use CCXT load_markets to filter Binance spot symbols by quote currency, trading status and spot permissions. Exclude futures and write a sorted watchlist."
+author: CCXT Team
+date: 2026-12-28T16:42:00Z
+tags: [tutorials, python, binance, markets]
+---
+
+To list tradable USDT spot pairs on Binance, call `ccxt.binance().load_markets()` and filter for `spot`, `active` and a `quote` of `USDT`. Check the Binance spot permission flag too. This gives you a watchlist without downloading a ticker for every market.
+
+Why avoid a suffix check? Both `BTC/USDT` and `BTC/USDT:USDT` end in USDT. The second symbol is a perpetual contract. A spot screener should only include the first.
+
+## Build a watchlist without an API key
+
+Install `python -m pip install ccxt`. Save as `pairs.py` and run `python pairs.py`. The script prints one CCXT symbol per line. Use `python pairs.py > pairs.txt` to save the list.
+
+```python
+import ccxt
+
+binance = ccxt.binance({
+    "options": {"fetchMarkets": {"types": ["spot"]}}
+})
+markets = binance.load_markets()
+
+symbols = sorted(
+    market["symbol"]
+    for market in markets.values()
+    if market["spot"]
+    and market["quote"] == "USDT"
+    and market["active"] is True
+    and market["info"].get("isSpotTradingAllowed") is True
+)
+if not symbols:
+    raise RuntimeError("No matching markets. Check Binance market metadata.")
+for symbol in symbols:
+    print(symbol)
+```
+
+## What qualifies a pair for the list?
+
+| Binance market data | CCXT field | Decision |
+| --- | --- | --- |
+| `quoteAsset` is `USDT` | `market["quote"]` | Exclude markets priced in another currency |
+| Status is `TRADING` | `market["active"]` | Exclude halted or inactive markets |
+| Spot trading is allowed | `market["info"]["isSpotTradingAllowed"]` | Require explicit permission for the spot market |
+
+These are market-wide checks. An account can still have trading restrictions, and a particular order must satisfy the market's limits. See [checking precision and minimum order value](/blog/rate-limits-precision-trading-errors-python).
+
+## How this maps to Binance exchangeInfo
+
+The [Binance implicit API reference](https://docs.ccxt.com/docs/exchanges/binance/implicit-api) lists `GET /api/v3/exchangeInfo` as `publicGetExchangeInfo`. In Python, `binance.public_get_exchangeinfo({"symbol": "BTCUSDT"})` makes a custom request for one native market. If you've already loaded the markets, `markets["BTC/USDT"]["info"]` gives you that exchange record without another request.
+
+For a scanner, [the unified market API](https://docs.ccxt.com/docs/exchanges/binance#fetchmarkets) handles symbol conversion and market types. CCXT caches the markets on this client. Reuse it for the default rate limiter and call `binance.load_markets(reload=True)` when you need to pick up new listings or status changes. An updated adapter can handle endpoint changes while your unified filters stay the same. Recheck the Binance-specific permission flag if its schema changes.

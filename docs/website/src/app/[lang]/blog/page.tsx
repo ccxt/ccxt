@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { BlogIndex } from '@/components/blog-index';
-import { blogAbsoluteBase, blogDescription, getPostsPage, getTotalPages } from '@/lib/blog';
+import { blogAbsoluteBase, blogDescription } from '@/lib/blog';
 import { appName, basePath } from '@/lib/shared';
 
 // Render on demand, then cache (same policy as the docs pages — prerendering a
@@ -27,5 +27,5 @@ export const metadata: Metadata = {
 };
 
 export default function BlogIndexPage() {
-  return <BlogIndex posts={getPostsPage(1)} page={1} totalPages={getTotalPages()} />;
+  return <BlogIndex page={1} />;
 }

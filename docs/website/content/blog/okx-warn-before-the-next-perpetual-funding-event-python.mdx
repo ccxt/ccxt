@@ -1,0 +1,49 @@
+---
+title: "How to build a funding time alert for OKX in Python"
+description: "Use CCXT fetch_funding_rate in Python on OKX. Record the last event timestamp you announced."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, okx, funding, derivatives]
+---
+
+Record the last event timestamp you announced. A polling loop can revisit the same five-minute warning window many times.
+
+In CCXT, `fetch_funding_rate` reads the current funding estimate for a single contract.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import time
+
+import ccxt
+
+exchange = ccxt.okx({})
+symbol = "BTC/USDT:USDT"
+sent = None
+while True:
+    t = exchange.fetch_funding_rate(symbol)["fundingTimestamp"]
+    if t and t != sent and 0 < t - exchange.milliseconds() <= 300000:
+        print("Funding soon", exchange.iso8601(t), flush=True)
+        sent = t
+    time.sleep(30)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A funding rate of 0.0001 equals 0.01% per interval. Multiply by position notional and check the position side to estimate the transfer. Actual cash flows come from account history.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

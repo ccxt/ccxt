@@ -473,7 +473,7 @@ func (this *BaseExchange) HandleDelta(bookside IOrderBookSide, delta any) {
 
 func (this *BaseExchange) HandleBookDeltas(orderbook OrderBookInterface, deltas []any) {
 	for i := int64(0); i < int64(len(deltas)); i++ {
-		this.HandleBookDelta(orderbook, deltas[i])
+		this.DerivedExchange.HandleBookDelta(orderbook, deltas[i])
 	}
 }
 
@@ -1717,7 +1717,7 @@ func (this *BaseExchange) AfterConstruct(optionalArgs ...any) {
 	this.HasAutocorrect()
 	// init predefined markets if any
 	if !SafeMapIsNil(this.Markets) {
-		this.SetMarkets(SafeMapView(this.Markets))
+		this.DerivedExchange.SetMarkets(SafeMapView(this.Markets))
 	}
 	// init the request rate limiter
 	this.InitRestRateLimiter()

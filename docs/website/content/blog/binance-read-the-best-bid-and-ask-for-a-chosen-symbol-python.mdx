@@ -1,0 +1,51 @@
+---
+title: "How to get the best bid and ask price on Binance in Python"
+description: "Use CCXT fetch_order_book in Python on Binance. Ask for a unified symbol such as ETH/USDT."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, order-books]
+---
+
+Ask for a unified symbol such as ETH/USDT. Reject a one-sided book rather than returning an invented price for the missing side.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import sys
+
+import ccxt
+
+exchange = ccxt.binance({})
+
+
+def quote(pair):
+    book = exchange.fetch_order_book(pair)
+    if not book["bids"] or not book["asks"]:
+        raise ValueError("Empty side")
+    return book["bids"][0][0], book["asks"][0][0]
+
+
+print(quote(sys.argv[1]))
+```
+
+```bash
+python example.py BTC/USDT
+```
+
+## Check the result
+
+If either side is empty, skip that observation. A missing ask cannot be substituted with zero when calculating a spread.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

@@ -1,0 +1,95 @@
+---
+title: "How to place a market sell order on OKX in Rust"
+description: "Sell a fixed amount of BTC at market on OKX with CCXT in Rust and read the order back to get the filled amount and average price."
+author: CCXT Team
+date: 2026-01-06T10:22:00Z
+tags: [tutorials, rust, okx, orders]
+---
+
+A market sell trades at once against the best bids. This program sells a fixed amount of BTC on OKX and then reads the order back to see what it actually got.
+
+It uses `create_market_sell_order`, a shortcut for `create_order` with the type and side filled in.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the BTC amount; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE`.
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeBase, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE"));
+    }
+    let mut exchange = Okx::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    if market.limits.amount.min.is_some_and(|min| amount < min) {
+        return Err(format!("{amount} BTC is below the minimum amount").into());
+    }
+    let book = exchange.fetch_order_book(symbol, Some(20), Params::none()).await?;
+    let best_bid = book.bids.first().ok_or("no bids in the book")?[0];
+    let visible: f64 = book.bids.iter().map(|level| level[1]).sum();
+    println!("Market sell {amount} BTC, about {:.2} USDT at the best bid {best_bid}", amount * best_bid);
+    if amount > visible {
+        println!("note: the top 20 bids hold only {visible} BTC, so expect slippage");
+    }
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    let order = exchange
+        .create_market_sell_order(symbol, amount, Params::none())
+        .await?;
+    let id = order.id.ok_or("the exchange returned no order id")?;
+    // Read the order back: the create response does not always carry the fill.
+    let done = exchange.fetch_order(&id, Some(symbol), Params::none()).await?;
+    println!(
+        "order {id}: status {:?}, filled {:?} at an average of {:?}",
+        done.status, done.filled, done.average
+    );
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.001 cargo run
+```
+
+## Check the result
+
+A dry run prints the estimate and stops:
+
+```text
+Market sell 0.001 BTC, about 50.90 USDT at the best bid 50904.5
+Dry run: set SUBMIT=yes to place the order
+```
+
+The program also compares the amount with what the top 20 bids hold, and warns about slippage when the order is larger than that.
+
+With `SUBMIT=yes` it does not trust the reply to the create call. An exchange often answers with just an order id, before the fill is recorded, so the program calls `fetch_order` and prints the status, the filled amount and the average price from there. Do the same in your own code whenever you need the real fill price.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

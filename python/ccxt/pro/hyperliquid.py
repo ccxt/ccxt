@@ -88,7 +88,8 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         url = self.urls['api']['ws']['public']
-        ordersRequest = self.create_orders_request(orders, params)
+        unsignedRequest = self.orders_action_request(orders, params)
+        ordersRequest = await self.sign_l1_request(unsignedRequest)
         wrapped = self.wrap_as_post_action(ordersRequest)
         request = self.safe_dict(wrapped, 'request', {})
         requestId = self.safe_string(wrapped, 'requestId')
@@ -159,7 +160,8 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         market = self.market(symbol)
         url = self.urls['api']['ws']['public']
         order, globalParams = self.parse_create_edit_order_args(id, symbol, type, side, (amount), price, params)
-        postRequest = self.edit_orders_request([order], globalParams)
+        unsignedRequest = self.modify_action_request([order], globalParams)
+        postRequest = await self.sign_l1_request(unsignedRequest)
         wrapped = self.wrap_as_post_action(postRequest)
         request = self.safe_dict(wrapped, 'request', {})
         requestId = self.safe_string(wrapped, 'requestId')
@@ -191,7 +193,8 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         self.check_required_credentials()
         if self.markets is None:
             await self.load_markets()
-        request = self.cancel_orders_request(ids, symbol, params)
+        unsignedRequest = self.cancel_orders_request(ids, symbol, params, False)
+        request = await self.sign_l1_request(unsignedRequest)
         url = self.urls['api']['ws']['public']
         wrapped = self.wrap_as_post_action(request)
         wsRequest = self.safe_dict(wrapped, 'request', {})

@@ -1560,7 +1560,7 @@ impl Okx {
         let prevSeqId: Option<i64> = self.safe_integer_k_i64(message, "prevSeqId");
         let nonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
         if (((((prevSeqId).is_some()) && (((prevSeqId) != Some(-(1i64)))))) && (((nonce) != (prevSeqId)))) {
-            let mut error: Dict = <Dict as EndpointBody>::from_body(Value::from(invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook received invalid nonce")))).unwrap_or_default();
+            let mut error: ExchangeError = invalid_nonce(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " watchOrderBook received invalid nonce"));
             client.remove_subscription(Some(messageHash));
             if (symbol).is_some() {
                 CacheStore::forget(&mut self.orderbooks, &(symbol));
@@ -1984,10 +1984,23 @@ impl Okx {
             let mut symbolsNormalized: Option<List> = { let __br0 = (if let Some(__a) = symbols { Value::Arr(__a) } else { Value::Null }); self.market_symbols(&[&__br0]) };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("instType".to_string(), Value::from("ANY")); __m };
             let mut newPositions: List = <List as EndpointBody>::from_body({ let __ca3: Dict = self.extend_t(Value::Map(request), &[&(params)]); self.subscribe_multiple("private", "positions", (symbolsNormalized).as_ref(), &(__ca3)).await }).unwrap_or_default();
-            if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
-                return Value::Arr(newPositions);
+            // one socket read can carry several position pushes, and only the first one
+            // resolves the pending future, so read every row cached since the last call
+            // (as watchOrders does) rather than the rows of the resolving push alone
+            let mut positionsCache: Option<Cache> = (self.positions).clone();
+            if (({ let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) }) && ((positionsCache).is_some())) {
+                if { let __v = &(self.is_empty(&(newPositions))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                    // a push without position rows appended nothing, while the cache's
+                    // update count still holds the last call's rows
+                    return Value::Arr(newPositions);
+                }
+                // the update count spans every symbol, so take the new rows before the symbol filter
+                let newRowsCount: Option<i64> = (positionsCache).get_limit(None::<&str>, { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
+                let mut newRows: List = self.filter_by_since_limit(&(positionsCache), { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }, newRowsCount, &[Value::from("timestamp"), Value::from(true)]);
+                let mut symbolRows: List = self.filter_by_array_list(newRows, Value::from("symbol"), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }));
+                return Value::Arr(self.filter_by_since_limit(symbolRows, since, limit, &[Value::from("timestamp"), Value::from(true)]));
             }
-            return Value::Arr(self.filter_by_symbols_since_limit(&(self.positions), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
+            return Value::Arr(self.filter_by_symbols_since_limit(&(positionsCache), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
         }).await?))
     }
 

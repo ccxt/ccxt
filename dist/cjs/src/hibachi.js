@@ -254,6 +254,9 @@ class hibachi extends hibachi$1["default"] {
                 'swap': {
                     'linear': {
                         'extends': 'default',
+                        'fetchOHLCV': {
+                            'volume': 'quote',
+                        },
                     },
                     'inverse': undefined,
                 },

@@ -1,0 +1,90 @@
+---
+title: "How to place a post-only (maker) order on OKX in Rust"
+description: "Place an ETH/USDT post-only limit buy at the best bid on OKX with CCXT in Rust, so the order earns the maker fee or is rejected."
+author: CCXT Team
+date: 2026-05-02T14:48:00Z
+tags: [tutorials, rust, okx, orders]
+---
+
+Maker orders add liquidity to the book and usually pay a lower fee than taker orders. A post-only order guarantees you are the maker: if it would trade immediately, the exchange rejects it. This program places one on OKX.
+
+It joins the best bid and passes `postOnly` in the `params`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the ETH amount; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE`.
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "ETH/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE"));
+    }
+    let mut exchange = Okx::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let book = exchange.fetch_order_book(symbol, Some(5), Params::none()).await?;
+    let (Some(bid), Some(ask)) = (book.bids.first(), book.asks.first()) else {
+        return Err("one side of the book is empty".into());
+    };
+    // Joining the best bid makes the order a maker order: it adds liquidity.
+    let price = bid[0];
+    println!("Post-only buy {amount} {symbol} at the best bid {price} (best ask {})", ask[0]);
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    let result = exchange
+        .create_order(symbol, "limit", "buy", amount, Some(price), Params::new().with_bool("postOnly", true))
+        .await;
+    match result {
+        Ok(order) => println!("resting as a maker order: {:?} status {:?}", order.id, order.status),
+        // The price moved and the order would have taken liquidity: the exchange refused it.
+        Err(e) if e.is("InvalidOrder") => println!("rejected instead of crossing the book: {}", e.message),
+        Err(e) => return Err(e.into()),
+    }
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.01 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and stops:
+
+```text
+Post-only buy 0.01 ETH/USDT at the best bid 1633.57 (best ask 1633.58)
+Dry run: set SUBMIT=yes to place the order
+```
+
+Between reading the book and sending the order the price can move. If the best ask drops to your price, an ordinary limit buy would fill as a taker. A post-only order is refused instead.
+
+The program treats that refusal as a normal outcome. It matches the `InvalidOrder` error kind and prints a message; any other error is returned. In a real quoting loop you would read the book again and retry at the new best bid.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

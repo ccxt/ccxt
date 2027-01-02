@@ -97,7 +97,8 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $url = $this->urls['api']['ws']['public'];
-        $ordersRequest = $this->create_orders_request($orders, $params);
+        $unsignedRequest = $this->orders_action_request($orders, $params);
+        $ordersRequest = Async\await($this->sign_l1_request($unsignedRequest));
         $wrapped = $this->wrap_as_post_action($ordersRequest);
         $request = $this->safe_dict($wrapped, 'request', array());
         $requestId = $this->safe_string($wrapped, 'requestId');
@@ -182,7 +183,8 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $market = $this->market($symbol);
         $url = $this->urls['api']['ws']['public'];
         list($order, $globalParams) = $this->parse_create_edit_order_args($id, $symbol, $type, $side, ($amount), $price, $params);
-        $postRequest = $this->edit_orders_request(array($order), $globalParams);
+        $unsignedRequest = $this->modify_action_request(array($order), $globalParams);
+        $postRequest = Async\await($this->sign_l1_request($unsignedRequest));
         $wrapped = $this->wrap_as_post_action($postRequest);
         $request = $this->safe_dict($wrapped, 'request', array());
         $requestId = $this->safe_string($wrapped, 'requestId');
@@ -221,7 +223,8 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $request = $this->cancel_orders_request($ids, $symbol, $params);
+        $unsignedRequest = $this->cancel_orders_request($ids, $symbol, $params, false);
+        $request = Async\await($this->sign_l1_request($unsignedRequest));
         $url = $this->urls['api']['ws']['public'];
         $wrapped = $this->wrap_as_post_action($request);
         $wsRequest = $this->safe_dict($wrapped, 'request', array());

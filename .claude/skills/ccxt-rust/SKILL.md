@@ -1,6 +1,6 @@
 ---
 name: ccxt-rust
-description: CCXT cryptocurrency exchange library for Rust developers. Covers both REST API (standard) and WebSocket API (real-time). Helps install CCXT, connect to exchanges, fetch market data, place orders, stream live tickers/orderbooks, handle authentication, and manage errors in Rust projects. Use when working with crypto exchanges in Rust applications, trading bots, or low-latency services. Async (tokio), typed unified methods returning Result<T, ExchangeError>.
+description: CCXT cryptocurrency exchange library for Rust developers. Covers both REST API (standard) and WebSocket API (real-time). Helps install CCXT, connect to exchanges, fetch market data, place orders, stream live tickers/orderbooks, handle authentication, and manage errors in Rust projects. Use when working with crypto exchanges in Rust applications, trading bots, or low-latency services. Async (tokio), typed unified methods that return a Result with an ExchangeError on failure.
 ---
 
 # CCXT for Rust
@@ -35,9 +35,9 @@ cargo add ccxt-prediction
 
 ```toml
 [dependencies]
-ccxt = "4.5.98"                 # REST exchanges (typed) — required
-ccxt-pro = "4.5.98"             # WebSocket (watch*) exchanges — only if you stream
-ccxt-prediction = "4.5.98"      # prediction markets — only if you trade them
+ccxt = "4.6.0"                 # REST exchanges (typed) — required
+ccxt-pro = "4.6.0"             # WebSocket (watch*) exchanges — only if you stream
+ccxt-prediction = "4.6.0"      # prediction markets — only if you trade them
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -307,6 +307,20 @@ let swaps: Vec<_> = exchange.markets().into_iter().filter(|m| m.swap && m.active
 let symbols: Vec<String> = exchange.symbols();
 let currencies = exchange.currencies();
 ```
+
+Round an amount or a price to the market's rules before sending an order:
+
+```rust
+// Err(InvalidOrder) when the amount is below the amount step, Err(BadSymbol) for an unknown symbol
+let amount: String = exchange.checked_amount_to_precision("BTC/USDT", 0.00123456789)?; // "0.001234" (truncates)
+let price: String = exchange.checked_price_to_precision("BTC/USDT", 45_000.123456)?;   // "45000.12" (rounds)
+```
+
+Use the `checked_*` forms (`checked_amount_to_precision`, `checked_price_to_precision`,
+`checked_cost_to_precision`, from `ExchangeRuntime`) in your own code. The plain
+`amount_to_precision(Some(symbol), amount)` returns `Option<String>` and **panics** on a value the
+market cannot represent, because it follows the transpiled error convention without the
+`Result` wrapper the async methods have.
 
 `Market` fields: `id`, `symbol`, `base`, `quote`, `settle`, `base_id`, `quote_id`, `market_type`,
 `spot`, `margin`, `swap`, `future`, `option`, `active`, `contract`, `linear`, `inverse`, `taker`,
@@ -720,7 +734,7 @@ exchange.fetch_positions(Some(vec!["BTC/USDT:USDT".into()]), Params::none()).awa
 Not every exchange implements every method. `has` is reachable through `Deref` to the base `Exchange`:
 
 ```rust
-if ccxt::safe_bool(&exchange.has, "fetchOHLCV", Some(false)).unwrap_or(false) {
+if exchange.has.get("fetchOHLCV") == Some(&ccxt::Value::Bool(true)) {
     let candles = exchange.fetch_ohlcv("BTC/USDT", Some("1h"), None, Some(100), Params::none()).await?;
 }
 ```
@@ -739,8 +753,8 @@ use ccxt::{Binance, Config};
 
 let mut exchange = Binance::with_config(
     Config::new()
-        .api_key(&std::env::var("BINANCE_APIKEY").unwrap())
-        .secret(&std::env::var("BINANCE_SECRET").unwrap()),
+        .api_key("YOUR_API_KEY")
+        .secret("YOUR_SECRET"),
 );
 ```
 
@@ -908,18 +922,19 @@ Typed signatures cover the unified API. Three ways down to the dynamic `Value` l
 
 ```rust
 let ticker = exchange.fetch_ticker("BTC/USDT", Params::none()).await?;
-let info = ccxt::get_value(&ticker.raw, &ccxt::Value::Str("info".into()));
+let info = ticker.raw.at("info");            // `at` returns Value::Null for a missing key
 let count = ccxt::safe_string(&info, "count", None);
 ```
 
-Helpers re-exported at the crate root: `get_value`, `safe_string`, `safe_number`, `safe_integer`,
-`safe_bool`.
+Read a `Value` with `at(key)` (nested lookups chain: `raw.at("result").at("list")`), `as_str()`,
+`as_f64()`, `as_array()` and `as_map()`. `ccxt::safe_string(&value, key, default)` is the one helper
+re-exported at the crate root; `ccxt::runtime::json_stringify(&value)` prints a `Value` as JSON.
 
 **2. `Deref` to the base `Exchange`** — read-only access to dynamic fields (`has`, `id`, `markets`, `urls`,
 `options`, `rateLimit`, `timeout`, …):
 
 ```rust
-let supports_ws_orders = ccxt::safe_bool(&exchange.has, "createOrderWs", Some(false));
+let supports_ws_orders = exchange.has.get("createOrderWs") == Some(&ccxt::Value::Bool(true));
 ```
 
 **3. `call`** — dispatch any method on the exchange by name, including ones with no typed
@@ -1032,7 +1047,7 @@ deployment that fronts the service with its own authentication keeps working. Wi
 header is omitted entirely rather than sent empty.
 
 **The full contract is published as OpenAPI 3.1 at `https://docs.ccxt.com/router/openapi.yaml`.**
-`curl -O https://docs.ccxt.com/router/openapi.yaml` and point codegen at it, import it into
+Download it and point codegen at it, import it into
 Postman/Insomnia, or diff it between deploys. It is the authority on every field this client
 reads; where the two disagree, the spec is right. Rendered prose version:
 [/router/docs](https://docs.ccxt.com/router/docs) and
@@ -1193,6 +1208,20 @@ let value = ticker.last * amount;
 // Correct — decide what a missing price means
 let Some(last) = ticker.last else { return Err(ccxt::ExchangeError::new("BadResponse", "ticker has no last price")) };
 let value = last * amount;
+```
+
+### Rounding with the panicking precision helpers
+
+```rust
+// Wrong — panics when the amount is below the market's amount step
+let amount = exchange.amount_to_precision(Some("BTC/USDT"), 0.0000001);
+
+// Correct — the same rounding as a Result
+match exchange.checked_amount_to_precision("BTC/USDT", 0.0000001) {
+    Ok(amount) => println!("{amount}"),
+    Err(e) if e.is("InvalidOrder") => println!("too small: {}", e.message),
+    Err(e) => return Err(e),
+}
 ```
 
 ### Polling REST for real-time data

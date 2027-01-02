@@ -1,0 +1,66 @@
+---
+title: "How to place market and limit orders on multiple exchanges in TypeScript"
+description: "Use CCXT createOrder in TypeScript on Binance, Bybit and OKX. Use the venue name as an explicit selector."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, bybit, okx, orders]
+---
+
+Use the venue name as an explicit selector. A quote budget and a base quantity need different interfaces, so this example accepts BTC units for both order types.
+
+In CCXT, `createOrder` translates the market, side, size and options into an exchange order.
+
+## Run the example
+
+Save the code as `example.mts`. Set `BINANCE_API_KEY`, `BINANCE_SECRET`, `BYBIT_API_KEY`, `BYBIT_SECRET`, `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the process environment. `PRICE` is required. It is the limit price in USDT and has no default. **Live account.** The program proceeds only when `SUBMIT=yes`. Review the market, side, size and account permissions before enabling writes.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+if (process.env.SUBMIT !== 'yes') throw Error('Set SUBMIT=yes to proceed')
+const e = new ccxt.binance({
+  apiKey: process.env.BINANCE_API_KEY,
+  secret: process.env.BINANCE_SECRET,
+})
+const a = new ccxt.bybit({
+  apiKey: process.env.BYBIT_API_KEY,
+  secret: process.env.BYBIT_SECRET,
+})
+const b = new ccxt.okx({
+  apiKey: process.env.OKX_API_KEY,
+  secret: process.env.OKX_SECRET,
+  password: process.env.OKX_PASSPHRASE,
+})
+const s = 'BTC/USDT'
+const clients = { binance: e, bybit: a, okx: b }
+async function submit(
+  venue: keyof typeof clients,
+  type: 'market' | 'limit',
+  amount: number,
+  price?: number,
+) {
+  if (type === 'limit' && !price) throw Error('Missing price')
+  return clients[venue].createOrder(s, type, 'sell', amount, price)
+}
+console.log((await submit('bybit', 'limit', 0.001, Number(process.env.PRICE))).id)
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+An order ID identifies the instruction. A single order can have several executions. Check the filled quantity and remaining quantity before deciding whether another order is needed.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

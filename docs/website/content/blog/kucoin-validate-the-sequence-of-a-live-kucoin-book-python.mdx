@@ -1,0 +1,58 @@
+---
+title: "How to validate a live KuCoin order book in Python"
+description: "Use CCXT watch_order_book in Python on KuCoin. CCXT Pro merges depth deltas with the initial snapshot."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, order-books, websockets]
+---
+
+CCXT Pro merges depth deltas with the initial snapshot. A nonce can advance by several updates between reads. Reject a backwards jump and allow batched increments.
+
+In CCXT, `watch_order_book` maintains a local order book from WebSocket updates.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import asyncio
+
+import ccxt.pro as ccxt
+
+
+async def main():
+    exchange = ccxt.kucoin({})
+    symbol = "BTC/USDT"
+    try:
+        last = None
+        while True:
+            book = await exchange.watch_order_book(symbol)
+            n = book["nonce"]
+            if n is None or (last is not None and n < last):
+                raise RuntimeError("Resubscribe and rebuild")
+            last = n
+            print(n, book["bids"][:1], book["asks"][:1])
+    finally:
+        await exchange.close()
+
+
+asyncio.run(main())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A reconnect can leave a gap between the last event and the new subscription. Record the last event time or identifier so you can reconcile the gap against a REST snapshot or recent trades.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

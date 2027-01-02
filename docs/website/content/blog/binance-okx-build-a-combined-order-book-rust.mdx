@@ -1,0 +1,92 @@
+---
+title: "How to build a combined order book from two exchanges in Rust"
+description: "Merge the BTC/USDT order books of Binance and OKX into one consolidated book with CCXT in Rust, with every level tagged by its exchange."
+author: CCXT Team
+date: 2026-06-03T18:00:00Z
+tags: [tutorials, rust, binance, okx, order-books, market-data]
+---
+
+A consolidated book shows the best prices available anywhere, not just on one exchange. This program merges the BTC/USDT books of Binance and OKX into one.
+
+Every level is tagged with its exchange, then all bids are sorted from the highest down and all asks from the lowest up.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let depth = 8;
+
+    let mut binance = Binance::new(None);
+    let mut okx = Okx::new(None);
+    binance.load_markets(false, ()).await?;
+    okx.load_markets(false, ()).await?;
+    let a = binance.fetch_order_book(symbol, Some(20), Params::none()).await?;
+    let b = okx.fetch_order_book(symbol, Some(20), Params::none()).await?;
+
+    // Tag every level with its venue, then sort both sides across the two books.
+    let mut bids: Vec<(f64, f64, &str)> = Vec::new();
+    let mut asks: Vec<(f64, f64, &str)> = Vec::new();
+    for (book, id) in [(&a, "binance"), (&b, "okx")] {
+        bids.extend(book.bids.iter().map(|l| (l[0], l[1], id)));
+        asks.extend(book.asks.iter().map(|l| (l[0], l[1], id)));
+    }
+    bids.sort_by(|x, y| y.0.total_cmp(&x.0)); // highest bid first
+    asks.sort_by(|x, y| x.0.total_cmp(&y.0)); // lowest ask first
+
+    println!("{symbol} combined book");
+    for (price, amount, id) in asks.iter().take(depth).rev() {
+        println!("  ask {price:>10.2} {amount:>10.5} {id}");
+    }
+    println!("  ---");
+    for (price, amount, id) in bids.iter().take(depth) {
+        println!("  bid {price:>10.2} {amount:>10.5} {id}");
+    }
+    let (Some(bid), Some(ask)) = (bids.first(), asks.first()) else {
+        return Err("a side is empty".into());
+    };
+    if bid.0 >= ask.0 {
+        println!("crossed: the {} bid {} is at or above the {} ask {}", bid.2, bid.0, ask.2, ask.0);
+    } else {
+        println!("combined spread {:.2}: best bid on {}, best ask on {}", ask.0 - bid.0, bid.2, ask.2);
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+  ask   51084.09    0.48027 binance
+  ask   51082.40    0.30538 okx
+  ---
+  bid   51084.08   13.12779 binance
+  bid   51084.07    2.70812 binance
+crossed: the binance bid 51084.08 is at or above the okx ask 51082.4
+```
+
+A combined book can be crossed: the best bid on one exchange is above the best ask on the other, as here. Inside a single exchange that cannot happen, because the two orders would have traded.
+
+A cross is what an arbitrage looks like, but check it before believing it. These two books were fetched a moment apart, so part of the gap is timing, and fees are not included. For a book you can act on, feed the same merge from two `watch_order_book` streams.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

@@ -3119,7 +3119,7 @@ class cryptocom extends cryptocom$1["default"] {
         }
         const request = {
             'instrument_name': market['id'],
-            'valuation_type': 'estimated_funding_rate',
+            'valuation_type': 'funding_rate', // estimated_funding_rate is the one of the next interval
             'count': 1,
         };
         const response = await this.v1PublicGetPublicGetValuations(this.extend(request, params));

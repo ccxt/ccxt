@@ -1,0 +1,94 @@
+---
+title: "How to export your Bybit trade history to CSV in Rust"
+description: "Fetch your BTC/USDT fills on Bybit with fetch_my_trades using CCXT in Rust and write them to a CSV file with price, amount, cost and fee."
+author: CCXT Team
+date: 2026-04-19T12:32:00Z
+tags: [tutorials, rust, bybit, trades]
+---
+
+A CSV file of your own trades is what spreadsheets, tax tools and your own analysis all start from. This program exports your BTC/USDT fills on Bybit to `my-trades.csv`.
+
+Each row is one fill: when, which order it belonged to, side, price, amount, cost, fee and whether you were maker or taker.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BYBIT_API_KEY` and `BYBIT_SECRET` in the environment. A read-only key is enough.
+
+```rust
+use std::env;
+use std::fs::File;
+use std::io::Write;
+
+use ccxt::{Bybit, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Bybit::with_config(
+        Config::new()
+            .api_key(&env::var("BYBIT_API_KEY").expect("set BYBIT_API_KEY"))
+            .secret(&env::var("BYBIT_SECRET").expect("set BYBIT_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let mut trades = exchange
+        .fetch_my_trades(Some(symbol), None, Some(100), Params::none())
+        .await?;
+    trades.sort_by_key(|t| t.timestamp);
+
+    let text = |value: Option<&str>| value.unwrap_or("").to_string();
+    let number = |value: Option<f64>| value.map_or(String::new(), |v| v.to_string());
+
+    let mut file = File::create("my-trades.csv")?;
+    writeln!(file, "datetime,id,order,side,price,amount,cost,fee,fee_currency,role")?;
+    for t in &trades {
+        let fee = t.fee.as_ref();
+        writeln!(
+            file,
+            "{},{},{},{},{},{},{},{},{},{}",
+            text(t.datetime.as_deref()),
+            text(t.id.as_deref()),
+            text(t.order.as_deref()),
+            text(t.side.as_deref()),
+            number(t.price),
+            number(t.amount),
+            number(t.cost),
+            number(fee.and_then(|f| f.cost)),
+            text(fee.and_then(|f| f.currency.as_deref())),
+            text(t.taker_or_maker.as_deref())
+        )?;
+    }
+    println!("Wrote {} fills on {symbol} to my-trades.csv", trades.len());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+datetime,id,order,side,price,amount,cost,fee,fee_currency,role
+2026-12-30T09:14:02.511Z,2290000000123,1234567890,buy,49020.5,0.001,49.0205,0.000001,BTC,taker
+```
+
+The `order` column links fills to orders: one order can produce several fills, and they share that id.
+
+Every field of a trade is optional in the Rust types, so the two small closures turn a missing value into an empty cell instead of the text `None`. None of these fields contain a comma, which is why plain `writeln!` is enough; if you add a free-text column, use a CSV crate that quotes values. The file holds the 100 most recent fills. For a full history, page backwards with the `since` argument.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

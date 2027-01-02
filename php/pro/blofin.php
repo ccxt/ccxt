@@ -276,7 +276,7 @@ class blofin extends \ccxt\async\blofin {
         $channelName = $this->safe_string($arg, 'channel');
         $data = $this->safe_dict($message, 'data');
         $marketId = $this->safe_string($arg, 'instId');
-        $market = $this->safe_market($marketId);
+        $market = $this->safe_market($marketId, null, null, 'swap');
         $symbol = $market['symbol'];
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->order_book();
@@ -400,10 +400,13 @@ class blofin extends \ccxt\async\blofin {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbolsList = $this->market_symbols($symbols, null, false);
+        $symbolsList = $this->market_symbols($symbols, null, false, true);
         $firstMarket = $this->market($symbolsList[0]);
         $channel = 'tickers';
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchBidsAsks', $firstMarket, $params);
+        if (($marketType !== 'swap') || $firstMarket['spot']) {
+            throw new NotSupported($this->id . ' watchBidsAsks() only supports swap markets');
+        }
         $typeUrls = $this->safe_dict($this->urls['api']['ws'], $marketType, array());
         $url = $this->safe_string($typeUrls, 'public');
         $messageHashes = array();
@@ -442,7 +445,7 @@ class blofin extends \ccxt\async\blofin {
 
     public function parse_ws_bid_ask(array $ticker, ?array $market = null): array {
         $marketId = $this->safe_string($ticker, 'instId');
-        $marketResolved = $this->safe_market($marketId, $market, '-');
+        $marketResolved = $this->safe_market($marketId, $market, '-', 'swap');
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($ticker, 'ts');
         return $this->safe_ticker(array(
@@ -571,7 +574,7 @@ class blofin extends \ccxt\async\blofin {
         $channelName = $this->safe_string($arg, 'channel');
         $data = $this->safe_list($message, 'data');
         $marketId = $this->safe_string($arg, 'instId');
-        $market = $this->safe_market($marketId);
+        $market = $this->safe_market($marketId, null, null, 'swap');
         $symbol = $this->safe_string($market, 'symbol', '');
         $interval = str_replace('candle', '', ($channelName));
         $unifiedTimeframe = $this->find_timeframe($interval);
@@ -865,6 +868,9 @@ class blofin extends \ccxt\async\blofin {
         }
         $market = $this->market($symbol);
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchFundingRate', $market, $params);
+        if (($marketType !== 'swap') || $market['spot']) {
+            throw new NotSupported($this->id . ' watchFundingRate() only supports swap markets');
+        }
         $messageHash = 'fundingRate:' . $market['symbol'];
         $requestParams = array(
             'channel' => 'funding-rate',
@@ -919,6 +925,7 @@ class blofin extends \ccxt\async\blofin {
         $firstSymbol = $this->safe_string($symbols, 0);
         if ($firstSymbol !== null) {
             $firstMarket = $this->market($firstSymbol);
+            $this->check_spot_market($firstMarket, $callerMethodNameOption);
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params($callerMethodNameOption, $firstMarket, $paramsCallerMethodName);
         if ($marketType === null) {
@@ -992,6 +999,7 @@ class blofin extends \ccxt\async\blofin {
             $symbols = $this->market_symbols($symbolsArray, null, false, true);
         }
         $firstMarket = $this->market($this->safe_string($symbols, 0));
+        $this->check_spot_market($firstMarket, $callerMethodNameOption);
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params($callerMethodNameOption, $firstMarket, $paramsCallerMethodName);
         if ($marketType !== 'swap') {
             throw new NotSupported($this->id . ' ' . $callerMethodNameOption . '() does not support ' . $marketType . ' markets yet');
@@ -1034,7 +1042,7 @@ class blofin extends \ccxt\async\blofin {
         $arg = $this->safe_dict($message, 'arg', array());
         $channel = $this->safe_string($arg, 'channel', '');
         $marketId = $this->safe_string($arg, 'instId');
-        $market = $this->safe_market($marketId);
+        $market = $this->safe_market($marketId, null, null, 'swap');
         $symbol = $market['symbol'];
         $subMessageHash = $channel . ':' . $symbol;
         if ($channel === 'trades') {
@@ -1144,8 +1152,8 @@ class blofin extends \ccxt\async\blofin {
         if ($authenticated === null) {
             $milliseconds = $this->milliseconds();
             $timestamp = ((string) $milliseconds);
-            $nonce = 'n_' . $timestamp;
-            $auth = '/users/self/verify' . 'GET' . $timestamp . '' . $nonce;
+            $nonce = $this->uuid();
+            $auth = '/users/self/verify' . 'GET' . $timestamp . $nonce;
             $signature = base64_encode($this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256'));
             $request = array(
                 'op' => 'login',

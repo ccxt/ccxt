@@ -886,6 +886,7 @@ class apex(ZklinkExchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest candle to fetch
+        :param int [params.paginationCalls]: maximum requests to scan from since, default 10
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -895,16 +896,48 @@ class apex(ZklinkExchange, ImplicitAPI):
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
             'symbol': self.safe_string(market, 'id2'),
         }
-        # default is 200 when requested with `since`, max 200
-        limitResolved = 200 if (limit is None or limit > 200) else limit
+        pageSize = 200
+        limitResolved = pageSize if (limit is None or limit > pageSize) else limit
+        if limitResolved <= 0:
+            return []
         request['limit'] = limitResolved
         requestUntil, paramsUntil = self.handle_until_option('end', request, params, 0.001)
-        if since is not None:
-            requestUntil['start'] = int(math.floor(since / 1000))
-        response = await self.publicGetV3Klines(self.extend(requestUntil, paramsUntil))
-        data = self.safe_dict(response, 'data', {})
-        OHLCVs = self.safe_list(data, self.safe_string(market, 'id2'), [])
-        return self.parse_ohlcvs(OHLCVs, market, timeframe, since, limitResolved)
+        paginationCalls, paramsPagination = self.handle_option_integer_and_params(paramsUntil, 'fetchOHLCV', 'paginationCalls', 10)
+        maxCalls = self.parse_to_int(paginationCalls)
+        query = self.extend(requestUntil, paramsPagination)
+        marketId = self.safe_string(market, 'id2')
+        if since is None:
+            response = await self.publicGetV3Klines(query)
+            data = self.safe_dict(response, 'data', {})
+            rows = self.safe_list(data, marketId, [])
+            return self.parse_ohlcvs(rows, market, timeframe, since, limitResolved)
+        start = self.parse_to_int(int(math.ceil(since / 1000)))
+        end = self.safe_integer(query, 'end', self.seconds())
+        # Use the shortest calendar month to keep each window within the server limit.
+        duration = 2419200 if (timeframe == '1M') else self.parse_timeframe(timeframe)
+        if duration <= 0:
+            raise BadRequest(self.id + ' fetchOHLCV() requires a positive timeframe')
+        window = duration * pageSize
+        candles = []
+        query['limit'] = pageSize
+        cursor = start
+        for i in range(0, maxCalls):
+            if cursor > end:
+                break
+            nextStart = self.parse_to_int((cursor + window))
+            windowEnd = nextStart - 1
+            query['start'] = cursor
+            query['end'] = windowEnd if (windowEnd < end) else end
+            response = await self.publicGetV3Klines(query)
+            data = self.safe_dict(response, 'data', {})
+            rows = self.safe_list(data, marketId, [])
+            parsed = self.parse_ohlcvs(rows, market, timeframe, since)
+            candles = (candles + parsed)
+            candleCount = len(candles)
+            if candleCount >= limitResolved:
+                break
+            cursor = nextStart
+        return self.filter_by_since_limit(candles, since, limitResolved, 0)
 
     def parse_ohlcv(self, ohlcv: dict, market: Market = None) -> list:
         #
@@ -989,11 +1022,10 @@ class apex(ZklinkExchange, ImplicitAPI):
         https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-newest-trading-data-v3
 
         :param str symbol: unified symbol of the market to fetch trades for
-        :param int [since]: timestamp in ms of the earliest trade to fetch
+        :param int [since]: timestamp in ms of the earliest trade to include from the latest 500 trades
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: the latest time in ms to fetch trades for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times
+        :param int [params.until]: inclusive upper timestamp in ms, applied to the latest 500 trades
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if self.markets is None:
@@ -1002,9 +1034,11 @@ class apex(ZklinkExchange, ImplicitAPI):
         request = {
             'symbol': self.safe_string(market, 'id2'),
         }
-        limitResolved = 500 if (limit is None) else limit  # default is 50
-        request['limit'] = limitResolved
-        response = await self.publicGetV3Trades(self.extend(request, params))
+        until = self.safe_integer(params, 'until')
+        limitResolved = 500 if (limit is None or limit > 500) else limit
+        request['limit'] = limitResolved if (since is None and until is None) else 500
+        query = self.extend(request, self.omit(params, ['until', 'paginate']))
+        response = await self.publicGetV3Trades(query)
         #
         # [
         #  {
@@ -1026,7 +1060,15 @@ class apex(ZklinkExchange, ImplicitAPI):
         #  ]
         #
         trades = self.safe_list(response, 'data', [])
-        return self.parse_trades(trades, market, since, limitResolved)
+        if until is None:
+            return self.parse_trades(trades, market, since, limitResolved)
+        filtered = []
+        for i in range(0, len(trades)):
+            trade = trades[i]
+            timestamp = self.safe_integer(trade, 'T')
+            if timestamp is not None and timestamp <= until:
+                filtered.append(trade)
+        return self.parse_trades(filtered, market, since, limitResolved)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -1050,7 +1092,7 @@ class apex(ZklinkExchange, ImplicitAPI):
         side = self.safe_string_lower_2(trade, 'S', 'side')
         type = self.safe_string(trade, 'type')
         fee = self.safe_string(trade, 'fee')
-        return self.safe_trade({
+        parsed = {
             'info': trade,
             'id': id,
             'order': None,
@@ -1064,7 +1106,8 @@ class apex(ZklinkExchange, ImplicitAPI):
             'amount': amountString,
             'cost': None,
             'fee': fee,
-        }, marketResolved)
+        }
+        return self.safe_trade(parsed, marketResolved)
 
     async def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
@@ -1227,8 +1270,11 @@ class apex(ZklinkExchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param int [params.until]: exclusive upper timestamp in ms
+        :param int [params.page]: zero-based page number for a single server page
+        :param boolean [params.paginate]: whether to explicitly enable pagination and apply paginationCalls, default False
+        :param int [params.paginationCalls]: maximum pages when paginate is True, default 10
+        :param int [params.maxEntriesPerRequest]: page size for multiple requests, default 100
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
@@ -1240,43 +1286,60 @@ class apex(ZklinkExchange, ImplicitAPI):
         request['symbol'] = market['id']
         if since is not None:
             request['beginTimeInclusive'] = since
-        if limit is not None:
-            request['limit'] = limit
         page = self.safe_integer(params, 'page')
-        if page is not None:
-            request['page'] = page
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
+        paginationCalls, paramsCalls = self.handle_option_integer_and_params(paramsPaginate, 'fetchFundingRateHistory', 'paginationCalls', 10)
+        requestedPageSize, paramsPageSize = self.handle_option_integer_and_params(paramsCalls, 'fetchFundingRateHistory', 'maxEntriesPerRequest', 100)
+        pageSize = self.parse_to_int(requestedPageSize)
+        if pageSize <= 0:
+            pageSize = 100
         endTimeExclusive = self.safe_integer_n(params, ['endTime', 'endTimeExclusive', 'until'])
+        query = self.extend(request, self.omit(paramsPageSize, ['endTime', 'endTimeExclusive', 'until', 'page']))
+        multiplePages = paginate or (since is not None and page is None)
         if endTimeExclusive is not None:
-            request['endTimeExclusive'] = endTimeExclusive
-        response = await self.publicGetV3HistoryFunding(self.extend(request, params))
-        #
-        # {
-        #     "historyFunds": [
-        #     {
-        #         "symbol": "BTC-USD",
-        #         "rate": "0.0000125000",
-        #         "price": "31297.5000008009374142",
-        #         "fundingTime": 12315555,
-        #         "fundingTimestamp": 12315555
-        #     }
-        # ],
-        #     "totalSize": 11
-        # }
-        #
+            query['endTimeExclusive'] = endTimeExclusive
+        elif multiplePages:
+            query['endTimeExclusive'] = self.milliseconds()
+        if multiplePages:
+            query['limit'] = pageSize
+        elif limit is not None:
+            query['limit'] = limit
+        if page is not None or multiplePages:
+            query['page'] = 0 if (page is None) else page
         rates = []
-        data = self.safe_dict(response, 'data', {})
-        resultList = self.safe_list(data, 'historyFunds', [])
-        for i in range(0, len(resultList)):
-            entry = resultList[i]
-            timestamp = self.safe_integer(entry, 'fundingTimestamp')
-            marketId = self.safe_string(entry, 'symbol')
-            rates.append({
-                'info': entry,
-                'symbol': self.safe_symbol(marketId, market),
-                'fundingRate': self.safe_number(entry, 'rate'),
-                'timestamp': timestamp,
-                'datetime': self.iso8601(timestamp),
-            })
+        calls = 0
+        maxCalls = self.parse_to_int(paginationCalls)
+        lowerBound = -1 if (since is None) else since
+        upperBound = self.parse_to_int(self.safe_integer(query, 'endTimeExclusive', 8640000000000000))
+        while True:
+            response = await self.publicGetV3HistoryFunding(query)
+            data = self.safe_dict(response, 'data', {})
+            resultList = self.safe_list(data, 'historyFunds', [])
+            pageUpperBound = self.parse_to_int(upperBound)
+            oldest = pageUpperBound
+            for i in range(0, len(resultList)):
+                entry = resultList[i]
+                timestamp = self.parse_to_int(self.safe_integer(entry, 'fundingTimestamp', -1))
+                if timestamp < 0 or timestamp >= pageUpperBound:
+                    continue
+                oldestSoFar = self.parse_to_int(oldest)
+                if timestamp < oldestSoFar:
+                    oldest = timestamp
+                marketId = self.safe_string(entry, 'symbol')
+                rates.append({
+                    'info': entry,
+                    'symbol': self.safe_symbol(marketId, market),
+                    'fundingRate': self.safe_number(entry, 'rate'),
+                    'timestamp': timestamp,
+                    'datetime': self.iso8601(timestamp),
+                })
+            calls = calls + 1
+            rowsCount = len(resultList)
+            oldestTimestamp = self.parse_to_int(oldest)
+            if not multiplePages or rowsCount < pageSize or oldestTimestamp == pageUpperBound or oldestTimestamp <= lowerBound or (paginate and calls >= maxCalls):
+                break
+            upperBound = oldestTimestamp
+            query['page'] = self.safe_integer(query, 'page', 0) + 1
         sorted = self.sort_by(rates, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
 
@@ -1366,7 +1429,7 @@ class apex(ZklinkExchange, ImplicitAPI):
         # const average = this.omitZero (this.safeString (order, 'avg_fill_price'));
         remaining = self.omit_zero(self.safe_string(order, 'remainingSize'))
         lastUpdateTimestamp = self.safe_integer(order, 'updatedTime')
-        return self.safe_order({
+        parsed = {
             'id': orderId,
             'clientOrderId': clientOrderId,
             'timestamp': timestamp,
@@ -1395,7 +1458,8 @@ class apex(ZklinkExchange, ImplicitAPI):
                 'currency': marketResolved['settleId'],
             },
             'info': order,
-        }, marketResolved)
+        }
+        return self.safe_order(parsed, marketResolved)
 
     def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
@@ -1433,19 +1497,18 @@ class apex(ZklinkExchange, ImplicitAPI):
     def safe_market(self, marketId: Str = None, market: Market = None, delimiter: Str = None, marketType: Str = None) -> MarketInterface:
         marketResolved = market
         if market is None and marketId is not None:
-            if (self.markets is not None) and (marketId in self.markets):
-                marketResolved = self.safe_dict(self.markets, marketId)
-            elif (self.markets_by_id is not None) and (marketId in self.markets_by_id):
-                marketResolved = self.safe_dict(self.safe_list(self.markets_by_id, marketId), 0)
+            directMarket = self.safe_dict(self.markets, marketId)
+            marketsById = self.safe_list(self.markets_by_id, marketId)
+            if directMarket is not None:
+                marketResolved = directMarket
+            elif marketsById is not None:
+                marketResolved = self.safe_dict(marketsById, 0)
             else:
-                newMarketId = self.add_hyphen_before_usdt(marketId)
-                if (self.markets_by_id is not None) and (newMarketId in self.markets_by_id):
-                    markets = self.safe_list(self.markets_by_id, newMarketId, [])
-                    numMarkets = len(markets)
-                    for i in range(0, numMarkets):
-                        secondId = self.safe_string(markets[i], 'id2')
-                        if (i == 0) and (marketId == secondId):
-                            marketResolved = markets[i]
+                alternateId = self.add_hyphen_before_usdt(marketId)
+                alternateMarkets = self.safe_list(self.markets_by_id, alternateId)
+                alternateMarket = self.safe_dict(alternateMarkets, 0)
+                if self.safe_string(alternateMarket, 'id2') == marketId:
+                    marketResolved = alternateMarket
         return super(apex, self).safe_market(marketId, marketResolved, delimiter, marketType)
 
     def generate_random_client_id_omni(self, _accountId: Str) -> str:
@@ -1509,7 +1572,8 @@ class apex(ZklinkExchange, ImplicitAPI):
         fees = self.fees['swap']
         taker = self.safe_string(fees, 'taker', '0.0005')
         maker = self.safe_string(fees, 'maker', '0.0002')
-        pricePrecision = self.safe_number(market['precision'], 'price')
+        precision = self.safe_dict(market, 'precision')
+        pricePrecision = self.safe_number(precision, 'price')
         limitFee = self.decimal_to_precision(Precise.string_add(Precise.string_mul(Precise.string_mul(orderPrice, orderSize), taker), self.number_to_string(pricePrecision)), TRUNCATE, pricePrecision, self.precisionMode, self.paddingMode)
         timeNow = self.milliseconds()
         triggerPrice = self.safe_string(params, 'triggerPrice')

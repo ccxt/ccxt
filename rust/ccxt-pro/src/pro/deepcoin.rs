@@ -116,6 +116,9 @@ impl ExchangeBase for Deepcoin {
             }
         })
     }
+    fn handle_book_delta(&self, orderbook: &mut Option<Book>, delta: Value) {
+        Deepcoin::handle_book_delta(self, orderbook.clone(), &delta);
+    }
 }
 
 impl Deref for Deepcoin {

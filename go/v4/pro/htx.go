@@ -62,24 +62,24 @@ func (this *Htx) Describe() map[string]any {
 						},
 						"future": map[string]any{
 							"linear": map[string]any{
-								"public":    "wss://api.hbdm.vn/linear-swap-ws",
-								"private":   "wss://api.hbdm.vn/linear-swap-notification",
-								"privateV5": "wss://api.hbdm.vn/ws/v5/notification",
+								"public":    "wss://api.hbdm.com/linear-swap-ws",
+								"private":   "wss://api.hbdm.com/linear-swap-notification",
+								"privateV5": "wss://api.hbdm.com/ws/v5/notification",
 							},
 							"inverse": map[string]any{
-								"public":  "wss://api.hbdm.vn/ws",
-								"private": "wss://api.hbdm.vn/notification",
+								"public":  "wss://api.hbdm.com/ws",
+								"private": "wss://api.hbdm.com/notification",
 							},
 						},
 						"swap": map[string]any{
 							"inverse": map[string]any{
-								"public":  "wss://api.hbdm.vn/swap-ws",
-								"private": "wss://api.hbdm.vn/swap-notification",
+								"public":  "wss://api.hbdm.com/swap-ws",
+								"private": "wss://api.hbdm.com/swap-notification",
 							},
 							"linear": map[string]any{
-								"public":    "wss://api.hbdm.vn/linear-swap-ws",
-								"private":   "wss://api.hbdm.vn/linear-swap-notification",
-								"privateV5": "wss://api.hbdm.vn/ws/v5/notification",
+								"public":    "wss://api.hbdm.com/linear-swap-ws",
+								"private":   "wss://api.hbdm.com/linear-swap-notification",
+								"privateV5": "wss://api.hbdm.com/ws/v5/notification",
 							},
 						},
 					},
@@ -92,24 +92,24 @@ func (this *Htx) Describe() map[string]any {
 						},
 						"future": map[string]any{
 							"linear": map[string]any{
-								"public":    "wss://api.hbdm.vn/linear-swap-ws",
-								"private":   "wss://api.hbdm.vn/linear-swap-notification",
-								"privateV5": "wss://api.hbdm.vn/ws/v5/notification",
+								"public":    "wss://api.hbdm.com/linear-swap-ws",
+								"private":   "wss://api.hbdm.com/linear-swap-notification",
+								"privateV5": "wss://api.hbdm.com/ws/v5/notification",
 							},
 							"inverse": map[string]any{
-								"public":  "wss://api.hbdm.vn/ws",
-								"private": "wss://api.hbdm.vn/notification",
+								"public":  "wss://api.hbdm.com/ws",
+								"private": "wss://api.hbdm.com/notification",
 							},
 						},
 						"swap": map[string]any{
 							"linear": map[string]any{
-								"public":    "wss://api.hbdm.vn/linear-swap-ws",
-								"private":   "wss://api.hbdm.vn/linear-swap-notification",
-								"privateV5": "wss://api.hbdm.vn/ws/v5/notification",
+								"public":    "wss://api.hbdm.com/linear-swap-ws",
+								"private":   "wss://api.hbdm.com/linear-swap-notification",
+								"privateV5": "wss://api.hbdm.com/ws/v5/notification",
 							},
 							"inverse": map[string]any{
-								"public":  "wss://api.hbdm.vn/swap-ws",
-								"private": "wss://api.hbdm.vn/swap-notification",
+								"public":  "wss://api.hbdm.com/swap-ws",
+								"private": "wss://api.hbdm.com/swap-notification",
 							},
 						},
 					},
@@ -2694,7 +2694,13 @@ func (this *Htx) HandleSubscriptionStatus(client ccxt.ClientInterface, message m
 	if subscription != nil {
 		_, ok1 := subscription["method"]
 		if ok1 {
-			this.HandleOrderBookSubscription(client, message, subscription)
+			// handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+			var method any = subscription["method"]
+			if handler2, _ := method.(func(ccxt.ClientInterface, map[string]any, map[string]any)); handler2 != nil {
+				handler2(client, message, subscription)
+			} else if handler2, _ := method.(func(ccxt.ClientInterface, map[string]any, ...any)); handler2 != nil {
+				handler2(client, message, subscription)
+			}
 		}
 		// clean up
 		if client.SubscriptionHas(id) {
@@ -2703,8 +2709,8 @@ func (this *Htx) HandleSubscriptionStatus(client ccxt.ClientInterface, message m
 			}
 		}
 	}
-	_, ok2 := message["unsubbed"]
-	if ok2 {
+	_, ok3 := message["unsubbed"]
+	if ok3 {
 		this.HandleUnSubscription(client, subscription)
 	}
 }

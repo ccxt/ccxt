@@ -1,0 +1,52 @@
+---
+title: "How to write a typed ticker function for multiple exchanges in TypeScript"
+description: "Use CCXT fetchTicker in TypeScript on Binance, Bybit and OKX. Select a client by its exchange ID."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, bybit, okx, market-data]
+---
+
+Select a client by its exchange ID. Consumers get the same typed result regardless of the native ticker fields.
+
+In CCXT, `fetchTicker` retrieves the latest ticker snapshot for one instrument.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+const e = new ccxt.binance({})
+const a = new ccxt.bybit({})
+const b = new ccxt.okx({})
+const s = 'BTC/USDT'
+const venues = { binance: e, bybit: a, okx: b }
+type Quote = { symbol: string; last: number; ms?: number }
+export async function ticker(id: keyof typeof venues, pair: string): Promise<Quote> {
+  const t = await venues[id].fetchTicker(pair)
+  if (t.last == null) throw Error('No trade')
+  return { symbol: pair, last: t.last, ms: t.timestamp }
+}
+console.log(await ticker('binance', s))
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+Compare the exchange timestamp with your local receipt time where available. Bybit's `fetchTicker` does not populate `timestamp`, so `ms` is undefined for that venue. A successful response may still carry an old last trade on a thinly traded market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

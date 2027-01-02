@@ -3545,6 +3545,9 @@ class binance(Exchange, ImplicitAPI):
                         'fetchOrders': {
                             'symbolRequired': False,
                         },
+                        'fetchOHLCV': {
+                            'volume': 'base',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivatives',
@@ -5816,16 +5819,37 @@ class binance(Exchange, ImplicitAPI):
                     result[code] = accountFunding
         else:
             balances = response
+            linearSettles = []
+            if (type != 'inverse') and (self.symbols is not None) and (self.markets is not None):
+                symbolsLength = len(self.symbols)
+                for j in range(0, symbolsLength):
+                    marketSymbol = self.safe_string(self.symbols, j)
+                    if marketSymbol is None:
+                        continue
+                    market = self.market(marketSymbol)
+                    marketType = self.safe_string(market, 'type')
+                    isLinear = self.safe_bool(market, 'linear', False)
+                    isActive = self.safe_bool(market, 'active', False)
+                    if isLinear and isActive and ((marketType == 'swap') or (marketType == 'future')):
+                        settle = self.safe_string(market, 'settle')
+                        if (settle is not None) and (settle not in linearSettles):
+                            linearSettles.append(settle)
             for i in range(0, len(balances)):
                 balance = self.safe_dict(balances, i)
-                # skip stale/uninitialized assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
-                updateTime = self.safe_integer(balance, 'updateTime')
-                if updateTime == 0:
-                    continue
                 currencyId = self.safe_string(balance, 'asset')
                 code = self.safe_currency_code(currencyId)
+                availableBalance = self.safe_string(balance, 'availableBalance')
+                # skip never-moved assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
+                # the exception is the settle currencies of active linear markets with a non-zero availableBalance,
+                # in Multi-Assets mode those rows carry the live shared margin pool, single-asset accounts list them with 0
+                # a kept never-moved row has free = availableBalance = the shared Multi-Assets pool expressed in this coin, and total = marginBalance = 0,
+                # so free + used can exceed total for it, and free is the same pool on every coin: it must not be summed across coins
+                updateTime = self.safe_integer(balance, 'updateTime')
+                if updateTime == 0:
+                    if (code not in linearSettles) or (availableBalance is None) or Precise.string_eq(availableBalance, '0'):
+                        continue
                 accountFutures = self.account()
-                accountFutures['free'] = self.safe_string(balance, 'availableBalance')
+                accountFutures['free'] = availableBalance
                 accountFutures['used'] = self.safe_string(balance, 'initialMargin')
                 accountFutures['total'] = self.safe_string_2(balance, 'marginBalance', 'balance')
                 if code is not None:
@@ -9091,6 +9115,15 @@ class binance(Exchange, ImplicitAPI):
         if icebergAmount is not None:
             if market['spot']:
                 request['icebergQty'] = self.amount_to_precision(symbol, icebergAmount)
+        if isAlgoOrder:
+            triggerPriceType = self.safe_string(paramsStp, 'triggerPriceType')
+            if triggerPriceType is not None:
+                types = {
+                    'last': 'CONTRACT_PRICE',
+                    'mark': 'MARK_PRICE',
+                }
+                request['workingType'] = self.safe_string(types, triggerPriceType, triggerPriceType)
+                omitKeys.append('triggerPriceType')
         requestParams = self.omit(paramsStp, omitKeys)
         return self.extend(request, requestParams)
 
@@ -9333,239 +9366,394 @@ class binance(Exchange, ImplicitAPI):
                 oneWeek = 604800000  # 7 * 24 * 60 * 60 * 1000
                 request['startTime'] = untilResolved - oneWeek
         if isOptionType:
+            #
+            #     [
+            #         {
+            #             "orderId": 4728833085436977152,
+            #             "symbol": "ETH-230211-1500-C",
+            #             "price": "10.0",
+            #             "quantity": "1.00",
+            #             "executedQty": "0.00",
+            #             "fee": "0",
+            #             "side": "BUY",
+            #             "type": "LIMIT",
+            #             "timeInForce": "GTC",
+            #             "reduceOnly": false,
+            #             "postOnly": false,
+            #             "createTime": 1676083034462,
+            #             "updateTime": 1676083034462,
+            #             "status": "ACCEPTED",
+            #             "avgPrice": "0",
+            #             "source": "API",
+            #             "clientOrderId": "",
+            #             "priceScale": 1,
+            #             "quantityScale": 2,
+            #             "optionSide": "CALL",
+            #             "quoteAsset": "USDT",
+            #             "lastTrade": {"id":"69","time":"1676084430567","price":"24.9","qty":"1.00"},
+            #             "mmp": false
+            #         }
+            #     ]
+            #
             return self.parse_orders(self.eapiPrivateGetHistoryOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
         elif isLinearType:
             if isPortfolioMargin:
                 if isConditional is True:
+                    #
+                    #     [
+                    #         {
+                    #             "newClientStrategyId": "x-xcKtGhcuaf166172ed504cd1bc0396",
+                    #             "strategyId": 3733211,
+                    #             "strategyStatus": "CANCELLED",
+                    #             "strategyType": "STOP",
+                    #             "origQty": "0.010",
+                    #             "price": "35000",
+                    #             "orderId": 0,
+                    #             "reduceOnly": false,
+                    #             "side": "BUY",
+                    #             "positionSide": "BOTH",
+                    #             "stopPrice": "50000",
+                    #             "symbol": "BTCUSDT",
+                    #             "type": "LIMIT",
+                    #             "bookTime": 1707270098774,
+                    #             "updateTime": 1707270119261,
+                    #             "timeInForce": "GTC",
+                    #             "triggerTime": 0,
+                    #             "workingType": "CONTRACT_PRICE",
+                    #             "priceProtect": false,
+                    #             "goodTillDate": 0,
+                    #             "selfTradePreventionMode": "NONE"
+                    #         },
+                    #     ]
+                    #
                     return self.parse_orders(self.papiGetUmAlgoAllAlgoOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
+                #
+                #     [
+                #         {
+                #             "orderId": 259235347005,
+                #             "symbol": "BTCUSDT",
+                #             "status": "CANCELED",
+                #             "clientOrderId": "x-xcKtGhcu402881c9103f42bdb4183b",
+                #             "price": "35000",
+                #             "avgPrice": "0.00000",
+                #             "origQty": "0.010",
+                #             "executedQty": "0",
+                #             "cumQuote": "0",
+                #             "timeInForce": "GTC",
+                #             "type": "LIMIT",
+                #             "reduceOnly": false,
+                #             "side": "BUY",
+                #             "origType": "LIMIT",
+                #             "time": 1707194702167,
+                #             "updateTime": 1707197804748,
+                #             "positionSide": "BOTH",
+                #             "selfTradePreventionMode": "NONE",
+                #             "goodTillDate": 0
+                #         },
+                #     ]
+                #
                 return self.parse_orders(self.papiGetUmAllOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
             if isConditional is True:
+                #
+                #    [
+                #        {
+                #            "algoId": 2000001953450391,
+                #            "clientAlgoId": "jttYVRpEqlrCTOjn1WL6rb",
+                #            "algoType": "CONDITIONAL",
+                #            "orderType": "STOP_MARKET",
+                #            "symbol": "BTCUSDT",
+                #            "side": "SELL",
+                #            "positionSide": "BOTH",
+                #            "timeInForce": "GTE_GTC",
+                #            "quantity": "0.098",
+                #            "algoStatus": "FINISHED",
+                #            "actualOrderId": "1244438777588",
+                #            "actualPrice": "49303.13673",
+                #            "actualQty": "0.098",
+                #            "actualType": "MARKET",
+                #            "triggerPrice": "49304.86",
+                #            "price": "0.00",
+                #            "icebergQuantity": null,
+                #            "tpOrderType": "",
+                #            "selfTradePreventionMode": "NONE",
+                #            "workingType": "CONTRACT_PRICE",
+                #            "priceMatch": "NONE",
+                #            "closePosition": false,
+                #            "priceProtect": false,
+                #            "reduceOnly": true,
+                #            "createTime": 1798213092686,
+                #            "updateTime": 1798213104571,
+                #            "triggerTime": 1798213104566,
+                #            "goodTillDate": 0,
+                #            "isActivated": false
+                #        },
+                #        ...
+                #
                 return self.parse_orders(self.fapiPrivateGetAllAlgoOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
+            #
+            #    [
+            #        {
+            #            "orderId": "1243354609241",
+            #            "symbol": "BTCUSDT",
+            #            "status": "FILLED",
+            #            "clientOrderId": "web_usdt_j5p9dvj6sk8dk40tht71nd6",
+            #            "price": "48223.40",
+            #            "avgPrice": "48223.30000",
+            #            "origQty": "0.010",
+            #            "executedQty": "0.010",
+            #            "cumQuote": "482.23300",
+            #            "cumBase": "0",
+            #            "timeInForce": "GTC",
+            #            "type": "LIMIT",
+            #            "reduceOnly": false,
+            #            "closePosition": false,
+            #            "side": "BUY",
+            #            "positionSide": "BOTH",
+            #            "stopPrice": "0",
+            #            "workingType": "CONTRACT_PRICE",
+            #            "priceMatch": "NONE",
+            #            "selfTradePreventionMode": "EXPIRE_MAKER",
+            #            "goodTillDate": "0",
+            #            "priceProtect": false,
+            #            "origType": "LIMIT",
+            #            "time": "1798113032044",
+            #            "updateTime": "1798113032044",
+            #            "pair": "BTCUSDT"
+            #        },
+            #        ...
+            #
             return self.parse_orders(self.fapiPrivateGetAllOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
         elif isInverseType:
             if isPortfolioMargin:
                 if isConditional is True:
                     return self.parse_orders(self.papiGetCmConditionalAllOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
+                #
+                #     [
+                #         {
+                #             "orderId": 71328442983,
+                #             "symbol": "ETHUSD_PERP",
+                #             "pair": "ETHUSD",
+                #             "status": "CANCELED",
+                #             "clientOrderId": "x-xcKtGhcu4b3e3d8515dd4dc5ba9ccc",
+                #             "price": "2000",
+                #             "avgPrice": "0.00",
+                #             "origQty": "1",
+                #             "executedQty": "0",
+                #             "cumBase": "0",
+                #             "timeInForce": "GTC",
+                #             "type": "LIMIT",
+                #             "reduceOnly": false,
+                #             "side": "BUY",
+                #             "origType": "LIMIT",
+                #             "time": 1707197843046,
+                #             "updateTime": 1707197941373,
+                #             "positionSide": "BOTH"
+                #         },
+                #     ]
+                #
                 return self.parse_orders(self.papiGetCmAllOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
             if isConditional is True:
+                #
+                #    [
+                #        {
+                #            "algoId": 2000001971678755,
+                #            "clientAlgoId": "web_algo_cont_q7vz1kzbvkghwhdoif",
+                #            "algoType": "CONDITIONAL",
+                #            "orderType": "TAKE_PROFIT",
+                #            "symbol": "ETHUSD_PERP",
+                #            "side": "BUY",
+                #            "positionSide": "BOTH",
+                #            "timeInForce": "GTC",
+                #            "quantity": "14",
+                #            "algoStatus": "NEW",
+                #            "actualOrderId": "",
+                #            "actualPrice": "0.00",
+                #            "triggerPrice": "1433.00",
+                #            "price": "1444.00",
+                #            "icebergQuantity": null,
+                #            "tpOrderType": "",
+                #            "selfTradePreventionMode": "EXPIRE_MAKER",
+                #            "workingType": "CONTRACT_PRICE",
+                #            "priceMatch": "NONE",
+                #            "closePosition": false,
+                #            "priceProtect": true,
+                #            "reduceOnly": false,
+                #            "createTime": 1798554763155,
+                #            "updateTime": 1798554763155,
+                #            "triggerTime": 0,
+                #            "goodTillDate": 0,
+                #            "isActivated": false
+                #        },
+                #        ...
+                #
                 return self.parse_orders(self.dapiPrivateGetAllAlgoOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
+            #
+            #    [
+            #        {
+            #            "orderId": 178312944222,
+            #            "symbol": "ETHUSD_PERP",
+            #            "status": "NEW",
+            #            "clientOrderId": "web_usdt_6oaetwn5uh0ilkrwt9ahizr",
+            #            "price": "1400",
+            #            "avgPrice": "0.00",
+            #            "origQty": "68",
+            #            "executedQty": "0",
+            #            "cumQuote": "0",
+            #            "cumBase": "0",
+            #            "timeInForce": "GTC",
+            #            "type": "LIMIT",
+            #            "reduceOnly": false,
+            #            "closePosition": false,
+            #            "side": "BUY",
+            #            "positionSide": "BOTH",
+            #            "stopPrice": "0",
+            #            "workingType": "CONTRACT_PRICE",
+            #            "priceMatch": "NONE",
+            #            "selfTradePreventionMode": "EXPIRE_MAKER",
+            #            "goodTillDate": 0,
+            #            "priceProtect": false,
+            #            "origType": "LIMIT",
+            #            "time": 1798554634801,
+            #            "updateTime": 1798554634801,
+            #            "pair": "ETHUSD"
+            #        }
+            #    ]
+            #
             return self.parse_orders(self.dapiPrivateGetAllOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
         elif isPortfolioMargin:
+            #
+            # spot margin portfolio margin
+            #
+            #     [
+            #         {
+            #             "symbol": "BTCUSDT",
+            #             "orderId": 24684460474,
+            #             "clientOrderId": "x-TKT5PX2Fe9ef29d8346440f0b28b86",
+            #             "price": "35000.00000000",
+            #             "origQty": "0.00100000",
+            #             "executedQty": "0.00000000",
+            #             "cummulativeQuoteQty": "0.00000000",
+            #             "status": "CANCELED",
+            #             "timeInForce": "GTC",
+            #             "type": "LIMIT",
+            #             "side": "BUY",
+            #             "stopPrice": "0.00000000",
+            #             "icebergQty": "0.00000000",
+            #             "time": 1707113538870,
+            #             "updateTime": 1707113797688,
+            #             "isWorking": true,
+            #             "accountId": 200180970,
+            #             "selfTradePreventionMode": "EXPIRE_MAKER",
+            #             "preventedMatchId": null,
+            #             "preventedQuantity": null
+            #         },
+            #     ]
+            #
             return self.parse_orders(self.papiGetMarginAllOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
         elif type == 'margin' or marginMode is not None:
             if marginMode == 'isolated':
+                #
+                #    [
+                #        {
+                #            "symbol": "ETHUSDT",
+                #            "orderId": 53063239297,
+                #            "clientOrderId": "web_0fe06c2d0f6242d6a723e1e60dc06a54",
+                #            "price": "1432",
+                #            "origQty": "0.0071",
+                #            "executedQty": "0",
+                #            "cummulativeQuoteQty": "0",
+                #            "status": "NEW",
+                #            "timeInForce": "GTC",
+                #            "type": "LIMIT",
+                #            "side": "BUY",
+                #            "stopPrice": "0",
+                #            "icebergQty": "0",
+                #            "time": 1798560496757,
+                #            "updateTime": 1798560496757,
+                #            "isWorking": true,
+                #            "isIsolated": true,
+                #            "selfTradePreventionMode": "EXPIRE_MAKER"
+                #        }
+                #    ]
+                #
                 request['isIsolated'] = True
+            #
+            #    [
+            #        {
+            #            "symbol": "ETHUSDT",
+            #            "orderId": 53059822821,
+            #            "clientOrderId": "web_6e035167b09a45ee849c2b18a3092904",
+            #            "price": "1333",
+            #            "origQty": "0.0069",
+            #            "executedQty": "0",
+            #            "cummulativeQuoteQty": "0",
+            #            "status": "NEW",
+            #            "timeInForce": "GTC",
+            #            "type": "LIMIT",
+            #            "side": "BUY",
+            #            "stopPrice": "0",
+            #            "icebergQty": "0",
+            #            "time": 1798555261000,
+            #            "updateTime": 1798555261000,
+            #            "isWorking": true,
+            #            "isIsolated": false,
+            #            "selfTradePreventionMode": "EXPIRE_MAKER"
+            #        }
+            #    ]
+            #
             return self.parse_orders(self.sapiGetMarginAllOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
         elif stock:
             equityResponse = self.sapiGetEquityOrderHistory(self.extend(request, paramsPaginate))
+            #
+            #     {
+            #         "page": 1,
+            #         "size": 20,
+            #         "total": 2,
+            #         "rows": [
+            #             {
+            #                 "orderId": "1ef94d47-0c95-4785-9834-37376312834e",
+            #                 "symbol": "AAPL",
+            #                 "quote": "USDC",
+            #                 "side": "BUY",
+            #                 "orderType": "LIMIT",
+            #                 "limitPrice": "290",
+            #                 "qty": "0.05",
+            #                 "filledQty": "0",
+            #                 "filledTotal": "0",
+            #                 "fee": "0",
+            #                 "session": "24H",
+            #                 "status": "CANCELED",
+            #                 "createdAt": 1785925755841,
+            #                 "updatedAt": 1785925792975
+            #             },
+            #         ]
+            #     }
+            #
             return self.parse_orders(self.safe_list(equityResponse, 'rows', []), market, since, limitResolved)
-        #
-        #  spot
-        #
-        #     [
-        #         {
-        #             "symbol": "LTCBTC",
-        #             "orderId": 1,
-        #             "clientOrderId": "myOrder1",
-        #             "price": "0.1",
-        #             "origQty": "1.0",
-        #             "executedQty": "0.0",
-        #             "cummulativeQuoteQty": "0.0",
-        #             "status": "NEW",
-        #             "timeInForce": "GTC",
-        #             "type": "LIMIT",
-        #             "side": "BUY",
-        #             "stopPrice": "0.0",
-        #             "icebergQty": "0.0",
-        #             "time": 1499827319559,
-        #             "updateTime": 1499827319559,
-        #             "isWorking": true
-        #         }
-        #     ]
-        #
-        #  futures
-        #
-        #     [
-        #         {
-        #             "symbol": "BTCUSDT",
-        #             "orderId": 1,
-        #             "clientOrderId": "myOrder1",
-        #             "price": "0.1",
-        #             "origQty": "1.0",
-        #             "executedQty": "1.0",
-        #             "cumQuote": "10.0",
-        #             "status": "NEW",
-        #             "timeInForce": "GTC",
-        #             "type": "LIMIT",
-        #             "side": "BUY",
-        #             "stopPrice": "0.0",
-        #             "updateTime": 1499827319559
-        #         }
-        #     ]
-        #
-        # options
-        #
-        #     [
-        #         {
-        #             "orderId": 4728833085436977152,
-        #             "symbol": "ETH-230211-1500-C",
-        #             "price": "10.0",
-        #             "quantity": "1.00",
-        #             "executedQty": "0.00",
-        #             "fee": "0",
-        #             "side": "BUY",
-        #             "type": "LIMIT",
-        #             "timeInForce": "GTC",
-        #             "reduceOnly": false,
-        #             "postOnly": false,
-        #             "createTime": 1676083034462,
-        #             "updateTime": 1676083034462,
-        #             "status": "ACCEPTED",
-        #             "avgPrice": "0",
-        #             "source": "API",
-        #             "clientOrderId": "",
-        #             "priceScale": 1,
-        #             "quantityScale": 2,
-        #             "optionSide": "CALL",
-        #             "quoteAsset": "USDT",
-        #             "lastTrade": {"id":"69","time":"1676084430567","price":"24.9","qty":"1.00"},
-        #             "mmp": false
-        #         }
-        #     ]
-        #
-        # inverse portfolio margin
-        #
-        #     [
-        #         {
-        #             "orderId": 71328442983,
-        #             "symbol": "ETHUSD_PERP",
-        #             "pair": "ETHUSD",
-        #             "status": "CANCELED",
-        #             "clientOrderId": "x-xcKtGhcu4b3e3d8515dd4dc5ba9ccc",
-        #             "price": "2000",
-        #             "avgPrice": "0.00",
-        #             "origQty": "1",
-        #             "executedQty": "0",
-        #             "cumBase": "0",
-        #             "timeInForce": "GTC",
-        #             "type": "LIMIT",
-        #             "reduceOnly": false,
-        #             "side": "BUY",
-        #             "origType": "LIMIT",
-        #             "time": 1707197843046,
-        #             "updateTime": 1707197941373,
-        #             "positionSide": "BOTH"
-        #         },
-        #     ]
-        #
-        # linear portfolio margin
-        #
-        #     [
-        #         {
-        #             "orderId": 259235347005,
-        #             "symbol": "BTCUSDT",
-        #             "status": "CANCELED",
-        #             "clientOrderId": "x-xcKtGhcu402881c9103f42bdb4183b",
-        #             "price": "35000",
-        #             "avgPrice": "0.00000",
-        #             "origQty": "0.010",
-        #             "executedQty": "0",
-        #             "cumQuote": "0",
-        #             "timeInForce": "GTC",
-        #             "type": "LIMIT",
-        #             "reduceOnly": false,
-        #             "side": "BUY",
-        #             "origType": "LIMIT",
-        #             "time": 1707194702167,
-        #             "updateTime": 1707197804748,
-        #             "positionSide": "BOTH",
-        #             "selfTradePreventionMode": "NONE",
-        #             "goodTillDate": 0
-        #         },
-        #     ]
-        #
-        # conditional portfolio margin
-        #
-        #     [
-        #         {
-        #             "newClientStrategyId": "x-xcKtGhcuaf166172ed504cd1bc0396",
-        #             "strategyId": 3733211,
-        #             "strategyStatus": "CANCELLED",
-        #             "strategyType": "STOP",
-        #             "origQty": "0.010",
-        #             "price": "35000",
-        #             "orderId": 0,
-        #             "reduceOnly": false,
-        #             "side": "BUY",
-        #             "positionSide": "BOTH",
-        #             "stopPrice": "50000",
-        #             "symbol": "BTCUSDT",
-        #             "type": "LIMIT",
-        #             "bookTime": 1707270098774,
-        #             "updateTime": 1707270119261,
-        #             "timeInForce": "GTC",
-        #             "triggerTime": 0,
-        #             "workingType": "CONTRACT_PRICE",
-        #             "priceProtect": false,
-        #             "goodTillDate": 0,
-        #             "selfTradePreventionMode": "NONE"
-        #         },
-        #     ]
-        #
-        # spot margin portfolio margin
-        #
-        #     [
-        #         {
-        #             "symbol": "BTCUSDT",
-        #             "orderId": 24684460474,
-        #             "clientOrderId": "x-TKT5PX2Fe9ef29d8346440f0b28b86",
-        #             "price": "35000.00000000",
-        #             "origQty": "0.00100000",
-        #             "executedQty": "0.00000000",
-        #             "cummulativeQuoteQty": "0.00000000",
-        #             "status": "CANCELED",
-        #             "timeInForce": "GTC",
-        #             "type": "LIMIT",
-        #             "side": "BUY",
-        #             "stopPrice": "0.00000000",
-        #             "icebergQty": "0.00000000",
-        #             "time": 1707113538870,
-        #             "updateTime": 1707113797688,
-        #             "isWorking": true,
-        #             "accountId": 200180970,
-        #             "selfTradePreventionMode": "EXPIRE_MAKER",
-        #             "preventedMatchId": null,
-        #             "preventedQuantity": null
-        #         },
-        #     ]
-        #
-        # stock
-        #
-        #     {
-        #         "page": 1,
-        #         "size": 20,
-        #         "total": 2,
-        #         "rows": [
-        #             {
-        #                 "orderId": "1ef94d47-0c95-4785-9834-37376312834e",
-        #                 "symbol": "AAPL",
-        #                 "quote": "USDC",
-        #                 "side": "BUY",
-        #                 "orderType": "LIMIT",
-        #                 "limitPrice": "290",
-        #                 "qty": "0.05",
-        #                 "filledQty": "0",
-        #                 "filledTotal": "0",
-        #                 "fee": "0",
-        #                 "session": "24H",
-        #                 "status": "CANCELED",
-        #                 "createdAt": 1785925755841,
-        #                 "updatedAt": 1785925792975
-        #             },
-        #         ]
-        #     }
-        #
-        return self.parse_orders(self.privateGetAllOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
+        else:
+            #
+            #     [
+            #         {
+            #             "symbol": "LTCBTC",
+            #             "orderId": 1,
+            #             "clientOrderId": "myOrder1",
+            #             "price": "0.1",
+            #             "origQty": "1.0",
+            #             "executedQty": "0.0",
+            #             "cummulativeQuoteQty": "0.0",
+            #             "status": "NEW",
+            #             "timeInForce": "GTC",
+            #             "type": "LIMIT",
+            #             "side": "BUY",
+            #             "stopPrice": "0.0",
+            #             "icebergQty": "0.0",
+            #             "time": 1499827319559,
+            #             "updateTime": 1499827319559,
+            #             "isWorking": true
+            #         }
+            #     ]
+            #
+            return self.parse_orders(self.privateGetAllOrders(self.extend(request, paramsPaginate)), market, since, limitResolved)
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -9592,6 +9780,7 @@ class binance(Exchange, ImplicitAPI):
         :param boolean [params.trigger]: set to True if you would like to fetch portfolio margin account conditional orders
         :param boolean [params.stock]: set to True if you would like to fetch tokenized stock orders
         :param str [params.subType]: "linear" or "inverse"
+        :param boolean [params.warnWithoutSymbol]: whether to warn if symbol is not provided
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -9617,7 +9806,9 @@ class binance(Exchange, ImplicitAPI):
         elif not stock:
             warnWithoutSymbol = self.safe_bool(self.options['fetchOpenOrders'], 'warnWithoutSymbol')
             optValue = self.safe_bool(self.options, 'warnOnFetchOpenOrdersWithoutSymbol')  # for backward compatibility
-            if (optValue is True) or (optValue is None and (warnWithoutSymbol is True)):
+            paramValue, paramsSymbolWarn = self.handle_param_bool(paramsMarginMode, 'warnWithoutSymbol')
+            paramsMarginMode = paramsSymbolWarn
+            if (paramValue is not False) and ((optValue is True) or (optValue is None and (warnWithoutSymbol is True))):
                 raise ExchangeError(self.id + ' fetchOpenOrders() WARNING: fetching open orders without specifying a symbol has stricter rate limits (10 times more for spot, 40 times more for other markets) compared to requesting with symbol argument. To acknowledge this warning, set ' + self.id + '.options["fetchOpenOrders"]["warnWithoutSymbol"] = false to suppress this warning message.')
         type, paramsMarginMode = self.handle_market_type_and_params('fetchOpenOrders', market, paramsMarginMode, 'spot')
         subType = None
@@ -9898,13 +10089,16 @@ class binance(Exchange, ImplicitAPI):
         stock = False
         paramsStock = None
         stock, paramsStock = self.handle_option_bool_and_params(params, 'fetchClosedOrders', 'stock', False)
+        type = self.handle_market_type_and_params('fetchOrders', market, paramsStock, 'spot')[0]
+        subType = self.handle_sub_type_and_params('fetchOrders', market, paramsStock)[0]
+        isLinearType = self.is_linear(type, subType)
         if symbol is not None:
             market = self.market(symbol)
             stock = False
             if self.safe_bool(market, 'stock', False):
                 stock = True
-        elif not stock:
-            raise ArgumentsRequired(self.id + ' fetchClosedOrders() requires a symbol argument')
+        elif not stock and not isLinearType:
+            raise ArgumentsRequired(self.id + ' fetchClosedOrders() requires a symbol argument for this market-type')
         if stock:
             paramsStock['stock'] = True
             paramsStock['orderStatus'] = 'FILLED'

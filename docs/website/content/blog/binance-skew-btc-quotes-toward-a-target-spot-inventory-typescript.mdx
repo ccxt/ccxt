@@ -1,0 +1,65 @@
+---
+title: "How to simulate inventory-skewed market making on Binance in TypeScript"
+description: "Use CCXT fetchOrderBook in TypeScript on Binance. Each extra lot shifts both prices down."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, typescript, binance, market-making]
+---
+
+Each extra lot shifts both prices down. This makes the next purchase less attractive while bringing the ask closer to a buyer.
+
+In CCXT, `fetchOrderBook` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.mts`. Public market data requires no API key. Set `SIZE`, `INVENTORY` and `TARGET` in the environment or keep the defaults shown in the code. `TARGET` is the desired BTC inventory. The script stops bidding at twice that amount. All trading decisions stay in the simulation. The script sends no orders.
+
+```bash
+npm install ccxt
+npm install -D tsx typescript @types/node
+```
+
+```typescript
+import ccxt from 'ccxt'
+import { setTimeout as sleep } from 'node:timers/promises'
+const e = new ccxt.binance({})
+const s = 'BTC/USDT'
+await e.loadMarkets()
+const m = e.market(s),
+  q = Number(e.amountToPrecision(s, Number(process.env.SIZE ?? 0.001))),
+  target = Number(process.env.TARGET ?? 0.01)
+let inventory = Number(process.env.INVENTORY ?? 0.01),
+  bid = 0,
+  ask = Infinity
+while (true) {
+  const book = await e.fetchOrderBook(s),
+    best = book.bids[0][0]!,
+    offer = book.asks[0][0]!
+  if (offer <= bid) inventory += q
+  if (best >= ask) inventory -= q
+  const mid = (best + offer) / 2,
+    skew = (inventory - target) * 0.02
+  bid = Number(e.priceToPrecision(s, Math.min(best, mid * (1 - 0.001 - skew))))
+  ask = Number(e.priceToPrecision(s, Math.max(offer, mid * (1 + 0.001 - skew))))
+  if (q < (m.limits?.amount?.min ?? 0) || q * bid < (m.limits?.cost?.min ?? 0))
+    throw Error('Below minimum')
+  if (inventory < q) ask = Infinity
+  if (inventory + q > 2 * target) bid = 0
+  console.log('paper', bid, ask, q, inventory)
+  await sleep(2000)
+}
+```
+
+```bash
+npx tsx example.mts
+```
+
+## Check the result
+
+These quotes live only in memory. A book crossing a simulated price is a fill assumption. Queue position, fees, latency and partial executions can all change the result on a live market.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

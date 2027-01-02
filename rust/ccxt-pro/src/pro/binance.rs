@@ -3270,7 +3270,7 @@ impl Binance {
             let mut method: Option<String> = (__d0_3).as_text().map(Cow::into_owned);
             let mut paramsMethod: Dict = __d1_4;
             let mut message: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("id".to_string(), Value::from((messageHash).as_str())); __m.insert("method".to_string(), Value::from((method).as_deref())); __m.insert("params".to_string(), Value::Dict(self.sign_params(self.extend_t(Value::Map(payload), &[&(paramsMethod)])))); __m };
-            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("handle_balance_ws")); __m };
+            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from("handle_balance_ws")); __m.insert("type".to_string(), Value::from(type_var)); __m };
             if (((method).as_deref()) == Some("account.status")) {
                 { let __key = ("method").to_string(); let __item = Value::from("handle_account_status_ws"); subscription.insert(__key, __item); }
             }
@@ -3282,16 +3282,18 @@ impl Binance {
         //
         //
         let mut messageHash: Option<String> = self.safe_string_k_opt(message, "id", &[]);
+        let mut subscription: Dict = self.safe_dict_or(&((client).subscriptions), &(messageHash), Value::Null);
+        let mut marketType: Option<String> = self.safe_string_k_opt(&(subscription), "type", &[]);
         let mut result: Option<Dict> = self.safe_dict_k_o(message, "result");
         if (result).is_none() {
             // account.balance
             let mut rawBalance: List = self.safe_list_k_t(message, "result");
-            { (client).resolve(self.parent.parse_balance_list(&(rawBalance), None, None, false, None), (messageHash).as_deref()); };
+            { (client).resolve(self.parent.parse_balance_list(&(rawBalance), (marketType).as_deref(), None, false, None), (messageHash).as_deref()); };
             return;
         }
         // account.status
         let mut assets: List = self.safe_list_k_t(&(result), "assets");
-        { (client).resolve(self.parent.parse_balance_list(&(assets), None, None, false, None), (messageHash).as_deref()); };
+        { (client).resolve(self.parent.parse_balance_list(&(assets), (marketType).as_deref(), None, false, None), (messageHash).as_deref()); };
     }
 
     pub fn handle_account_status_ws(&mut self, client: &ClientHandle, message: &Dict) {
@@ -3342,8 +3344,12 @@ impl Binance {
         // swap
         //
         let mut messageHash: Option<String> = self.safe_string_k_opt(message, "id", &[]);
+        let mut subscription: Dict = self.safe_dict_or(&((client).subscriptions), &(messageHash), Value::Null);
+        let mut marketType: Option<String> = self.safe_string_k_opt(&(subscription), "type", &[]);
         let mut result: Dict = self.safe_dict_k_t(message, "result");
-        let mut parsedBalances: Dict = self.parent.parse_balance_custom(&(result), None, None);
+        // spot passes no type, so its output is unchanged
+        let mut balanceType: Option<String> = (if (((marketType).as_deref()) == Some("spot")) { None } else { marketType });
+        let mut parsedBalances: Dict = self.parent.parse_balance_custom(&(result), (balanceType).as_deref(), None);
         { (client).resolve(parsedBalances, (messageHash).as_deref()); };
     }
 
@@ -4865,10 +4871,24 @@ impl Binance {
                 return Value::Arr(self.filter_by_symbols_since_limit(Value::from(snapshot), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
             }
             let mut newPositions: Value = self.watch(Some((url).as_str()), Some((messageHash).as_str()), Value::Null, (type_var).as_deref(), Value::Null).await;
+            // one socket read can carry several position pushes, and only the first one
+            // resolves the pending future, so read every row cached since the last call
+            // (as watchOrders does) rather than the rows of the resolving push alone;
+            // the cache is read after the wake because a snapshot load replaces it
+            let mut positionsCache: Option<Cache> = self.positionsByType.lookup(&(type_var));
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
-                return newPositions;
+                if { let __v = &(self.is_empty(&(newPositions))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+                    // a push without position rows (e.g. a balance-only ACCOUNT_UPDATE) appended
+                    // nothing, while the cache's update count still holds the last call's rows
+                    return newPositions;
+                }
+                // the update count spans every symbol, so take the new rows before the symbol filter
+                let newRowsCount: Option<i64> = (positionsCache).get_limit(None::<&str>, { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
+                let mut newRows: List = self.filter_by_since_limit(&(positionsCache), { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }, newRowsCount, &[Value::from("timestamp"), Value::from(true)]);
+                let mut symbolRows: List = self.filter_by_array_list(newRows, Value::from("symbol"), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }));
+                return Value::Arr(self.filter_by_since_limit(symbolRows, since, limit, &[Value::from("timestamp"), Value::from(true)]));
             }
-            return Value::Arr(self.filter_by_symbols_since_limit(&(cache), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
+            return Value::Arr(self.filter_by_symbols_since_limit(&(positionsCache), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
         }).await?))
     }
 
@@ -4930,6 +4950,10 @@ impl Binance {
                     { (cache).append(position); };
                 }
             }
+        }
+        if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            let _ = (cache).get_limit(None::<&str>, { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
         }
         // don't remove the future from the .futures cache
         if (client).has_future(Some(messageHash)) {

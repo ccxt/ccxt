@@ -1,0 +1,53 @@
+---
+title: "How to combine Bitcoin price data from multiple exchanges in Python"
+description: "Use CCXT fetch_ohlcv in Python on Binance, Bybit and OKX. Use UTC opening times as keys and a column for each venue."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, binance, bybit, okx, ohlcv]
+---
+
+Use UTC opening times as keys and a column for each venue. Leave gaps intact when one exchange publishes a candle later than another.
+
+In CCXT, `fetch_ohlcv` returns a time-ordered array of candles for a symbol and timeframe.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt pandas
+```
+
+```python
+import ccxt
+import pandas as pd
+
+binance = ccxt.binance({})
+bybit = ccxt.bybit({})
+okx = ccxt.okx({})
+symbol = "BTC/USDT"
+df = pd.DataFrame(
+    {
+        x.id: {r[0]: r[4] for r in x.fetch_ohlcv(symbol, "1h", limit=49)[:-1]}
+        for x in (binance, bybit, okx)
+    }
+)
+df.index = pd.to_datetime(df.index, unit="ms", utc=True)
+print(df.sort_index())
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+The six values in a CCXT candle are opening time in milliseconds, open, high, low, close and volume. A candle beginning at 10:00 on an hourly chart remains provisional until 11:00.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

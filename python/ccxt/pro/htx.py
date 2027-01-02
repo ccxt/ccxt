@@ -58,24 +58,24 @@ class htx(ccxt.async_support.htx):
                             },
                             'future': {
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification',
                                 },
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/ws',
-                                    'private': 'wss://api.hbdm.vn/notification',
+                                    'public': 'wss://api.hbdm.com/ws',
+                                    'private': 'wss://api.hbdm.com/notification',
                                 },
                             },
                             'swap': {
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/swap-ws',
-                                    'private': 'wss://api.hbdm.vn/swap-notification',
+                                    'public': 'wss://api.hbdm.com/swap-ws',
+                                    'private': 'wss://api.hbdm.com/swap-notification',
                                 },
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification',
                                 },
                             },
                         },
@@ -88,24 +88,24 @@ class htx(ccxt.async_support.htx):
                             },
                             'future': {
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification',
                                 },
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/ws',
-                                    'private': 'wss://api.hbdm.vn/notification',
+                                    'public': 'wss://api.hbdm.com/ws',
+                                    'private': 'wss://api.hbdm.com/notification',
                                 },
                             },
                             'swap': {
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification',
                                 },
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/swap-ws',
-                                    'private': 'wss://api.hbdm.vn/swap-notification',
+                                    'public': 'wss://api.hbdm.com/swap-ws',
+                                    'private': 'wss://api.hbdm.com/swap-notification',
                                 },
                             },
                         },
@@ -2088,7 +2088,9 @@ class htx(ccxt.async_support.htx):
         subscription = self.safe_dict(subscriptionsById, id)
         if subscription is not None:
             if 'method' in subscription:
-                self.handle_order_book_subscription(client, message, subscription)
+                # handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                method = subscription['method']
+                method(client, message, subscription)
             # clean up
             if id in client.subscriptions:
                 if id is not None:

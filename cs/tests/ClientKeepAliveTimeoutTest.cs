@@ -210,10 +210,70 @@ public partial class BaseTest
         await client.Close();
     }
 
+    private sealed class ThrowingOnErrorExchange : ccxt.pro.binance
+    {
+        public bool callBase;
+        public int calls;
+        public override void onError(WebSocketClient client, object error = null)
+        {
+            Interlocked.Increment(ref this.calls);
+            if (this.callBase) base.onError(client, error);
+            throw new Exception("onError override threw");
+        }
+    }
+
+    async Task testWsClientPingLoopErrors()
+    {
+        // Direct client.onError and PingLoop failures must contain throwing overrides and still unregister the client (#29412).
+        foreach (var callBase in new[] { false, true })
+        {
+            var exchange = new ThrowingOnErrorExchange { callBase = callBase };
+            var direct = exchange.client("wss://test.ccxt.com/29412-direct");
+            direct.subscriptions["orders"] = true;
+            var directPending = direct.future("orders::BTC/USDT");
+            direct.onError(new NetworkError("receive failed"));
+            Assert(directPending.task.IsFaulted && directPending.task.Exception?.InnerException is NetworkError, "direct onError must reject pending future");
+            Assert(direct.subscriptions.Count == 0 && direct.error is NetworkError, "direct onError must clear subscriptions and keep error");
+            Assert(!exchange.clients.Values.Contains(direct), "direct onError must unregister dead client");
+            var nextDirect = exchange.client(direct.url);
+            Assert(!ReferenceEquals(nextDirect, direct) && nextDirect.error == null, "next watch must get a fresh client");
+
+            var pingClient = exchange.client("wss://test.ccxt.com/29412-ping");
+            var pingPending = pingClient.future("trade::BTC/USDT");
+            pingClient.keepAlive = 50;
+            pingClient.ping = (c) => throw new NetworkError("ping send failed");
+            pingClient.isConnected = true;
+            await pingClient.PingLoop().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert(pingPending.task.IsFaulted && pingPending.task.Exception?.InnerException is NetworkError, "PingLoop error must reject pending future");
+            Assert(pingClient.error is NetworkError && !pingClient.isConnected, "PingLoop error must retire and disconnect client");
+            Assert(!exchange.clients.Values.Contains(pingClient), "PingLoop error must unregister dead client");
+            var nextPing = exchange.client(pingClient.url);
+            Assert(!ReferenceEquals(nextPing, pingClient) && nextPing.error == null, "next watch after PingLoop error must get a fresh client");
+            Assert(exchange.calls == 2, "onError override must run once per client, ran " + exchange.calls);
+        }
+
+        // Keepalive timeout with a throwing callback must still close the socket.
+        using var server = new KeepAliveProbeServer();
+        var callbacks = 0;
+        var client = new BaseExchange.WebSocketClient(server.url, null, (c, m) => { }, (c) => null, (c, e) => { }, (c, e) => { Interlocked.Increment(ref callbacks); throw new Exception("onError callback threw"); }, false, 50);
+        var timeoutMisses = client.maxPingPongMisses;
+        client.maxPingPongMisses = int.MaxValue;
+        var pending = client.future("probe");
+        await client.connect().WaitAsync(TimeSpan.FromSeconds(3));
+        await WaitUntil(() => server.serverSide != null && server.serverSide.State == WebSocketState.Open, 3000, "the server to accept the socket");
+        client.lastPong = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 50 * timeoutMisses - 1000;
+        client.maxPingPongMisses = timeoutMisses;
+        await WaitUntil(() => pending.task.IsCompleted, 3000, "the keepalive timeout to reject the pending future");
+        Assert(pending.task.Exception?.InnerException is RequestTimeout, "keepalive timeout must reject with RequestTimeout");
+        await WaitUntil(() => server.sawClose, 3000, "the server to receive the client's close frame");
+        Assert(callbacks == 1, "onError callback must run once, ran " + callbacks);
+    }
+
     async public Task testWsClientKeepAliveTimeout()
     {
         await testWsClientConnectPublishesReadyState();
         await testWsClientKeepAliveTimeoutClosesTheSocket();
         await testWsClientKeepAliveHealthyPeerKeepsTheSocket();
+        await testWsClientPingLoopErrors();
     }
 }

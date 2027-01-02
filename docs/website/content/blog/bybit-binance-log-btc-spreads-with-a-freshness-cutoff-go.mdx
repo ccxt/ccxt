@@ -1,0 +1,79 @@
+---
+title: "How to log the Bitcoin price spread between Bybit and Binance in Go"
+description: "Use CCXT FetchTrades in Go on Bybit and Binance. Sequential requests can leave the first price stale by the time the second arrives."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, go, bybit, binance, arbitrage]
+---
+
+Sequential requests can leave the first price stale by the time the second arrives. Check each trade timestamp against the local clock before logging the last price gap. Print a line when an observation is skipped.
+
+In CCXT, `FetchTrades` returns recent public trades, each with the exchange timestamp. The Bybit ticker carries no timestamp, so the last trade is the source for both venues.
+
+## Run the example
+
+Save the code as `main.go`. Public market data requires no API key. Start in a new Go module directory and run `go mod init` only once.
+
+```bash
+go mod init example.com/tutorial
+go get github.com/ccxt/ccxt/go/v4
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	"time"
+)
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(fmt.Sprintf("operation failed: %v", err))
+	}
+	return v
+}
+func main() {
+	e := ccxt.NewBybit(map[string]any{"timeout": 10000})
+	a := ccxt.NewBinance(map[string]any{"timeout": 10000})
+	s := "BTC/USDT"
+	last := func(fetch func(string, ...ccxt.FetchTradesOptions) ([]ccxt.Trade, error)) (int64, float64, bool) {
+		rows := must(fetch(s, ccxt.WithFetchTradesLimit(1)))
+		if len(rows) == 0 || rows[len(rows)-1].Timestamp == nil || rows[len(rows)-1].Price == nil {
+			return 0, 0, false
+		}
+		t := rows[len(rows)-1]
+		return *t.Timestamp, *t.Price, true
+	}
+	for {
+		lt, lp, lok := last(e.FetchTrades)
+		rt, rp, rok := last(a.FetchTrades)
+		now := time.Now()
+		age := now.UnixMilli() - min(lt, rt)
+		if !lok || !rok {
+			fmt.Println(now.UTC(), "skipped: missing trade")
+		} else if age >= 5000 {
+			fmt.Println(now.UTC(), "skipped: oldest trade age ms", age)
+		} else {
+			fmt.Println(now.UTC(), lp-rp)
+		}
+		time.Sleep(10 * time.Second)
+	}
+}
+```
+
+```bash
+go run main.go
+```
+
+## Check the result
+
+Last trades and displayed quotes can come from different instants. The age compares an exchange timestamp with the local clock, so keep the local clock synchronized. Check executable depth, fees and settlement currencies at the intended size before treating a gap as an opportunity.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

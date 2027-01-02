@@ -59,24 +59,24 @@ class htx extends \ccxt\async\htx {
                             ),
                             'future' => array(
                                 'linear' => array(
-                                    'public' => 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private' => 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5' => 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public' => 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private' => 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5' => 'wss://api.hbdm.com/ws/v5/notification',
                                 ),
                                 'inverse' => array(
-                                    'public' => 'wss://api.hbdm.vn/ws',
-                                    'private' => 'wss://api.hbdm.vn/notification',
+                                    'public' => 'wss://api.hbdm.com/ws',
+                                    'private' => 'wss://api.hbdm.com/notification',
                                 ),
                             ),
                             'swap' => array(
                                 'inverse' => array(
-                                    'public' => 'wss://api.hbdm.vn/swap-ws',
-                                    'private' => 'wss://api.hbdm.vn/swap-notification',
+                                    'public' => 'wss://api.hbdm.com/swap-ws',
+                                    'private' => 'wss://api.hbdm.com/swap-notification',
                                 ),
                                 'linear' => array(
-                                    'public' => 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private' => 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5' => 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public' => 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private' => 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5' => 'wss://api.hbdm.com/ws/v5/notification',
                                 ),
                             ),
                         ),
@@ -89,24 +89,24 @@ class htx extends \ccxt\async\htx {
                             ),
                             'future' => array(
                                 'linear' => array(
-                                    'public' => 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private' => 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5' => 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public' => 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private' => 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5' => 'wss://api.hbdm.com/ws/v5/notification',
                                 ),
                                 'inverse' => array(
-                                    'public' => 'wss://api.hbdm.vn/ws',
-                                    'private' => 'wss://api.hbdm.vn/notification',
+                                    'public' => 'wss://api.hbdm.com/ws',
+                                    'private' => 'wss://api.hbdm.com/notification',
                                 ),
                             ),
                             'swap' => array(
                                 'linear' => array(
-                                    'public' => 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private' => 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5' => 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public' => 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private' => 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5' => 'wss://api.hbdm.com/ws/v5/notification',
                                 ),
                                 'inverse' => array(
-                                    'public' => 'wss://api.hbdm.vn/swap-ws',
-                                    'private' => 'wss://api.hbdm.vn/swap-notification',
+                                    'public' => 'wss://api.hbdm.com/swap-ws',
+                                    'private' => 'wss://api.hbdm.com/swap-notification',
                                 ),
                             ),
                         ),
@@ -2317,7 +2317,9 @@ class htx extends \ccxt\async\htx {
         $subscription = $this->safe_dict($subscriptionsById, $id);
         if ($subscription !== null) {
             if (is_array($subscription) && array_key_exists('method', $subscription)) {
-                $this->handle_order_book_subscription($client, $message, $subscription);
+                // handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                $method = $subscription['method'];
+                $method($client, $message, $subscription);
             }
             // clean up
             if (is_array($client->subscriptions) && array_key_exists($id ?? '', $client->subscriptions)) {

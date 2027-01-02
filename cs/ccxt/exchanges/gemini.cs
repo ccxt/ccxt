@@ -433,7 +433,7 @@ public partial class gemini : Exchange
         {
             symbol = ((((baseVar + "/") + quote) + ":") + settle);
             swap = true;
-            contractSize = tickSize;
+            contractSize = this.parseNumber("1");
             linear = true;
             inverse = false;
         }

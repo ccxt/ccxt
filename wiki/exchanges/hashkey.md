@@ -49,9 +49,13 @@
 * [fetchTradingFee](#fetchtradingfee)
 * [fetchTradingFees](#fetchtradingfees)
 * [watchOHLCV](#watchohlcv)
+* [unWatchOHLCV](#unwatchohlcv)
 * [watchTicker](#watchticker)
+* [unWatchTicker](#unwatchticker)
 * [watchTrades](#watchtrades)
+* [unWatchTrades](#unwatchtrades)
 * [watchOrderBook](#watchorderbook)
+* [unWatchOrderBook](#unwatchorderbook)
 * [watchOrders](#watchorders)
 * [watchMyTrades](#watchmytrades)
 * [watchPositions](#watchpositions)
@@ -1144,6 +1148,28 @@ hashkey.watchOHLCV (symbol, timeframe, since?, limit?, params?)
 ```
 
 
+<a name="unWatchOHLCV" id="unwatchohlcv"></a>
+
+### unWatchOHLCV{docsify-ignore}
+stops watching candlesticks for a market and timeframe
+
+**Kind**: instance method of [<code>hashkey</code>](#hashkey)  
+**Returns**: <code>boolean</code> - true
+
+**See**: https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unwatch OHLCV data for |
+| timeframe | <code>string</code> | Yes | the length of time each candle represents |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hashkey.unWatchOHLCV (symbol, timeframe, params?)
+```
+
+
 <a name="watchTicker" id="watchticker"></a>
 
 ### watchTicker{docsify-ignore}
@@ -1163,6 +1189,27 @@ watches a price ticker, a statistical calculation with the information calculate
 
 ```javascript
 hashkey.watchTicker (symbol, params?)
+```
+
+
+<a name="unWatchTicker" id="unwatchticker"></a>
+
+### unWatchTicker{docsify-ignore}
+stops watching the ticker for a market
+
+**Kind**: instance method of [<code>hashkey</code>](#hashkey)  
+**Returns**: <code>boolean</code> - true
+
+**See**: https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unwatch the ticker for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hashkey.unWatchTicker (symbol, params?)
 ```
 
 
@@ -1190,6 +1237,27 @@ hashkey.watchTrades (symbol, since?, limit?, params?)
 ```
 
 
+<a name="unWatchTrades" id="unwatchtrades"></a>
+
+### unWatchTrades{docsify-ignore}
+stops watching trades for a market
+
+**Kind**: instance method of [<code>hashkey</code>](#hashkey)  
+**Returns**: <code>boolean</code> - true
+
+**See**: https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol of the market trades were made in |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hashkey.unWatchTrades (symbol, params?)
+```
+
+
 <a name="watchOrderBook" id="watchorderbook"></a>
 
 ### watchOrderBook{docsify-ignore}
@@ -1209,6 +1277,27 @@ watches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 ```javascript
 hashkey.watchOrderBook (symbol, limit?, params?)
+```
+
+
+<a name="unWatchOrderBook" id="unwatchorderbook"></a>
+
+### unWatchOrderBook{docsify-ignore}
+stops watching the order book for a market
+
+**Kind**: instance method of [<code>hashkey</code>](#hashkey)  
+**Returns**: <code>boolean</code> - true
+
+**See**: https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unwatch the order book for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hashkey.unWatchOrderBook (symbol, params?)
 ```
 
 

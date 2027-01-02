@@ -102,6 +102,9 @@ impl ExchangeBase for Onetrading {
             }
         })
     }
+    fn handle_book_delta(&self, orderbook: &mut Option<Book>, delta: Value) {
+        Onetrading::handle_book_delta(self, orderbook.clone(), &delta);
+    }
 }
 
 impl Deref for Onetrading {

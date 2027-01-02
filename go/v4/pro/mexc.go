@@ -540,7 +540,10 @@ func (this *Mexc) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 		"method": "SUBSCRIPTION",
 		"params": topics,
 	}
-	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, paramsMarketType), messageHashes)
+	var subscription map[string]any = map[string]any{
+		"topics": topics,
+	}
+	r1 := <-this.WatchMultipleMap(url, messageHashes, this.Extend(request, paramsMarketType), messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2342,10 +2345,21 @@ func (this *Mexc) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol strin
 	s1, _ := market["symbol"].(string)
 	var messageHash string = "unsubscribe:ticker:" + s1
 	if *this.SafeBool(market, "spot", false) {
-		var channel string = "spot@public.aggre.bookTicker.v3.api.pb@100ms@" + *this.SafeString(market, "id", "")
-		r1 := <-this.SendSpotUnsubscriptionAsync([]string{channel}, []string{messageHash}, params)
-		if r1.Err != nil {
-			panic(r1.Err)
+		v2, _ := this.UrlsApiSections["ws"]["spot"].(string)
+		var url string = v2
+		var client ccxt.ClientInterface = this.Client(url)
+		s3, _ := market["symbol"].(string)
+		var bidsAsksHash string = "bidask:" + s3
+		var bidsAsksSubscription map[string]any = client.SubscriptionDict(bidsAsksHash)
+		if bidsAsksSubscription == nil {
+			var channel string = "spot@public.aggre.bookTicker.v3.api.pb@100ms@" + *this.SafeString(market, "id", "")
+			r1 := <-this.SendSpotUnsubscriptionAsync([]string{channel}, []string{messageHash}, params)
+			if r1.Err != nil {
+				panic(r1.Err)
+			}
+		} else {
+			// watchBidsAsks still needs the shared bookTicker channel
+			this.HandleUnsubscriptions(client, []string{messageHash})
 		}
 	} else {
 		var request map[string]any = map[string]any{
@@ -2448,15 +2462,29 @@ func (this *Mexc) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalAr
 	}
 	var messageHashes []string = []string{}
 	var topics []string = []string{}
+	v2, _ := this.UrlsApiSections["ws"]["spot"].(string)
+	var url string = v2
+	var client ccxt.ClientInterface = this.Client(url)
 	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
-		var ptr2 string = symbolsNormalized[i]
-		var market map[string]any = this.Market(&ptr2)
-		topics = append(topics, "spot@public.aggre.bookTicker.v3.api.pb@100ms@"+*this.SafeString(market, "id", ""))
-		messageHashes = append(messageHashes, "unsubscribe:bidask:"+symbolsNormalized[i])
+		var messageHash string = "unsubscribe:bidask:" + symbolsNormalized[i]
+		var tickerHash string = "ticker:" + symbolsNormalized[i]
+		var tickerSubscription map[string]any = client.SubscriptionDict(tickerHash)
+		if tickerSubscription == nil {
+			var ptr3 string = symbolsNormalized[i]
+			var market map[string]any = this.Market(&ptr3)
+			topics = append(topics, "spot@public.aggre.bookTicker.v3.api.pb@100ms@"+*this.SafeString(market, "id", ""))
+			messageHashes = append(messageHashes, messageHash)
+		} else {
+			// watchTicker still needs the shared bookTicker channel
+			this.HandleUnsubscriptions(client, []string{messageHash})
+		}
 	}
-	r1 := <-this.SendSpotUnsubscriptionAsync(topics, messageHashes, paramsMarketType)
-	if r1.Err != nil {
-		panic(r1.Err)
+	var topicsLength int64 = int64(len(topics))
+	if topicsLength > 0 {
+		r1 := <-this.SendSpotUnsubscriptionAsync(topics, messageHashes, paramsMarketType)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
 	}
 	ch <- ccxt.AsyncResult[bool]{Value: false}
 }

@@ -49,24 +49,24 @@ export default class htx extends htxRest {
                             },
                             'future': {
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification',
                                 },
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/ws',
-                                    'private': 'wss://api.hbdm.vn/notification',
+                                    'public': 'wss://api.hbdm.com/ws',
+                                    'private': 'wss://api.hbdm.com/notification',
                                 },
                             },
                             'swap': {
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/swap-ws',
-                                    'private': 'wss://api.hbdm.vn/swap-notification',
+                                    'public': 'wss://api.hbdm.com/swap-ws',
+                                    'private': 'wss://api.hbdm.com/swap-notification',
                                 },
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification',
                                 },
                             },
                         },
@@ -79,24 +79,24 @@ export default class htx extends htxRest {
                             },
                             'future': {
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification',
                                 },
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/ws',
-                                    'private': 'wss://api.hbdm.vn/notification',
+                                    'public': 'wss://api.hbdm.com/ws',
+                                    'private': 'wss://api.hbdm.com/notification',
                                 },
                             },
                             'swap': {
                                 'linear': {
-                                    'public': 'wss://api.hbdm.vn/linear-swap-ws',
-                                    'private': 'wss://api.hbdm.vn/linear-swap-notification',
-                                    'privateV5': 'wss://api.hbdm.vn/ws/v5/notification',
+                                    'public': 'wss://api.hbdm.com/linear-swap-ws',
+                                    'private': 'wss://api.hbdm.com/linear-swap-notification',
+                                    'privateV5': 'wss://api.hbdm.com/ws/v5/notification',
                                 },
                                 'inverse': {
-                                    'public': 'wss://api.hbdm.vn/swap-ws',
-                                    'private': 'wss://api.hbdm.vn/swap-notification',
+                                    'public': 'wss://api.hbdm.com/swap-ws',
+                                    'private': 'wss://api.hbdm.com/swap-notification',
                                 },
                             },
                         },
@@ -2253,7 +2253,9 @@ export default class htx extends htxRest {
         const subscription = this.safeDict(subscriptionsById, id);
         if (subscription !== undefined) {
             if ('method' in subscription) {
-                this.handleOrderBookSubscription(client, message, subscription);
+                // handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                const method = subscription['method'];
+                method.call(this, client, message, subscription);
             }
             // clean up
             if (id in client.subscriptions) {

@@ -21,7 +21,7 @@ export default class apex extends apexRest {
                 'watchOrderBookForSymbols': true,
                 'watchOrders': true,
                 'watchTrades': true,
-                'watchTradesForSymbols': false,
+                'watchTradesForSymbols': true,
                 'watchPositions': true,
                 'watchMyTrades': true,
                 'watchBalance': false,

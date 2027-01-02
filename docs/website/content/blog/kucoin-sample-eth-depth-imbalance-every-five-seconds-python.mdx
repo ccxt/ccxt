@@ -1,0 +1,47 @@
+---
+title: "How to sample order book imbalance on KuCoin in Python"
+description: "Use CCXT fetch_order_book in Python on KuCoin. Use the same number of levels on both sides."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, kucoin, order-books]
+---
+
+Use the same number of levels on both sides. A positive ratio means more displayed ETH on the bid side within the selected levels.
+
+In CCXT, `fetch_order_book` returns bid and ask levels in one snapshot.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import time
+
+import ccxt
+
+exchange = ccxt.kucoin({})
+while True:
+    book = exchange.fetch_order_book("ETH/USDT", 20)
+    bid, ask = [sum(r[1] for r in book[key][:20]) for key in ("bids", "asks")]
+    if bid and ask:
+        print((bid - ask) / (bid + ask))
+    time.sleep(5)
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+If either side is empty, skip that observation. A one-sided book would otherwise print exactly 1 or -1.
+
+CCXT enables rate limiting by default. Keep the client open across requests to reuse the market cache. CCXT handles exchange-specific request formats, so an adapter update can often absorb an endpoint change without edits to the calling code.
+
+## Exchange reference
+
+- [KuCoin methods](https://docs.ccxt.com/docs/exchanges/kucoin) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/kucoin/implicit-api)

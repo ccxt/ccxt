@@ -1478,7 +1478,8 @@ impl Bitget {
                 instType = Some(("UTA").to_string());
             }
             let mut args: Dict = { let mut __m = IndexMap::new(); __m.insert("instType".to_string(), Value::from(instType)); Arc::new(__m) };
-            messageHash = format!("{}{}{}", self.safe_string_k_opt(&(args), "instType", &[]).unwrap_or_default(), ":positions", messageHash);
+            let mut instTypeValue: String = self.safe_string_k_opt(&(args), "instType", &[]).unwrap_or_default();
+            messageHash = format!("{}{}{}", instTypeValue, ":positions", messageHash);
             let mut topicOrChannel: Option<String> = Some(("channel").to_string());
             if ((uta) == Some(true)) {
                 topicOrChannel = Some(("topic").to_string());
@@ -1495,11 +1496,18 @@ impl Bitget {
             if !(((uta) == Some(true))) {
                 { let __key = ("instId").to_string(); let __item = Value::from("default"); Arc::make_mut(&mut args).insert(__key, __item); }
             }
-            let mut newPositions: List = <List as EndpointBody>::from_body(self.watch_private((uta).unwrap_or(false), (messageHash).as_str(), (subscriptionHash).as_str(), &(args), &(paramsRequest)).await).unwrap_or_default();
+            let _ = self.watch_private((uta).unwrap_or(false), (messageHash).as_str(), (subscriptionHash).as_str(), &(args), &(paramsRequest)).await;
+            // Only the first push in a socket read resolves the future. Read the cache
+            // after waking so we also see later pushes, including replacement snapshots.
+            let mut positionsCache: Option<Cache> = self.positionsByType.lookup(&(instTypeValue));
             if { let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) } {
-                return Value::Arr(newPositions);
+                // the update count spans every symbol, so take the new rows before the symbol filter
+                let newRowsCount: Option<i64> = (positionsCache).get_limit(None::<&str>, { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } });
+                let mut newRows: List = self.filter_by_since_limit(&(positionsCache), { let __v = &(Value::Null); if let Some(__i) = __v.as_i64() { Some(__i) } else if let Some(__f) = __v.as_f64() { Some(__f as i64) } else { None } }, newRowsCount, &[Value::from("timestamp"), Value::from(true)]);
+                let mut symbolRows: List = self.filter_by_array_list(newRows, Value::from("symbol"), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }));
+                return Value::Arr(self.filter_by_since_limit(symbolRows, since, limit, &[Value::from("timestamp"), Value::from(true)]));
             }
-            return Value::Arr(self.filter_by_symbols_since_limit(newPositions, (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
+            return Value::Arr(self.filter_by_symbols_since_limit(&(positionsCache), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null }), since, limit, &[Value::from(true)]));
         }).await?))
     }
 
@@ -1588,6 +1596,10 @@ impl Bitget {
         }
         let mut cache: Option<Cache> = self.positionsByType.lookup(&(instType));
         let mut rawPositions: List = self.safe_list_k_t(message, "data");
+        if (((({ let __v = &(self.newUpdates); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) }) && ((((action).as_deref()) == Some("update"))))) && ({ let __v = &(self.is_empty(&(rawPositions))); !matches!(__v, Value::Null | Value::Bool(false) | Value::Int(0)) && __v.as_str() != Some("") && !matches!(__v, Value::Float(__f) if *__f == 0.0 || __f.is_nan()) })) {
+            // Without an append the cache still counts the previous batch. An empty snapshot, in contrast, clears it.
+            return;
+        }
         let mut newPositions: List = List::default();
         {
             let mut i: i64 = 0i64;

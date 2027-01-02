@@ -1955,11 +1955,25 @@ public partial class okx : ccxt.okx
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> request = new Dictionary<string, object>() { { "instType", "ANY" } };
         List<ccxt.Position> newPositions = ccxt.BaseExchange.ToPositionList(await this.subscribeMultiple<object>("private", "positions", symbolsNormalized, this.extend(request, parameters)));
-        if (this.newUpdates)
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone
+        ccxt.pro.ArrayCache positionsCache = this.positions;
+        if ((this.newUpdates && ((positionsCache != null))))
         {
-            return newPositions;
+            if (this.isEmpty(newPositions))
+            {
+                // a push without position rows appended nothing, while the cache's
+                // update count still holds the last call's rows
+                return newPositions;
+            }
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            Int64? newRowsCount = positionsCache.getLimit(null, null);
+            List<object> newRows = this.filterBySinceLimit(positionsCache, null, newRowsCount, "timestamp", true);
+            IList<object> symbolRows = ((IList<object>)this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true));
         }
-        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true));
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true));
     }
 
     public virtual void handlePositions(WebSocketClient client, IDictionary<string, object> message)

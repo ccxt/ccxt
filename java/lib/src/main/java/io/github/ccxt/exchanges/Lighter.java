@@ -1188,6 +1188,8 @@ public class Lighter extends LighterApi {
     /**
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://apidocs.lighter.xyz/reference/orderbookorders
+     * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
+     * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
      */
     public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, params));
@@ -1208,7 +1210,8 @@ public class Lighter extends LighterApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 250L));
         }
-        Map<String, Object> response = (this.publicGetOrderBookOrders(this.extend(request, params))).join();
+        Map<String, Object> query = this.extend(request, params);
+        Map<String, Object> response = (this.publicGetOrderBookOrders(query)).join();
         //
         //     {
         //         "code": 200,
@@ -1238,8 +1241,53 @@ public class Lighter extends LighterApi {
         //         ]
         //     }
         //
-        Map<String, Object> result = this.parseOrderBook(response, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "remaining_base_amount", null);
+        Long requestedLimit = this.safeInteger(query, "limit");
+        Map<String, Object> aggregated = new HashMap<String, Object>();
+        aggregated.put("bids", this.aggregateBookSide(this.safeList(response, "bids", new ArrayList<Object>()), requestedLimit));
+        aggregated.put("asks", this.aggregateBookSide(this.safeList(response, "asks", new ArrayList<Object>()), requestedLimit));
+        Map<String, Object> result = this.parseOrderBook(aggregated, ((market) == null ? null : (market).get("symbol")), null, "bids", "asks", "price", "remaining_base_amount", null);
         return new OrderBook(result);
+    }
+
+    /**
+     * @description sums the resting orders of one book side into unified price levels
+     * @param {object[]} orders resting orders as returned by orderBookOrders
+     * @param {int} requestedLimit the number of orders the request asked for
+     * @returns {object[]} one entry per price, holding the summed remaining amount
+     */
+    public List<Object> aggregateBookSide(List<Object> orders, Long requestedLimit) {
+        Map<String, Object> amountByPrice = new HashMap<String, Object>();
+        List<Object> prices = new ArrayList<Object>();
+        for (int i = 0; i < (int) ((long) (orders).size()); i++) {
+            String price = this.safeString(((orders) == null || (i) < 0 || (i) >= (orders).size() ? null : (orders).get(i)), "price");
+            String amount = this.safeString(((orders) == null || (i) < 0 || (i) >= (orders).size() ? null : (orders).get(i)), "remaining_base_amount");
+            if ((((((price) == null))) || ((((amount) == null))))) {
+                continue;
+            }
+            String stored = this.safeString(amountByPrice, price);
+            if (((stored) == null)) {
+                (amountByPrice).put(price, amount);
+                (prices).add(price);
+            } else {
+                (amountByPrice).put(price, Precise.stringAdd(stored, amount));
+            }
+        }
+        List<Object> levels = new ArrayList<Object>();
+        for (int i2 = 0; i2 < (int) ((long) (prices).size()); i2++) {
+            Object price2 = ((prices) == null || (i2) < 0 || (i2) >= (prices).size() ? null : (prices).get(i2));
+            Map<String, Object> _m0 = new HashMap<String, Object>();
+            _m0.put("price", price2);
+            _m0.put("remaining_base_amount", this.safeString(amountByPrice, price2));
+            (levels).add(_m0);
+        }
+        Long levelsLength = Long.valueOf((long) (levels).size());
+        Long ordersLength = Long.valueOf((long) (orders).size());
+        // the venue caps resting ORDERS, so a side that filled the quota is cut
+        // inside its deepest price and that level would report a partial size
+        if ((((((((requestedLimit) != null))) && ((((ordersLength) != null && (requestedLimit) != null && ((ordersLength).longValue() >= (requestedLimit).longValue())))))) && ((((levelsLength) != null && ((levelsLength).longValue() > (1L))))))) {
+            return this.arraySlice(levels, 0L, (java.util.Objects.requireNonNullElse(levelsLength, 0L).longValue() - 1L));
+        }
+        return levels;
     }
 
     public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market) {

@@ -1,0 +1,45 @@
+---
+title: "How to estimate your next funding payment on Hyperliquid in Python"
+description: "Use CCXT fetch_funding_rate in Python on Hyperliquid. Multiply the signed position value by the decimal rate."
+author: CCXT Team
+date: 2026-12-29T09:00:00Z
+tags: [tutorials, python, hyperliquid, funding, derivatives]
+---
+
+Multiply the signed position value by the decimal rate. For a long position a positive rate gives a negative cash flow. A projected payment can change before settlement.
+
+In CCXT, `fetch_funding_rate` reads the current funding estimate for a single contract.
+
+## Run the example
+
+Save the code as `example.py`. Public market data requires no API key. Configure `SIGNED_NOTIONAL` for this run.
+
+```bash
+python -m pip install ccxt
+```
+
+```python
+import os
+
+import ccxt
+
+exchange = ccxt.hyperliquid({})
+symbol = "BTC/USDC:USDC"
+position = float(os.environ["SIGNED_NOTIONAL"])
+row = exchange.fetch_funding_rate(symbol)
+print("Estimated USDC", -position * row["fundingRate"], row.get("fundingDatetime"))
+```
+
+```bash
+python example.py
+```
+
+## Check the result
+
+A funding rate of 0.0001 equals 0.01% per interval. Multiply by position notional and check the position side to estimate the transfer. Actual cash flows come from account history.
+
+CCXT handles rate limiting and translates unified requests into the exchange’s API format. When an endpoint changes, updating CCXT often preserves the same call. Use `params` for supported exchange-specific options. The unified record’s `info` field retains the native response for inspection.
+
+## Exchange reference
+
+- [Hyperliquid methods](https://docs.ccxt.com/docs/exchanges/hyperliquid) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/hyperliquid/implicit-api)

@@ -3595,6 +3595,7 @@ export default class okx extends Exchange {
      * @param {bool} [params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
      * @param {bool} [params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
      * @param {string} [params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
@@ -3636,6 +3637,7 @@ export default class okx extends Exchange {
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async createOrders(orders, params = {}) {
@@ -3821,6 +3823,7 @@ export default class okx extends Exchange {
      * @param {float} [params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
      * @param {string} [params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
      * @param {string} [params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
@@ -3864,6 +3867,7 @@ export default class okx extends Exchange {
      * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
      * @param {Array} orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async editOrders(orders, params = {}) {
@@ -4451,10 +4455,44 @@ export default class okx extends Exchange {
         const marketId = this.safeString(order, 'instId');
         const marketResolved = this.safeMarket(marketId, market);
         const symbol = this.safeSymbol(marketId, marketResolved, '-');
-        const filled = this.safeString(order, 'accFillSz');
-        const price = this.safeString2(order, 'px', 'ordPx');
+        let filled = this.safeString(order, 'accFillSz');
+        let price = this.safeString2(order, 'px', 'ordPx');
         const average = this.safeString(order, 'avgPx');
-        const status = this.parseOrderStatus(this.safeString(order, 'state'));
+        const rawState = this.safeString(order, 'state');
+        const status = this.parseOrderStatus(rawState);
+        // Algo orders carry a nonempty algoId and omit accFillSz. "effective" only
+        // closes the algo lifecycle, so safeOrder must not treat that as a child fill.
+        // ordPx "-1" is the market-child placeholder. actualSz, actualPx and child ids
+        // are not fills. A live, canceled or order_failed trigger is zero-filled only
+        // when actualSz is 0 and no child order was created.
+        const algoId = this.safeString(order, 'algoId');
+        const isAlgoOrder = (algoId !== undefined);
+        if (isAlgoOrder && (price === '-1')) {
+            price = undefined;
+        }
+        let statusForSafeOrder = status;
+        let restoreAlgoStatus = false;
+        if (isAlgoOrder && (filled === undefined)) {
+            if (rawState === 'effective') {
+                statusForSafeOrder = undefined;
+                restoreAlgoStatus = true;
+            }
+            if ((type === 'trigger') && ((rawState === 'live') || (rawState === 'canceled') || (rawState === 'order_failed'))) {
+                const actualSz = this.safeString(order, 'actualSz');
+                const childOrderId = this.safeString(order, 'ordId');
+                const ordIdList = this.safeList(order, 'ordIdList');
+                // Assign length on its own so it transpiles as an array count.
+                // A missing ordIdList stays unknown.
+                let ordIdListLength = undefined;
+                if (ordIdList !== undefined) {
+                    ordIdListLength = ordIdList.length;
+                }
+                const noChildOrders = (childOrderId === undefined) && (ordIdListLength === 0);
+                if (noChildOrders && (actualSz !== undefined) && Precise.stringEquals(actualSz, '0')) {
+                    filled = '0';
+                }
+            }
+        }
         const feeCostString = this.safeString(order, 'fee');
         let amount = undefined;
         let cost = undefined;
@@ -4502,7 +4540,7 @@ export default class okx extends Exchange {
         if (reduceOnlyRaw !== undefined) {
             reduceOnly = (reduceOnlyRaw === 'true');
         }
-        return this.safeOrder({
+        const parsed = this.safeOrder({
             'info': order,
             'id': id,
             'clientOrderId': clientOrderId,
@@ -4524,11 +4562,15 @@ export default class okx extends Exchange {
             'amount': amount,
             'filled': filled,
             'remaining': undefined,
-            'status': status,
+            'status': statusForSafeOrder,
             'fee': fee,
             'trades': undefined,
             'reduceOnly': reduceOnly,
         }, marketResolved);
+        if (restoreAlgoStatus) {
+            parsed['status'] = status;
+        }
+        return parsed;
     }
     /**
      * @method
@@ -6889,7 +6931,6 @@ export default class okx extends Exchange {
         let privateHeaders = undefined;
         let hasJsonBody = false;
         let jsonBody = '';
-        let batchBody = '';
         // const type = this.getPathAuthenticationType (path);
         if (apiName === 'public') {
             if (!this.isEmpty(query)) {
@@ -6898,42 +6939,53 @@ export default class okx extends Exchange {
         }
         else if (apiName === 'private') {
             this.checkRequiredCredentials();
-            // inject id in implicit api call
-            if (method === 'POST' && (path === 'trade/batch-orders' || path === 'trade/order-algo' || path === 'trade/order')) {
+            // expTime is a request header, not a body field, for non-algo order placement and amendment
+            // https://www.okx.com/docs-v5/en/#overview-transaction-timeouts-rest-api
+            let expTime = undefined;
+            const isPlacement = (path === 'trade/order') || (path === 'trade/batch-orders') || (path === 'trade/order-algo');
+            const isAmendment = (path === 'trade/amend-order') || (path === 'trade/amend-batch-orders');
+            hasJsonBody = (method !== 'GET') && (isArray || (!this.isEmpty(query)));
+            if ((method === 'POST') && (isPlacement || isAmendment)) {
+                const supportsExpTime = path !== 'trade/order-algo';
                 const brokerId = this.safeString(this.options, 'brokerId', '6b9ad766b55dBCDE');
                 if (Array.isArray(params)) {
-                    const taggedOrders = [];
+                    const orders = [];
                     for (let i = 0; i < params.length; i++) {
                         const entry = params[i];
+                        if (supportsExpTime) {
+                            const entryExpTime = this.safeString(entry, 'expTime');
+                            if (entryExpTime !== undefined) {
+                                if ((expTime !== undefined) && (expTime !== entryExpTime)) {
+                                    throw new BadRequest(this.id + ' sign() requires the same expTime for every order in a batch request');
+                                }
+                                expTime = entryExpTime;
+                            }
+                        }
+                        const order = (supportsExpTime) ? this.omit(entry, 'expTime') : this.extend({}, entry);
                         const clientOrderId = this.safeString(entry, 'clOrdId');
-                        if (clientOrderId === undefined) {
-                            const taggedEntry = this.extend({}, entry);
-                            taggedEntry['clOrdId'] = brokerId + this.uuid16();
-                            taggedEntry['tag'] = brokerId;
-                            taggedOrders.push(taggedEntry);
+                        if (isPlacement && (clientOrderId === undefined)) {
+                            order['clOrdId'] = brokerId + this.uuid16();
+                            order['tag'] = brokerId;
                         }
-                        else {
-                            taggedOrders.push(entry);
-                        }
+                        orders.push(order);
                     }
-                    batchBody = this.json(taggedOrders);
+                    jsonBody = this.json(orders);
                 }
                 else {
-                    const clientOrderId = this.safeString(params, 'clOrdId');
-                    if (clientOrderId === undefined) {
-                        const taggedOrder = this.extend({}, query);
-                        taggedOrder['clOrdId'] = brokerId + this.uuid16();
-                        taggedOrder['tag'] = brokerId;
-                        batchBody = this.json(taggedOrder);
+                    if (supportsExpTime) {
+                        expTime = this.safeString(params, 'expTime');
                     }
+                    const singleOrder = (supportsExpTime) ? this.omit(query, 'expTime') : this.extend({}, query);
+                    const clientOrderId = this.safeString(params, 'clOrdId');
+                    if (isPlacement && (clientOrderId === undefined)) {
+                        singleOrder['clOrdId'] = brokerId + this.uuid16();
+                        singleOrder['tag'] = brokerId;
+                    }
+                    jsonBody = this.json(singleOrder);
                 }
             }
-            hasJsonBody = (method !== 'GET') && (isArray || (!this.isEmpty(query)));
-            if (hasJsonBody) {
+            else if (hasJsonBody) {
                 jsonBody = this.json(query);
-                if (batchBody !== '') {
-                    jsonBody = batchBody;
-                }
             }
             const timestamp = this.iso8601(this.nonce());
             if (timestamp === undefined) {
@@ -6947,6 +6999,9 @@ export default class okx extends Exchange {
                 // 'OK-TO': '',
                 // 'OK-LIMIT': '',
             };
+            if (expTime !== undefined) {
+                privateHeaders['expTime'] = expTime;
+            }
             let auth = timestamp + method + request;
             if (method === 'GET') {
                 if (!this.isEmpty(query)) {
