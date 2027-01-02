@@ -1171,6 +1171,7 @@ const EXCHANGE_BASE_CLASSES: Record<string, string> = {
     'extended': 'StarknetExchange',
     'apex': 'ZklinkExchange',
     'dydx': 'DydxExchange',
+    'slipway': 'DydxExchange', // secp256k1 signing helpers (Cosmos SDK chain)
     'mexc': 'MexcExchange',
 };
 

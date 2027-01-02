@@ -157,6 +157,7 @@ function parseCSharpParam(rawParam: string): CSharpParamContract {
 
 const EXCHANGE_SUBCLASS_BASES: Record<string, string> = {
     dydx: 'DydxExchange',
+    slipway: 'DydxExchange',
     mexc: 'MexcExchange',
     paradex: 'StarknetExchange',
     extended: 'StarknetExchange',

@@ -1,0 +1,94 @@
+{
+    "USDC": {
+        "info": {
+            "symbol": "USDC",
+            "base_denom": "uusdc"
+        },
+        "id": "uusdc",
+        "numericId": null,
+        "code": "USDC",
+        "precision": 0.000001,
+        "type": "crypto",
+        "name": "USDC",
+        "active": null,
+        "deposit": null,
+        "withdraw": null,
+        "fee": null,
+        "fees": {},
+        "networks": {},
+        "limits": {
+            "amount": {
+                "min": null,
+                "max": null
+            },
+            "withdraw": {
+                "min": null,
+                "max": null
+            }
+        }
+    },
+    "ATOM": {
+        "info": {
+            "id": 1,
+            "symbol": "ATOM",
+            "base_denom": "uatom",
+            "last_price": "1.243000000000000000",
+            "category": "crypto",
+            "status": "open"
+        },
+        "id": "uatom",
+        "numericId": null,
+        "code": "ATOM",
+        "precision": 0.000001,
+        "type": "crypto",
+        "name": "ATOM",
+        "active": null,
+        "deposit": null,
+        "withdraw": null,
+        "fee": null,
+        "fees": {},
+        "networks": {},
+        "limits": {
+            "amount": {
+                "min": null,
+                "max": null
+            },
+            "withdraw": {
+                "min": null,
+                "max": null
+            }
+        }
+    },
+    "OSMO": {
+        "info": {
+            "id": 2,
+            "symbol": "OSMO",
+            "base_denom": "uosmo",
+            "last_price": "0.420000000000000000",
+            "category": "crypto",
+            "status": "open"
+        },
+        "id": "uosmo",
+        "numericId": null,
+        "code": "OSMO",
+        "precision": 0.000001,
+        "type": "crypto",
+        "name": "OSMO",
+        "active": null,
+        "deposit": null,
+        "withdraw": null,
+        "fee": null,
+        "fees": {},
+        "networks": {},
+        "limits": {
+            "amount": {
+                "min": null,
+                "max": null
+            },
+            "withdraw": {
+                "min": null,
+                "max": null
+            }
+        }
+    }
+}
