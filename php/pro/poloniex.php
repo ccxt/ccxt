@@ -1386,8 +1386,6 @@ class poloniex extends \ccxt\async\poloniex {
             $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
             $limit = $this->safe_integer($subscription, 'limit');
             $timestamp = $this->safe_integer($item, 'ts');
-            $asks = $this->safe_list($item, 'asks', array());
-            $bids = $this->safe_list($item, 'bids', array());
             if ($snapshot || $update) {
                 if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                     if (!$snapshot) {
@@ -1402,11 +1400,11 @@ class poloniex extends \ccxt\async\poloniex {
                     // replacing it: a consumer awakened earlier keeps a
                     // reference to the old object and would be orphaned
                     // from later updates on a resync/reconnect otherwise
-                    $orderbook->reset(array(
-                        'symbol' => $symbol,
-                    ));
-                }
-                if ($bids !== null) {
+                    $parsedSnapshot = $this->parse_order_book($item, $symbol, $timestamp);
+                    $orderbook->reset($parsedSnapshot);
+                } else {
+                    $asks = $this->safe_list($item, 'asks', array());
+                    $bids = $this->safe_list($item, 'bids', array());
                     for ($j = 0; $j < count($bids); $j++) {
                         $bid = $this->safe_list($bids, $j);
                         $price = $this->safe_number($bid, 0);
@@ -1414,8 +1412,6 @@ class poloniex extends \ccxt\async\poloniex {
                         $bidsSide = $orderbook['bids'];
                         $bidsSide->store($price, $amount);
                     }
-                }
-                if ($asks !== null) {
                     for ($j = 0; $j < count($asks); $j++) {
                         $ask = $this->safe_list($asks, $j);
                         $price = $this->safe_number($ask, 0);
@@ -1423,10 +1419,10 @@ class poloniex extends \ccxt\async\poloniex {
                         $asksSide = $orderbook['asks'];
                         $asksSide->store($price, $amount);
                     }
+                    $book = $orderbook;
+                    $book['timestamp'] = $timestamp;
+                    $book['datetime'] = $this->iso8601($timestamp);
                 }
-                $book = $orderbook;
-                $book['timestamp'] = $timestamp;
-                $book['datetime'] = $this->iso8601($timestamp);
                 $client->resolve($orderbook, $messageHash);
             }
         }

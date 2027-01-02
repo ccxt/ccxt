@@ -98,8 +98,15 @@ class phemex extends \ccxt\async\phemex {
         $timestamp = $this->safe_integer_product($ticker, 'timestamp', 0.000001);
         $lastString = $this->from_ep($this->safe_string($ticker, 'close'), $marketValue);
         $last = $this->parse_number($lastString);
-        $quoteVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 'turnover'), $marketValue));
-        $baseVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 'volume'), $marketValue));
+        $turnover = $this->safe_string($ticker, 'turnover');
+        $volume = $this->safe_string($ticker, 'volume');
+        $quoteVolume = $this->parse_number($this->from_ev($turnover, $marketValue));
+        $baseVolume = $this->parse_number($this->from_ev($volume, $marketValue));
+        if ($this->safe_bool($marketValue, 'inverse', false)) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            $baseVolume = $this->parse_number($this->from_er($turnover, $marketValue));
+            $quoteVolume = $this->parse_number(Precise::string_mul($volume, $this->safe_string($marketValue, 'contractSize')));
+        }
         $change = null;
         $percentage = null;
         $average = null;
@@ -159,8 +166,8 @@ class phemex extends \ccxt\async\phemex {
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $lastString = $this->from_ep($this->safe_string($ticker, 4), $marketValue);
         $last = $this->parse_number($lastString);
-        $quoteVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 6), $marketValue));
-        $baseVolume = $this->parse_number($this->from_ev($this->safe_string($ticker, 5), $marketValue));
+        $quoteVolume = $this->safe_number($ticker, 6);
+        $baseVolume = $this->safe_number($ticker, 5);
         $change = null;
         $percentage = null;
         $average = null;

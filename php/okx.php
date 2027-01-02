@@ -2246,7 +2246,7 @@ class okx extends Exchange {
                 'fetchPositions' => array(
                     'method' => 'privateGetAccountPositions',
                 ),
-                'createOrder' => 'privatePostTradeBatchOrders',
+                'createOrder' => 'privatePostTradeOrder',
                 'createMarketBuyOrderRequiresPrice' => false,
                 'fetchMarkets' => array(
                     'types' => array('spot', 'future', 'swap', 'option'),
@@ -2263,9 +2263,6 @@ class okx extends Exchange {
                 // 6: Funding account, 18: Trading account
                 'fetchOrder' => array(
                     'method' => 'privateGetTradeOrder',
-                ),
-                'fetchOpenOrders' => array(
-                    'method' => 'privateGetTradeOrdersPending',
                 ),
                 'cancelOrders' => array(
                     'method' => 'privatePostTradeCancelBatchOrders',
@@ -4512,7 +4509,6 @@ class okx extends Exchange {
          * create a trade order
          *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
-         * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
          *
          * @param {string} $symbol unified symbol of the market to create an order in
@@ -4547,7 +4543,7 @@ class okx extends Exchange {
         }
         $market = $this->market($symbol);
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
-        $method = $this->safe_string($this->options, 'createOrder', 'privatePostTradeBatchOrders');
+        $method = $this->safe_string($this->options, 'createOrder', 'privatePostTradeOrder');
         $requestOrdType = $this->safe_string($request, 'ordType');
         if (($requestOrdType === 'trigger') || ($requestOrdType === 'conditional') || ($requestOrdType === 'move_order_stop') || ($requestOrdType === 'oco') || ($type === 'move_order_stop') || ($type === 'oco') || ($type === 'iceberg') || ($type === 'twap')) {
             $method = 'privatePostTradeOrderAlgo';
@@ -4569,7 +4565,6 @@ class okx extends Exchange {
             return $this->privatePostTradeOrderAlgo($request);
         }
         if ($method === 'privatePostTradeBatchOrders') {
-            // Submit a single order in an array to the batch endpoint for the lower rate limit.
             return $this->privatePostTradeBatchOrders(array($request));
         }
         throw new ExchangeError($this->id . ' createOrder() this.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo');
@@ -5706,16 +5701,18 @@ class okx extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, $maxLimit); // default 100, max 100
         }
-        $options = $this->options['fetchOpenOrders'];
         $algoOrderTypes = $this->options['algoOrderTypes'];
-        $defaultMethod = $this->safe_string($options, 'method', 'privateGetTradeOrdersPending');
-        $method = $this->safe_string($paramsPaginate, 'method', $defaultMethod);
         $ordType = $this->safe_string($paramsPaginate, 'ordType');
         $trigger = $this->safe_bool_2($paramsPaginate, 'stop', 'trigger');
         $trailing = $this->safe_bool($paramsPaginate, 'trailing', false);
         $isTrigger = ($trigger === true);
-        if (($trailing) || $isTrigger || (($ordType !== null) && (is_array($algoOrderTypes) && array_key_exists($ordType ?? '', $algoOrderTypes)))) {
-            $method = 'privateGetTradeOrdersAlgoPending';
+        $isCombinedStop = ($ordType === 'conditional,oco') || ($ordType === 'oco,conditional');
+        $isAlgoType = ($ordType !== null) && ((is_array($algoOrderTypes) && array_key_exists($ordType ?? '', $algoOrderTypes)) || ($ordType === 'chase') || ($ordType === 'smart_iceberg') || $isCombinedStop);
+        $isAlgoEndpoint = $trailing || $isTrigger || $isAlgoType;
+        $legacyMethod = $this->safe_string($paramsPaginate, 'method', $this->safe_string($this->safe_dict($this->options, 'fetchOpenOrders'), 'method'));
+        $matchesAlgo = $isAlgoEndpoint && ($legacyMethod === 'privateGetTradeOrdersAlgoPending');
+        if (($legacyMethod !== null) && ($legacyMethod !== 'privateGetTradeOrdersPending') && !$matchesAlgo) {
+            throw new BadRequest($this->id . ' fetchOpenOrders no longer uses the "method" parameter, for trigger orders use unified approach by setting params["trigger"] = true');
         }
         if ($trailing) {
             $request['ordType'] = 'move_order_stop';
@@ -5724,7 +5721,7 @@ class okx extends Exchange {
         }
         $query = $this->omit($paramsPaginate, array('method', 'stop', 'trigger', 'trailing'));
         $payload = $this->extend($request, $query);
-        $response = ($method === 'privateGetTradeOrdersAlgoPending') ? $this->privateGetTradeOrdersAlgoPending($payload) : $this->privateGetTradeOrdersPending($payload);
+        $response = $isAlgoEndpoint ? $this->privateGetTradeOrdersAlgoPending($payload) : $this->privateGetTradeOrdersPending($payload);
         //
         //     {
         //         "code": "0",
@@ -6013,7 +6010,7 @@ class okx extends Exchange {
          * @param {string} [$params.algoId] Algo ID "'433845797218942976'"
          * @param {int} [$params.until] timestamp in ms to fetch orders for
          * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-         * @param {string} [$params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
+         * @param {string} [$params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory'
          * @param {boolean} [$params.trailing] set to true if you want to fetch trailing orders
          * @return {Order[]} a list of {@link https://docs.ccxt.com/?id=order-structure order structures}
          */
@@ -6038,17 +6035,18 @@ class okx extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, $maxLimit); // default 100, max 100
         }
-        $options = $this->options['fetchClosedOrders'];
         $algoOrderTypes = $this->options['algoOrderTypes'];
-        $defaultMethod = $this->safe_string($options, 'method', 'privateGetTradeOrdersHistory');
-        $method = $this->safe_string($paramsPaginate, 'method', $defaultMethod);
+        $methodString = $this->safe_string($paramsPaginate, 'method', $this->safe_string($this->options['fetchClosedOrders'], 'method'));
         $ordType = $this->safe_string($paramsPaginate, 'ordType');
         $trigger = $this->safe_bool_2($paramsPaginate, 'stop', 'trigger');
         $trailing = $this->safe_bool($paramsPaginate, 'trailing', false);
-        if (($trailing) || ($trigger === true) || (($ordType !== null) && (is_array($algoOrderTypes) && array_key_exists($ordType ?? '', $algoOrderTypes)))) {
-            $method = 'privateGetTradeOrdersAlgoHistory';
-            $request['state'] = 'effective';
+        $isAlgoType = (($ordType !== null) && (is_array($algoOrderTypes) && array_key_exists($ordType ?? '', $algoOrderTypes))) || ($ordType === 'chase') || ($ordType === 'smart_iceberg');
+        $isCombinedType = ($ordType === 'conditional,oco') || ($ordType === 'oco,conditional');
+        $isAlgoEndpoint = $trailing || ($trigger === true) || $isAlgoType || $isCombinedType;
+        if (!$isAlgoEndpoint && ($methodString === 'privateGetTradeOrdersAlgoHistory')) {
+            throw new BadRequest($this->id . ' fetchClosedOrders() no longer uses the "method" parameter for algo order, you can use the unified approach by setting params["trigger"] = true');
         }
+        $request['state'] = $isAlgoEndpoint ? 'effective' : 'filled';
         if ($trailing) {
             $request['ordType'] = 'move_order_stop';
         } elseif ($trigger === true) {
@@ -6064,10 +6062,19 @@ class okx extends Exchange {
                 $request['end'] = $until;
                 $query = $this->omit($query, array('until'));
             }
-            $request['state'] = 'filled';
         }
         $send = $this->omit($query, array('method', 'stop', 'trigger', 'trailing'));
-        $response = $this->fetch_order_history_by_method($method, $this->extend($request, $send), true);
+        $responseData = array();
+        if ($isAlgoEndpoint) {
+            $response = $this->privateGetTradeOrdersAlgoHistory($this->extend($request, $send));
+            $responseData = $response;
+        } elseif ($methodString === 'privateGetTradeOrdersHistoryArchive') {
+            $response = $this->privateGetTradeOrdersHistoryArchive($this->extend($request, $send));
+            $responseData = $response;
+        } else {
+            $response = $this->privateGetTradeOrdersHistory($this->extend($request, $send));
+            $responseData = $response;
+        }
         //
         //     {
         //         "code": "0",
@@ -6163,7 +6170,7 @@ class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        $data = $this->safe_list($response, 'data', array());
+        $data = $this->safe_list($responseData, 'data', array());
         return $this->parse_orders($data, $market, $since, $limit);
     }
 

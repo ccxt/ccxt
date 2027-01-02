@@ -1475,7 +1475,7 @@ class derive extends Exchange {
             'change' => null,
             'percentage' => $this->parse_number($percentage),
             'baseVolume' => $this->safe_number($stats, 'c'),
-            'quoteVolume' => $this->safe_number($stats, 'v'),
+            'quoteVolume' => $this->safe_number($stats, 'pr'),
         );
     }
 
@@ -1684,7 +1684,7 @@ class derive extends Exchange {
             'percentage' => $percentage,
             'average' => null,
             'baseVolume' => $this->safe_string($stats, 'c'),
-            'quoteVolume' => $this->safe_string($stats, 'v'),
+            'quoteVolume' => $this->safe_string($stats, 'pr'),
             'indexPrice' => $this->safe_string($ticker, 'I'),
             'markPrice' => $this->safe_string($ticker, 'M'),
             'info' => $ticker,

@@ -3562,8 +3562,10 @@ class bybit extends Exchange {
         $open = $this->safe_string($ticker, 'prevPrice24h');
         $percentage = $this->safe_string($ticker, 'price24hPcnt');
         $percentage = Precise::string_mul($percentage, '100');
-        $quoteVolume = $this->safe_string($ticker, 'turnover24h');
-        $baseVolume = $this->safe_string($ticker, 'volume24h');
+        // inverse contracts report volume24h in the quote currency and turnover24h in the base currency
+        $isInverse = $this->safe_bool($marketResolved, 'inverse', false);
+        $baseVolume = $isInverse ? $this->safe_string($ticker, 'turnover24h') : $this->safe_string($ticker, 'volume24h');
+        $quoteVolume = $isInverse ? $this->safe_string($ticker, 'volume24h') : $this->safe_string($ticker, 'turnover24h');
         $bid = $this->safe_string($ticker, 'bid1Price');
         $ask = $this->safe_string($ticker, 'ask1Price');
         $high = $this->safe_string($ticker, 'highPrice24h');
@@ -8158,7 +8160,12 @@ class bybit extends Exchange {
             $notional = $this->safe_string_2($position, 'positionValue', 'cumExitValue');
         }
         $unrealisedPnl = $this->omit_zero($this->safe_string($position, 'unrealisedPnl'));
-        $initialMarginString = $this->safe_string_2($position, 'positionIM', 'cumEntryValue');
+        $initialMarginString = $this->safe_string($position, 'positionIM');
+        if (($initialMarginString === null) && $isHistory) {
+            // cumEntryValue is the entry notional (qty * avgEntryPrice), not the
+            // margin locked up, so the margin is that value over the leverage
+            $initialMarginString = Precise::string_div($this->safe_string($position, 'cumEntryValue'), $this->safe_string($position, 'leverage'));
+        }
         $maintenanceMarginString = $this->safe_string($position, 'positionMM');
         $timestamp = $this->safe_integer_2($position, 'createdTime', 'createdAt');
         $lastUpdateTimestamp = $this->parse8601($this->safe_string($position, 'updated_at'));

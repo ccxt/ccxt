@@ -1105,6 +1105,7 @@ class coinbase extends \ccxt\async\coinbase {
             return;
         }
         $datetime = $this->safe_string($message, 'timestamp');
+        $timestamp = $this->parse8601($datetime);
         for ($i = 0; $i < count($events); $i++) {
             $event = $this->safe_dict($events, $i);
             $updates = $this->safe_list($event, 'updates', array());
@@ -1126,13 +1127,43 @@ class coinbase extends \ccxt\async\coinbase {
             }
             $orderbook = $this->orderbooks[$symbol];
             if ($type === 'snapshot') {
+                $bids = array();
+                $asks = array();
+                for ($j = 0; $j < count($updates); $j++) {
+                    $trade = $this->safe_dict($updates, $j);
+                    $sideId = $this->safe_string($trade, 'side');
+                    $side = $this->safe_string($this->options['sides'], $sideId);
+                    $price = $this->safe_number($trade, 'price_level');
+                    $amount = $this->safe_number($trade, 'new_quantity');
+                    if ($side === 'asks') {
+                        if (($price !== null) && ($amount !== null)) {
+                            $asks[] = array($price, $amount);
+                        }
+                    } elseif ($side === 'bids') {
+                        if (($price !== null) && ($amount !== null)) {
+                            $bids[] = array($price, $amount);
+                        }
+                    } else {
+                        throw new ExchangeError($this->id . ' invalid order book side');
+                    }
+                }
+                $snapshot = array(
+                    'symbol' => $symbol,
+                    'bids' => $this->sort_by($bids, 0, true),
+                    'asks' => $this->sort_by($asks, 0),
+                    'timestamp' => $timestamp,
+                    'datetime' => $datetime,
+                    'nonce' => null,
+                );
                 // reset in place so consumers holding a reference keep receiving updates after a resync
-                $orderbook->reset(array());
+                $orderbook->reset($snapshot);
+                $orderbook['datetime'] = $datetime;
+            } else {
+                $this->handle_order_book_helper($orderbook, $updates);
+                $orderbook['timestamp'] = $timestamp;
+                $orderbook['datetime'] = $datetime;
+                $orderbook['symbol'] = $symbol;
             }
-            $this->handle_order_book_helper($orderbook, $updates);
-            $orderbook['timestamp'] = $this->parse8601($datetime);
-            $orderbook['datetime'] = $datetime;
-            $orderbook['symbol'] = $symbol;
             $client->resolve($orderbook, $messageHash);
             $this->try_resolve_usdc($client, $messageHash, $orderbook);
         }

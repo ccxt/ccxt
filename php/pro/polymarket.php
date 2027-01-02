@@ -202,8 +202,7 @@ class polymarket extends \ccxt\async\polymarket {
         $snapshot = $this->parse_order_book($data, $symbol, $timestamp, 'b', 'a');
         $snapshot['nonce'] = $this->safe_integer($message, 'sq');
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-            $ob = $this->order_book($snapshot);
-            $this->orderbooks[$symbol] = $ob;
+            $this->orderbooks[$symbol] = $this->order_book(array());
         }
         $orderbook = $this->orderbooks[$symbol];
         $orderbook->reset($snapshot);

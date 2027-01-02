@@ -270,7 +270,8 @@ class bitfinex extends \ccxt\async\bitfinex {
         $key = $this->safe_string($subscription, 'key', '');
         $keyParts = explode(':', $key);
         $interval = $this->safe_string($keyParts, 1, '');
-        $marketId = $this->safe_string($keyParts, 2, '');
+        // the id itself may have a colon: 'trade:1m:tBTCF0:USTF0', 'trade:1m:tLINK:USD'
+        $marketId = str_replace('trade:' . $interval . ':', '', $key);
         $market = $this->safe_market($marketId);
         $timeframe = $this->find_timeframe($interval);
         $symbol = $this->safe_string($market, 'symbol', '');

@@ -875,12 +875,49 @@ class deribit extends \ccxt\async\deribit {
         $storedOrderBook = $this->orderbooks[$symbol];
         $asks = $this->safe_list($data, 'asks', array());
         $bids = $this->safe_list($data, 'bids', array());
-        $this->handle_deltas($storedOrderBook['asks'], $asks);
-        $this->handle_deltas($storedOrderBook['bids'], $bids);
-        $storedOrderBook['nonce'] = $timestamp;
-        $storedOrderBook['timestamp'] = $timestamp;
-        $storedOrderBook['datetime'] = $this->iso8601($timestamp);
-        $storedOrderBook['symbol'] = $symbol;
+        $frameType = $this->safe_string($data, 'type');
+        if ($frameType === 'snapshot') {
+            $bidsSnapshot = array();
+            for ($i = 0; $i < count($bids); $i++) {
+                $bid = $this->safe_list($bids, $i, array());
+                $action = $this->safe_string($bid, 0);
+                if (($action === 'new') || ($action === 'change')) {
+                    $price = $this->safe_number($bid, 1);
+                    $amount = $this->safe_number($bid, 2);
+                    if (($price !== null) && ($amount !== null)) {
+                        $bidsSnapshot[] = array($price, $amount, 1);
+                    }
+                }
+            }
+            $asksSnapshot = array();
+            for ($i = 0; $i < count($asks); $i++) {
+                $ask = $this->safe_list($asks, $i, array());
+                $action = $this->safe_string($ask, 0);
+                if (($action === 'new') || ($action === 'change')) {
+                    $price = $this->safe_number($ask, 1);
+                    $amount = $this->safe_number($ask, 2);
+                    if (($price !== null) && ($amount !== null)) {
+                        $asksSnapshot[] = array($price, $amount, 1);
+                    }
+                }
+            }
+            $snapshot = array(
+                'symbol' => $symbol,
+                'bids' => $this->sort_by($bidsSnapshot, 0, true),
+                'asks' => $this->sort_by($asksSnapshot, 0),
+                'timestamp' => $timestamp,
+                'datetime' => $this->iso8601($timestamp),
+                'nonce' => $timestamp,
+            );
+            $storedOrderBook->reset($snapshot);
+        } else {
+            $this->handle_deltas($storedOrderBook['asks'], $asks);
+            $this->handle_deltas($storedOrderBook['bids'], $bids);
+            $storedOrderBook['nonce'] = $timestamp;
+            $storedOrderBook['timestamp'] = $timestamp;
+            $storedOrderBook['datetime'] = $this->iso8601($timestamp);
+            $storedOrderBook['symbol'] = $symbol;
+        }
         $messageHash = 'book|' . $symbol . '|' . $descriptor;
         $client->resolve($storedOrderBook, $messageHash);
     }

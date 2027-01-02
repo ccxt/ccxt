@@ -1831,10 +1831,16 @@ class phemex extends Exchange {
         $timestamp = $this->safe_integer_product($ticker, 'timestamp', 0.000001);
         $last = $this->from_ep($this->safe_string_2($ticker, 'lastEp', 'closeRp'), $marketResolved);
         $quoteVolume = $this->from_er($this->safe_string_2($ticker, 'turnoverEv', 'turnoverRv'), $marketResolved);
-        $volume = $this->safe_string($ticker, 'volume');
-        $baseVolume = $volume;
-        if ($volume === null) {
-            $baseVolume = $this->from_ev($this->safe_string_2($ticker, 'volumeEv', 'volumeRq'), $marketResolved);
+        // only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+        $baseVolume = $this->safe_string_2($ticker, 'volume', 'volumeRq');
+        if ($baseVolume === null) {
+            $baseVolume = $this->from_ev($this->safe_string($ticker, 'volumeEv'), $marketResolved);
+        }
+        if ($this->safe_bool($marketResolved, 'inverse', false)) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            $contracts = $baseVolume;
+            $baseVolume = $quoteVolume;
+            $quoteVolume = Precise::string_mul($contracts, $this->safe_string($marketResolved, 'contractSize'));
         }
         $open = $this->from_ep($this->safe_string($ticker, 'openEp'), $marketResolved);
         return $this->safe_ticker(array(

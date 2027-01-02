@@ -813,7 +813,7 @@ class apex extends Exchange {
         $marketResolved = $this->safe_market($marketId, $market);
         $symbol = $this->safe_symbol($marketId, $marketResolved);
         $last = $this->safe_string($ticker, 'lastPrice');
-        $percentage = $this->safe_string($ticker, 'price24hPcnt');
+        $percentage = Precise::string_mul($this->safe_string($ticker, 'price24hPcnt'), '100');
         $quoteVolume = $this->safe_string($ticker, 'turnover24h');
         $baseVolume = $this->safe_string($ticker, 'volume24h');
         $high = $this->safe_string($ticker, 'highPrice24h');

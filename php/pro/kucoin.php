@@ -1822,8 +1822,17 @@ class kucoin extends \ccxt\async\kucoin {
                 $this->orderbooks[$symbol] = $this->order_book();
             }
             $storedBook = $this->orderbooks[$symbol];
-            $storedBook->reset();
-            $storedBook['symbol'] = $this->safe_symbol($marketId, null, '-');
+            $timestamp = $this->safe_integer_product($data, 'M', 0.000001);
+            if ($timestamp === null) {
+                $timestamp = $this->safe_integer_2($data, 'time', 'timestamp');
+            }
+            $changes = $this->safe_dict($data, 'changes');
+            $bookData = ($changes !== null) ? $changes : $data;
+            $snapshot = $this->parse_order_book($bookData, $symbol, $timestamp);
+            $snapshot['nonce'] = $this->safe_integer_n($data, array('sequenceEnd', 'sequence', 'C'), $timestamp);
+            $storedBook->reset($snapshot);
+            $client->resolve($storedBook, $messageHash);
+            return;
         } else {
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                 $this->orderbooks[$symbol] = $this->order_book();
