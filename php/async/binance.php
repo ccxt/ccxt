@@ -3532,6 +3532,9 @@ class binance extends Exchange {
                         'fetchOrders' => array(
                             'symbolRequired' => false,
                         ),
+                        'fetchOHLCV' => array(
+                            'volume' => 'base',
+                        ),
                     ),
                     'inverse' => array(
                         'extends' => 'forDerivatives',
@@ -5946,17 +5949,44 @@ class binance extends Exchange {
             }
         } else {
             $balances = $response;
+            $linearSettles = array();
+            if (($type !== 'inverse') && ($this->symbols !== null) && ($this->markets !== null)) {
+                $symbolsLength = count($this->symbols);
+                for ($j = 0; $j < $symbolsLength; $j++) {
+                    $marketSymbol = $this->safe_string($this->symbols, $j);
+                    if ($marketSymbol === null) {
+                        continue;
+                    }
+                    $market = $this->market($marketSymbol);
+                    $marketType = $this->safe_string($market, 'type');
+                    $isLinear = $this->safe_bool($market, 'linear', false);
+                    $isActive = $this->safe_bool($market, 'active', false);
+                    if ($isLinear && $isActive && (($marketType === 'swap') || ($marketType === 'future'))) {
+                        $settle = $this->safe_string($market, 'settle');
+                        if (($settle !== null) && !in_array($settle, $linearSettles, true)) {
+                            $linearSettles[] = $settle;
+                        }
+                    }
+                }
+            }
             for ($i = 0; $i < count($balances); $i++) {
                 $balance = $this->safe_dict($balances, $i);
-                // skip stale/uninitialized assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
-                $updateTime = $this->safe_integer($balance, 'updateTime');
-                if ($updateTime === 0) {
-                    continue;
-                }
                 $currencyId = $this->safe_string($balance, 'asset');
                 $code = $this->safe_currency_code($currencyId);
+                $availableBalance = $this->safe_string($balance, 'availableBalance');
+                // skip never-moved assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
+                // the exception is the settle currencies of active linear markets with a non-zero availableBalance,
+                // in Multi-Assets mode those rows carry the live shared margin pool, single-asset accounts list them with 0
+                // a kept never-moved row has free = availableBalance = the shared Multi-Assets pool expressed in this coin, and total = marginBalance = 0,
+                // so free + used can exceed total for it, and free is the same pool on every coin: it must not be summed across coins
+                $updateTime = $this->safe_integer($balance, 'updateTime');
+                if ($updateTime === 0) {
+                    if (!in_array($code, $linearSettles, true) || ($availableBalance === null) || Precise::string_eq($availableBalance, '0')) {
+                        continue;
+                    }
+                }
                 $accountFutures = $this->account();
-                $accountFutures['free'] = $this->safe_string($balance, 'availableBalance');
+                $accountFutures['free'] = $availableBalance;
                 $accountFutures['used'] = $this->safe_string($balance, 'initialMargin');
                 $accountFutures['total'] = $this->safe_string_2($balance, 'marginBalance', 'balance');
                 if ($code !== null) {

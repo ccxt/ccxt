@@ -7466,15 +7466,36 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	if uta {
 		maxLimitForHistoryEndpoint = 100 // the uta history endpoint rejects a limit above 100
 	}
+	var ptr3 string = "swap"
+	var key *string = &ptr3
+	if *this.SafeBool(market, "spot", false) {
+		var ptr4 string = "spot"
+		key = &ptr4
+	}
+	object5, _ := SafeMapGet(this.Options, "fetchOHLCV").(map[string]any)
+	var ohlcOptions map[string]any
+	if key != nil {
+		ohlcOptions, _ = object5[*key].(map[string]any)
+	}
+	maxLimitPerTimeframe, _ := ohlcOptions["maxLimitPerTimeframe"].(map[string]any)
+	var timeframeLimitValue *int64 = this.SafeInteger(maxLimitPerTimeframe, timeframe)
 	if paginate {
-		b3 := (useHistoryEndpointForPagination)
-		var tern4 int64
-		if b3 != nil && *b3 {
-			tern4 = maxLimitForHistoryEndpoint
+		b6 := (useHistoryEndpointForPagination)
+		var tern7 int64
+		if b6 != nil && *b6 {
+			tern7 = maxLimitForHistoryEndpoint
 		} else {
-			tern4 = maxLimitForRecentEndpoint
+			tern7 = maxLimitForRecentEndpoint
 		}
-		var limitForPagination int64 = tern4
+		var maxPage int64 = tern7
+		// a page longer than the endpoint gives for this timeframe (90 daily candles of a contract) would leave a hole behind it
+		var tern8 int64
+		if (timeframeLimitValue != nil) && (*timeframeLimitValue < maxPage) {
+			tern8 = *timeframeLimitValue
+		} else {
+			tern8 = maxPage
+		}
+		var limitForPagination int64 = tern8
 		var paramsWithUta map[string]any = this.Extend(paramsUTA, map[string]any{
 			"uta": uta,
 		})
@@ -7489,29 +7510,29 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		"symbol": market["id"],
 	}
 	var isStock *bool = this.SafeBool(market, "stock")
-	var ptr5 bool = (isStock != nil && *isStock) && (*this.SafeBool(market, "spot", false))
-	var isStockSpot *bool = &ptr5
+	var ptr9 bool = (isStock != nil && *isStock) && (*this.SafeBool(market, "spot", false))
+	var isStockSpot *bool = &ptr9
 	var paramsStock map[string]any = this.OmitDict(paramsUTA, "stock")
 	var marketType *string = nil
 	var timeframes map[string]any = nil
 	var timeframesOption any = this.HandleOption("fetchOHLCV", "timeframes")
 	var isStockOrUta bool = ((isStockSpot != nil && *isStockSpot) || (uta))
 	if isStockOrUta {
-		object7, _ := timeframesOption.(map[string]any)
-		dict6, _ := object7["uta"].(map[string]any)
-		timeframes = dict6
+		object11, _ := timeframesOption.(map[string]any)
+		dict10, _ := object11["uta"].(map[string]any)
+		timeframes = dict10
 		request["interval"] = this.SafeString(timeframes, timeframe, timeframe)
 	} else {
-		var tern8 string
+		var tern12 string
 		if *this.SafeBool(market, "spot", false) {
-			tern8 = "spot"
+			tern12 = "spot"
 		} else {
-			tern8 = "swap"
+			tern12 = "swap"
 		}
-		var ptr9 string = tern8
-		marketType = &ptr9
-		v10, _ := this.SafeDict(timeframesOption, marketType).(map[string]any)
-		timeframes = v10
+		var ptr13 string = tern12
+		marketType = &ptr13
+		v14, _ := this.SafeDict(timeframesOption, marketType).(map[string]any)
+		timeframes = v14
 		request["granularity"] = this.SafeString(timeframes, timeframe, timeframe)
 	}
 	var msInDay int64 = 86400000
@@ -7524,71 +7545,58 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	// retrievable periods listed here:
 	// - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
 	// - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
-	var ptr11 string = "swap"
-	var key *string = &ptr11
-	if *this.SafeBool(market, "spot", false) {
-		var ptr12 string = "spot"
-		key = &ptr12
-	}
-	object13, _ := SafeMapGet(this.Options, "fetchOHLCV").(map[string]any)
-	var ohlcOptions map[string]any
-	if key != nil {
-		ohlcOptions, _ = object13[*key].(map[string]any)
-	}
-	maxLimitPerTimeframe, _ := ohlcOptions["maxLimitPerTimeframe"].(map[string]any)
-	var timeframeLimitValue *int64 = this.SafeInteger(maxLimitPerTimeframe, timeframe)
 	// the per-timeframe cap only applies to a user-supplied limit
-	var tern14 int64
-	if timeframeLimitValue == nil {
-		tern14 = maxLimitForRecentEndpoint
-	} else {
-		tern14 = *timeframeLimitValue
-	}
-	var timeframeLimit int64 = tern14
 	var tern15 int64
-	if limit == nil {
-		tern15 = defaultLimit
+	if timeframeLimitValue == nil {
+		tern15 = maxLimitForRecentEndpoint
 	} else {
-		tern15 = *limit
+		tern15 = *timeframeLimitValue
 	}
-	var requestedLimit int64 = tern15
+	var timeframeLimit int64 = tern15
 	var tern16 int64
-	if requestedLimit > maxLimitForRecentEndpoint {
-		tern16 = maxLimitForRecentEndpoint
+	if limit == nil {
+		tern16 = defaultLimit
 	} else {
-		tern16 = requestedLimit
+		tern16 = *limit
 	}
-	var limitCapped int64 = tern16
-	// the per-timeframe cap only applies to a user-supplied limit
+	var requestedLimit int64 = tern16
 	var tern17 int64
-	if (limit != nil) && (limitCapped > timeframeLimit) {
-		tern17 = timeframeLimit
+	if requestedLimit > maxLimitForRecentEndpoint {
+		tern17 = maxLimitForRecentEndpoint
 	} else {
-		tern17 = limitCapped
+		tern17 = requestedLimit
 	}
-	var recentLimit int64 = tern17
-	var ptr18 int64 = recentLimit
-	var limitResolved *int64 = &ptr18
+	var limitCapped int64 = tern17
+	// the per-timeframe cap only applies to a user-supplied limit
+	var tern18 int64
+	if (limit != nil) && (limitCapped > timeframeLimit) {
+		tern18 = timeframeLimit
+	} else {
+		tern18 = limitCapped
+	}
+	var recentLimit int64 = tern18
+	var ptr19 int64 = recentLimit
+	var limitResolved *int64 = &ptr19
 	var recentDuration int64 = recentLimit * duration
-	object19, _ := SafeMapGet(this.Options, "fetchOHLCV").(map[string]any)
-	recentEndpointDaysMap, _ := object19["maxRecentDaysPerTimeframe"].(map[string]any)
+	object20, _ := SafeMapGet(this.Options, "fetchOHLCV").(map[string]any)
+	recentEndpointDaysMap, _ := object20["maxRecentDaysPerTimeframe"].(map[string]any)
 	var recentEndpointAvailableDays *int64 = this.SafeInteger(recentEndpointDaysMap, timeframe)
 	var historicalEndpointNeeded bool = (useHistoryEndpoint != nil && *useHistoryEndpoint)
 	// exchange aligns from endTime, so it's important, not startTime
 	// startTime is supported only on "recent" endpoint, not on "historical" endpoint
 	// the end time stays at now when neither since nor until is given, hasEndTime tells both cases apart
 	var hasEndTime bool = (since != nil) || (until != nil)
-	var ptr20 int64 = now
-	var calculatedEndTime *int64 = &ptr20
+	var ptr21 int64 = now
+	var calculatedEndTime *int64 = &ptr21
 	if since != nil {
 		request["startTime"] = *since
-		if until == nil {
+		if (until == nil) || (limitDefined) {
 			var sinceEndTime int64 = (*since + recentDuration)
-			var ptr21 int64 = sinceEndTime
-			calculatedEndTime = &ptr21
+			var ptr22 int64 = sinceEndTime
+			calculatedEndTime = &ptr22
 			if *since > now-recentDuration {
-				var ptr22 int64 = now
-				calculatedEndTime = &ptr22
+				var ptr23 int64 = now
+				calculatedEndTime = &ptr23
 			}
 			if calculatedEndTime != nil {
 				request["endTime"] = *calculatedEndTime
@@ -7601,16 +7609,18 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		}
 	}
 	if until != nil {
-		var tern23 int64
+		var tern24 int64
 		if *until > now {
-			tern23 = now
+			tern24 = now
 		} else {
-			tern23 = *until
+			tern24 = *until
 		}
-		var untilEndTime int64 = tern23
-		var ptr24 int64 = untilEndTime
-		calculatedEndTime = &ptr24
-		request["endTime"] = untilEndTime
+		var untilEndTime int64 = tern24
+		if untilEndTime <= *calculatedEndTime {
+			var ptr25 int64 = untilEndTime
+			calculatedEndTime = &ptr25
+			request["endTime"] = untilEndTime
+		}
 		if since == nil {
 			var untilStartTime int64 = untilEndTime - recentDuration
 			// we do not need to set "startTime" here
@@ -7621,15 +7631,15 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	}
 	if historicalEndpointNeeded {
 		// only for "historical-candles" - ensure we use correct max limit
-		var tern25 int64
+		var tern26 int64
 		if recentLimit > maxLimitForHistoryEndpoint {
-			tern25 = maxLimitForHistoryEndpoint
+			tern26 = maxLimitForHistoryEndpoint
 		} else {
-			tern25 = recentLimit
+			tern26 = recentLimit
 		}
-		var historicalLimit int64 = tern25
-		var ptr26 int64 = historicalLimit
-		limitResolved = &ptr26
+		var historicalLimit int64 = tern26
+		var ptr27 int64 = historicalLimit
+		limitResolved = &ptr27
 		var historicalDuration int64 = historicalLimit * duration
 		if hasEndTime {
 			var historicalStartTime int64 = *calculatedEndTime - historicalDuration
@@ -7694,8 +7704,8 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		} else {
 			if !(limitDefined) {
 				request["limit"] = 1000
-				var ptr27 int64 = 1000
-				limitResolved = &ptr27
+				var ptr28 int64 = 1000
+				limitResolved = &ptr28
 			}
 			r6 := <-this.PublicSpotGetV2SpotMarketCandles(this.Extend(request, paramsProductType))
 			if r6.Err != nil {
@@ -7713,8 +7723,8 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		if (!(historicalEndpointNeeded)) && ((priceType != nil && *priceType == "mark") || (priceType != nil && *priceType == "index")) {
 			if !(limitDefined) {
 				extended["limit"] = 1000
-				var ptr28 int64 = 1000
-				limitResolved = &ptr28
+				var ptr29 int64 = 1000
+				limitResolved = &ptr29
 			}
 			// Recent endpoint for mark/index prices
 			// https://www.bitget.com/api-doc/contract/market/Get-Candle-Data
@@ -7746,8 +7756,8 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		} else {
 			if !(limitDefined) {
 				extended["limit"] = 1000
-				var ptr29 int64 = 1000
-				limitResolved = &ptr29
+				var ptr30 int64 = 1000
+				limitResolved = &ptr30
 			}
 			r11 := <-this.PublicMixGetV2MixMarketCandles(extended)
 			if r11.Err != nil {

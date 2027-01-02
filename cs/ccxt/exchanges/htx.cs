@@ -1718,6 +1718,7 @@ public partial class htx : Exchange
     * @param {int} [limit] the maximum amount of candles to fetch
     * @param {object} [params] extra parameters specific to the exchange API endpoint
     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+    * @param {int} [params.until] timestamp in ms of the latest candle to fetch on endpoints that support a time range
     * @param {string} [params.useHistoricalEndpointForSpot] true/false - whether use the historical candles endpoint for spot markets or default klines endpoint
     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
     */
@@ -1745,36 +1746,45 @@ public partial class htx : Exchange
         {
             untilSeconds = this.parseToInt((((double)(until ?? 0L)) / 1000.0));
         }
-        bool isContract = (((market != null && market.ContainsKey("contract") ? market["contract"] : null) is true));
-        Int64? contractLimit = ((((limit != null))) ? limit : 2000L);
         Int64? rangeLimit = limit;
-        if (isContract)
+        if (((market != null && market.ContainsKey("contract") ? market["contract"] : null) is true))
         {
+            // HTX refuses ranges wider than 2000 candles
+            Int64 contractLimit = ((((limit != null))) ? Math.Min((limit ?? 0L), 2000L) : 2000L);
             rangeLimit = contractLimit;
-        }
-        if (isContract)
-        {
-            if ((limit != null))
-            {
-                request["size"] = Math.Min((limit ?? 0L), 2000L);
-            }
             if ((priceType == null))
             {
+                // from & to set the range alone: with size as well, the exchange ignores them and returns the latest candles
+                // https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
                 Int64 duration = this.parseTimeframe(timeframe);
-                Int64? calcualtedEnd = null;
+                Int64 span = (duration * ((contractLimit - 1L)));
                 if ((since == null))
                 {
-                    Int64 now = this.seconds();
-                    request["from"] = (now - (duration * (((contractLimit ?? 0L) - 1L))));
-                    calcualtedEnd = now;
+                    Int64? rangeEnd = ((((untilSeconds != null))) ? untilSeconds : this.seconds());
+                    request["from"] = ((rangeEnd ?? 0L) - span);
+                    request["to"] = rangeEnd;
                 }
                 else
                 {
-                    Int64 start = this.parseToInt((((double)(since ?? 0L)) / 1000.0));
+                    Int64? start = this.parseToInt((((double)(since ?? 0L)) / 1000.0));
+                    // HTX rounds from down, losing one candle to the since filter. Daily and longer candles use calendar boundaries in UTC+8.
+                    if ((duration < 86400L))
+                    {
+                        start = (this.parseToInt(Math.Ceiling((((double)(since ?? 0L)) / (((double)(duration * 1000L)))))) * duration);
+                    }
+                    if ((((untilSeconds != null)) && ((start > untilSeconds))))
+                    {
+                        return new List<ccxt.OHLCV>();
+                    }
+                    // Pagination passes the same until to every page, so it can shorten but not extend this page.
+                    Int64 endByLimit = this.sum(start, span);
                     request["from"] = start;
-                    calcualtedEnd = this.sum(start, (duration * (((contractLimit ?? 0L) - 1L))));
+                    request["to"] = ((((untilSeconds != null))) ? Math.Min(endByLimit, (untilSeconds ?? 0L)) : endByLimit);
                 }
-                request["to"] = ((((untilSeconds != null))) ? untilSeconds : calcualtedEnd);
+            }
+            else if ((limit != null))
+            {
+                request["size"] = contractLimit;
             }
         }
         Dictionary<string, object> response = await this.fetchOHLCVResponse(market, request, priceType, since, untilSeconds, limit, paramsUntil);

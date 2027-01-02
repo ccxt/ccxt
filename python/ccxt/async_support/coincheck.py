@@ -8,7 +8,6 @@ from ccxt.abstract.coincheck import ImplicitAPI
 import hashlib
 from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Ticker, Trade, TradingFees, Transaction
 from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import ExchangeError
 from ccxt.base.decimal_to_precision import TICK_SIZE
@@ -50,6 +49,7 @@ class coincheck(Exchange, ImplicitAPI):
                 'fetchBorrowRatesPerSymbol': False,
                 'fetchCrossBorrowRate': False,
                 'fetchCrossBorrowRates': False,
+                'fetchCurrencies': False,
                 'fetchDeposits': True,
                 'fetchFundingHistory': False,
                 'fetchFundingInterval': False,
@@ -229,69 +229,6 @@ class coincheck(Exchange, ImplicitAPI):
                     },
                 },
             },
-            'markets': {
-                'BTC/JPY': self.safe_market_structure({
-                    'id': 'btc_jpy',
-                    'symbol': 'BTC/JPY',
-                    'base': 'BTC',
-                    'quote': 'JPY',
-                    'baseId': 'btc',
-                    'quoteId': 'jpy',
-                    'type': 'spot',
-                    'spot': True,
-                }),
-                # 'ETH/JPY': { 'id': 'eth_jpy', 'symbol': 'ETH/JPY', 'base': 'ETH', 'quote': 'JPY', 'baseId': 'eth', 'quoteId': 'jpy' },
-                'ETC/JPY': self.safe_market_structure({
-                    'id': 'etc_jpy',
-                    'symbol': 'ETC/JPY',
-                    'base': 'ETC',
-                    'quote': 'JPY',
-                    'baseId': 'etc',
-                    'quoteId': 'jpy',
-                    'type': 'spot',
-                    'spot': True,
-                }),
-                # 'DAO/JPY': { 'id': 'dao_jpy', 'symbol': 'DAO/JPY', 'base': 'DAO', 'quote': 'JPY', 'baseId': 'dao', 'quoteId': 'jpy' },
-                # 'LSK/JPY': { 'id': 'lsk_jpy', 'symbol': 'LSK/JPY', 'base': 'LSK', 'quote': 'JPY', 'baseId': 'lsk', 'quoteId': 'jpy' },
-                'FCT/JPY': self.safe_market_structure({
-                    'id': 'fct_jpy',
-                    'symbol': 'FCT/JPY',
-                    'base': 'FCT',
-                    'quote': 'JPY',
-                    'baseId': 'fct',
-                    'quoteId': 'jpy',
-                    'type': 'spot',
-                    'spot': True,
-                }),
-                'MONA/JPY': self.safe_market_structure({
-                    'id': 'mona_jpy',
-                    'symbol': 'MONA/JPY',
-                    'base': 'MONA',
-                    'quote': 'JPY',
-                    'baseId': 'mona',
-                    'quoteId': 'jpy',
-                    'type': 'spot',
-                    'spot': True,
-                }),
-                # 'XMR/JPY': { 'id': 'xmr_jpy', 'symbol': 'XMR/JPY', 'base': 'XMR', 'quote': 'JPY', 'baseId': 'xmr', 'quoteId': 'jpy' },
-                # 'REP/JPY': { 'id': 'rep_jpy', 'symbol': 'REP/JPY', 'base': 'REP', 'quote': 'JPY', 'baseId': 'rep', 'quoteId': 'jpy' },
-                # 'XRP/JPY': { 'id': 'xrp_jpy', 'symbol': 'XRP/JPY', 'base': 'XRP', 'quote': 'JPY', 'baseId': 'xrp', 'quoteId': 'jpy' },
-                # 'ZEC/JPY': { 'id': 'zec_jpy', 'symbol': 'ZEC/JPY', 'base': 'ZEC', 'quote': 'JPY', 'baseId': 'zec', 'quoteId': 'jpy' },
-                # 'XEM/JPY': { 'id': 'xem_jpy', 'symbol': 'XEM/JPY', 'base': 'XEM', 'quote': 'JPY', 'baseId': 'xem', 'quoteId': 'jpy' },
-                # 'LTC/JPY': { 'id': 'ltc_jpy', 'symbol': 'LTC/JPY', 'base': 'LTC', 'quote': 'JPY', 'baseId': 'ltc', 'quoteId': 'jpy' },
-                # 'DASH/JPY': { 'id': 'dash_jpy', 'symbol': 'DASH/JPY', 'base': 'DASH', 'quote': 'JPY', 'baseId': 'dash', 'quoteId': 'jpy' },
-                # 'ETH/BTC': { 'id': 'eth_btc', 'symbol': 'ETH/BTC', 'base': 'ETH', 'quote': 'BTC', 'baseId': 'eth', 'quoteId': 'btc' },
-                'ETC/BTC': self.safe_market_structure({
-                    'id': 'etc_btc',
-                    'symbol': 'ETC/BTC',
-                    'base': 'ETC',
-                    'quote': 'BTC',
-                    'baseId': 'etc',
-                    'quoteId': 'btc',
-                    'type': 'spot',
-                    'spot': True,
-                }),
-            },
             'features': {
                 'spot': {
                     'sandbox': False,
@@ -381,6 +318,95 @@ class coincheck(Exchange, ImplicitAPI):
                 account['used'] = self.safe_string(response, reserved)
                 result[code] = account
         return self.safe_balance(result)
+
+    async def fetch_markets(self, params: dict = {}) -> list[Market]:
+        """
+        retrieves data on all markets for coincheck
+
+        https://coincheck.com/documents/exchange/api#status-retrieval
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: an array of objects representing market data
+        """
+        response = await self.publicGetExchangeStatus(params)
+        #
+        #     {
+        #         "exchange_status": [
+        #             {
+        #                 "pair": "btc_jpy",
+        #                 "status": "available",
+        #                 "timestamp": 1797610166,
+        #                 "availability": {
+        #                     "order": true,
+        #                     "market_order": true,
+        #                     "cancel": true
+        #                 }
+        #             }
+        #         ]
+        #     }
+        #
+        markets = self.safe_list(response, 'exchange_status', [])
+        return self.parse_markets(markets)
+
+    def parse_market(self, market: dict) -> Market:
+        id = self.safe_string(market, 'pair')
+        parts = (id).split('_')
+        baseId = self.safe_string(parts, 0)
+        quoteId = self.safe_string(parts, 1)
+        base = self.safe_currency_code(baseId)
+        quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
+        status = self.safe_string(market, 'status')
+        return self.safe_market_structure({
+            'id': id,
+            'symbol': base + '/' + quote,
+            'base': base,
+            'quote': quote,
+            'settle': None,
+            'baseId': baseId,
+            'quoteId': quoteId,
+            'settleId': None,
+            'type': 'spot',
+            'spot': True,
+            'margin': False,
+            'swap': False,
+            'future': False,
+            'option': False,
+            'active': (status == 'available'),
+            'contract': False,
+            'linear': None,
+            'inverse': None,
+            'contractSize': None,
+            'expiry': None,
+            'expiryDatetime': None,
+            'strike': None,
+            'optionType': None,
+            'precision': {
+                'amount': None,
+                'price': None,
+            },
+            'limits': {
+                'leverage': {
+                    'min': None,
+                    'max': None,
+                },
+                'amount': {
+                    'min': None,
+                    'max': None,
+                },
+                'price': {
+                    'min': None,
+                    'max': None,
+                },
+                'cost': {
+                    'min': None,
+                    'max': None,
+                },
+            },
+            'created': None,
+            'info': market,
+        })
 
     async def fetch_status(self, params: dict = {}) -> Status:
         """
@@ -583,8 +609,6 @@ class coincheck(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        if symbol != 'BTC/JPY':
-            raise BadSymbol(self.id + ' fetchTicker() supports BTC/JPY only')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)

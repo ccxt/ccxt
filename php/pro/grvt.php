@@ -121,17 +121,24 @@ class grvt extends \ccxt\async\grvt {
     }
 
     private function do_subscribe_multiple(array $messageHashes, array $request, array $rawHashes, bool $publicOrPrivate = true) {
+        $requestId = $this->request_id();
         $payload = array(
             'jsonrpc' => '2.0',
             'method' => 'subscribe',
             'params' => $request,
-            'id' => $this->request_id(),
+            'id' => $requestId,
         );
         $apiPart = 'privateTrading';
         if ($publicOrPrivate) {
             $apiPart = 'publicMarket';
         }
-        return Async\await($this->watch_multiple($this->safe_string($this->urls['api']['ws'], $apiPart), $messageHashes, $payload, $rawHashes));
+        // the request id and the message hashes are recorded on the subscription so
+        // handleErrorMessage can route an error frame back to the exact subscription
+        // that caused it and reject the futures the watchers are actually awaiting
+        return Async\await($this->watch_multiple($this->safe_string($this->urls['api']['ws'], $apiPart), $messageHashes, $payload, $rawHashes, array(
+            'id' => $requestId,
+            'messageHashes' => $messageHashes,
+        )));
     }
 
     public function request_id(): int {
@@ -1035,10 +1042,55 @@ class grvt extends \ccxt\async\grvt {
             $body = $this->json($response);
             $feedback = $this->id . ' ' . $body;
             $message = $this->safe_string($error, 'message');
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
-            $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
-            throw new ExchangeError($this->id . ' ' . $body);
+            try {
+                $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
+                $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
+                $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
+                // the ws client calls this from its read loop, which has no recover in the
+                // Go port, so an escaping throw (transpiled to panic) kills the process;
+                // reject the pending future instead, as the other ws venues do
+                throw new ExchangeError($feedback);
+            } catch (Exception $e) {
+                $id = $this->safe_string($response, 'id');
+                $handled = false;
+                if ($id !== null) {
+                    // error frames echo the subscribe request id, so reject only the
+                    // subscription that caused it instead of every pending future
+                    $subscriptionKeys = (is_array($client->subscriptions) ? array_keys($client->subscriptions) : array());
+                    for ($i = 0; $i < count($subscriptionKeys); $i++) {
+                        $subscriptionHash = $subscriptionKeys[$i];
+                        $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash);
+                        $subscriptionId = $this->safe_string($subscription, 'id');
+                        if ($id === $subscriptionId) {
+                            if (!$handled) {
+                                // the subscription key is the venue's raw selector, while the
+                                // watchers await the message hashes recorded at subscribe time;
+                                // a multi-symbol subscribe shares one id across its raw hashes,
+                                // so reject the shared message hashes once
+                                $messageHashes = $this->safe_string_list($subscription, array('messageHashes'));
+                                if ($messageHashes !== null) {
+                                    for ($j = 0; $j < count($messageHashes); $j++) {
+                                        $messageHash = $messageHashes[$j];
+                                        // Rejecting an already settled or repeated hash would fail the next watch.
+                                        if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
+                                            $client->reject($e, $messageHash);
+                                        }
+                                    }
+                                }
+                                $handled = true;
+                            }
+                            // the subscription is dead: dropping it lets a retry re-send it
+                            unset($client->subscriptions[$subscriptionHash]);
+                        }
+                    }
+                }
+                if (!$handled && $id === null) {
+                    // no request id to route on: fall back to the connection's pending
+                    // futures, as the other ws venues do
+                    $client->reject($e);
+                }
+            }
+            return true;
         }
         return false;
     }

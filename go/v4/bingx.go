@@ -2710,7 +2710,9 @@ func (this *Bingx) ParseFundingRate(contract map[string]any, optionalArgs ...any
  * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch (max 1000)
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
- * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {boolean} [params.paginate] default false, when true will automatically paginate backwards from params.until (or the latest record) using funding timestamps, independently of the settlement interval
+ * @param {int} [params.paginationCalls] maximum number of requests when paginating (default 10); without since, pagination can use the full budget even when limit is small
+ * @param {string} [params.paginationDirection] ignored, funding rate history always paginates backwards
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
 func (this *Bingx) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingRateHistory] {
@@ -2740,7 +2742,18 @@ func (this *Bingx) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRate
 	}
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchFundingRateHistory", "paginate", false)
 	if paginate {
-		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchFundingRateHistory", symbol, since, limit, "8h", paramsPaginate)
+		// The endpoint returns the latest records in a range; settlement intervals can change over time.
+		var until *int64 = this.SafeIntegerN(paramsPaginate, []any{"endTime", "until", "untill", "till"})
+		var paramsOmitted map[string]any = this.OmitDict(paramsPaginate, []string{"endTime", "until", "untill", "till"})
+		var paramsDynamic map[string]any = this.Extend(paramsOmitted, map[string]any{
+			"paginationDirection": "backward",
+		})
+		if until != nil {
+			paramsDynamic = this.Extend(paramsDynamic, map[string]any{
+				"until": until,
+			})
+		}
+		r1 := <-this.FetchPaginatedCallDynamicAsync("fetchFundingRateHistory", symbol, since, limit, paramsDynamic, 1000, true)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -10199,7 +10212,9 @@ func (this *Bingx) FetchFundingRates(options ...FetchFundingRatesOptions) (Fundi
  * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch (max 1000)
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
- * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+ * @param {boolean} [params.paginate] default false, when true will automatically paginate backwards from params.until (or the latest record) using funding timestamps, independently of the settlement interval
+ * @param {int} [params.paginationCalls] maximum number of requests when paginating (default 10); without since, pagination can use the full budget even when limit is small
+ * @param {string} [params.paginationDirection] ignored, funding rate history always paginates backwards
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
 func (this *Bingx) FetchFundingRateHistory(options ...FetchFundingRateHistoryOptions) ([]FundingRateHistory, error) {

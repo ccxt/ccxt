@@ -404,5 +404,85 @@
             "offTime": "",
             "apiPermission": "full"
         }
+    },
+    "BTC/USDT": {
+        "id": "BTC-USDT",
+        "lowercaseId": null,
+        "symbol": "BTC/USDT",
+        "base": "BTC",
+        "quote": "USDT",
+        "settle": null,
+        "baseId": "BTC",
+        "quoteId": "USDT",
+        "settleId": null,
+        "type": "spot",
+        "spot": true,
+        "margin": false,
+        "swap": false,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": false,
+        "linear": null,
+        "inverse": null,
+        "subType": null,
+        "taker": 0.001,
+        "maker": 0.001,
+        "contractSize": null,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 1e-05,
+            "price": 0.01
+        },
+        "limits": {
+            "leverage": {
+                "min": 1,
+                "max": 1
+            },
+            "amount": {
+                "min": 1e-05,
+                "max": 9000
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": 100
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": 1704038400000,
+        "info": {
+            "instId": "BTC-USDT",
+            "baseCurrency": "BTC",
+            "quoteCurrency": "USDT",
+            "contractValue": null,
+            "listTime": "1704038400000",
+            "expireTime": "4928123449163",
+            "maxLeverage": null,
+            "minSize": "0.00001",
+            "lotSize": "0.00001",
+            "tickSize": "0.01",
+            "instType": "SPOT",
+            "contractType": null,
+            "maxLimitSize": "9000",
+            "maxMarketSize": "100",
+            "state": "live",
+            "thresholdX": null,
+            "thresholdY": null,
+            "thresholdZ": null,
+            "settleCurrency": null
+        },
+        "tierBased": null,
+        "percentage": null
     }
 }

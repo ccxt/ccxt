@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import Link from 'next/link';
 import {
   Activity,
   ArrowLeftRight,
@@ -52,6 +53,7 @@ import {
   SiOkx,
   SiPhp,
   SiPython,
+  SiRust,
   SiTypescript,
 } from 'react-icons/si';
 import { cn } from '@/lib/cn';
@@ -72,6 +74,7 @@ const TAGS: Record<string, TagMeta> = {
   python: { label: 'Python', icon: SiPython, kind: 'language' },
   typescript: { label: 'TypeScript', icon: SiTypescript, kind: 'language' },
   go: { label: 'Go', icon: SiGo, kind: 'language' },
+  rust: { label: 'Rust', icon: SiRust, kind: 'language' },
   php: { label: 'PHP', icon: SiPhp, kind: 'language' },
   // exchanges
   binance: { label: 'Binance', icon: SiBinance, kind: 'exchange' },
@@ -148,19 +151,30 @@ export function tagMeta(tag: string): TagMeta {
   return { label: words.charAt(0).toUpperCase() + words.slice(1), icon: Tag, kind: 'topic' };
 }
 
-// Tag chips shown on the blog index cards and under a post's title. Plain labels,
-// not links: there are no per-tag listing pages, and the index card is itself a link.
-export function BlogTags({ tags, className }: { tags: string[]; className?: string }) {
+// Tag chips shown on the blog index cards, under a post's title and on topic pages.
+// With `linked`, each chip goes to its topic page (/blog/<tag>); the index cards leave
+// it off because the whole card is already a link.
+export function BlogTags({ tags, className, linked = false }: {
+  tags: string[];
+  className?: string;
+  // link each chip to its topic page (/blog/<tag>); leave off inside a card that is itself a link
+  linked?: boolean;
+}) {
   if (tags.length === 0) return null;
   return (
     <ul aria-label="Tags" className={cn('flex flex-wrap gap-2', className)}>
       {tags.map((tag) => {
         const { label, icon: Icon, kind } = tagMeta(tag);
-        return (
-          <li
-            key={tag}
-            className={cn(TAG_CHIP_CLASS, TAG_KIND_CLASSES[kind])}
-          >
+        const chip = cn(TAG_CHIP_CLASS, TAG_KIND_CLASSES[kind]);
+        return linked ? (
+          <li key={tag}>
+            <Link href={`/blog/${tag}`} className={cn(chip, 'transition-colors hover:border-fd-primary')}>
+              <Icon className="size-3.5 shrink-0" aria-hidden />
+              {label}
+            </Link>
+          </li>
+        ) : (
+          <li key={tag} className={chip}>
             <Icon className="size-3.5 shrink-0" aria-hidden />
             {label}
           </li>

@@ -1053,8 +1053,9 @@ public partial class lighter : Exchange
     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
     * @see https://apidocs.lighter.xyz/reference/orderbookorders
     * @param {string} symbol unified symbol of the market to fetch the order book for
-    * @param {int} [limit] the maximum amount of order book entries to return
+    * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
     * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
     */
     public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -1074,7 +1075,8 @@ public partial class lighter : Exchange
         {
             request["limit"] = Math.Min((limit ?? 0L), 250L);
         }
-        Dictionary<string, object> response = await this.publicGetOrderBookOrders(this.extend(request, parameters));
+        Dictionary<string, object> query = this.extend(request, parameters);
+        Dictionary<string, object> response = await this.publicGetOrderBookOrders(query);
         //
         //     {
         //         "code": 200,
@@ -1104,8 +1106,59 @@ public partial class lighter : Exchange
         //         ]
         //     }
         //
-        ccxt.OrderBook result = this.parseOrderBook(response, (market != null && market.ContainsKey("symbol") ? market["symbol"] : null), null, "bids", "asks", "price", "remaining_base_amount");
+        Int64? requestedLimit = this.safeInteger(query, "limit");
+        Dictionary<string, object> aggregated = new Dictionary<string, object>() { { "bids", this.aggregateBookSide(this.safeList(response, "bids", new List<object>() {}), requestedLimit) }, { "asks", this.aggregateBookSide(this.safeList(response, "asks", new List<object>() {}), requestedLimit) } };
+        ccxt.OrderBook result = this.parseOrderBook(aggregated, (market != null && market.ContainsKey("symbol") ? market["symbol"] : null), null, "bids", "asks", "price", "remaining_base_amount");
         return result;
+    }
+
+    /**
+    * @method
+    * @ignore
+    * @name lighter#aggregateBookSide
+    * @description sums the resting orders of one book side into unified price levels
+    * @param {object[]} orders resting orders as returned by orderBookOrders
+    * @param {int} requestedLimit the number of orders the request asked for
+    * @returns {object[]} one entry per price, holding the summed remaining amount
+    */
+    public virtual List<object> aggregateBookSide(IList<object> orders, Int64? requestedLimit)
+    {
+        Dictionary<string, object> amountByPrice = new Dictionary<string, object>() {};
+        List<object> prices = new List<object>();
+        for (int i = 0; i < ((orders)?.Count ?? 0); i++)
+        {
+            string price = this.safeString(orders[i], "price");
+            string amount = this.safeString(orders[i], "remaining_base_amount");
+            if ((((price == null)) || ((amount == null))))
+            {
+                continue;
+            }
+            string stored = this.safeString(amountByPrice, price);
+            if ((stored == null))
+            {
+                amountByPrice[price] = amount;
+                prices.Add(price);
+            }
+            else
+            {
+                amountByPrice[price] = Precise.stringAdd(stored, amount);
+            }
+        }
+        List<object> levels = new List<object>();
+        for (int i = 0; i < (prices).Count; i++)
+        {
+            object price = prices[i];
+            levels.Add(new Dictionary<string, object>() { { "price", price }, { "remaining_base_amount", this.safeString(amountByPrice, price) } });
+        }
+        Int64 levelsLength = (levels).Count;
+        Int64 ordersLength = ((orders)?.Count ?? 0);
+        // the venue caps resting ORDERS, so a side that filled the quota is cut
+        // inside its deepest price and that level would report a partial size
+        if (((((requestedLimit != null)) && ((ordersLength >= requestedLimit))) && ((levelsLength > 1L))))
+        {
+            return this.arraySlice(levels, 0, (levelsLength - 1L));
+        }
+        return levels;
     }
 
     public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)

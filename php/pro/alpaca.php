@@ -381,7 +381,6 @@ class alpaca extends \ccxt\async\alpaca {
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trade structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params.unifiedMargin] use unified margin account
          * @return {array[]} a list of {@link https://docs.ccxt.com/?id=trade-structure trade structures}
          */
         $url = $this->urls['api']['ws']['trading'];
@@ -408,7 +407,7 @@ class alpaca extends \ccxt\async\alpaca {
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
+        return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -569,16 +568,15 @@ class alpaca extends \ccxt\async\alpaca {
         if ($event !== 'fill' && $event !== 'partial_fill') {
             return;
         }
-        $rawOrder = $this->safe_dict($data, 'order', array());
-        $myTrades = $this->myTrades;
-        if ($myTrades === null) {
-            $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $myTrades = new ArrayCacheBySymbolById($limit);
-        }
-        $trade = $this->parse_my_trade($rawOrder);
+        $trade = $this->parse_my_trade($data);
         if ($trade === null) {
             return;
         }
+        if ($this->myTrades === null) {
+            $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
+            $this->myTrades = new ArrayCacheBySymbolById($limit);
+        }
+        $myTrades = $this->myTrades;
         $myTrades->append($trade);
         $tradeSymbol = $this->safe_string($trade, 'symbol', '');
         $messageHash = 'myTrades:' . $tradeSymbol;
@@ -589,45 +587,37 @@ class alpaca extends \ccxt\async\alpaca {
 
     public function parse_my_trade(array $trade, ?array $market = null): ?array {
         //
+        // the fill event envelope, the order snapshot is nested
+        //
         //    {
-        //        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
-        //        "client_order_id": "0f1f3764-107a-4d09-8b9a-d75a11738f5c",
-        //        "created_at": "2022-12-16T02:28:51.673531798-05:00",
-        //        "updated_at": "2022-12-16T02:28:51.678736847-05:00",
-        //        "submitted_at": "2022-12-16T02:28:51.673015558-05:00",
-        //        "filled_at": null,
-        //        "expired_at": null,
-        //        "cancel_requested_at": null,
-        //        "canceled_at": null,
-        //        "failed_at": null,
-        //        "replaced_at": null,
-        //        "replaced_by": null,
-        //        "replaces": null,
-        //        "asset_id": "276e2673-764b-4ab6-a611-caf665ca6340",
-        //        "symbol": "BTC/USD",
-        //        "asset_class": "crypto",
-        //        "notional": null,
-        //        "qty": "0.01",
-        //        "filled_qty": "0",
-        //        "filled_avg_price": null,
-        //        "order_class": '',
-        //        "order_type": "market",
-        //        "type": "market",
-        //        "side": "buy",
-        //        "time_in_force": "gtc",
-        //        "limit_price": null,
-        //        "stop_price": null,
-        //        "status": "new",
-        //        "extended_hours": false,
-        //        "legs": null,
-        //        "trail_percent": null,
-        //        "trail_price": null,
-        //        "hwm": null
+        //        "at": "2026-09-18T13:19:45.035521Z",
+        //        "event_id": "01M2TARJCBBPGJ4TG85D0VRCKF",
+        //        "event": "fill",
+        //        "timestamp": "2026-09-18T13:19:45.018819297Z",
+        //        "price": "0.08518",
+        //        "qty": "130",
+        //        "position_qty": "259.025",
+        //        "execution_id": "f3af83c1-4855-41f7-aa1a-40a7d248637c",
+        //        "swap_rate": "1",
+        //        "settle_date": "2026-09-18",
+        //        "order": {
+        //            "id": "9e09dabb-c49a-4531-b895-54247a336467",
+        //            "symbol": "DOGE/USD",
+        //            "qty": "130",
+        //            "filled_qty": "130",
+        //            "filled_avg_price": "0.08518",
+        //            "filled_at": "2026-09-18T13:19:45.018819297Z",
+        //            "type": "market",
+        //            "side": "sell",
+        //            "status": "filled",
+        //            ...
+        //        }
         //    }
         //
-        $marketId = $this->safe_string($trade, 'symbol');
-        $datetime = $this->safe_string($trade, 'filled_at');
-        $type = $this->safe_string($trade, 'type');
+        $order = $this->safe_dict($trade, 'order', array());
+        $marketId = $this->safe_string($order, 'symbol');
+        $timestamp = $this->parse8601($this->safe_string($trade, 'timestamp'));
+        $type = $this->safe_string($order, 'type');
         if ($type === null) {
             return null;
         }
@@ -635,19 +625,18 @@ class alpaca extends \ccxt\async\alpaca {
             // might be limit or stop-limit
             $type = 'limit';
         }
-        $takerOrMaker = ($type === 'market') ? 'taker' : 'maker';
         return $this->safe_trade(array(
-            'id' => $this->safe_string($trade, 'i'),
+            'id' => $this->safe_string($trade, 'execution_id'),
             'info' => $trade,
-            'timestamp' => $this->parse8601($datetime),
-            'datetime' => $datetime,
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
             'symbol' => $this->safe_symbol($marketId, null, '/'),
-            'order' => $this->safe_string($trade, 'id'),
+            'order' => $this->safe_string($order, 'id'),
             'type' => $type,
-            'side' => $this->safe_string($trade, 'side'),
-            'takerOrMaker' => $takerOrMaker,
-            'price' => $this->safe_string($trade, 'filled_avg_price'),
-            'amount' => $this->safe_string($trade, 'filled_qty'),
+            'side' => $this->safe_string($order, 'side'),
+            'takerOrMaker' => null,
+            'price' => $this->safe_string($trade, 'price'),
+            'amount' => $this->safe_string($trade, 'qty'),
             'cost' => null,
             'fee' => null,
         ), $market);

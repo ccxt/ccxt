@@ -1,0 +1,96 @@
+---
+title: "How to summarize your OKX trades by day in Rust"
+description: "Fetch your BTC/USDT fills on OKX with CCXT in Rust and group them by UTC day: number of fills, USDT spent, USDT received and net BTC."
+author: CCXT Team
+date: 2026-06-29T17:13:00Z
+tags: [tutorials, rust, okx, trades, analytics]
+---
+
+A list of fills is hard to read. Grouped by day it becomes a record of what you did. This program summarises your BTC/USDT fills on OKX per UTC day.
+
+For each day it counts the fills and totals the USDT spent on buys, the USDT received from sells, and the net change in BTC.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the environment. A read-only key is enough.
+
+```rust
+use std::collections::BTreeMap;
+use std::env;
+
+use ccxt::{Config, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Okx::with_config(
+        Config::new()
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let trades = exchange
+        .fetch_my_trades(Some(symbol), None, Some(100), Params::none())
+        .await?;
+
+    // Per UTC day: (fills, USDT spent on buys, USDT received from sells, net BTC).
+    let mut days: BTreeMap<String, (u32, f64, f64, f64)> = BTreeMap::new();
+    for t in &trades {
+        let (Some(datetime), Some(price), Some(amount)) = (&t.datetime, t.price, t.amount) else { continue };
+        let Some(day) = datetime.get(..10) else { continue };
+        let entry = days.entry(day.to_string()).or_insert((0, 0.0, 0.0, 0.0));
+        entry.0 += 1;
+        match t.side.as_deref() {
+            Some("buy") => {
+                entry.1 += price * amount;
+                entry.3 += amount;
+            }
+            Some("sell") => {
+                entry.2 += price * amount;
+                entry.3 -= amount;
+            }
+            _ => {}
+        }
+    }
+    println!("{:<12} {:>5} {:>12} {:>12} {:>12}", "day", "fills", "spent", "received", "net BTC");
+    for (day, (fills, spent, received, net)) in &days {
+        println!("{day:<12} {fills:>5} {spent:>12.2} {received:>12.2} {net:>+12.6}");
+    }
+    println!("{} fills over {} days on {symbol}", trades.len(), days.len());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+day          fills        spent     received      net BTC
+2026-12-29       4       196.20         0.00    +0.004000
+2026-12-30       3         0.00       152.85    -0.003000
+7 fills over 2 days on BTC/USDT
+```
+
+The day comes from the first ten characters of each fill's ISO timestamp, which is the UTC date. A `BTreeMap` keeps the days sorted without a separate sort.
+
+Spent and received are flows, not profit. A day with only buys shows money out and coins in; whether that was a good trade depends on later prices. Fills without a timestamp, price or amount are skipped. If you need days in your own time zone, shift the timestamp before taking the date.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

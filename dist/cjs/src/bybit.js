@@ -1414,6 +1414,9 @@ class bybit extends bybit$1["default"] {
                 'swap': {
                     'linear': {
                         'extends': 'default',
+                        'fetchOHLCV': {
+                            'volume': 'base',
+                        },
                     },
                     'inverse': {
                         'extends': 'default',

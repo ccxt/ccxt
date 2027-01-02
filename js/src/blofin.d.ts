@@ -7,6 +7,24 @@ import type { Bool, Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateH
 export default class blofin extends Exchange {
     describe(): Dict;
     /**
+     * @ignore
+     * @method
+     * @name blofin#checkSpotMarket
+     * @description throws if the market is a spot market, for methods that only support swap markets
+     * @param {object} market market structure
+     * @param {string} methodName name of the calling method
+     */
+    checkSpotMarket(market: Market, methodName: string): void;
+    /**
+     * @ignore
+     * @method
+     * @name blofin#checkSpotParams
+     * @description throws if params request the spot market type, for methods that only support swap markets
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} methodName name of the calling method
+     */
+    checkSpotParams(params: Dict, methodName: string): void;
+    /**
      * @method
      * @name blofin#fetchMarkets
      * @description retrieves data on all markets for blofin
@@ -56,6 +74,7 @@ export default class blofin extends Exchange {
      * @see https://blofin.com/docs#get-tickers
      * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] 'spot' or 'swap', defaults to the type of the first symbol, spot and swap tickers are merged when no symbols and no type are assigned
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     fetchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;

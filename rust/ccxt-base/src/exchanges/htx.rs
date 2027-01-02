@@ -1784,29 +1784,36 @@ impl Htx {
             if (until).is_some() {
                 untilSeconds = self.parse_to_int(&(((((until).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
             }
-            let isContract: bool = ((((market).contract) == (true)));
-            let contractLimit: i64 = ((if (limit).is_some() { limit } else { Some(2000i64) })).unwrap_or(0);
             let mut rangeLimit: Option<i64> = limit;
-            if isContract {
+            if (market).contract {
+                // HTX refuses ranges wider than 2000 candles
+                let contractLimit: i64 = (if (limit).is_some() { ((limit).unwrap_or(0)).min(2000i64) } else { 2000i64 });
                 rangeLimit = Some(contractLimit);
-            }
-            if isContract {
-                if (limit).is_some() {
-                    { let __key = ("size").to_string(); let __item = Value::from(((limit).unwrap_or(0)).min(2000i64)); request.insert(__key, __item); }
-                }
                 if (priceType).is_none() {
+                    // from & to set the range alone: with size as well, the exchange ignores them and returns the latest candles
+                    // https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
                     let duration: i64 = self.parse_timeframe(&(timeframe));
-                    let mut calcualtedEnd: Option<i64> = None;
+                    let span: i64 = ((duration) * ((((contractLimit) - (1i64)))));
                     if (since).is_none() {
-                        let now: i64 = self.seconds();
-                        { let __key = ("from").to_string(); let __item = Value::from(((now) - (((duration) * ((((contractLimit) - (1i64)))))))); request.insert(__key, __item); }
-                        calcualtedEnd = Some(now);
+                        let rangeEnd: Option<i64> = (if (untilSeconds).is_some() { untilSeconds } else { Some(self.seconds()) });
+                        { let __key = ("from").to_string(); let __item = Value::from((((rangeEnd).unwrap_or(0)) - (span))); request.insert(__key, __item); }
+                        { let __key = ("to").to_string(); let __item = Value::from(rangeEnd); request.insert(__key, __item); }
                     } else {
-                        let start: Option<i64> = self.parse_to_int(&(((((since).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
+                        let mut start: Option<i64> = self.parse_to_int(&(((((since).unwrap_or(0) as f64)) / (((1000i64) as f64)))));
+                        // HTX rounds from down, losing one candle to the since filter. Daily and longer candles use calendar boundaries in UTC+8.
+                        if ((duration) < (86400i64)) {
+                            start = Some((((self.parse_to_int(&(((((((since).unwrap_or(0) as f64)) / ((((((duration) * (1000i64)))) as f64)))).ceil() as i64)))).unwrap_or(0)) * (duration)));
+                        }
+                        if (((untilSeconds).is_some()) && (matches!((start, untilSeconds), (Some(__a), Some(__b)) if __a > __b))) {
+                            return Value::Arr(List::default());
+                        }
+                        // Pagination passes the same until to every page, so it can shorten but not extend this page.
+                        let endByLimit: i64 = ((if let (Some(__n0), Some(__n1),) = (start, Some(span),) { Some(__n0 + __n1) } else { None })).unwrap_or(0);
                         { let __key = ("from").to_string(); let __item = Value::from(start); request.insert(__key, __item); }
-                        calcualtedEnd = (if let (Some(__n0), Some(__n1),) = (start, Some(((duration) * ((((contractLimit) - (1i64)))))),) { Some(__n0 + __n1) } else { None });
+                        { let __key = ("to").to_string(); let __item = Value::from((if (untilSeconds).is_some() { (endByLimit).min((untilSeconds).unwrap_or(0)) } else { endByLimit })); request.insert(__key, __item); }
                     }
-                    { let __key = ("to").to_string(); let __item = Value::from((if (untilSeconds).is_some() { untilSeconds } else { calcualtedEnd })); request.insert(__key, __item); }
+                } else if (limit).is_some() {
+                    { let __key = ("size").to_string(); let __item = Value::from(contractLimit); request.insert(__key, __item); }
                 }
             }
             let mut response: Option<Dict> = self.fetch_ohlcv_response(&(market), Arc::new(request), (priceType).as_deref(), since, untilSeconds, limit, &(paramsUntil)).await;

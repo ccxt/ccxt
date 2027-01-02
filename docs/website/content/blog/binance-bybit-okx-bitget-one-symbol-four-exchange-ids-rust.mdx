@@ -1,0 +1,82 @@
+---
+title: "How CCXT unifies trading symbols across exchanges in Rust"
+description: "Print the exchange-specific market id that Binance, Bybit, OKX and Bitget use for three unified CCXT symbols, in Rust."
+author: CCXT Team
+date: 2026-07-01T14:02:00Z
+tags: [tutorials, rust, binance, bybit, okx, bitget, markets, comparisons]
+---
+
+Every exchange names its markets differently, and the differences grow once futures are involved. CCXT gives each market one unified symbol that works everywhere. This program shows what three unified symbols are called on four exchanges.
+
+After `load_markets`, `market(symbol)` returns the market, and its `id` is the exchange's own name.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,bybit,okx,bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, Bitget, Bybit, ExchangeBase, ExchangeError, Okx, TypedExchange};
+
+// The exchange's own name for a unified symbol.
+async fn native_id<E: TypedExchange>(exchange: &mut E, symbol: &str) -> Result<String, ExchangeError> {
+    exchange.load_markets(false, ()).await?;
+    let market = ExchangeBase::market(exchange, symbol)?;
+    Ok(market.id.unwrap_or_default())
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbols = ["BTC/USDT", "BTC/USDT:USDT", "ETH/USD:ETH"];
+
+    let mut binance = Binance::new(None);
+    let mut bybit = Bybit::new(None);
+    let mut okx = Okx::new(None);
+    let mut bitget = Bitget::new(None);
+
+    println!("{:<16} {:<16} {:<16} {:<18} {:<16}", "unified", "binance", "bybit", "okx", "bitget");
+    for symbol in symbols {
+        // A symbol an exchange does not list comes back as BadSymbol: show it as "-".
+        let ids = [
+            native_id(&mut binance, symbol).await,
+            native_id(&mut bybit, symbol).await,
+            native_id(&mut okx, symbol).await,
+            native_id(&mut bitget, symbol).await,
+        ];
+        let cells: Vec<String> = ids.into_iter().map(|id| id.unwrap_or_else(|_| "-".to_string())).collect();
+        println!("{symbol:<16} {:<16} {:<16} {:<18} {:<16}", cells[0], cells[1], cells[2], cells[3]);
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+unified          binance          bybit            okx                bitget
+BTC/USDT         BTCUSDT          BTCUSDT          BTC-USDT           BTCUSDT
+BTC/USDT:USDT    BTCUSDT          BTCUSDT          BTC-USDT-SWAP      BTCUSDT
+ETH/USD:ETH      ETHUSD_PERP      ETHUSD           ETH-USD-SWAP       ETHUSD_CM
+```
+
+The second row is the trap. On three of these exchanges the spot pair and the USDT perpetual have the same id, `BTCUSDT`, and are told apart only by which API or category you call. The unified symbols keep them distinct: `BTC/USDT` is spot and `BTC/USDT:USDT` is the perpetual.
+
+The third row, a coin-margined contract, has four different names. A direct integration needs a lookup table per exchange and per market type. With CCXT you write the unified symbol once, and a symbol an exchange does not list comes back as a `BadSymbol` error, shown as `-`.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

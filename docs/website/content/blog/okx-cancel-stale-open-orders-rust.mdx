@@ -1,0 +1,101 @@
+---
+title: "How to cancel stale open orders on OKX in Rust"
+description: "List the open BTC/USDT orders on OKX with CCXT in Rust, find those older than a time limit and cancel them one by one."
+author: CCXT Team
+date: 2026-01-31T14:46:00Z
+tags: [tutorials, rust, okx, orders, automation]
+---
+
+Orders that have rested for a long time are often leftovers from an earlier decision. This program finds the open BTC/USDT orders on OKX that are older than a limit and cancels them.
+
+An order's age is the current time minus its `timestamp`, both in milliseconds.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features okx
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `MAX_AGE_MINUTES` defaults to 30. Set `OKX_API_KEY`, `OKX_SECRET` and `OKX_PASSPHRASE` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Config, ExchangeRuntime, Okx, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let max_age_minutes: i64 = env::var("MAX_AGE_MINUTES").unwrap_or("30".into()).parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Okx::with_config(
+        Config::new()
+            .api_key(&env::var("OKX_API_KEY").expect("set OKX_API_KEY"))
+            .secret(&env::var("OKX_SECRET").expect("set OKX_SECRET"))
+            .password(&env::var("OKX_PASSPHRASE").expect("set OKX_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let open = exchange.fetch_open_orders(Some(symbol), None, None, Params::none()).await?;
+    let now = exchange.milliseconds();
+    let mut stale = Vec::new();
+    for o in &open {
+        let (Some(id), Some(created)) = (o.id.as_deref(), o.timestamp) else { continue };
+        let age = (now - created) / 60_000;
+        let old = age >= max_age_minutes;
+        println!(
+            "{id} {} {:?} at {:?}, {age} min old{}",
+            o.side.as_deref().unwrap_or("-"),
+            o.amount,
+            o.price,
+            if old { "  <-- stale" } else { "" }
+        );
+        if old {
+            stale.push(id.to_string());
+        }
+    }
+    println!("{} open orders, {} older than {max_age_minutes} minutes", open.len(), stale.len());
+    if stale.is_empty() || !live {
+        if !stale.is_empty() {
+            println!("Dry run: set SUBMIT=yes to cancel the stale ones");
+        }
+        return Ok(());
+    }
+    for id in &stale {
+        match exchange.cancel_order(id, Some(symbol), Params::none()).await {
+            Ok(_) => println!("canceled {id}"),
+            Err(e) if e.is("OrderNotFound") => println!("{id} was already gone"),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+MAX_AGE_MINUTES=30 cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+4310 buy Some(0.001) at Some(48500.0), 132 min old  <-- stale
+4317 sell Some(0.001) at Some(53000.0), 4 min old
+2 open orders, 1 older than 30 minutes
+Dry run: set SUBMIT=yes to cancel the stale ones
+```
+
+Run it dry first to see exactly which orders would go.
+
+OKX has no single "cancel everything" call in CCXT, so the program cancels by id in a loop. That is also what you want here, since only some orders are stale. An order that fills between the listing and its cancel comes back as `OrderNotFound`; the program notes it and carries on with the rest instead of stopping halfway.
+
+## Exchange reference
+
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)

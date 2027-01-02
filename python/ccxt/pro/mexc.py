@@ -410,7 +410,10 @@ class mexc(ccxt.async_support.mexc):
             'method': 'SUBSCRIPTION',
             'params': topics,
         }
-        ticker = await self.watch_multiple(url, messageHashes, self.extend(request, paramsMarketType), messageHashes)
+        subscription = {
+            'topics': topics,
+        }
+        ticker = await self.watch_multiple(url, messageHashes, self.extend(request, paramsMarketType), messageHashes, subscription)
         if self.newUpdates:
             tickers = {}
             tickerSymbol = self.safe_string(ticker, 'symbol')
@@ -1670,8 +1673,16 @@ class mexc(ccxt.async_support.mexc):
         market = self.market(symbol)
         messageHash = 'unsubscribe:ticker:' + market['symbol']
         if market['spot']:
-            channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + self.safe_string(market, 'id', '')
-            await self.send_spot_unsubscription([channel], [messageHash], params)
+            url = self.urls['api']['ws']['spot']
+            client = self.client(url)
+            bidsAsksHash = 'bidask:' + market['symbol']
+            bidsAsksSubscription = self.safe_dict(client.subscriptions, bidsAsksHash)
+            if bidsAsksSubscription is None:
+                channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + self.safe_string(market, 'id', '')
+                await self.send_spot_unsubscription([channel], [messageHash], params)
+            else:
+                # watchBidsAsks still needs the shared bookTicker channel
+                self.handle_unsubscriptions(client, [messageHash])
         else:
             request = {
                 'method': 'unsub.ticker',
@@ -1728,11 +1739,22 @@ class mexc(ccxt.async_support.mexc):
             raise NotSupported(self.id + ' watchBidsAsks only support spot market')
         messageHashes = []
         topics = []
+        url = self.urls['api']['ws']['spot']
+        client = self.client(url)
         for i in range(0, len(symbolsNormalized)):
-            market = self.market(symbolsNormalized[i])
-            topics.append('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + self.safe_string(market, 'id', ''))
-            messageHashes.append('unsubscribe:bidask:' + symbolsNormalized[i])
-        await self.send_spot_unsubscription(topics, messageHashes, paramsMarketType)
+            messageHash = 'unsubscribe:bidask:' + symbolsNormalized[i]
+            tickerHash = 'ticker:' + symbolsNormalized[i]
+            tickerSubscription = self.safe_dict(client.subscriptions, tickerHash)
+            if tickerSubscription is None:
+                market = self.market(symbolsNormalized[i])
+                topics.append('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + self.safe_string(market, 'id', ''))
+                messageHashes.append(messageHash)
+            else:
+                # watchTicker still needs the shared bookTicker channel
+                self.handle_unsubscriptions(client, [messageHash])
+        topicsLength = len(topics)
+        if topicsLength > 0:
+            await self.send_spot_unsubscription(topics, messageHashes, paramsMarketType)
         return None
 
     async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:

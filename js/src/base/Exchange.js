@@ -200,8 +200,9 @@ export class BaseExchange {
         this.httpsProxyAgentModule = undefined;
         this.socksProxyAgentModule = undefined;
         this.socksProxyAgentModuleChecked = false;
-        this.proxyDictionaries = {}; // proxyUrl -> undici dispatcher (native fetch path) or node-style agent (legacy fetchImplementation / ws paths), distinguished by the 'dispatch' method
-        this.proxyDictionariesMaxSize = 8; // FIFO cap - an undici dispatcher entry holds ~23KB of eagerly-allocated pool state, so rotating-proxy setups would otherwise grow the cache without bound; evicted undici dispatchers are closed gracefully, evicted legacy agents are just dropped (they may still back live ws connections)
+        this.proxyDictionaries = {}; // proxyUrl -> undici dispatcher (native fetch path)
+        this.proxyAgentDictionaries = {}; // proxyUrl -> node-style agent (legacy fetchImplementation / ws paths); separate from proxyDictionaries so REST and WS can share a URL
+        this.proxyDictionariesMaxSize = 8; // FIFO cap of each of the two caches above - an undici dispatcher entry holds ~23KB of eagerly-allocated pool state, so rotating-proxy setups would otherwise grow the cache without bound; evicted undici dispatchers are closed gracefully, evicted legacy agents are just dropped (they may still back live ws connections)
         this.alias = false;
         // WS/PRO options
         this.clients = {};
@@ -475,7 +476,7 @@ export class BaseExchange {
         return await this.proxiesModulesLoading;
     }
     setProxyAgents(httpProxy, httpsProxy, socksProxy) {
-        const cache = this.proxyDictionaries;
+        const cache = this.proxyAgentDictionaries;
         let chosenAgent = undefined;
         const httpProxySet = (httpProxy !== undefined) && (httpProxy !== null) && (httpProxy !== '');
         const httpsProxySet = (httpsProxy !== undefined) && (httpsProxy !== null) && (httpsProxy !== '');
@@ -489,9 +490,8 @@ export class BaseExchange {
                 throw new NotSupported(this.id + ' - to use httpProxy with ccxt, at first you need install module "npm i http-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
             }
             const cachedHttpAgent = cache[httpProxy];
-            if ((cachedHttpAgent === undefined) || (typeof cachedHttpAgent.dispatch === 'function')) {
-                // absent, or the url is occupied by an undici dispatcher from the native fetch path - (re)create the node-style agent
-                this.cacheProxyDictionary(httpProxy, new this.httpProxyAgentModule.HttpProxyAgent(httpProxy));
+            if (cachedHttpAgent === undefined) {
+                this.cacheProxyDictionary(cache, httpProxy, new this.httpProxyAgentModule.HttpProxyAgent(httpProxy));
             }
             chosenAgent = cache[httpProxy];
         }
@@ -500,8 +500,8 @@ export class BaseExchange {
                 throw new NotSupported(this.id + ' - to use httpsProxy with ccxt, at first you need install module "npm i https-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
             }
             const cachedHttpsAgent = cache[httpsProxy];
-            if ((cachedHttpsAgent === undefined) || (typeof cachedHttpsAgent.dispatch === 'function')) {
-                this.cacheProxyDictionary(httpsProxy, new this.httpsProxyAgentModule.HttpsProxyAgent(httpsProxy));
+            if (cachedHttpsAgent === undefined) {
+                this.cacheProxyDictionary(cache, httpsProxy, new this.httpsProxyAgentModule.HttpsProxyAgent(httpsProxy));
             }
             chosenAgent = cache[httpsProxy];
             if (chosenAgent === undefined) {
@@ -514,8 +514,8 @@ export class BaseExchange {
                 throw new NotSupported(this.id + ' - to use SOCKS proxy with ccxt, at first you need install module "npm i socks-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
             }
             const cachedSocksAgent = cache[socksProxy];
-            if ((cachedSocksAgent === undefined) || (typeof cachedSocksAgent.dispatch === 'function')) {
-                this.cacheProxyDictionary(socksProxy, new this.socksProxyAgentModule.SocksProxyAgent(socksProxy));
+            if (cachedSocksAgent === undefined) {
+                this.cacheProxyDictionary(cache, socksProxy, new this.socksProxyAgentModule.SocksProxyAgent(socksProxy));
             }
             chosenAgent = cache[socksProxy];
         }
@@ -726,16 +726,15 @@ export class BaseExchange {
      * @ignore
      * @method
      * @name Exchange#cacheProxyDictionary
-     * @description stores a per-proxy-url transport handle (undici dispatcher or legacy node-style agent) in this.proxyDictionaries, evicting the oldest entry beyond proxyDictionariesMaxSize so rotating-proxy setups cannot grow the cache without bound - evicted or replaced undici dispatchers are closed gracefully (in-flight requests finish first), legacy agents are just dropped because live ws connections may still hold them
+     * @description stores a per-proxy-url transport handle in the cache of its kind (an undici dispatcher in this.proxyDictionaries, a legacy node-style agent in this.proxyAgentDictionaries), evicting the oldest entry of that cache beyond proxyDictionariesMaxSize so rotating-proxy setups cannot grow it without bound - evicted or replaced undici dispatchers are closed gracefully (in-flight requests finish first), legacy agents are just dropped because live ws connections may still hold them
+     * @param {object} cache this.proxyDictionaries for an undici dispatcher, this.proxyAgentDictionaries for a node-style agent
      * @param {string} proxyUrl the proxy url the handle serves
      * @param {any} value an undici dispatcher or a node-style agent
      * @returns {any} the cached value
      */
-    cacheProxyDictionary(proxyUrl, value) {
-        const cache = this.proxyDictionaries;
+    cacheProxyDictionary(cache, proxyUrl, value) {
         const existing = cache[proxyUrl];
         if (existing !== undefined) {
-            // same url switching between the dispatcher and agent families
             this.releaseProxyDictionaryEntry(existing);
         }
         else {
@@ -755,8 +754,8 @@ export class BaseExchange {
      * @ignore
      * @method
      * @name Exchange#releaseProxyDictionaryEntry
-     * @description closes an undici dispatcher that left this.proxyDictionaries - close () drains in-flight requests before releasing sockets, and any close failure is irrelevant because the dispatcher is already unreferenced; legacy node-style agents are left untouched (never destroyed, matching the long-standing behavior, because live ws connections may still use them)
-     * @param {any} entry the evicted or replaced proxyDictionaries value
+     * @description closes an undici dispatcher that left this.proxyDictionaries - close () drains in-flight requests before releasing sockets, and any close failure is irrelevant because the dispatcher is already unreferenced; legacy node-style agents that left this.proxyAgentDictionaries are left untouched (never destroyed, matching the long-standing behavior, because live ws connections may still use them)
+     * @param {any} entry the evicted or replaced cache value
      */
     releaseProxyDictionaryEntry(entry) {
         if ((entry !== undefined) && (entry !== null) && (typeof entry['dispatch'] === 'function') && (typeof entry['close'] === 'function')) {
@@ -767,7 +766,7 @@ export class BaseExchange {
      * @ignore
      * @method
      * @name Exchange#getFetchProxyDispatcher
-     * @description returns a cached undici ProxyAgent dispatcher for the given proxy url - undici handles http, https, socks5 and socks schemes natively; dispatchers share this.proxyDictionaries with the legacy node-style agents (entries are distinguished by the 'dispatch' method) and the cache is FIFO-capped at proxyDictionariesMaxSize entries so rotating-proxy setups cannot grow it without bound
+     * @description returns a cached undici ProxyAgent dispatcher for the given proxy url - undici handles http, https, socks5 and socks schemes natively; dispatchers are cached in this.proxyDictionaries, FIFO-capped at proxyDictionariesMaxSize entries so rotating-proxy setups cannot grow it without bound
      * @param {string} proxyUrl the proxy url, e.g. http://user:pass@host:port or socks5://host:port
      * @returns {any} an undici dispatcher
      */
@@ -777,14 +776,13 @@ export class BaseExchange {
         if ((cached !== undefined) && (typeof cached.dispatch === 'function')) {
             return cached;
         }
-        // absent, or the url is occupied by a legacy node-style agent - (re)create the dispatcher
         const lowercaseProxyUrl = proxyUrl.toLowerCase();
         if ((lowercaseProxyUrl.indexOf('socks4:') === 0) || (lowercaseProxyUrl.indexOf('socks4a:') === 0)) {
             throw new NotSupported(this.id + ' - socks4 proxies are not supported by the built-in fetch, please use a socks5:// proxy');
         }
         const options = this.getDispatcherOptions(false);
         options['uri'] = proxyUrl;
-        return this.cacheProxyDictionary(proxyUrl, new this.undiciModule.ProxyAgent(options));
+        return this.cacheProxyDictionary(cache, proxyUrl, new this.undiciModule.ProxyAgent(options));
     }
     /**
      * @ignore

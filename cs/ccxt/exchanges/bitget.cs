@@ -2935,9 +2935,19 @@ public partial class bitget : Exchange
         {
             maxLimitForHistoryEndpoint = 100L;
         }
+        string key = "swap";
+        if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
+        {
+            key = "spot";
+        }
+        IDictionary<string, object> ohlcOptions = this.safeDict((this.options != null && this.options.ContainsKey("fetchOHLCV") ? this.options["fetchOHLCV"] : null), key, new Dictionary<string, object>() {});
+        IDictionary<string, object> maxLimitPerTimeframe = this.safeDict(ohlcOptions, "maxLimitPerTimeframe", new Dictionary<string, object>() {});
+        Int64? timeframeLimitValue = this.safeInteger(maxLimitPerTimeframe, timeframe);
         if ((paginate == true))
         {
-            Int64? limitForPagination = ((((useHistoryEndpointForPagination == true))) ? maxLimitForHistoryEndpoint : maxLimitForRecentEndpoint);
+            Int64? maxPage = ((((useHistoryEndpointForPagination == true))) ? maxLimitForHistoryEndpoint : maxLimitForRecentEndpoint);
+            // a page longer than the endpoint gives for this timeframe (90 daily candles of a contract) would leave a hole behind it
+            Int64? limitForPagination = ((((((timeframeLimitValue != null)) && ((timeframeLimitValue < maxPage))))) ? timeframeLimitValue : maxPage);
             Dictionary<string, object> paramsWithUta = this.extend(paramsUTA, new Dictionary<string, object>() { { "uta", uta } });
             return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit, timeframe, paramsWithUta, limitForPagination);
         }
@@ -2970,14 +2980,6 @@ public partial class bitget : Exchange
         // retrievable periods listed here:
         // - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         // - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
-        string key = "swap";
-        if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
-        {
-            key = "spot";
-        }
-        IDictionary<string, object> ohlcOptions = this.safeDict((this.options != null && this.options.ContainsKey("fetchOHLCV") ? this.options["fetchOHLCV"] : null), key, new Dictionary<string, object>() {});
-        IDictionary<string, object> maxLimitPerTimeframe = this.safeDict(ohlcOptions, "maxLimitPerTimeframe", new Dictionary<string, object>() {});
-        Int64? timeframeLimitValue = this.safeInteger(maxLimitPerTimeframe, timeframe);
         // the per-timeframe cap only applies to a user-supplied limit
         Int64? timeframeLimit = ((((timeframeLimitValue == null))) ? maxLimitForRecentEndpoint : timeframeLimitValue);
         Int64? requestedLimit = ((((limit == null))) ? defaultLimit : limit);
@@ -2997,7 +2999,7 @@ public partial class bitget : Exchange
         if ((since != null))
         {
             request["startTime"] = since;
-            if ((until == null))
+            if ((((until == null)) || limitDefined))
             {
                 Int64 sinceEndTime = this.sum(since, recentDuration);
                 calculatedEndTime = sinceEndTime;
@@ -3015,8 +3017,11 @@ public partial class bitget : Exchange
         if ((until != null))
         {
             Int64? untilEndTime = ((((until > now))) ? now : until);
-            calculatedEndTime = untilEndTime;
-            request["endTime"] = untilEndTime;
+            if ((untilEndTime <= calculatedEndTime))
+            {
+                calculatedEndTime = untilEndTime;
+                request["endTime"] = untilEndTime;
+            }
             if ((since == null))
             {
                 Int64 untilStartTime = ((untilEndTime ?? 0L) - recentDuration);

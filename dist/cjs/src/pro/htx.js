@@ -2252,7 +2252,9 @@ class htx extends htx$1["default"] {
         const subscription = this.safeDict(subscriptionsById, id);
         if (subscription !== undefined) {
             if ('method' in subscription) {
-                this.handleOrderBookSubscription(client, message, subscription);
+                // handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                const method = subscription['method'];
+                method.call(this, client, message, subscription);
             }
             // clean up
             if (id in client.subscriptions) {

@@ -586,11 +586,13 @@ public class Aster extends AsterApi {
     }
 
     /**
-     * @description get the list of most recent trades for a particular symbol
+     * @description fetches recent trades or aggregate trades for a historical range
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#recent-trades-list
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#compressedaggregate-trades-list
+     * @param {int} [params.until] timestamp in ms of the latest trade to fetch
+     * @param {int} [params.fromId] inclusive aggregate trade ID to start from
      */
     public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, params));
@@ -607,21 +609,18 @@ public class Aster extends AsterApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Boolean sinceDefined = ((since) != null);
-        Boolean untilDefined = (((params) != null && (params).containsKey("until")));
-        if (Boolean.TRUE.equals(sinceDefined)) {
+        if (((since) != null)) {
             (request).put("startTime", since);
         }
-        Map<String, Object> paramsUntil = params;
-        if (Boolean.TRUE.equals(untilDefined)) {
-            Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
-            request = _arr0.first();
-            paramsUntil = _arr0.second();
-        }
-        Map<String, Object> query = this.extend(request, paramsUntil);
+        Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
+        Map<String, Object> requestUntil = _arr0.first();
+        Map<String, Object> paramsUntil = _arr0.second();
+        Map<String, Object> query = this.extend(requestUntil, paramsUntil);
+        Boolean hasTimeRange = (((this.safeInteger2(query, "startTime", "endTime")) != null));
+        String fromId = this.safeString(query, "fromId");
         Boolean swap = (Boolean) (((market) == null ? null : (market).get("swap")));
         // use historical endpoint for targeted requests
-        if (Boolean.TRUE.equals(sinceDefined)) {
+        if (((Boolean.TRUE.equals(hasTimeRange)) || ((((fromId) != null))))) {
             List<Object> trades = (((Boolean.TRUE.equals(swap))) ? ((this.fapiPublicGetV3AggTrades(query)).join()) : ((this.sapiPublicGetV3AggTrades(query)).join()));
             //
             // both FAPI and SAPI have same response format
@@ -1234,7 +1233,7 @@ public class Aster extends AsterApi {
      * @param {string} symbol unified symbol of the market to fetch the funding rate history for
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
-     * @param {int} [params.until] timestamp in ms of the latest funding rate
+     * @param {int} [params.until] inclusive timestamp in ms of the latest funding rate, returns the last rates up to this time when since is omitted
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
@@ -1260,7 +1259,41 @@ public class Aster extends AsterApi {
         Pair<Map<String, Object>, Map<String, Object>> _arr0 = this.handleUntilOption("endTime", request, params, 1.0);
         Map<String, Object> requestUntil = _arr0.first();
         Map<String, Object> paramsUntil = _arr0.second();
-        List<Object> response = (this.fapiPublicGetV3FundingRate(this.extend(requestUntil, paramsUntil))).join();
+        Map<String, Object> query = this.extend(requestUntil, paramsUntil);
+        Long startTime = this.safeInteger(query, "startTime");
+        String endTime = this.numberToString(this.safeInteger(query, "endTime"));
+        String resultLimit = Precise.stringMin(this.numberToString(this.safeInteger(query, "limit", 100L)), "1000");
+        if ((((((((startTime) == null))) && (Precise.stringGe(endTime, "0")))) && (Precise.stringGt(resultLimit, "0")))) {
+            // Aster returns the earliest rows in a bounded window. Scan windows backwards.
+            String eightHours = "28800000";
+            String window = Precise.stringMul(Precise.stringAdd(resultLimit, "1"), eightHours);
+            List<Object> rows = new ArrayList<Object>();
+            // Aster treats endTime=0 as unbounded and would return the most recent rates.
+            while (Precise.stringGt(endTime, "0")) {
+                String windowStart = Precise.stringMax("0", Precise.stringSub(endTime, window));
+                (query).put("limit", 1000L);
+                (query).put("startTime", this.parseToInt(windowStart));
+                (query).put("endTime", this.parseToInt(endTime));
+                List<Object> page = (this.fapiPublicGetV3FundingRate(query)).join();
+                Long pageLength = Long.valueOf((long) (page).size());
+                if ((((((pageLength) != null && ((pageLength).longValue() >= (1000L))))) && (Precise.stringLt(windowStart, endTime)))) {
+                    // A capped page may omit later rows. Retry a smaller window at the same end.
+                    window = Precise.stringDiv(Precise.stringSub(endTime, windowStart), "2", 0L);
+                } else {
+                    rows = this.arrayConcat(page, rows);
+                    Long rowsLength = Long.valueOf((long) (rows).size());
+                    String excess = Precise.stringSub(this.numberToString(rowsLength), resultLimit);
+                    if (Precise.stringGe(excess, "0")) {
+                        rows = this.arraySlice(rows, this.parseToInt(excess));
+                        break;
+                    }
+                    endTime = Precise.stringSub(windowStart, "1");
+                    window = Precise.stringMax("1", Precise.stringMul(window, "2"));
+                }
+            }
+            return BaseExchange.toArray(this.parseFundingRateHistories(rows, market, null, null), FundingRateHistory.class, FundingRateHistory::new);
+        }
+        List<Object> response = (this.fapiPublicGetV3FundingRate(query)).join();
         //
         //     [
         //         {

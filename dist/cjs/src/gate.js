@@ -1116,6 +1116,9 @@ class gate extends gate$1["default"] {
                 'swap': {
                     'linear': {
                         'extends': 'forDerivatives',
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivatives',

@@ -26,19 +26,27 @@ func newToobit() *Toobit {
 func (this *Toobit) Describe() map[string]any {
 	return this.DeepExtend(this.base.Describe(), map[string]any{
 		"has": map[string]any{
-			"ws":                       true,
-			"watchBalance":             true,
-			"watchMyTrades":            true,
-			"watchOHLCV":               true,
-			"watchOHLCVForSymbols":     true,
-			"watchOrderBook":           true,
-			"watchOrderBookForSymbols": true,
-			"watchOrders":              true,
-			"watchPositions":           true,
-			"watchTicker":              true,
-			"watchTickers":             true,
-			"watchTrades":              true,
-			"watchTradesForSymbols":    true,
+			"ws":                         true,
+			"watchBalance":               true,
+			"watchMyTrades":              true,
+			"watchOHLCV":                 true,
+			"watchOHLCVForSymbols":       true,
+			"watchOrderBook":             true,
+			"watchOrderBookForSymbols":   true,
+			"watchOrders":                true,
+			"watchPositions":             true,
+			"watchTicker":                true,
+			"watchTickers":               true,
+			"watchTrades":                true,
+			"watchTradesForSymbols":      true,
+			"unWatchOHLCV":               true,
+			"unWatchOHLCVForSymbols":     true,
+			"unWatchOrderBook":           true,
+			"unWatchOrderBookForSymbols": true,
+			"unWatchTicker":              true,
+			"unWatchTickers":             true,
+			"unWatchTrades":              true,
+			"unWatchTradesForSymbols":    true,
 		},
 		"urls": map[string]any{
 			"api": map[string]any{
@@ -282,6 +290,177 @@ func (this *Toobit) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Tr
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
 }
 
+/**
+ * @method
+ * @name toobit#unWatchTrades
+ * @description unsubscribes from the trades channel
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Toobit) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	r := <-this.UnWatchTradesForSymbolsAsync([]string{symbol}, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name toobit#unWatchTradesForSymbols
+ * @description unsubscribes from the trades channel for a list of symbols
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchTradesForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTradesForSymbolsBody(ch, symbols, optionalArgs...)
+	return ch
+}
+func (this *Toobit) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	if symbols == nil {
+		panic(ccxt.ArgumentsRequired(this.Id + " unWatchTradesForSymbols() requires a symbols argument"))
+	}
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
+	var subHashes []string = []string{}
+	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
+		subHashes = append(subHashes, "trade::"+symbolsNormalized[i])
+	}
+	var marketIds []string = this.MarketIds(symbolsNormalized)
+	var subscription map[string]any = map[string]any{
+		"topic":     "trades",
+		"symbols":   symbolsNormalized,
+		"subHashes": subHashes,
+	}
+	r1 := <-this.UnSubscribePublicAsync("trade", strings.Join(marketIds, ","), subscription, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
+}
+
+/**
+ * @ignore
+ * @method
+ * @name toobit#unSubscribePublic
+ * @description sends a single cancel request for the symbols of a public topic and drops the subscriptions and their cache
+ * @param {string} rawTopic exchange topic name: trade, kline_1m, realtimes, depth or diffDepth
+ * @param {string} symbolValue comma-separated market ids
+ * @param {object} subscription watch hashes and cache keys to clean after sending
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Toobit) UnSubscribePublicAsync(rawTopic string, symbolValue string, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unSubscribePublicBody(ch, rawTopic, symbolValue, subscription, optionalArgs...)
+	return ch
+}
+func (this *Toobit) unSubscribePublicBody(ch chan ccxt.AsyncResult[bool], rawTopic string, symbolValue string, subscription map[string]any, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	v1, _ := this.UrlsApiSections["ws"]["common"].(string)
+	var url string = (v1) + "/quote/ws/v1"
+	var client ccxt.ClientInterface = this.Client(url)
+	var subHashes []string = ccxt.StringSliceFromList(this.SafeList(subscription, "subHashes", []any{}))
+	var subscribed bool = false
+	for i := int64(0); i < int64(len(subHashes)); i++ {
+		var subHash *string = this.SafeString(subHashes, i, "")
+		if client.SubscriptionHas(subHash) {
+			subscribed = true
+			break
+		}
+	}
+	var request map[string]any = map[string]any{
+		"symbol": symbolValue,
+		"topic":  rawTopic,
+		"event":  "cancel",
+	}
+	var message map[string]any = this.Extend(request, params)
+	if subscribed {
+		// Queue behind the subscribe. Toobit sends no acknowledgement, so wait for the write.
+		r := <-this.SendWsMessageAsync(url, message)
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	} else {
+		// A repeated cancel is harmless on an open socket. Do not connect just to cancel.
+		var caughtErr2 any
+		func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					caughtErr2 = rec
+				}
+			}()
+			r1 := <-client.SendAsync(message)
+			if r1.Err != nil {
+				panic(r1.Err)
+			}
+		}()
+		if caughtErr2 != nil {
+			e := caughtErr2
+			_ = e
+			ch <- ccxt.AsyncResult[bool]{Value: true}
+			return
+		}
+	}
+	for i := int64(0); i < int64(len(subHashes)); i++ {
+		var subHash *string = this.SafeString(subHashes, i, "")
+		var unsubHash string = "unsubscribe::" + *subHash
+		this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash, false)
+	}
+	if (rawTopic == "depth") || (rawTopic == "diffDepth") {
+		// Both book channels share the cache for a symbol.
+		var tern3 string
+		if rawTopic == "depth" {
+			tern3 = "diffDepth"
+		} else {
+			tern3 = "depth"
+		}
+		var otherChannel string = tern3
+		source4 := this.SafeList(subscription, "symbols", []any{})
+		cells5, _ := source4.([]any)
+		if native, ok := source4.([]string); ok {
+			cells5 = ccxt.StringSliceToList(native)
+		}
+		var symbols []any = cells5
+		for i := int64(0); i < int64(len(symbols)); i++ {
+			var symbol *string = this.SafeString(symbols, i, "")
+			var otherHash string = "orderBook::" + *symbol + "::" + otherChannel
+			if !(client.SubscriptionHas(otherHash)) {
+				this.CleanCache(map[string]any{
+					"topic":   "orderbook",
+					"symbols": []any{symbol},
+				})
+			}
+		}
+	} else {
+		this.CleanCache(subscription)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: true}
+}
+
 func (this *Toobit) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//     {
@@ -309,6 +488,11 @@ func (this *Toobit) HandleTrades(client ccxt.ClientInterface, message map[string
 	var marketId *string = this.SafeString(message, "symbol")
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol *string = this.SafeString(market, "symbol", "")
+	var messageHash string = "trade::" + *symbol
+	if !(client.SubscriptionHas(messageHash)) {
+		// a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+		return
+	}
 	if !(this.Trades.Get(symbol) != nil) {
 		var limit int64 = *this.SafeInteger(this.Options, "tradesLimit", 1000)
 		this.Trades.Store(symbol, ccxt.NewArrayCache(limit))
@@ -319,7 +503,6 @@ func (this *Toobit) HandleTrades(client ccxt.ClientInterface, message map[string
 	for i := int64(0); i < int64(len(parsedTrades)); i++ {
 		stored.Append(parsedTrades[i])
 	}
-	var messageHash string = "trade::" + *symbol
 	client.Resolve(stored, messageHash)
 }
 
@@ -434,6 +617,97 @@ func (this *Toobit) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string
 	ch <- ccxt.AsyncResult[map[string]map[string][]ccxt.OHLCV]{Value: ccxt.OHLCVForSymbolsMapFromMap(this.CreateOHLCVObject(symbol, timeframe, filtered))}
 }
 
+/**
+ * @method
+ * @name toobit#unWatchOHLCV
+ * @description unsubscribes from the candlestick channel
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {string} timeframe the length of time each candle represents
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Toobit) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	r := <-this.UnWatchOHLCVForSymbolsAsync([][]any{{symbol, timeframe}}, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name toobit#unWatchOHLCVForSymbols
+ * @description unsubscribes from the candlestick channel for a list of symbols
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+ * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchOHLCVForSymbolsAsync(symbolsAndTimeframes [][]any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOHLCVForSymbolsBody(ch, symbolsAndTimeframes, optionalArgs...)
+	return ch
+}
+func (this *Toobit) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbolsAndTimeframes [][]any, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	object1, _ := ccxt.SafeMapGet(this.Options, "ws").(map[string]any)
+	timeframes, _ := object1["timeframes"].(map[string]any)
+	var symbols []string = []string{}
+	var subHashes []string = []string{}
+	var cleanedPairs []any = []any{}
+	var selectedTimeframe *string = nil
+	for i := int64(0); i < int64(len(symbolsAndTimeframes)); i++ {
+		data := symbolsAndTimeframes[i]
+		var symbolStr *string = this.SafeString(data, 0, "")
+		var market map[string]any = this.Market(symbolStr)
+		var symbol string = *this.SafeString(market, "symbol", "")
+		var unifiedTimeframe *string = this.SafeString(data, 1, "1m")
+		var rawTimeframe *string = this.SafeString(timeframes, unifiedTimeframe, unifiedTimeframe)
+		if (selectedTimeframe != nil) && ((selectedTimeframe == nil) != (rawTimeframe == nil) || (selectedTimeframe != nil && rawTimeframe != nil && *selectedTimeframe != *rawTimeframe)) {
+			panic(ccxt.NotSupported(this.Id + " unWatchOHLCVForSymbols() only supports a single timeframe for all symbols"))
+		} else {
+			selectedTimeframe = rawTimeframe
+		}
+		symbols = append(symbols, symbol)
+		subHashes = append(subHashes, "ohlcv::"+*symbolStr+"::"+*unifiedTimeframe)
+		cleanedPairs = append(cleanedPairs, []any{symbol, unifiedTimeframe})
+	}
+	if selectedTimeframe == nil {
+		panic(ccxt.ArgumentsRequired(this.Id + " unWatchOHLCVForSymbols() requires at least one symbol and timeframe"))
+	}
+	var marketIds []string = this.MarketIds(symbols)
+	var subscription map[string]any = map[string]any{
+		"topic":                "ohlcv",
+		"symbolsAndTimeframes": cleanedPairs,
+		"subHashes":            subHashes,
+	}
+	r1 := <-this.UnSubscribePublicAsync("kline_"+*selectedTimeframe, strings.Join(marketIds, ","), subscription, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
+}
+
 func (this *Toobit) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//     {
@@ -469,6 +743,11 @@ func (this *Toobit) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	if timeframe == nil {
 		return
 	}
+	var messageHash string = "ohlcv::" + symbol + "::" + *timeframe
+	if !(client.SubscriptionHas(messageHash)) {
+		// a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+		return
+	}
 	symbolOhlcvs := this.Ohlcvs.Get(symbol)
 	_, ok1 := symbolOhlcvs[*timeframe]
 	if !(ok1) {
@@ -493,7 +772,6 @@ func (this *Toobit) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 		var parsed []any = ccxt.OHLCVToList(this.ParseWsOHLCV(v5, market))
 		stored.Append(parsed)
 	}
-	var messageHash string = "ohlcv::" + symbol + "::" + *timeframe
 	var resolveData []any = []any{symbol, timeframe, stored}
 	client.Resolve(resolveData, messageHash)
 }
@@ -607,6 +885,79 @@ func (this *Toobit) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
 }
 
+/**
+ * @method
+ * @name toobit#unWatchTicker
+ * @description unsubscribes from the ticker channel
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchTickerAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTickerBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Toobit) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	r := <-this.UnWatchTickersAsync([]string{symbol}, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name toobit#unWatchTickers
+ * @description unsubscribes from the ticker channel for a list of symbols
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTickersBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Toobit) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	if symbols == nil {
+		panic(ccxt.ArgumentsRequired(this.Id + " unWatchTickers() requires a symbols argument"))
+	}
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
+	var subHashes []string = []string{}
+	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
+		subHashes = append(subHashes, "ticker::"+symbolsNormalized[i])
+	}
+	var marketIds []string = this.MarketIds(symbolsNormalized)
+	var subscription map[string]any = map[string]any{
+		"topic":     "ticker",
+		"symbols":   symbolsNormalized,
+		"subHashes": subHashes,
+	}
+	r1 := <-this.UnSubscribePublicAsync("realtimes", strings.Join(marketIds, ","), subscription, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
+}
+
 func (this *Toobit) HandleTickers(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//    {
@@ -655,13 +1006,18 @@ func (this *Toobit) HandleTickers(client ccxt.ClientInterface, message map[strin
 		}
 		var parsed map[string]any = this.ParseWsTicker(ticker)
 		var symbol *string = this.SafeString(parsed, "symbol")
+		var messageHash string = "ticker::" + *this.SafeString(parsed, "symbol", "")
+		if !(client.SubscriptionHas(messageHash)) {
+			// a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+			continue
+		}
 		if symbol != nil {
 			this.Tickers.Store(symbol, ccxt.TickerFromMap(parsed))
 		}
 		if symbol != nil {
 			newTickers[*symbol] = parsed
 		}
-		client.Resolve(parsed, "ticker::"+*this.SafeString(parsed, "symbol", ""))
+		client.Resolve(parsed, messageHash)
 	}
 	client.Resolve(newTickers, "tickers")
 }
@@ -753,6 +1109,85 @@ func (this *Toobit) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.O
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
 }
 
+/**
+ * @method
+ * @name toobit#unWatchOrderBook
+ * @description unsubscribes from the order book channel
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOrderBookBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Toobit) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	r := <-this.UnWatchOrderBookForSymbolsAsync([]string{symbol}, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+}
+
+/**
+ * @method
+ * @name toobit#unWatchOrderBookForSymbols
+ * @description unsubscribes from the order book channel for a list of symbols
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchOrderBookForSymbolsAsync(symbols []string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOrderBookForSymbolsBody(ch, symbols, optionalArgs...)
+	return ch
+}
+func (this *Toobit) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool], symbols []string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	if symbols == nil {
+		panic(ccxt.ArgumentsRequired(this.Id + " unWatchOrderBookForSymbols() requires a symbols argument"))
+	}
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
+	channel, paramsChannel := this.HandleOptionStringAndParams(params, "watchOrderBookForSymbols", "channel", "depth")
+	var subHashes []string = []string{}
+	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
+		subHashes = append(subHashes, "orderBook::"+symbolsNormalized[i]+"::"+*channel)
+	}
+	var marketIds []string = this.MarketIds(symbolsNormalized)
+	var subscription map[string]any = map[string]any{
+		"topic":     "orderbook",
+		"symbols":   symbolsNormalized,
+		"subHashes": subHashes,
+	}
+	r1 := <-this.UnSubscribePublicAsync(*channel, strings.Join(marketIds, ","), subscription, paramsChannel)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
+}
+
 func (this *Toobit) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//     {
@@ -783,10 +1218,14 @@ func (this *Toobit) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	var marketId *string = this.SafeString(message, "symbol")
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol string = *this.SafeString(market, "symbol", "")
+	var messageHash string = "orderBook::" + symbol + "::" + "diffDepth"
+	if !(client.SubscriptionHas(messageHash)) {
+		// a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+		return
+	}
 	data, _ := message["data"].([]any)
 	for i := int64(0); i < int64(len(data)); i++ {
 		entry, _ := data[i].(map[string]any)
-		var messageHash string = "orderBook::" + symbol + "::" + "diffDepth"
 		if !(this.Orderbooks.Get(symbol) != nil) {
 			var limit int64 = *(this.SafeInteger(ccxt.SafeMapGet(this.Options, "ws"), "orderBookLimit", 1000))
 			this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}, limit))
@@ -848,6 +1287,10 @@ func (this *Toobit) SetOrderBookSnapshot(client ccxt.ClientInterface, message ma
 		var marketId *string = this.SafeString(entry, "s")
 		var symbol *string = this.SafeSymbol(marketId)
 		var messageHash string = "orderBook::" + *symbol + "::" + channel
+		if !(client.SubscriptionHas(messageHash)) {
+			// a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+			continue
+		}
 		if !(this.Orderbooks.Get(symbol) != nil) {
 			var limit int64 = *(this.SafeInteger(ccxt.SafeMapGet(this.Options, "ws"), "orderBookLimit", 1000))
 			this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}, limit))
@@ -1763,6 +2206,52 @@ func (this *Toobit) WatchTradesForSymbols(symbols []string, options ...ccxt.Watc
 
 /**
  * @method
+ * @name toobit#unWatchTrades
+ * @description unsubscribes from the trades channel
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchTrades(symbol string, options ...ccxt.UnWatchTradesOptions) (any, error) {
+
+	opts := ccxt.UnWatchTradesOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTradesAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
+ * @name toobit#unWatchTradesForSymbols
+ * @description unsubscribes from the trades channel for a list of symbols
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchTradesForSymbols(symbols []string, options ...ccxt.UnWatchTradesForSymbolsOptions) (any, error) {
+
+	opts := ccxt.UnWatchTradesForSymbolsOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTradesForSymbolsAsync(symbols, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
  * @name toobit#watchOHLCV
  * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
  * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
@@ -1818,6 +2307,55 @@ func (this *Toobit) WatchOHLCVForSymbols(symbolsAndTimeframes [][]string, option
 
 /**
  * @method
+ * @name toobit#unWatchOHLCV
+ * @description unsubscribes from the candlestick channel
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {string} timeframe the length of time each candle represents
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchOHLCV(symbol string, options ...ccxt.UnWatchOHLCVOptions) (any, error) {
+
+	opts := ccxt.UnWatchOHLCVOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOHLCVAsync(symbol, opts.Timeframe, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
+ * @name toobit#unWatchOHLCVForSymbols
+ * @description unsubscribes from the candlestick channel for a list of symbols
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+ * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...ccxt.UnWatchOHLCVForSymbolsOptions) (any, error) {
+
+	opts := ccxt.UnWatchOHLCVForSymbolsOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOHLCVForSymbolsAsync(ccxt.ConvertStringMatrixToArray(symbolsAndTimeframes), opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
  * @name toobit#watchTicker
  * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
  * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
@@ -1864,6 +2402,54 @@ func (this *Toobit) WatchTickers(options ...ccxt.WatchTickersOptions) (ccxt.Tick
 	}
 	var res ccxt.Tickers = ccxt.Tickers{Tickers: r.Value}
 	return res, nil
+}
+
+/**
+ * @method
+ * @name toobit#unWatchTicker
+ * @description unsubscribes from the ticker channel
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchTicker(symbol string, options ...ccxt.UnWatchTickerOptions) (any, error) {
+
+	opts := ccxt.UnWatchTickerOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTickerAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
+ * @name toobit#unWatchTickers
+ * @description unsubscribes from the ticker channel for a list of symbols
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchTickers(options ...ccxt.UnWatchTickersOptions) (any, error) {
+
+	opts := ccxt.UnWatchTickersOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTickersAsync(opts.Symbols, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**
@@ -1920,6 +2506,60 @@ func (this *Toobit) WatchOrderBookForSymbols(symbols []string, options ...ccxt.W
 	}
 	var res ccxt.OrderBook = ccxt.NewOrderBookFromWs(r.Value)
 	return res, nil
+}
+
+/**
+ * @method
+ * @name toobit#unWatchOrderBook
+ * @description unsubscribes from the order book channel
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+ * @param {string} symbol unified symbol of the market to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchOrderBook(symbol string, options ...ccxt.UnWatchOrderBookOptions) (any, error) {
+
+	opts := ccxt.UnWatchOrderBookOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOrderBookAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
+ * @name toobit#unWatchOrderBookForSymbols
+ * @description unsubscribes from the order book channel for a list of symbols
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+ * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+ * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+ * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+ */
+func (this *Toobit) UnWatchOrderBookForSymbols(symbols []string, options ...ccxt.UnWatchOrderBookForSymbolsOptions) (any, error) {
+
+	opts := ccxt.UnWatchOrderBookForSymbolsOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOrderBookForSymbolsAsync(symbols, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**

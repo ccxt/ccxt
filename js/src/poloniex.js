@@ -61,7 +61,7 @@ export default class poloniex extends Exchange {
                 'fetchFundingInterval': false,
                 'fetchFundingIntervals': false,
                 'fetchFundingRate': true,
-                'fetchFundingRateHistory': false,
+                'fetchFundingRateHistory': true,
                 'fetchFundingRates': undefined, // has but not implemented
                 'fetchGreeks': false,
                 'fetchLedger': undefined, // has but not implemented
@@ -2933,6 +2933,75 @@ export default class poloniex extends Exchange {
             'previousFundingTimestamp': previousFundingTimestamp,
             'previousFundingDatetime': this.iso8601(previousFundingTimestamp),
             'interval': this.parseFundingInterval(intervalMilliseconds),
+        };
+    }
+    /**
+     * @method
+     * @name poloniex#fetchFundingRateHistory
+     * @description fetches historical funding rate prices. The exchange chooses which rows it returns: the row limit defaults to 100, its ordering and boundaries are not documented, and its Chinese docs say the start time defaults to the start of the current day (timezone not stated, not independently verified), so pass since to ask for older data. since and until are sent as milliseconds although the English docs say seconds. The result is not guaranteed to be complete or to start at since
+     * @see https://api-docs.poloniex.com/v3/futures/api/market/get-the-historical-funding-rates
+     * @param {string} symbol unified symbol of the swap market to fetch the funding rate history for (required)
+     * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
+     * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch, max 1000, the exchange default is 100
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
+     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
+     */
+    async fetchFundingRateHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired(this.id + ' fetchFundingRateHistory() requires a symbol argument');
+        }
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        if (!market['swap']) {
+            throw new BadSymbol(this.id + ' fetchFundingRateHistory() supports swap contracts only');
+        }
+        const request = {
+            'symbol': market['id'],
+        };
+        if (since !== undefined) {
+            request['sT'] = since;
+        }
+        if (limit !== undefined) {
+            request['limit'] = limit;
+        }
+        const until = this.safeInteger2(params, 'until', 'till');
+        if (until !== undefined) {
+            request['eT'] = until;
+        }
+        const response = await this.swapPublicGetV3MarketFundingRateHistory(this.extend(request, this.omit(params, ['until', 'till'])));
+        //
+        //    {
+        //        "code": 200,
+        //        "data": [
+        //            {
+        //                "fR": "0.000004",
+        //                "fT": "1719964800000",
+        //                "s": "BTC_USDT_PERP"
+        //            }
+        //        ],
+        //        "msg": "Success"
+        //    }
+        //
+        const data = this.safeList(response, 'data', []);
+        return this.parseFundingRateHistories(data, market, since, limit);
+    }
+    parseFundingRateHistory(contract, market = undefined) {
+        //
+        //    {
+        //        "fR": "0.000004",
+        //        "fT": "1719964800000",
+        //        "s": "BTC_USDT_PERP"
+        //    }
+        //
+        const marketId = this.safeString(contract, 's');
+        const timestamp = this.safeInteger(contract, 'fT');
+        return {
+            'info': contract,
+            'symbol': this.safeSymbol(marketId, market),
+            'fundingRate': this.safeNumber(contract, 'fR'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
         };
     }
     parseFundingInterval(interval) {

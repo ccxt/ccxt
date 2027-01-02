@@ -8,6 +8,7 @@ import type { IndexType, Int, OrderSide, OrderType, OHLCV, Trade, Order, Balance
 export default class kraken extends Exchange {
     describe(): Dict;
     feeToPrecision(symbol: Str, fee: string | number): string;
+    spotMarketFeeDefaults(base: string, quote: string): Dict;
     /**
      * @method
      * @name kraken#fetchMarkets

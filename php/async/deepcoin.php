@@ -447,6 +447,9 @@ class deepcoin extends Exchange {
                 'swap' => array(
                     'linear' => array(
                         'extends' => 'spot',
+                        'fetchOHLCV' => array(
+                            'volume' => 'contracts',
+                        ),
                     ),
                     'inverse' => array(
                         'extends' => 'spot',
@@ -990,6 +993,10 @@ class deepcoin extends Exchange {
         }
         $high = $this->safe_string($ticker, 'high24h');
         $low = $this->safe_string($ticker, 'low24h');
+        if ($this->safe_bool($marketResolved, 'swap', false) && !$this->safe_bool($marketResolved, 'inverse', false)) {
+            // vol24h counts contracts on linear swaps
+            $baseVolume = Precise::string_mul($baseVolume, $this->safe_string($marketResolved, 'contractSize'));
+        }
         return $this->safe_ticker(array(
             'symbol' => $symbol,
             'timestamp' => $timestamp,

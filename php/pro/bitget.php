@@ -1520,7 +1520,8 @@ class bitget extends \ccxt\async\bitget {
         $args = array(
             'instType' => $instType,
         );
-        $messageHash = $this->safe_string($args, 'instType', '') . ':positions' . $messageHash;
+        $instTypeValue = $this->safe_string($args, 'instType', '');
+        $messageHash = $instTypeValue . ':positions' . $messageHash;
         $topicOrChannel = 'channel';
         if ($uta) {
             $topicOrChannel = 'topic';
@@ -1539,11 +1540,18 @@ class bitget extends \ccxt\async\bitget {
         if (!$uta) {
             $args['instId'] = 'default';
         }
-        $newPositions = Async\await($this->watch_private($uta, $messageHash, $subscriptionHash, $args, $paramsRequest));
+        Async\await($this->watch_private($uta, $messageHash, $subscriptionHash, $args, $paramsRequest));
+        // Only the first push in a socket read resolves the future. Read the cache
+        // after waking so we also see later pushes, including replacement snapshots.
+        $positionsCache = $this->positionsByType[$instTypeValue];
         if ($this->newUpdates) {
-            return $newPositions;
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            $newRowsCount = $positionsCache->getLimit(null, null);
+            $newRows = $this->filter_by_since_limit($positionsCache, null, $newRowsCount, 'timestamp', true);
+            $symbolRows = $this->filter_by_array($newRows, 'symbol', $symbolsNormalized, false);
+            return $this->filter_by_since_limit($symbolRows, $since, $limit, 'timestamp', true);
         }
-        return $this->filter_by_symbols_since_limit($newPositions, $symbolsNormalized, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($positionsCache, $symbolsNormalized, $since, $limit, true);
     }
 
     public function handle_positions(Client $client, array $message): void {
@@ -1631,6 +1639,10 @@ class bitget extends \ccxt\async\bitget {
         }
         $cache = $this->positionsByType[$instType];
         $rawPositions = $this->safe_list($message, 'data', array());
+        if ($this->newUpdates && ($action === 'update') && $this->is_empty($rawPositions)) {
+            // Without an append the cache still counts the previous batch. An empty snapshot, in contrast, clears it.
+            return;
+        }
         $newPositions = array();
         for ($i = 0; $i < count($rawPositions); $i++) {
             $rawPosition = $rawPositions[$i];

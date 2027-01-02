@@ -2979,8 +2979,17 @@ impl Bitget {
             if ((uta) == (true)) {
                 maxLimitForHistoryEndpoint = 100i64;
             }
+            let mut key: Option<String> = Some(("swap").to_string());
+            if (market).spot {
+                key = Some(("spot").to_string());
+            }
+            let mut ohlcOptions: Dict = self.safe_dict_or(self.options.get("fetchOHLCV").unwrap_or(&NULL), &(key), Value::Null);
+            let mut maxLimitPerTimeframe: Dict = self.safe_dict_k_t(&(ohlcOptions), "maxLimitPerTimeframe");
+            let timeframeLimitValue: Option<i64> = self.safe_integer_i64(&(maxLimitPerTimeframe), &(timeframe));
             if ((paginate) == Some(true)) {
-                let limitForPagination: i64 = (if useHistoryEndpointForPagination { maxLimitForHistoryEndpoint } else { maxLimitForRecentEndpoint });
+                let maxPage: i64 = (if useHistoryEndpointForPagination { maxLimitForHistoryEndpoint } else { maxLimitForRecentEndpoint });
+                // a page longer than the endpoint gives for this timeframe (90 daily candles of a contract) would leave a hole behind it
+                let limitForPagination: Option<i64> = (if (((timeframeLimitValue).is_some()) && (matches!((timeframeLimitValue, Some(maxPage)), (Some(__a), Some(__b)) if __a < __b))) { timeframeLimitValue } else { Some(maxPage) });
                 let mut paramsWithUta: Dict = self.extend_t(paramsUTA, &[&({ let mut __m = IndexMap::new(); __m.insert("uta".to_string(), Value::from(uta)); Arc::new(__m) })]);
                 return { let __br0 = Value::Dict(paramsWithUta); let __br1 = Value::from(limitForPagination); self.fetch_paginated_call_deterministic("fetchOHLCV", Some((symbol).as_str()), since, limit, Some((timeframe).as_str()), &[&__br0, &__br1]).await };
             }
@@ -3010,13 +3019,6 @@ impl Bitget {
             // retrievable periods listed here:
             // - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
             // - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
-            let mut key: Option<String> = Some(("swap").to_string());
-            if (market).spot {
-                key = Some(("spot").to_string());
-            }
-            let mut ohlcOptions: Dict = self.safe_dict_or(self.options.get("fetchOHLCV").unwrap_or(&NULL), &(key), Value::Null);
-            let mut maxLimitPerTimeframe: Dict = self.safe_dict_k_t(&(ohlcOptions), "maxLimitPerTimeframe");
-            let timeframeLimitValue: Option<i64> = self.safe_integer_i64(&(maxLimitPerTimeframe), &(timeframe));
             // the per-timeframe cap only applies to a user-supplied limit
             let timeframeLimit: i64 = ((if (timeframeLimitValue).is_none() { Some(maxLimitForRecentEndpoint) } else { timeframeLimitValue })).unwrap_or(0);
             let requestedLimit: i64 = ((if (limit).is_none() { Some(defaultLimit) } else { limit })).unwrap_or(0);
@@ -3035,7 +3037,7 @@ impl Bitget {
             let mut calculatedEndTime: Option<i64> = Some(now);
             if (since).is_some() {
                 { let __key = ("startTime").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
-                if (until).is_none() {
+                if (((until).is_none()) || (limitDefined)) {
                     let sinceEndTime: i64 = ((if let (Some(__n0), Some(__n1),) = (since, Some(recentDuration),) { Some(__n0 + __n1) } else { None })).unwrap_or(0);
                     calculatedEndTime = Some(sinceEndTime);
                     if matches!((since, Some(((now) - (recentDuration)))), (Some(__a), Some(__b)) if __a > __b) {
@@ -3049,8 +3051,10 @@ impl Bitget {
             }
             if (until).is_some() {
                 let untilEndTime: i64 = ((if matches!((until, Some(now)), (Some(__a), Some(__b)) if __a > __b) { Some(now) } else { until })).unwrap_or(0);
-                calculatedEndTime = Some(untilEndTime);
-                { let __key = ("endTime").to_string(); let __item = Value::from(untilEndTime); request.insert(__key, __item); }
+                if matches!((Some(untilEndTime), calculatedEndTime), (Some(__a), Some(__b)) if __a <= __b) {
+                    calculatedEndTime = Some(untilEndTime);
+                    { let __key = ("endTime").to_string(); let __item = Value::from(untilEndTime); request.insert(__key, __item); }
+                }
                 if (since).is_none() {
                     let untilStartTime: i64 = ((untilEndTime) - (recentDuration));
                     // we do not need to set "startTime" here

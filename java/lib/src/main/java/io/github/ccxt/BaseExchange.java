@@ -1512,7 +1512,8 @@ public class BaseExchange implements SharedExchangeSurface {
                             parsedX = parsedX - missing;
                         }
                     } else {
-                        if (missing >= numPrecisionDigits / 2) {
+                        // missing has the sign of parsedX here
+                        if (missing > -numPrecisionDigits / 2) {
                             parsedX = parsedX - missing;
                         } else {
                             parsedX = parsedX - missing - numPrecisionDigits;

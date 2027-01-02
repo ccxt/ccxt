@@ -12,6 +12,7 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
+from ccxt.base.precise import Precise  # noqa E402
 from ccxt.test.exchange.base import test_ohlcv  # noqa E402
 from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 
@@ -37,6 +38,8 @@ async def test_fetch_ohlcv(exchange, skipped_properties, symbol):
             # we can't expect array to have values, because requested period might have zero bars for valid reason
             # testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
             helper_fetch_ohlcv_checker(exchange, skipped_properties, symbol, ohlcvs, chosen_timeframe_key, since_current, limit)
+    if exchange.in_array('1d', timeframe_keys):
+        await helper_fetch_ohlcv_volume_notional(exchange, skipped_properties, symbol)
     return True
 
 def helper_fetch_ohlcv_checker(exchange, skipped_properties, symbol, ohlcvs, timeframe, since, limit):
@@ -90,3 +93,72 @@ def helper_fetch_ohlcv_checker(exchange, skipped_properties, symbol, ohlcvs, tim
                     # ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
                     is_round_number = exchange.is_round_number(diff_between_current_and_previous / duration_ms)
                     assert is_round_number, 'Difference between current bar timestamp (' + str(bar_ts_int) + ') and previous bar timestamp (' + str(previous_bar_ts) + ') is not multiplier of duration (' + str(duration_ms) + ')' + log_text
+
+async def helper_fetch_ohlcv_volume_notional(exchange, skipped_properties, symbol):
+    method = 'fetchOHLCV'
+    # compare one closed 1d candle to ticker quoteVolume when the volume unit is declared
+    if exchange.has['fetchTicker'] is not True:
+        return True
+    if 'ohlcvVolumeNotional' in skipped_properties:
+        return True
+    market = exchange.market(symbol)
+    # the Rust test harness exposes features but not featureValue
+    methods = exchange.safe_dict(exchange.features, market['type'])
+    sub_type = exchange.safe_string(market, 'subType')
+    if sub_type is not None:
+        methods = exchange.safe_dict(methods, sub_type)
+    features = exchange.safe_dict(methods, method)
+    volume_unit = exchange.safe_string(features, 'volume')
+    allowed_volume_units = ['base', 'quote', 'contracts']
+    if not exchange.in_array(volume_unit, allowed_volume_units):
+        return True
+    # inverse tickers report quoteVolume in the base coin, so it is not comparable with the candle notional
+    if market['inverse']:
+        return True
+    candle_limit = 100
+    max_limit = exchange.safe_integer(features, 'limit')
+    if (max_limit is not None) and (max_limit < candle_limit):
+        candle_limit = max_limit
+    ticker = await exchange.fetch_ticker(symbol)
+    daily_candles = await exchange.fetch_ohlcv(symbol, '1d', None, candle_limit)
+    now_ms = exchange.milliseconds()
+    one_day = 86400000
+    whole_days = exchange.parse_to_int(now_ms / one_day)
+    utc_day_start = whole_days * one_day
+    closed_candle = None
+    closed_timestamp = None
+    candles_length = len(daily_candles)
+    for i in range(0, candles_length):
+        candle = daily_candles[i]
+        candle_timestamp = exchange.safe_integer(candle, 0)
+        if (candle_timestamp is not None) and (candle_timestamp < utc_day_start):
+            if (closed_timestamp is None) or (candle_timestamp > closed_timestamp):
+                closed_candle = candle
+                closed_timestamp = candle_timestamp
+    if closed_candle is None:
+        return True
+    close = exchange.omit_zero(exchange.safe_string(closed_candle, 4))
+    candle_volume = exchange.omit_zero(exchange.safe_string(closed_candle, 5))
+    quote_volume = exchange.omit_zero(exchange.safe_string(ticker, 'quoteVolume'))
+    if (close is None) or (candle_volume is None) or (quote_volume is None):
+        return True
+    contract_size = exchange.safe_string(market, 'contractSize')
+    if contract_size is None:
+        contract_size = '1'
+    notional = candle_volume
+    if volume_unit == 'quote':
+        notional = candle_volume
+    else:
+        multiplier = '1'
+        if volume_unit == 'contracts':
+            multiplier = contract_size
+        notional = Precise.string_mul(Precise.string_mul(candle_volume, multiplier), close)
+    larger = notional
+    smaller = quote_volume
+    if Precise.string_gt(quote_volume, notional):
+        larger = quote_volume
+        smaller = notional
+    threshold = Precise.string_mul(smaller, '10')
+    log_text = test_shared_methods.log_template(exchange, method, closed_candle)
+    assert Precise.string_lt(larger, threshold), exchange.id + ' ' + symbol + ' ' + method + ' candle notional ' + notional + ' (' + volume_unit + ') is not within 10x of ticker quoteVolume ' + quote_volume + log_text
+    return True

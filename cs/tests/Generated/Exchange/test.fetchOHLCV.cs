@@ -35,6 +35,10 @@ public partial class testMainClass : BaseTest
                 helperFetchOHLCVChecker(exchange, skippedProperties, symbol, ohlcvs, chosenTimeframeKey, sinceCurrent, limit);
             }
         }
+        if (exchange.inArray("1d", timeframeKeys))
+        {
+            await helperFetchOHLCVVolumeNotional(exchange, skippedProperties, symbol);
+        }
         return true;
     }
 
@@ -120,5 +124,108 @@ public partial class testMainClass : BaseTest
                 }
             }
         }
+    }
+
+    public static async Task<object> helperFetchOHLCVVolumeNotional(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
+    {
+        string method = "fetchOHLCV";
+        // compare one closed 1d candle to ticker quoteVolume when the volume unit is declared
+        if (!((exchange.has?.TryGetValue("fetchTicker", out var item1) == true ? item1 : null) is true))
+        {
+            return true;
+        }
+        if ((skippedProperties?.ContainsKey("ohlcvVolumeNotional") == true))
+        {
+            return true;
+        }
+        Dictionary<string, object> market = exchange.market(symbol);
+        // the Rust test harness exposes features but not featureValue
+        IDictionary<string, object> methods = exchange.safeDict(exchange.features, (market?.TryGetValue("type", out var item2) == true ? item2 : null));
+        string subType = exchange.safeString(market, "subType");
+        if ((subType != null))
+        {
+            methods = exchange.safeDict(methods, subType);
+        }
+        IDictionary<string, object> features = exchange.safeDict(methods, method);
+        string volumeUnit = exchange.safeString(features, "volume");
+        List<object> allowedVolumeUnits = new List<object> {"base", "quote", "contracts"};
+        if (!(exchange.inArray(volumeUnit, allowedVolumeUnits)))
+        {
+            return true;
+        }
+        // inverse tickers report quoteVolume in the base coin, so it is not comparable with the candle notional
+        if (((market?.TryGetValue("inverse", out var item3) == true ? item3 : null) is true))
+        {
+            return true;
+        }
+        int candleLimit = 100;
+        long? maxLimit = exchange.safeInteger(features, "limit");
+        if (((maxLimit != null) && (maxLimit < candleLimit)))
+        {
+            candleLimit = ((int)maxLimit);
+        }
+        Dictionary<string, object> ticker = await invokeExchangeDynamicallyDict(exchange, "fetchTicker", symbol);
+        List<object> dailyCandles = await invokeExchangeDynamicallyList(exchange, "fetchOHLCV", symbol, "1d", null, candleLimit);
+        long nowMs = exchange.milliseconds();
+        int oneDay = 86400000;
+        long? wholeDays = exchange.parseToInt(((double)nowMs / oneDay));
+        long? utcDayStart = (wholeDays * oneDay);
+        object closedCandle = null;
+        object closedTimestamp = null;
+        int candlesLength = (dailyCandles?.Count ?? 0);
+        for (int i = 0; i < candlesLength; i++)
+        {
+            object candle = dailyCandles?.ElementAtOrDefault(i);
+            long? candleTimestamp = exchange.safeInteger(candle, 0);
+            if (((candleTimestamp != null) && (candleTimestamp < utcDayStart)))
+            {
+                if (((closedTimestamp == null) || (candleTimestamp > Convert.ToDouble(closedTimestamp))))
+                {
+                    closedCandle = candle;
+                    closedTimestamp = candleTimestamp;
+                }
+            }
+        }
+        if ((closedCandle == null))
+        {
+            return true;
+        }
+        string close = exchange.omitZero(exchange.safeString(closedCandle, 4));
+        string candleVolume = exchange.omitZero(exchange.safeString(closedCandle, 5));
+        string quoteVolume = exchange.omitZero(exchange.safeString(ticker, "quoteVolume"));
+        if ((((close == null) || (candleVolume == null)) || (quoteVolume == null)))
+        {
+            return true;
+        }
+        string contractSize = exchange.safeString(market, "contractSize");
+        if ((contractSize == null))
+        {
+            contractSize = "1";
+        }
+        string notional = candleVolume;
+        if ((volumeUnit == "quote"))
+        {
+            notional = candleVolume;
+        }
+        else
+        {
+            string multiplier = "1";
+            if ((volumeUnit == "contracts"))
+            {
+                multiplier = contractSize;
+            }
+            notional = Precise.stringMul(Precise.stringMul(candleVolume, multiplier), close);
+        }
+        string larger = notional;
+        string smaller = quoteVolume;
+        if (Precise.stringGt(quoteVolume, notional))
+        {
+            larger = quoteVolume;
+            smaller = notional;
+        }
+        string threshold = Precise.stringMul(smaller, "10");
+        string logText = testSharedMethods.logTemplate(exchange, method, closedCandle);
+        assert(Precise.stringLt(larger, threshold), (((((((((((exchange.id + " ") + symbol) + " ") + method) + " candle notional ") + notional) + " (") + volumeUnit) + ") is not within 10x of ticker quoteVolume ") + quoteVolume) + logText));
+        return true;
     }
 }

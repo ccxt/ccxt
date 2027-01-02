@@ -818,6 +818,20 @@
                   "1h",
                   1704895882000
                 ]
+            },
+            {
+                "description": "fetch OHLCV with until",
+                "method": "fetchOHLCV",
+                "url": "https://api.hitbtc.com/api/3/public/candles/BTCUSDT?period=H1&till=1704895882000",
+                "input": [
+                  "BTC/USDT",
+                  "1h",
+                  null,
+                  null,
+                  {
+                    "until": 1704895882000
+                  }
+                ]
             }
         ],
         "fetchFundingRateHistory": [

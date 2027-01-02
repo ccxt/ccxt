@@ -1,0 +1,94 @@
+---
+title: "How to cancel all open orders on Binance in Rust"
+description: "List the open BTC/USDT orders on Binance in Rust, cancel them all with cancel_all_orders and confirm that none remain."
+author: CCXT Team
+date: 2026-05-12T07:42:00Z
+tags: [tutorials, rust, binance, orders]
+---
+
+Before changing strategy, or when something goes wrong, you want every resting order on a market gone. This program cancels all open BTC/USDT orders on Binance and confirms the result.
+
+It lists the orders first, so you can see what is about to be cancelled, and only then calls `cancel_all_orders`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Binance::with_config(
+        Config::new()
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let open = exchange
+        .fetch_open_orders(Some(symbol), None, None, Params::none())
+        .await?;
+    if open.is_empty() {
+        println!("No open orders on {symbol}");
+        return Ok(());
+    }
+    for o in &open {
+        println!(
+            "{} {} {:?} at {:?}, remaining {:?}",
+            o.id.as_deref().unwrap_or("-"),
+            o.side.as_deref().unwrap_or("-"),
+            o.amount,
+            o.price,
+            o.remaining
+        );
+    }
+    if !live {
+        println!("Dry run: set SUBMIT=yes to cancel these {} orders", open.len());
+        return Ok(());
+    }
+    let canceled = exchange.cancel_all_orders(Some(symbol), Params::none()).await?;
+    println!("cancel request accepted for {} orders", canceled.len());
+
+    let left = exchange
+        .fetch_open_orders(Some(symbol), None, None, Params::none())
+        .await?;
+    println!("{} orders still open on {symbol}", left.len());
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+28457 buy Some(0.001) at Some(45000.0), remaining Some(0.001)
+28461 sell Some(0.001) at Some(56000.0), remaining Some(0.001)
+Dry run: set SUBMIT=yes to cancel these 2 orders
+```
+
+With `SUBMIT=yes` the program cancels and then fetches the open orders again. Do not treat the cancel reply as proof: an order can fill in the moment between the listing and the cancel, and only a fresh read shows the final state.
+
+The call is scoped to one symbol on purpose. Cancelling by symbol cannot touch orders on another market that a different program may be managing.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

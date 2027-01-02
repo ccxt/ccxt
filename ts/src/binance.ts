@@ -1753,6 +1753,9 @@ export default class binance extends Exchange {
                         'fetchOrders': {
                             'symbolRequired': false, // the linear allOrders endpoint accepts requests without a symbol since 2026-08-25
                         },
+                        'fetchOHLCV': {
+                            'volume': 'base',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivatives',
@@ -4140,17 +4143,44 @@ export default class binance extends Exchange {
             }
         } else {
             const balances: Dict[] = response;
+            const linearSettles: string[] = [];
+            if ((type !== 'inverse') && (this.symbols !== undefined) && (this.markets !== undefined)) {
+                const symbolsLength = this.symbols.length;
+                for (let j = 0; j < symbolsLength; j++) {
+                    const marketSymbol = this.safeString (this.symbols, j);
+                    if (marketSymbol === undefined) {
+                        continue;
+                    }
+                    const market = this.market (marketSymbol);
+                    const marketType = this.safeString (market, 'type');
+                    const isLinear = this.safeBool (market, 'linear', false);
+                    const isActive = this.safeBool (market, 'active', false);
+                    if (isLinear && isActive && ((marketType === 'swap') || (marketType === 'future'))) {
+                        const settle = this.safeString (market, 'settle');
+                        if ((settle !== undefined) && !this.inArray (settle, linearSettles)) {
+                            linearSettles.push (settle);
+                        }
+                    }
+                }
+            }
             for (let i = 0; i < balances.length; i++) {
                 const balance = this.safeDict (balances, i);
-                // skip stale/uninitialized assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
-                const updateTime = this.safeInteger (balance, 'updateTime');
-                if (updateTime === 0) {
-                    continue;
-                }
                 const currencyId = this.safeString (balance, 'asset');
                 const code = this.safeCurrencyCode (currencyId);
+                const availableBalance = this.safeString (balance, 'availableBalance');
+                // skip never-moved assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
+                // the exception is the settle currencies of active linear markets with a non-zero availableBalance,
+                // in Multi-Assets mode those rows carry the live shared margin pool, single-asset accounts list them with 0
+                // a kept never-moved row has free = availableBalance = the shared Multi-Assets pool expressed in this coin, and total = marginBalance = 0,
+                // so free + used can exceed total for it, and free is the same pool on every coin: it must not be summed across coins
+                const updateTime = this.safeInteger (balance, 'updateTime');
+                if (updateTime === 0) {
+                    if (!this.inArray (code, linearSettles) || (availableBalance === undefined) || Precise.stringEq (availableBalance, '0')) {
+                        continue;
+                    }
+                }
                 const accountFutures: BalanceAccount = this.account ();
-                accountFutures['free'] = this.safeString (balance, 'availableBalance');
+                accountFutures['free'] = availableBalance;
                 accountFutures['used'] = this.safeString (balance, 'initialMargin');
                 accountFutures['total'] = this.safeString2 (balance, 'marginBalance', 'balance');
                 if (code !== undefined) {

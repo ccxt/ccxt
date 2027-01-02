@@ -24,14 +24,25 @@ class deribit extends \ccxt\async\deribit {
                 'watchTicker' => true,
                 'watchTickers' => true,
                 'watchBidsAsks' => true,
+                'unWatchTicker' => true,
+                'unWatchTickers' => true,
+                'unWatchBidsAsks' => true,
                 'watchTrades' => true,
                 'watchTradesForSymbols' => true,
+                'unWatchTrades' => true,
+                'unWatchTradesForSymbols' => true,
                 'watchMyTrades' => true,
+                'unWatchMyTrades' => true,
                 'watchOrders' => true,
+                'unWatchOrders' => true,
                 'watchOrderBook' => true,
                 'watchOrderBookForSymbols' => true,
+                'unWatchOrderBook' => true,
+                'unWatchOrderBookForSymbols' => true,
                 'watchOHLCV' => true,
                 'watchOHLCVForSymbols' => true,
+                'unWatchOHLCV' => true,
+                'unWatchOHLCVForSymbols' => true,
             ),
             'urls' => array(
                 'test' => array(
@@ -265,6 +276,44 @@ class deribit extends \ccxt\async\deribit {
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 
+    public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ticker(...))($symbol, $params);
+    }
+
+    private function do_un_watch_ticker(string $symbol, $params = array()) {
+        /**
+         * unsubscribes from the ticker channel
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+         *
+         * @param {string} $symbol unified symbol of the market to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {str} [$params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+         * @return {boolean} status of the unwatch request
+         */
+        return Async\await($this->un_watch_tickers(array($symbol), $params));
+    }
+
+    public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_tickers(...))($symbols, $params);
+    }
+
+    private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
+        /**
+         * unsubscribes from the ticker channel for a list of symbols
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+         *
+         * @param {string[]} $symbols unified symbols of the markets to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {str} [$params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+         * @return {boolean} status of the unwatch request
+         */
+        $interval = $this->safe_string($params, 'interval', '100ms');
+        $paramsOmitted = $this->omit($params, 'interval');
+        return Async\await($this->unsubscribe_multiple_wrapper('ticker', 'ticker', $interval, $symbols, $paramsOmitted));
+    }
+
     public function handle_ticker(Client $client, array $message): void {
         //
         //     {
@@ -347,6 +396,23 @@ class deribit extends \ccxt\async\deribit {
             return $tickers;
         }
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsNormalized);
+    }
+
+    public function un_watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_bids_asks(...))($symbols, $params);
+    }
+
+    private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
+        /**
+         * unsubscribes from the best bid & ask channel for a list of symbols
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+         *
+         * @param {string[]} $symbols unified symbols of the markets to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} status of the unwatch request
+         */
+        return Async\await($this->unsubscribe_multiple_wrapper('bidsasks', 'quote', null, $symbols, $params));
     }
 
     public function handle_bid_ask(Client $client, array $message): void {
@@ -487,6 +553,43 @@ class deribit extends \ccxt\async\deribit {
         $client->resolve($stored, $messageHash);
     }
 
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
+        /**
+         * unsubscribes from the trades channel
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+         *
+         * @param {string} $symbol unified symbol of the market to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {str} [$params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+         * @return {boolean} status of the unwatch request
+         */
+        return Async\await($this->un_watch_trades_for_symbols(array($symbol), $params));
+    }
+
+    public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades_for_symbols(...))($symbols, $params);
+    }
+
+    private function do_un_watch_trades_for_symbols(array $symbols, $params = array()) {
+        /**
+         * unsubscribes from the trades channel for a list of symbols
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+         *
+         * @param {string[]} $symbols unified symbols of the markets to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {str} [$params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+         * @return {boolean} status of the unwatch request
+         */
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($params, 'watchTradesForSymbols', 'interval', '100ms');
+        return Async\await($this->unsubscribe_multiple_wrapper('trades', 'trades', $interval, $symbols, $paramsInterval));
+    }
+
     public function watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_my_trades(...))($symbol, $since, $limit, $params);
     }
@@ -524,6 +627,27 @@ class deribit extends \ccxt\async\deribit {
         $request = $this->deep_extend($message, $paramsOmitted);
         $trades = Async\await($this->watch($url, $channel, $request, $channel, $request));
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limit, true);
+    }
+
+    public function un_watch_my_trades(?string $symbol = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_my_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_my_trades(?string $symbol = null, $params = array()) {
+        /**
+         * unsubscribes from the user trades channel
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+         *
+         * @param {string} [$symbol] not used by deribit.unWatchMyTrades, the channel covers all markets
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {str} [$params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+         * @return {boolean} status of the unwatch request
+         */
+        $interval = $this->safe_string($params, 'interval', 'raw');
+        $paramsOmitted = $this->omit($params, 'interval');
+        $channel = 'user.trades.any.any.' . $interval;
+        return Async\await($this->unsubscribe_private_channel('myTrades', $channel, $paramsOmitted));
     }
 
     public function handle_my_trades(Client $client, array $message): void {
@@ -627,6 +751,60 @@ class deribit extends \ccxt\async\deribit {
         }
         $orderbook = Async\await($this->watch_multiple_wrapper('book', $interval, $symbols, $paramsUseDepthEndpoint));
         return $orderbook->limit();
+    }
+
+    public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_order_book(...))($symbol, $params);
+    }
+
+    private function do_un_watch_order_book(string $symbol, $params = array()) {
+        /**
+         * unsubscribes from the orderbook channel
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+         *
+         * @param {string} $symbol unified symbol of the market to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+         * @param {boolean} [$params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+         * @param {string} [$params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+         * @param {string} [$params.group] the group the subscription was opened with, used with useDepthEndpoint
+         * @return {boolean} status of the unwatch request
+         */
+        return Async\await($this->un_watch_order_book_for_symbols(array($symbol), $params));
+    }
+
+    public function un_watch_order_book_for_symbols(array $symbols, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_order_book_for_symbols(...))($symbols, $params);
+    }
+
+    private function do_un_watch_order_book_for_symbols(array $symbols, $params = array()) {
+        /**
+         * unsubscribes from the orderbook channel for a list of symbols
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+         *
+         * @param {string[]} $symbols unified symbols of the markets to unsubscribe from
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+         * @param {boolean} [$params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+         * @param {string} [$params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+         * @param {string} [$params.group] the group the subscription was opened with, used with useDepthEndpoint
+         * @return {boolean} status of the unwatch request
+         */
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($params, 'watchOrderBookForSymbols', 'interval', '100ms');
+        list($useDepthEndpoint, $paramsUseDepthEndpoint) = $this->handle_option_bool_and_params($paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
+        list($depth, $paramsDepth) = $this->handle_option_string_and_params($paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
+        list($group, $paramsGroup) = $this->handle_option_string_and_params($paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
+        $descriptor = $interval;
+        if ($useDepthEndpoint) {
+            $descriptor = $group . '.' . $depth . '.' . $interval;
+        }
+        $paramsResolved = $paramsUseDepthEndpoint;
+        if ($useDepthEndpoint) {
+            $paramsResolved = $paramsGroup;
+        }
+        return Async\await($this->unsubscribe_multiple_wrapper('orderbook', 'book', $descriptor, $symbols, $paramsResolved));
     }
 
     public function handle_order_book(Client $client, array $message): void {
@@ -785,6 +963,31 @@ class deribit extends \ccxt\async\deribit {
         return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
+    public function un_watch_orders(?string $symbol = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_orders(...))($symbol, $params);
+    }
+
+    private function do_un_watch_orders(?string $symbol = null, $params = array()) {
+        /**
+         * unsubscribes from the user orders channel
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+         *
+         * @param {string} [$symbol] not used by deribit.unWatchOrders, the channel covers all markets
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {str} [$params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+         * @param {str} [$params.currency] the currency the subscription was opened with, default is any
+         * @param {str} [$params.kind] the instrument kind the subscription was opened with, default is any
+         * @return {boolean} status of the unwatch request
+         */
+        $currency = $this->safe_string($params, 'currency', 'any');
+        $interval = $this->safe_string($params, 'interval', 'raw');
+        $kind = $this->safe_string($params, 'kind', 'any');
+        $paramsOmitted = $this->omit($params, 'interval', 'currency', 'kind');
+        $channel = 'user.orders.' . $kind . '.' . $currency . '.' . $interval;
+        return Async\await($this->unsubscribe_private_channel('orders', $channel, $paramsOmitted));
+    }
+
     public function handle_orders(Client $client, array $message): void {
         // Does not return a snapshot of current orders
         //
@@ -896,6 +1099,47 @@ class deribit extends \ccxt\async\deribit {
         }
         $filtered = $this->filter_by_since_limit($candles, $since, $limitResolved, 0, true);
         return $this->create_ohlcv_object($symbol, $timeframe, $filtered);
+    }
+
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
+    }
+
+    private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+        /**
+         * unsubscribes from the candlestick channel
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+         *
+         * @param {string} $symbol unified symbol of the market to unsubscribe from
+         * @param {string} $timeframe the length of time each candle represents
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} status of the unwatch request
+         */
+        return Async\await($this->un_watch_ohlcv_for_symbols(array(
+            array($symbol, $timeframe),
+        ), $params));
+    }
+
+    public function un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv_for_symbols(...))($symbolsAndTimeframes, $params);
+    }
+
+    private function do_un_watch_ohlcv_for_symbols(array $symbolsAndTimeframes, $params = array()) {
+        /**
+         * unsubscribes from the candlestick channel for a list of symbols and timeframes
+         *
+         * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+         *
+         * @param {string[][]} $symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} status of the unwatch request
+         */
+        $symbolsLength = count($symbolsAndTimeframes);
+        if ($symbolsLength === 0 || !(gettype($symbolsAndTimeframes[0]) === 'array' && array_is_list($symbolsAndTimeframes[0]))) {
+            throw new ArgumentsRequired($this->id . ' unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT\', \'1m\'], [\'LTC/USDT\', \'5m\']]');
+        }
+        return Async\await($this->unsubscribe_multiple_wrapper('ohlcv', 'chart.trades', null, $symbolsAndTimeframes, $params));
     }
 
     public function handle_ohlcv(Client $client, array $message): void {
@@ -1019,6 +1263,175 @@ class deribit extends \ccxt\async\deribit {
         return Async\await($this->watch_multiple($url, $messageHashes, $extendedRequest, $rawSubscriptions));
     }
 
+    public function unsubscribe_multiple_wrapper(string $topic, string $channelName, ?string $channelDescriptor, ?array $symbolsArray, $params = array()): PromiseInterface {
+        return Async\async(self::do_unsubscribe_multiple_wrapper(...))($topic, $channelName, $channelDescriptor, $symbolsArray, $params);
+    }
+
+    private function do_unsubscribe_multiple_wrapper(string $topic, string $channelName, ?string $channelDescriptor, ?array $symbolsArray, $params = array()) {
+        /**
+         * @ignore
+         * sends a public/unsubscribe request for a list of symbols and registers the pending unsubscription under the request id
+         * @param {string} $topic unified cache topic: trades, orderbook, ticker, bidsasks, ohlcv
+         * @param {string} $channelName exchange channel name
+         * @param {string} $channelDescriptor exchange channel suffix, the interval the subscription was opened with, not used for bidsasks and ohlcv
+         * @param {string[]|string[][]} $symbolsArray unified symbols of the markets to unsubscribe from, for ohlcv an array of [symbol, timeframe] pairs
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} status of the unwatch request
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        if ($symbolsArray === null) {
+            throw new ArgumentsRequired($this->id . ' unsubscribeMultipleWrapper() requires a symbols argument');
+        }
+        $url = $this->urls['api']['ws'];
+        $isOHLCV = ($topic === 'ohlcv');
+        // ticker and quote futures are keyed by the raw channel name, the other ones by channel|symbol|descriptor
+        $hashIsChannel = ($topic === 'ticker') || ($topic === 'bidsasks');
+        $symbols = $isOHLCV ? $this->get_list_from_array_index($symbolsArray, 0) : $symbolsArray;
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        $entries = $isOHLCV ? $symbolsArray : $symbolsNormalized;
+        $entriesLength = count($entries);
+        $wsOptions = $this->safe_dict($this->options, 'ws', array());
+        $wsTimeframes = $this->safe_dict($wsOptions, 'timeframes', array());
+        $symbolsAndTimeframes = array();
+        $rawSubscriptions = array();
+        $subMessageHashes = array();
+        $messageHashes = array();
+        for ($i = 0; $i < $entriesLength; $i++) {
+            $market = null;
+            $currentDescriptor = $channelDescriptor;
+            if ($isOHLCV) {
+                $currentPair = $this->safe_list($entries, $i, array());
+                $market = $this->market($this->safe_string($currentPair, 0));
+                $unifiedTimeframe = $this->safe_string($currentPair, 1);
+                $currentDescriptor = $this->safe_string($this->timeframes, $unifiedTimeframe, $unifiedTimeframe);
+                // the candles are cached under the timeframe the message handler resolves from the raw resolution
+                $cacheTimeframe = $this->find_timeframe($currentDescriptor, $wsTimeframes);
+                if ($cacheTimeframe === null) {
+                    $cacheTimeframe = $unifiedTimeframe;
+                }
+                $symbolsAndTimeframes[] = array($this->safe_string($market, 'symbol', ''), $cacheTimeframe);
+            } else {
+                $market = $this->market($this->safe_string($entries, $i));
+            }
+            $marketId = $this->safe_string($market, 'id', '');
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $rawSubscription = $channelName . '.' . $marketId;
+            $subMessageHash = $channelName . '|' . $symbol;
+            if ($currentDescriptor !== null) {
+                $rawSubscription = $rawSubscription . '.' . $currentDescriptor;
+                $subMessageHash = $subMessageHash . '|' . $currentDescriptor;
+            }
+            if ($hashIsChannel) {
+                $subMessageHash = $rawSubscription;
+            }
+            $rawSubscriptions[] = $rawSubscription;
+            $subMessageHashes[] = $subMessageHash;
+            $messageHashes[] = 'unsubscribe:' . $subMessageHash;
+        }
+        $requestId = $this->request_id();
+        $requestIdString = ((string) $requestId);
+        $channels = array(
+            'channels' => $rawSubscriptions,
+        );
+        $request = array(
+            'jsonrpc' => '2.0',
+            'method' => 'public/unsubscribe',
+            'params' => $channels,
+            'id' => $requestId,
+        );
+        // the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+        $subscription = array(
+            'unsubscribe' => true,
+            'id' => $requestIdString,
+            'topic' => $topic,
+            'symbols' => $symbolsNormalized,
+            'symbolsAndTimeframes' => $symbolsAndTimeframes,
+            'messageHashes' => $messageHashes,
+            'subMessageHashes' => $subMessageHashes,
+            'subscribeHashes' => $rawSubscriptions,
+        );
+        $extendedRequest = $this->deep_extend($request, $params);
+        return Async\await($this->watch_multiple($url, $messageHashes, $extendedRequest, array($requestIdString), $subscription));
+    }
+
+    public function unsubscribe_private_channel(string $topic, string $channel, $params = array()): PromiseInterface {
+        return Async\async(self::do_unsubscribe_private_channel(...))($topic, $channel, $params);
+    }
+
+    private function do_unsubscribe_private_channel(string $topic, string $channel, $params = array()) {
+        /**
+         * @ignore
+         * sends a private/unsubscribe request for a single user channel and registers the pending unsubscription under the request id
+         * @param {string} $topic unified cache topic: orders, myTrades
+         * @param {string} $channel exchange channel name, also the message hash of the subscription
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} status of the unwatch request
+         */
+        Async\await($this->authenticate());
+        $url = $this->urls['api']['ws'];
+        $unsubHash = 'unsubscribe:' . $channel;
+        $requestId = $this->request_id();
+        $requestIdString = ((string) $requestId);
+        $channelsList = array($channel);
+        $channels = array(
+            'channels' => $channelsList,
+        );
+        $request = array(
+            'jsonrpc' => '2.0',
+            'method' => 'private/unsubscribe',
+            'params' => $channels,
+            'id' => $requestId,
+        );
+        $messageHashes = array($unsubHash);
+        $symbols = array();
+        // the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+        $subscription = array(
+            'unsubscribe' => true,
+            'id' => $requestIdString,
+            'topic' => $topic,
+            'symbols' => $symbols,
+            'messageHashes' => $messageHashes,
+            'subMessageHashes' => $channelsList,
+            'subscribeHashes' => $channelsList,
+        );
+        $extendedRequest = $this->deep_extend($request, $params);
+        return Async\await($this->watch($url, $unsubHash, $extendedRequest, $requestIdString, $subscription));
+    }
+
+    public function handle_un_subscription(Client $client, array $subscription): void {
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "id": 3,
+        //         "result": ["trades.BTC_USDC-PERPETUAL.100ms"],
+        //         "usIn": "1655393625889396",
+        //         "usOut": "1655393625889518",
+        //         "usDiff": 122,
+        //         "testnet": false
+        //     }
+        //
+        $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+        $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
+        $subscribeHashes = $this->safe_list($subscription, 'subscribeHashes', array());
+        for ($i = 0; $i < count($messageHashes); $i++) {
+            $unsubHash = $this->safe_string($messageHashes, $i);
+            $subHash = $this->safe_string($subMessageHashes, $i);
+            $subscribeHash = $this->safe_string($subscribeHashes, $i, '');
+            // subscriptions are keyed by the raw channel name, which differs from the message hash
+            if (is_array($client->subscriptions) && array_key_exists($subscribeHash ?? '', $client->subscriptions)) {
+                unset($client->subscriptions[$subscribeHash]);
+            }
+            $this->clean_unsubscription($client, $subHash, $unsubHash);
+        }
+        $this->clean_cache($subscription);
+        $requestId = $this->safe_string($subscription, 'id', '');
+        if (is_array($client->subscriptions) && array_key_exists($requestId ?? '', $client->subscriptions)) {
+            unset($client->subscriptions[$requestId]);
+        }
+    }
+
     public function handle_message(Client $client, array $message): void {
         //
         // error
@@ -1081,7 +1494,20 @@ class deribit extends \ccxt\async\deribit {
         //
         $error = $this->safe_dict($message, 'error');
         if ($error !== null) {
-            throw new ExchangeError($this->id . ' ' . $this->json($error));
+            $exception = new ExchangeError($this->id . ' ' . $this->json($error));
+            // an error reply to an unsubscribe request rejects the pending unWatch call
+            $errorId = $this->safe_string($message, 'id', '');
+            $pending = $this->safe_dict($client->subscriptions, $errorId);
+            if (($pending !== null) && $this->safe_bool($pending, 'unsubscribe', false)) {
+                $pendingHashes = $this->safe_list($pending, 'messageHashes', array());
+                for ($i = 0; $i < count($pendingHashes); $i++) {
+                    $pendingHash = $this->safe_string($pendingHashes, $i, '');
+                    $client->reject($exception, $pendingHash);
+                }
+                unset($client->subscriptions[$errorId]);
+                return;
+            }
+            throw $exception;
         }
         $params = $this->safe_dict($message, 'params');
         $channel = $this->safe_string($params, 'channel');
@@ -1109,6 +1535,14 @@ class deribit extends \ccxt\async\deribit {
                 throw new NotSupported($this->id . ' no handler found for this message ' . $this->json($message));
             }
             return;
+        }
+        $messageId = $this->safe_string($message, 'id');
+        if (($messageId !== null) && (is_array($client->subscriptions) && array_key_exists($messageId ?? '', $client->subscriptions))) {
+            $subscription = $this->safe_dict($client->subscriptions, $messageId);
+            if (($subscription !== null) && $this->safe_bool($subscription, 'unsubscribe', false)) {
+                $this->handle_un_subscription($client, $subscription);
+                return;
+            }
         }
         $result = $this->safe_dict($message, 'result', array());
         $accessToken = $this->safe_string($result, 'access_token');

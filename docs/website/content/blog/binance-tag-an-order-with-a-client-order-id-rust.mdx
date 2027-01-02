@@ -1,0 +1,99 @@
+---
+title: "How to use a client order ID on Binance in Rust"
+description: "Attach your own clientOrderId to a BTC/USDT limit order on Binance with CCXT in Rust and find the order again by that id."
+author: CCXT Team
+date: 2026-04-01T09:07:00Z
+tags: [tutorials, rust, binance, orders]
+---
+
+An exchange gives every order an id, but only after it accepts the order. If the request times out you do not know that id. A client order id is one you choose yourself, so you always know it. This program tags an order on Binance with one and finds the order by it.
+
+The id goes in the `params` as `clientOrderId`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the BTC amount; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BINANCE_API_KEY` and `BINANCE_SECRET`.
+
+```rust
+use std::env;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use ccxt::{Binance, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    // Our own id for the order: a prefix plus the current time in milliseconds.
+    let millis = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
+    let client_id = format!("bot1-{millis}");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET"));
+    }
+    let mut exchange = Binance::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let bid = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .bid
+        .ok_or("ticker has no bid")?;
+    let price: f64 = exchange
+        .price_to_precision(Some(symbol), bid * 0.97)
+        .ok_or("cannot round the price")?
+        .parse()?;
+    println!("Limit buy {amount} {symbol} at {price} with client order id {client_id}");
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    let order = exchange
+        .create_limit_buy_order(symbol, amount, price, Params::new().with_str("clientOrderId", &client_id))
+        .await?;
+    println!("exchange id {:?}, client id {:?}", order.id, order.client_order_id);
+
+    // Find the order again knowing only our own id.
+    let open = exchange.fetch_open_orders(Some(symbol), None, None, Params::none()).await?;
+    match open.iter().find(|o| o.client_order_id.as_deref() == Some(client_id.as_str())) {
+        Some(found) => println!("found by client id: exchange id {:?}, status {:?}", found.id, found.status),
+        None => println!("no open order carries {client_id}"),
+    }
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.001 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and the id it would use:
+
+```text
+Limit buy 0.001 BTC/USDT at 49410.8 with client order id bot1-1798715166109
+Dry run: set SUBMIT=yes to place the order
+```
+
+With `SUBMIT=yes` the result has both ids: `id` from the exchange and `client_order_id` from you. The program then searches the open orders for its own id.
+
+That search is the recovery path. After a network timeout, look for your client id before sending the order again: if it is there, the first request worked and a retry would buy twice. Make the id unique per order; here it is a prefix plus the time in milliseconds.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

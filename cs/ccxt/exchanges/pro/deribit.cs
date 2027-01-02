@@ -8,7 +8,7 @@ public partial class deribit : ccxt.deribit
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchBidsAsks", true }, { "watchTrades", true }, { "watchTradesForSymbols", true }, { "watchMyTrades", true }, { "watchOrders", true }, { "watchOrderBook", true }, { "watchOrderBookForSymbols", true }, { "watchOHLCV", true }, { "watchOHLCVForSymbols", true } } }, { "urls", new Dictionary<string, object>() { { "test", new Dictionary<string, object>() { { "ws", "wss://test.deribit.com/ws/api/v2" } } }, { "api", new Dictionary<string, object>() { { "ws", "wss://www.deribit.com/ws/api/v2" } } } } }, { "options", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "timeframes", new Dictionary<string, object>() { { "1m", "1" }, { "3m", "3" }, { "5m", "5" }, { "15m", "15" }, { "30m", "30" }, { "1h", "60" }, { "2h", "120" }, { "4h", "180" }, { "6h", "360" }, { "12h", "720" }, { "1d", "1D" } } }, { "watchTradesForSymbols", new Dictionary<string, object>() { { "interval", "100ms" } } }, { "watchOrderBookForSymbols", new Dictionary<string, object>() { { "interval", "100ms" }, { "useDepthEndpoint", false }, { "depth", "20" }, { "group", "none" } } } } }, { "currencies", new List<object>() { "BTC", "ETH", "SOL", "USDC" } } } }, { "streaming", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() {} } });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchBidsAsks", true }, { "unWatchTicker", true }, { "unWatchTickers", true }, { "unWatchBidsAsks", true }, { "watchTrades", true }, { "watchTradesForSymbols", true }, { "unWatchTrades", true }, { "unWatchTradesForSymbols", true }, { "watchMyTrades", true }, { "unWatchMyTrades", true }, { "watchOrders", true }, { "unWatchOrders", true }, { "watchOrderBook", true }, { "watchOrderBookForSymbols", true }, { "unWatchOrderBook", true }, { "unWatchOrderBookForSymbols", true }, { "watchOHLCV", true }, { "watchOHLCVForSymbols", true }, { "unWatchOHLCV", true }, { "unWatchOHLCVForSymbols", true } } }, { "urls", new Dictionary<string, object>() { { "test", new Dictionary<string, object>() { { "ws", "wss://test.deribit.com/ws/api/v2" } } }, { "api", new Dictionary<string, object>() { { "ws", "wss://www.deribit.com/ws/api/v2" } } } } }, { "options", new Dictionary<string, object>() { { "ws", new Dictionary<string, object>() { { "timeframes", new Dictionary<string, object>() { { "1m", "1" }, { "3m", "3" }, { "5m", "5" }, { "15m", "15" }, { "30m", "30" }, { "1h", "60" }, { "2h", "120" }, { "4h", "180" }, { "6h", "360" }, { "12h", "720" }, { "1d", "1D" } } }, { "watchTradesForSymbols", new Dictionary<string, object>() { { "interval", "100ms" } } }, { "watchOrderBookForSymbols", new Dictionary<string, object>() { { "interval", "100ms" }, { "useDepthEndpoint", false }, { "depth", "20" }, { "group", "none" } } } } }, { "currencies", new List<object>() { "BTC", "ETH", "SOL", "USDC" } } } }, { "streaming", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() {} } });
     }
 
     public virtual Int64 requestId()
@@ -190,6 +190,40 @@ public partial class deribit : ccxt.deribit
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized));
     }
 
+    /**
+    * @method
+    * @name deribit#unWatchTicker
+    * @description unsubscribes from the ticker channel
+    * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+    * @param {string} symbol unified symbol of the market to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchTicker(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchTickers(new List<object>() { symbol }, parameters);
+    }
+
+    /**
+    * @method
+    * @name deribit#unWatchTickers
+    * @description unsubscribes from the ticker channel for a list of symbols
+    * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+    * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string interval = this.safeString(parameters, "interval", "100ms");
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "interval");
+        return await this.unsubscribeMultipleWrapper("ticker", "ticker", interval, symbols, paramsOmitted);
+    }
+
     public virtual void handleTicker(WebSocketClient client, IDictionary<string, object> message)
     {
         //
@@ -270,6 +304,21 @@ public partial class deribit : ccxt.deribit
             return ccxt.BaseExchange.ToTickers(tickers);
         }
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", symbolsNormalized));
+    }
+
+    /**
+    * @method
+    * @name deribit#unWatchBidsAsks
+    * @description unsubscribes from the best bid & ask channel for a list of symbols
+    * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+    * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unsubscribeMultipleWrapper("bidsasks", "quote", null, symbols, parameters);
     }
 
     public virtual void handleBidAsk(WebSocketClient client, IDictionary<string, object> message)
@@ -406,6 +455,39 @@ public partial class deribit : ccxt.deribit
 
     /**
     * @method
+    * @name deribit#unWatchTrades
+    * @description unsubscribes from the trades channel
+    * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+    * @param {string} symbol unified symbol of the market to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchTradesForSymbols(new List<object>() { symbol }, parameters);
+    }
+
+    /**
+    * @method
+    * @name deribit#unWatchTradesForSymbols
+    * @description unsubscribes from the trades channel for a list of symbols
+    * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+    * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {str} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        (string interval, IDictionary<string, object> paramsInterval) = this.handleOptionStringAndParams(parameters, "watchTradesForSymbols", "interval", "100ms");
+        return await this.unsubscribeMultipleWrapper("trades", "trades", interval, symbols, paramsInterval);
+    }
+
+    /**
+    * @method
     * @name deribit#watchMyTrades
     * @description get the list of trades associated with the user
     * @see https://docs.deribit.com/subscriptions/user/usertradesinstrument_nameinterval
@@ -433,6 +515,25 @@ public partial class deribit : ccxt.deribit
         Dictionary<string, object> request = this.deepExtend(message, paramsOmitted);
         ccxt.pro.ArrayCache trades = await this.watch<ccxt.pro.ArrayCache>(url, channel, request, channel, request);
         return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limit, true));
+    }
+
+    /**
+    * @method
+    * @name deribit#unWatchMyTrades
+    * @description unsubscribes from the user trades channel
+    * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+    * @param {string} [symbol] not used by deribit.unWatchMyTrades, the channel covers all markets
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchMyTrades(string? symbol = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string interval = this.safeString(parameters, "interval", "raw");
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "interval");
+        string channel = ("user.trades.any.any." + interval);
+        return await this.unsubscribePrivateChannel("myTrades", channel, paramsOmitted);
     }
 
     public virtual void handleMyTrades(WebSocketClient client, IDictionary<string, object> message)
@@ -538,6 +639,58 @@ public partial class deribit : ccxt.deribit
         }
         ccxt.pro.IOrderBook orderbook = await this.watchMultipleWrapper<ccxt.pro.IOrderBook>("book", interval, symbols, paramsUseDepthEndpoint);
         return orderbook.limit().Copy();
+    }
+
+    /**
+    * @method
+    * @name deribit#unWatchOrderBook
+    * @description unsubscribes from the orderbook channel
+    * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+    * @param {string} symbol unified symbol of the market to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+    * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+    * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+    * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchOrderBookForSymbols(new List<object>() { symbol }, parameters);
+    }
+
+    /**
+    * @method
+    * @name deribit#unWatchOrderBookForSymbols
+    * @description unsubscribes from the orderbook channel for a list of symbols
+    * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+    * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.interval] the interval the subscription was opened with. Possible values: 100ms, raw
+    * @param {boolean} [params.useDepthEndpoint] true if the subscription was opened on the book.group.depth.interval channel
+    * @param {string} [params.depth] the depth the subscription was opened with, used with useDepthEndpoint
+    * @param {string} [params.group] the group the subscription was opened with, used with useDepthEndpoint
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        (string interval, IDictionary<string, object> paramsInterval) = this.handleOptionStringAndParams(parameters, "watchOrderBookForSymbols", "interval", "100ms");
+        (bool? useDepthEndpoint, IDictionary<string, object> paramsUseDepthEndpoint) = this.handleOptionBoolAndParams(paramsInterval, "watchOrderBookForSymbols", "useDepthEndpoint", false);
+        (string depth, IDictionary<string, object> paramsDepth) = this.handleOptionStringAndParams(paramsUseDepthEndpoint, "watchOrderBookForSymbols", "depth", "20");
+        (string group, IDictionary<string, object> paramsGroup) = this.handleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none");
+        string descriptor = interval;
+        if ((useDepthEndpoint == true))
+        {
+            descriptor = ((((group + ".") + depth) + ".") + interval);
+        }
+        IDictionary<string, object> paramsResolved = paramsUseDepthEndpoint;
+        if ((useDepthEndpoint == true))
+        {
+            paramsResolved = paramsGroup;
+        }
+        return await this.unsubscribeMultipleWrapper("orderbook", "book", descriptor, symbols, paramsResolved);
     }
 
     public virtual void handleOrderBook(WebSocketClient client, IDictionary<string, object> message)
@@ -704,6 +857,29 @@ public partial class deribit : ccxt.deribit
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
 
+    /**
+    * @method
+    * @name deribit#unWatchOrders
+    * @description unsubscribes from the user orders channel
+    * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+    * @param {string} [symbol] not used by deribit.unWatchOrders, the channel covers all markets
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {str} [params.interval] the interval the subscription was opened with. Possible values: raw, 100ms
+    * @param {str} [params.currency] the currency the subscription was opened with, default is any
+    * @param {str} [params.kind] the instrument kind the subscription was opened with, default is any
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchOrders(string? symbol = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string currency = this.safeString(parameters, "currency", "any");
+        string interval = this.safeString(parameters, "interval", "raw");
+        string kind = this.safeString(parameters, "kind", "any");
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "interval", "currency", "kind");
+        string channel = ((((("user.orders." + kind) + ".") + currency) + ".") + interval);
+        return await this.unsubscribePrivateChannel("orders", channel, paramsOmitted);
+    }
+
     public virtual void handleOrders(WebSocketClient client, IDictionary<string, object> message)
     {
         // Does not return a snapshot of current orders
@@ -825,6 +1001,43 @@ public partial class deribit : ccxt.deribit
         return this.createOHLCVObject(symbol, timeframe, filtered);
     }
 
+    /**
+    * @method
+    * @name deribit#unWatchOHLCV
+    * @description unsubscribes from the candlestick channel
+    * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+    * @param {string} symbol unified symbol of the market to unsubscribe from
+    * @param {string} timeframe the length of time each candle represents
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
+    {
+        timeframe ??= "1m";
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchOHLCVForSymbols(new List<object>() { new List<object>() { symbol, timeframe } }, parameters);
+    }
+
+    /**
+    * @method
+    * @name deribit#unWatchOHLCVForSymbols
+    * @description unsubscribes from the candlestick channel for a list of symbols and timeframes
+    * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+    * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} status of the unwatch request
+    */
+    public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        Int64 symbolsLength = ((symbolsAndTimeframes)?.Count ?? 0);
+        if (((symbolsLength == 0L) || !(((symbolsAndTimeframes[0]) is IList<object>))))
+        {
+            throw new ArgumentsRequired((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]"));
+        }
+        return await this.unsubscribeMultipleWrapper("ohlcv", "chart.trades", null, symbolsAndTimeframes, parameters);
+    }
+
     public virtual void handleOHLCV(WebSocketClient client, IDictionary<string, object> message)
     {
         //
@@ -942,6 +1155,157 @@ public partial class deribit : ccxt.deribit
         return await this.watchMultiple<T>(url, messageHashes, extendedRequest, rawSubscriptions);
     }
 
+    /**
+    * @ignore
+    * @method
+    * @name deribit#unsubscribeMultipleWrapper
+    * @description sends a public/unsubscribe request for a list of symbols and registers the pending unsubscription under the request id
+    * @param {string} topic unified cache topic: trades, orderbook, ticker, bidsasks, ohlcv
+    * @param {string} channelName exchange channel name
+    * @param {string} channelDescriptor exchange channel suffix, the interval the subscription was opened with, not used for bidsasks and ohlcv
+    * @param {string[]|string[][]} symbolsArray unified symbols of the markets to unsubscribe from, for ohlcv an array of [symbol, timeframe] pairs
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} status of the unwatch request
+    */
+    public async virtual Task<bool> unsubscribeMultipleWrapper(string topic, string channelName, string channelDescriptor, IList<object> symbolsArray, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        if ((symbolsArray == null))
+        {
+            throw new ArgumentsRequired((this.id + " unsubscribeMultipleWrapper() requires a symbols argument"));
+        }
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item25) == true ? _item25 : null));
+        bool isOHLCV = ((topic == "ohlcv"));
+        // ticker and quote futures are keyed by the raw channel name, the other ones by channel|symbol|descriptor
+        bool hashIsChannel = (((topic == "ticker")) || ((topic == "bidsasks")));
+        IList<object> symbols = ((isOHLCV) ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray);
+        IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
+        IList<object> entries = ((isOHLCV) ? symbolsArray : symbolsNormalized);
+        Int64 entriesLength = ((entries)?.Count ?? 0);
+        IDictionary<string, object> wsOptions = this.safeDict(this.options, "ws", new Dictionary<string, object>() {});
+        IDictionary<string, object> wsTimeframes = this.safeDict(wsOptions, "timeframes", new Dictionary<string, object>() {});
+        List<object> symbolsAndTimeframes = new List<object>();
+        List<object> rawSubscriptions = new List<object>();
+        List<object> subMessageHashes = new List<object>();
+        List<object> messageHashes = new List<object>();
+        for (int i = 0; i < ((int)entriesLength); i++)
+        {
+            IDictionary<string, object> market = null;
+            string currentDescriptor = channelDescriptor;
+            if (isOHLCV)
+            {
+                List<object> currentPair = this.safeList(entries, i, new List<object>() {});
+                market = this.market(this.safeString(currentPair, 0));
+                string unifiedTimeframe = this.safeString(currentPair, 1);
+                currentDescriptor = this.safeString(this.timeframes, unifiedTimeframe, unifiedTimeframe);
+                // the candles are cached under the timeframe the message handler resolves from the raw resolution
+                string cacheTimeframe = this.findTimeframe(currentDescriptor, wsTimeframes);
+                if ((cacheTimeframe == null))
+                {
+                    cacheTimeframe = unifiedTimeframe;
+                }
+                symbolsAndTimeframes.Add(new List<object>() { this.safeString(market, "symbol", ""), cacheTimeframe });
+            }
+            else
+            {
+                market = this.market(this.safeString(entries, i));
+            }
+            string marketId = this.safeString(market, "id", "");
+            string symbol = this.safeString(market, "symbol", "");
+            string rawSubscription = ((channelName + ".") + marketId);
+            string subMessageHash = ((channelName + "|") + symbol);
+            if ((currentDescriptor != null))
+            {
+                rawSubscription = ((rawSubscription + ".") + currentDescriptor);
+                subMessageHash = ((subMessageHash + "|") + currentDescriptor);
+            }
+            if (hashIsChannel)
+            {
+                subMessageHash = rawSubscription;
+            }
+            rawSubscriptions.Add(rawSubscription);
+            subMessageHashes.Add(subMessageHash);
+            messageHashes.Add(("unsubscribe:" + subMessageHash));
+        }
+        Int64 requestId = this.requestId();
+        string requestIdString = requestId.ToString();
+        Dictionary<string, object> channels = new Dictionary<string, object>() { { "channels", rawSubscriptions } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "jsonrpc", "2.0" }, { "method", "public/unsubscribe" }, { "params", channels }, { "id", requestId } };
+        // the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "unsubscribe", true }, { "id", requestIdString }, { "topic", topic }, { "symbols", symbolsNormalized }, { "symbolsAndTimeframes", symbolsAndTimeframes }, { "messageHashes", messageHashes }, { "subMessageHashes", subMessageHashes }, { "subscribeHashes", rawSubscriptions } };
+        Dictionary<string, object> extendedRequest = this.deepExtend(request, parameters);
+        return await this.watchMultiple<bool>(url, messageHashes, extendedRequest, new List<object>() { requestIdString }, subscription);
+    }
+
+    /**
+    * @ignore
+    * @method
+    * @name deribit#unsubscribePrivateChannel
+    * @description sends a private/unsubscribe request for a single user channel and registers the pending unsubscription under the request id
+    * @param {string} topic unified cache topic: orders, myTrades
+    * @param {string} channel exchange channel name, also the message hash of the subscription
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} status of the unwatch request
+    */
+    public async virtual Task<bool> unsubscribePrivateChannel(string topic, string channel, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        await this.authenticate();
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item26) == true ? _item26 : null));
+        string unsubHash = ("unsubscribe:" + channel);
+        Int64 requestId = this.requestId();
+        string requestIdString = requestId.ToString();
+        List<object> channelsList = new List<object>() { channel };
+        Dictionary<string, object> channels = new Dictionary<string, object>() { { "channels", channelsList } };
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "jsonrpc", "2.0" }, { "method", "private/unsubscribe" }, { "params", channels }, { "id", requestId } };
+        List<object> messageHashes = new List<object>() { unsubHash };
+        List<object> symbols = new List<object>();
+        // the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "unsubscribe", true }, { "id", requestIdString }, { "topic", topic }, { "symbols", symbols }, { "messageHashes", messageHashes }, { "subMessageHashes", channelsList }, { "subscribeHashes", channelsList } };
+        Dictionary<string, object> extendedRequest = this.deepExtend(request, parameters);
+        return await this.watch<bool>(url, unsubHash, extendedRequest, requestIdString, subscription);
+    }
+
+    public virtual void handleUnSubscription(WebSocketClient client, IDictionary<string, object> subscription)
+    {
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "id": 3,
+        //         "result": ["trades.BTC_USDC-PERPETUAL.100ms"],
+        //         "usIn": "1655393625889396",
+        //         "usOut": "1655393625889518",
+        //         "usDiff": 122,
+        //         "testnet": false
+        //     }
+        //
+        List<object> messageHashes = this.safeList(subscription, "messageHashes", new List<object>() {});
+        List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
+        List<object> subscribeHashes = this.safeList(subscription, "subscribeHashes", new List<object>() {});
+        for (int i = 0; i < (messageHashes).Count; i++)
+        {
+            string unsubHash = this.safeString(messageHashes, i);
+            string subHash = this.safeString(subMessageHashes, i);
+            string subscribeHash = this.safeString(subscribeHashes, i, "");
+            // subscriptions are keyed by the raw channel name, which differs from the message hash
+            if ((client.subscriptions != null && subscribeHash != null && client.subscriptions.ContainsKey(subscribeHash)))
+            {
+                client.subscriptions.Remove(subscribeHash);
+            }
+            this.cleanUnsubscription(client, subHash, unsubHash);
+        }
+        this.cleanCache(subscription);
+        string requestId = this.safeString(subscription, "id", "");
+        if ((client.subscriptions != null && requestId != null && client.subscriptions.ContainsKey(requestId)))
+        {
+            client.subscriptions.Remove(requestId);
+        }
+    }
+
     public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
@@ -1006,7 +1370,22 @@ public partial class deribit : ccxt.deribit
         IDictionary<string, object> error = this.safeDict(message, "error");
         if ((error != null))
         {
-            throw new ExchangeError(((this.id + " ") + this.json(error)));
+            ExchangeError exception = new ExchangeError(((this.id + " ") + this.json(error)));
+            // an error reply to an unsubscribe request rejects the pending unWatch call
+            string errorId = this.safeString(message, "id", "");
+            IDictionary<string, object> pending = this.safeDict(client.subscriptions, errorId);
+            if ((((pending != null)) && (this.safeBool(pending, "unsubscribe", false) == true)))
+            {
+                List<object> pendingHashes = this.safeList(pending, "messageHashes", new List<object>() {});
+                for (int i = 0; i < (pendingHashes).Count; i++)
+                {
+                    string pendingHash = this.safeString(pendingHashes, i, "");
+                    client.reject(exception, pendingHash);
+                }
+                client.subscriptions.Remove(errorId);
+                return;
+            }
+            throw exception;
         }
         IDictionary<string, object> parameters = this.safeDict(message, "params");
         string channel = this.safeString(parameters, "channel");
@@ -1053,6 +1432,16 @@ public partial class deribit : ccxt.deribit
             }
             return;
         }
+        string messageId = this.safeString(message, "id");
+        if ((((messageId != null)) && ((client.subscriptions != null && messageId != null && client.subscriptions.ContainsKey(messageId)))))
+        {
+            IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageId);
+            if ((((subscription != null)) && (this.safeBool(subscription, "unsubscribe", false) == true)))
+            {
+                this.handleUnSubscription(client, subscription);
+                return;
+            }
+        }
         IDictionary<string, object> result = this.safeDict(message, "result", new Dictionary<string, object>() {});
         string accessToken = this.safeString(result, "access_token");
         if ((accessToken != null))
@@ -1088,7 +1477,7 @@ public partial class deribit : ccxt.deribit
     public async virtual Task<object> authenticate(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item25) == true ? _item25 : null));
+        string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item27) == true ? _item27 : null));
         WebSocketClient client = this.client(url);
         Int64 time = this.milliseconds();
         string timeString = this.numberToString(time);

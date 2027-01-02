@@ -34,7 +34,7 @@ func (this *Apex) Describe() map[string]any {
 			"watchOrderBookForSymbols": true,
 			"watchOrders":              true,
 			"watchTrades":              true,
-			"watchTradesForSymbols":    false,
+			"watchTradesForSymbols":    true,
 			"watchPositions":           true,
 			"watchMyTrades":            true,
 			"watchBalance":             false,

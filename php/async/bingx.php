@@ -2357,7 +2357,9 @@ class bingx extends Exchange {
          * @param {int} [$limit] the maximum amount of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures} to fetch (max 1000)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {int} [$params.until] timestamp in ms of the latest funding rate to fetch
-         * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {boolean} [$params.paginate] default false, when true will automatically paginate backwards from params.until (or the latest record) using funding timestamps, independently of the settlement interval
+         * @param {int} [$params.paginationCalls] maximum number of requests when paginating (default 10); without since, pagination can use the full budget even when limit is small
+         * @param {string} [$params.paginationDirection] ignored, funding rate history always paginates backwards
          * @return {array[]} a list of {@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures}
          */
         if ($symbol === null) {
@@ -2372,7 +2374,18 @@ class bingx extends Exchange {
         }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $paramsPaginate));
+            // The endpoint returns the latest records in a range; settlement intervals can change over time.
+            $until = $this->safe_integer_n($paramsPaginate, array('endTime', 'until', 'untill', 'till'));
+            $paramsOmitted = $this->omit($paramsPaginate, array('endTime', 'until', 'untill', 'till'));
+            $paramsDynamic = $this->extend($paramsOmitted, array(
+                'paginationDirection' => 'backward',
+            ));
+            if ($until !== null) {
+                $paramsDynamic = $this->extend($paramsDynamic, array(
+                    'until' => $until,
+                ));
+            }
+            return Async\await($this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsDynamic, 1000));
         }
         $request = array(
             'symbol' => $market['id'],

@@ -303,6 +303,9 @@ class deepcoin extends deepcoin$1["default"] {
                 'swap': {
                     'linear': {
                         'extends': 'spot',
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': {
                         'extends': 'spot',
@@ -816,6 +819,10 @@ class deepcoin extends deepcoin$1["default"] {
         }
         const high = this.safeString(ticker, 'high24h');
         const low = this.safeString(ticker, 'low24h');
+        if (this.safeBool(marketResolved, 'swap', false) && !this.safeBool(marketResolved, 'inverse', false)) {
+            // vol24h counts contracts on linear swaps
+            baseVolume = Precise["default"].stringMul(baseVolume, this.safeString(marketResolved, 'contractSize'));
+        }
         return this.safeTicker({
             'symbol': symbol,
             'timestamp': timestamp,

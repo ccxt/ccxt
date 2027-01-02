@@ -1436,7 +1436,8 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         Map<String, Object> args = new HashMap<String, Object>();
         args.put("instType", instType);
-        messageHash = ((this.safeString(args, "instType", "") + ":positions") + messageHash);
+        String instTypeValue = this.safeString(args, "instType", "");
+        messageHash = ((instTypeValue + ":positions") + messageHash);
         String topicOrChannel = "channel";
         if (Boolean.TRUE.equals(uta)) {
             topicOrChannel = "topic";
@@ -1455,11 +1456,18 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         if (!(Boolean.TRUE.equals(uta))) {
             (args).put("instId", "default");
         }
-        List<Object> newPositions = (List<Object>) (Object) ((this.watchPrivate(uta, messageHash, subscriptionHash, args, paramsRequest)).join());
+        (this.watchPrivate(uta, messageHash, subscriptionHash, args, paramsRequest)).join();
+        // Only the first push in a socket read resolves the future. Read the cache
+        // after waking so we also see later pushes, including replacement snapshots.
+        io.github.ccxt.ws.ArrayCache positionsCache = ((this.positionsByType) == null ? null : (this.positionsByType).get(instTypeValue));
         if (this.newUpdates) {
-            return BaseExchange.toArray(newPositions, Position.class, Position::new);
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            Long newRowsCount = io.github.ccxt.ws.ArrayCache.getLimitOf(positionsCache, null, null);
+            List<Object> newRows = this.filterBySinceLimit(positionsCache, null, newRowsCount, "timestamp", true);
+            List<Object> symbolRows = (List<Object>) (this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return BaseExchange.toArray(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true), Position.class, Position::new);
         }
-        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(newPositions, symbolsNormalized, since, limit, true), Position.class, Position::new);
+        return BaseExchange.toArray(this.filterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true), Position.class, Position::new);
     }
 
     public void handlePositions(Client client, Map<String, Object> message) {
@@ -1547,6 +1555,10 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget {
         }
         io.github.ccxt.ws.ArrayCache cache = ((this.positionsByType) == null ? null : (this.positionsByType).get(instType));
         List<Object> rawPositions = this.safeList(message, "data", new ArrayList<Object>());
+        if (((((this.newUpdates) && ((java.util.Objects.equals(action, "update"))))) && (this.isEmpty(rawPositions)))) {
+            // Without an append the cache still counts the previous batch. An empty snapshot, in contrast, clears it.
+            return;
+        }
         List<Object> newPositions = new ArrayList<Object>();
         for (int i = 0; i < (int) ((long) (rawPositions).size()); i++) {
             Map<String, Object> rawPosition = (Map<String, Object>) (((rawPositions) == null || (i) < 0 || (i) >= (rawPositions).size() ? null : (rawPositions).get(i)));

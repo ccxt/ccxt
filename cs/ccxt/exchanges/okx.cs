@@ -2094,6 +2094,7 @@ public partial class okx : Exchange
     * @param {bool} [params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
     * @param {bool} [params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
     * @param {string} [params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+    * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
     */
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
@@ -2145,6 +2146,7 @@ public partial class okx : Exchange
     * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
     * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
     * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
     */
     public async override Task<List<ccxt.Order>> CreateOrders(IList<object> orders, IDictionary<string, object> parameters = null)
@@ -2357,6 +2359,7 @@ public partial class okx : Exchange
     * @param {float} [params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
     * @param {string} [params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
     * @param {string} [params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
+    * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
     */
     public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
@@ -2405,6 +2408,7 @@ public partial class okx : Exchange
     * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
     * @param {Array} orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
     * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
     */
     public async override Task<List<ccxt.Order>> EditOrders(IList<object> orders, IDictionary<string, object> parameters = null)
@@ -3020,7 +3024,47 @@ public partial class okx : Exchange
         string filled = this.safeString(order, "accFillSz");
         string price = this.safeString2(order, "px", "ordPx");
         string average = this.safeString(order, "avgPx");
-        string status = this.parseOrderStatus(this.safeString(order, "state"));
+        string rawState = this.safeString(order, "state");
+        string status = this.parseOrderStatus(rawState);
+        // Algo orders carry a nonempty algoId and omit accFillSz. "effective" only
+        // closes the algo lifecycle, so safeOrder must not treat that as a child fill.
+        // ordPx "-1" is the market-child placeholder. actualSz, actualPx and child ids
+        // are not fills. A live, canceled or order_failed trigger is zero-filled only
+        // when actualSz is 0 and no child order was created.
+        string algoId = this.safeString(order, "algoId");
+        bool isAlgoOrder = ((algoId != null));
+        if ((isAlgoOrder && ((price == "-1"))))
+        {
+            price = null;
+        }
+        string statusForSafeOrder = status;
+        bool? restoreAlgoStatus = false;
+        if ((isAlgoOrder && ((filled == null))))
+        {
+            if ((rawState == "effective"))
+            {
+                statusForSafeOrder = null;
+                restoreAlgoStatus = true;
+            }
+            if ((((type == "trigger")) && (((((rawState == "live")) || ((rawState == "canceled"))) || ((rawState == "order_failed"))))))
+            {
+                string actualSz = this.safeString(order, "actualSz");
+                string childOrderId = this.safeString(order, "ordId");
+                List<object> ordIdList = this.safeList(order, "ordIdList");
+                // Assign length on its own so it transpiles as an array count.
+                // A missing ordIdList stays unknown.
+                Int64? ordIdListLength = null;
+                if ((ordIdList != null))
+                {
+                    ordIdListLength = ((ordIdList)?.Count ?? 0);
+                }
+                bool noChildOrders = (((childOrderId == null)) && ((ordIdListLength == 0L)));
+                if (((noChildOrders && ((actualSz != null))) && Precise.stringEquals(actualSz, "0")))
+                {
+                    filled = "0";
+                }
+            }
+        }
         string feeCostString = this.safeString(order, "fee");
         string amount = null;
         string cost = null;
@@ -3073,7 +3117,12 @@ public partial class okx : Exchange
         {
             reduceOnly = ((reduceOnlyRaw == "true"));
         }
-        return this.safeOrder(new Dictionary<string, object>() { { "info", order }, { "id", id }, { "clientOrderId", clientOrderId }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastTradeTimestamp", lastTradeTimestamp }, { "lastUpdateTimestamp", lastUpdateTimestamp }, { "symbol", symbol }, { "type", type }, { "timeInForce", timeInForce }, { "postOnly", postOnly }, { "side", side }, { "price", price }, { "stopLossPrice", stopLossPrice }, { "takeProfitPrice", takeProfitPrice }, { "triggerPrice", this.safeNumberN(order, new List<object>() { "triggerPx", "moveTriggerPx" }) }, { "average", average }, { "cost", cost }, { "amount", amount }, { "filled", filled }, { "remaining", null }, { "status", status }, { "fee", fee }, { "trades", null }, { "reduceOnly", reduceOnly } }, marketResolved);
+        ccxt.Order parsed = this.safeOrder(new Dictionary<string, object>() { { "info", order }, { "id", id }, { "clientOrderId", clientOrderId }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastTradeTimestamp", lastTradeTimestamp }, { "lastUpdateTimestamp", lastUpdateTimestamp }, { "symbol", symbol }, { "type", type }, { "timeInForce", timeInForce }, { "postOnly", postOnly }, { "side", side }, { "price", price }, { "stopLossPrice", stopLossPrice }, { "takeProfitPrice", takeProfitPrice }, { "triggerPrice", this.safeNumberN(order, new List<object>() { "triggerPx", "moveTriggerPx" }) }, { "average", average }, { "cost", cost }, { "amount", amount }, { "filled", filled }, { "remaining", null }, { "status", statusForSafeOrder }, { "fee", fee }, { "trades", null }, { "reduceOnly", reduceOnly } }, marketResolved);
+        if ((restoreAlgoStatus == true))
+        {
+            parsed.status = status;
+        }
+        return parsed;
     }
 
     /**
@@ -5410,7 +5459,6 @@ public partial class okx : Exchange
         Dictionary<string, object> privateHeaders = null;
         bool? hasJsonBody = false;
         string jsonBody = "";
-        string batchBody = "";
         // const type = this.getPathAuthenticationType (path);
         if ((apiName == "public"))
         {
@@ -5422,51 +5470,64 @@ public partial class okx : Exchange
         else if ((apiName == "private"))
         {
             this.checkRequiredCredentials();
-            // inject id in implicit api call
-            if (((method == "POST") && ((((path == "trade/batch-orders") || (path == "trade/order-algo")) || (path == "trade/order")))))
+            // expTime is a request header, not a body field, for non-algo order placement and amendment
+            // https://www.okx.com/docs-v5/en/#overview-transaction-timeouts-rest-api
+            string expTime = null;
+            bool isPlacement = ((((path == "trade/order")) || ((path == "trade/batch-orders"))) || ((path == "trade/order-algo")));
+            bool isAmendment = (((path == "trade/amend-order")) || ((path == "trade/amend-batch-orders")));
+            hasJsonBody = (((method != "GET")) && ((isArray || (!(this.isEmpty(query))))));
+            if ((((method == "POST")) && ((isPlacement || isAmendment))))
             {
+                bool supportsExpTime = (path != "trade/order-algo");
                 string brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
                 if (((parameters) is IList<object>))
                 {
-                    List<object> taggedOrders = new List<object>();
+                    List<object> orders = new List<object>();
                     for (int i = 0; i < ((((IList<object>)parameters))?.Count ?? 0); i++)
                     {
                         IDictionary<string, object> entry = ((IDictionary<string, object>)((IList<object>)parameters)[i]);
+                        if (supportsExpTime)
+                        {
+                            string entryExpTime = this.safeString(entry, "expTime");
+                            if ((entryExpTime != null))
+                            {
+                                if ((((expTime != null)) && ((expTime != entryExpTime))))
+                                {
+                                    throw new BadRequest((this.id + " sign() requires the same expTime for every order in a batch request"));
+                                }
+                                expTime = entryExpTime;
+                            }
+                        }
+                        Dictionary<string, object> order = (((supportsExpTime)) ? this.omit(entry, "expTime") : this.extend(new Dictionary<string, object>() {}, entry));
                         string clientOrderId = this.safeString(entry, "clOrdId");
-                        if ((clientOrderId == null))
+                        if ((isPlacement && ((clientOrderId == null))))
                         {
-                            Dictionary<string, object> taggedEntry = this.extend(new Dictionary<string, object>() {}, entry);
-                            taggedEntry["clOrdId"] = (brokerId + this.uuid16());
-                            taggedEntry["tag"] = brokerId;
-                            taggedOrders.Add(taggedEntry);
+                            order["clOrdId"] = (brokerId + this.uuid16());
+                            order["tag"] = brokerId;
                         }
-                        else
-                        {
-                            taggedOrders.Add(entry);
-                        }
+                        orders.Add(order);
                     }
-                    batchBody = this.json(taggedOrders);
+                    jsonBody = this.json(orders);
                 }
                 else
                 {
-                    string clientOrderId = this.safeString(parameters, "clOrdId");
-                    if ((clientOrderId == null))
+                    if (supportsExpTime)
                     {
-                        Dictionary<string, object> taggedOrder = this.extend(new Dictionary<string, object>() {}, query);
-                        taggedOrder["clOrdId"] = (brokerId + this.uuid16());
-                        taggedOrder["tag"] = brokerId;
-                        batchBody = this.json(taggedOrder);
+                        expTime = this.safeString(parameters, "expTime");
                     }
+                    IDictionary<string, object> singleOrder = (((supportsExpTime)) ? ((IDictionary<string, object>)this.omit(query, "expTime")) : this.extend(new Dictionary<string, object>() {}, query));
+                    string clientOrderId = this.safeString(parameters, "clOrdId");
+                    if ((isPlacement && ((clientOrderId == null))))
+                    {
+                        singleOrder["clOrdId"] = (brokerId + this.uuid16());
+                        singleOrder["tag"] = brokerId;
+                    }
+                    jsonBody = this.json(singleOrder);
                 }
             }
-            hasJsonBody = (((method != "GET")) && ((isArray || (!(this.isEmpty(query))))));
-            if ((hasJsonBody == true))
+            else if ((hasJsonBody == true))
             {
                 jsonBody = this.json(query);
-                if ((batchBody != ""))
-                {
-                    jsonBody = batchBody;
-                }
             }
             string timestamp = this.iso8601(this.nonce());
             if ((timestamp == null))
@@ -5474,6 +5535,10 @@ public partial class okx : Exchange
                 throw new ExchangeError((this.id + " sign() could not format the request timestamp"));
             }
             privateHeaders = new Dictionary<string, object>() { { "OK-ACCESS-KEY", this.apiKey }, { "OK-ACCESS-PASSPHRASE", this.password }, { "OK-ACCESS-TIMESTAMP", timestamp } };
+            if ((expTime != null))
+            {
+                privateHeaders["expTime"] = expTime;
+            }
             string auth = ((timestamp + method) + request);
             if ((method == "GET"))
             {

@@ -1,0 +1,98 @@
+---
+title: "How to open a long futures position on Binance in Rust"
+description: "Open a BTC/USDT perpetual long on Binance USD-M futures with CCXT in Rust, sized from a USDT amount and rounded to the contract rules."
+author: CCXT Team
+date: 2026-12-02T14:11:00Z
+tags: [tutorials, rust, binance, derivatives, positions]
+---
+
+Going long on a perpetual future means buying the contract: you gain if the price rises. This program opens a BTC/USDT long on Binance USD-M futures for a position value you give in USDT.
+
+The symbol `BTC/USDT:USDT` selects the USDT-margined perpetual. The same `create_order` call as on spot then opens a position instead of buying coins.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `NOTIONAL_USDT` to the position value; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BINANCE_API_KEY` and `BINANCE_SECRET`.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT:USDT";
+    let notional: f64 = env::var("NOTIONAL_USDT").expect("set NOTIONAL_USDT").parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET"));
+    }
+    let mut exchange = Binance::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let price = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .last
+        .ok_or("ticker has no last price")?;
+    // On Binance USD-M one contract is one unit of the base coin.
+    let contract_size = market.contract_size.unwrap_or(1.0);
+    let wanted = notional / (price * contract_size);
+    if wanted < market.precision.amount.unwrap_or(0.0) {
+        return Err(format!("{notional} USDT is below the smallest order on {symbol}").into());
+    }
+    let amount: f64 = exchange
+        .amount_to_precision(Some(symbol), wanted)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    let value = amount * contract_size * price;
+    if market.limits.cost.min.is_some_and(|min| value < min) {
+        return Err(format!("position value {value:.2} USDT is below the minimum").into());
+    }
+    println!("Open long: buy {amount} BTC of {symbol} at about {price} = {value:.2} USDT");
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to open the position");
+        return Ok(());
+    }
+    let order = exchange
+        .create_order(symbol, "market", "buy", amount, None, Params::none())
+        .await?;
+    println!("order {:?} status {:?} filled {:?} at {:?}", order.id, order.status, order.filled, order.average);
+    Ok(())
+}
+```
+
+```bash
+NOTIONAL_USDT=200 cargo run
+```
+
+## Check the result
+
+A dry run prints the order and stops:
+
+```text
+Open long: buy 0.003 BTC of BTC/USDT:USDT at about 50943.5 = 152.83 USDT
+Dry run: set SUBMIT=yes to open the position
+```
+
+200 USDT became 0.003 BTC, worth about 153 USDT, because this contract trades in steps of 0.001 BTC and the amount is rounded down. A value too small for one step is refused locally: `NOTIONAL_USDT=1` stops with a clear message.
+
+The position value is not what leaves your wallet. With leverage, only the margin is set aside: at 5x a 153 USDT position needs about 31 USDT. Set the leverage and margin mode you want on the account before opening a position.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

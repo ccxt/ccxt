@@ -447,6 +447,9 @@ class deepcoin(Exchange, ImplicitAPI):
                 'swap': {
                     'linear': {
                         'extends': 'spot',
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': {
                         'extends': 'spot',
@@ -935,6 +938,9 @@ class deepcoin(Exchange, ImplicitAPI):
             quoteVolume = temp
         high = self.safe_string(ticker, 'high24h')
         low = self.safe_string(ticker, 'low24h')
+        if self.safe_bool(marketResolved, 'swap', False) and not self.safe_bool(marketResolved, 'inverse', False):
+            # vol24h counts contracts on linear swaps
+            baseVolume = Precise.string_mul(baseVolume, self.safe_string(marketResolved, 'contractSize'))
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,

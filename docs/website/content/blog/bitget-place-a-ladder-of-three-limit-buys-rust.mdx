@@ -1,0 +1,111 @@
+---
+title: "How to place a ladder of limit buy orders on Bitget in Rust"
+description: "Split a USDT budget across three BTC/USDT limit buys on Bitget at 1%, 2% and 3% below the best bid, with prices and amounts rounded to the market rules, in Rust."
+author: CCXT Team
+date: 2026-08-20T17:01:00Z
+tags: [tutorials, rust, bitget, orders, strategies]
+---
+
+Instead of buying everything at one price, a ladder spreads the purchase over several lower prices. This program splits a USDT budget into three BTC/USDT limit buys on Bitget, at 1%, 2% and 3% below the best bid.
+
+Every order is computed and checked first. Nothing is sent unless all three are valid.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BUDGET_USDT` to the total amount; it is required. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE`.
+
+```rust
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let budget: f64 = env::var("BUDGET_USDT").expect("set BUDGET_USDT").parse()?;
+    let steps = [1.0, 2.0, 3.0]; // percent below the best bid
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE"));
+    }
+    let mut exchange = Bitget::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let bid = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .bid
+        .ok_or("ticker has no bid")?;
+    let per_order = budget / steps.len() as f64;
+
+    // Work out every order first, so nothing is sent if one of them is invalid.
+    let mut ladder = Vec::new();
+    for step in steps {
+        let price: f64 = exchange
+            .price_to_precision(Some(symbol), bid * (1.0 - step / 100.0))
+            .ok_or("cannot round the price")?
+            .parse()?;
+        // amount_to_precision panics on an amount smaller than the step, so check first.
+        if per_order / price < market.precision.amount.unwrap_or(0.0) {
+            return Err(format!("{per_order:.2} USDT per order is below the amount step").into());
+        }
+        let amount: f64 = exchange
+            .amount_to_precision(Some(symbol), per_order / price)
+            .ok_or("cannot round the amount")?
+            .parse()?;
+        if market.limits.cost.min.is_some_and(|min| amount * price < min) {
+            return Err(format!("{per_order:.2} USDT per order is below the minimum order value").into());
+        }
+        println!("-{step}%  buy {amount} at {price} = {:.2} USDT", amount * price);
+        ladder.push((amount, price));
+    }
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place these {} orders", ladder.len());
+        return Ok(());
+    }
+    for (amount, price) in ladder {
+        let order = exchange
+            .create_limit_buy_order(symbol, amount, price, Params::none())
+            .await?;
+        println!("placed {:?} at {price}", order.id);
+    }
+    Ok(())
+}
+```
+
+```bash
+BUDGET_USDT=90 cargo run
+```
+
+## Check the result
+
+A dry run prints the ladder and stops:
+
+```text
+-1%  buy 0.000594 at 50498.37 = 30.00 USDT
+-2%  buy 0.0006 at 49988.28 = 29.99 USDT
+-3%  buy 0.000606 at 49478.2 = 29.98 USDT
+Dry run: set SUBMIT=yes to place these 3 orders
+```
+
+Each rung gets the same USDT, so the lower rungs buy slightly more BTC. If the price falls through all three, the average entry is below what a single order at the first rung would have paid.
+
+Planning before sending avoids a half-built ladder. With `BUDGET_USDT=2` the first rung fails the minimum order value and the program stops with no order placed. The orders are sent one after another, so if the second is rejected by the exchange the first is already resting; check the printed ids.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

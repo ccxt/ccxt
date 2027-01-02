@@ -121,17 +121,17 @@ func (this *Kraken) Describe() map[string]any {
 			},
 			"www":  "https://www.kraken.com",
 			"doc":  "https://docs.kraken.com/api-reference/",
-			"fees": "https://www.kraken.com/en-us/features/fee-schedule",
+			"fees": "https://www.kraken.com/pro/fees",
 		},
 		"fees": map[string]any{
 			"trading": map[string]any{
 				"tierBased":  true,
 				"percentage": true,
-				"taker":      this.ParseNumber("0.0026"),
-				"maker":      this.ParseNumber("0.0016"),
+				"taker":      this.ParseNumber("0.008"),
+				"maker":      this.ParseNumber("0.004"),
 				"tiers": map[string]any{
-					"taker": []any{[]any{0.0, 0.0026}, []any{50000.0, 0.0024}, []any{100000.0, 0.0022}, []any{250000.0, 0.0020}, []any{500000.0, 0.0018}, []any{1000000.0, 0.0016}, []any{2500000.0, 0.0014}, []any{5000000.0, 0.0012}, []any{10000000.0, 0.0001}},
-					"maker": []any{[]any{0.0, 0.0016}, []any{50000.0, 0.0014}, []any{100000.0, 0.0012}, []any{250000.0, 0.0010}, []any{500000.0, 0.0008}, []any{1000000.0, 0.0006}, []any{2500000.0, 0.0004}, []any{5000000.0, 0.0002}, []any{10000000.0, 0.0}},
+					"taker": []any{[]any{0.0, 0.008}, []any{2500.0, 0.006}, []any{10000.0, 0.0038}, []any{25000.0, 0.0035}, []any{50000.0, 0.003}, []any{100000.0, 0.0025}, []any{250000.0, 0.0022}, []any{500000.0, 0.002}, []any{1000000.0, 0.0018}, []any{2500000.0, 0.0015}, []any{5000000.0, 0.0012}, []any{10000000.0, 0.001}, []any{50000000.0, 0.0009}, []any{100000000.0, 0.0008}, []any{250000000.0, 0.0007}, []any{400000000.0, 0.0006}, []any{500000000.0, 0.0005}},
+					"maker": []any{[]any{0.0, 0.004}, []any{2500.0, 0.003}, []any{10000.0, 0.0022}, []any{25000.0, 0.002}, []any{50000.0, 0.0015}, []any{100000.0, 0.0012}, []any{250000.0, 0.001}, []any{500000.0, 0.0008}, []any{1000000.0, 0.0006}, []any{2500000.0, 0.0004}, []any{5000000.0, 0.0002}, []any{10000000.0, 0.0}, []any{50000000.0, 0.0}, []any{100000000.0, 0.0}, []any{250000000.0, 0.0}, []any{400000000.0, 0.0}, []any{500000000.0, 0.0}},
 				},
 			},
 		},
@@ -761,6 +761,35 @@ func (this *Kraken) FeeToPrecision(symbol *string, fee any) string {
 	return this.DecimalToPrecision(fee, int64(TRUNCATE), marketPrecision["amount"], this.PrecisionMode)
 }
 
+func (this *Kraken) SpotMarketFeeDefaults(base string, quote string) map[string]any {
+	// https://www.kraken.com/pro/fees
+	// https://support.kraken.com/articles/360039299431-how-do-stablecoin-fx-fees-work-
+	if (base == "USDE") || (quote == "USDE") {
+		return map[string]any{
+			"maker": this.ParseNumber("0"),
+			"taker": this.ParseNumber("0"),
+		}
+	}
+	if base == "USDG" {
+		return map[string]any{
+			"maker": this.ParseNumber("0"),
+			"taker": this.ParseNumber("0.0001"),
+		}
+	}
+	var stablecoins []string = []string{"APXUSD", "AUDX", "AUSD", "BRL1", "CASH", "DAI", "EURC", "EURCV", "EUROP", "EURQ", "EURR", "EURT", "FIDD", "FRNT", "MXNB", "OUSD", "PYUSD", "QCAD", "RLUSD", "SOFID", "TGBP", "TUSD", "USD1", "USAT", "USDC", "USDD", "USDGO", "USDPT", "USDQ", "USDR", "USDS", "USDSUI", "USDT", "USDSM", "USTABLES", "ZCHF"}
+	var fiatCurrencies []string = []string{"AED", "AUD", "CAD", "CHF", "EUR", "GBP", "JPY", "USD"}
+	var fxPair bool = (this.InArray(base, fiatCurrencies)) && (this.InArray(quote, fiatCurrencies))
+	var peggedPair bool = (quote == "BTC") && ((base == "TBTC") || (base == "WBTC"))
+	if ((this.InArray(base, stablecoins)) || (fxPair)) || (peggedPair) {
+		return map[string]any{
+			"maker": this.ParseNumber("0.002"),
+			"taker": this.ParseNumber("0.002"),
+		}
+	}
+	v1, _ := this.Fees["trading"].(map[string]any)
+	return v1
+}
+
 /**
  * @method
  * @name kraken#fetchMarkets
@@ -879,13 +908,15 @@ func (this *Kraken) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 		if (base == nil) || (quote == nil) {
 			continue
 		}
+		// Use the public fee schedule when AssetPairs returns empty fee arrays.
+		var feeDefaults map[string]any = this.SpotMarketFeeDefaults(*base, *quote)
 		makerFees, _ := market["fees_maker"].([]any)
 		var firstMakerFee []any
 		if 0 < len(makerFees) {
 			firstMakerFee, _ = makerFees[0].([]any)
 		}
 		var firstMakerFeeRate *string = this.SafeString(firstMakerFee, 1)
-		var maker *float64 = nil
+		var maker *float64 = this.SafeNumber(feeDefaults, "maker")
 		if firstMakerFeeRate != nil {
 			maker = this.ParseNumber(Precise.StringDiv(firstMakerFeeRate, "100"))
 		}
@@ -895,7 +926,7 @@ func (this *Kraken) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 			firstTakerFee, _ = takerFees[0].([]any)
 		}
 		var firstTakerFeeRate *string = this.SafeString(firstTakerFee, 1)
-		var taker *float64 = nil
+		var taker *float64 = this.SafeNumber(feeDefaults, "taker")
 		if firstTakerFeeRate != nil {
 			taker = this.ParseNumber(Precise.StringDiv(firstTakerFeeRate, "100"))
 		}

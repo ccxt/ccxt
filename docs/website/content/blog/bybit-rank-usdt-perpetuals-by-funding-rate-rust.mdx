@@ -1,0 +1,77 @@
+---
+title: "How to rank Bybit perpetuals by funding rate in Rust"
+description: "Fetch the funding rate of every linear perpetual on Bybit with one fetch_funding_rates call in Rust and rank the USDT contracts from highest to lowest."
+author: CCXT Team
+date: 2026-06-10T14:01:00Z
+tags: [tutorials, rust, bybit, funding, derivatives]
+---
+
+Funding rates differ widely between contracts. This program fetches the rate of every linear perpetual on Bybit in a single request and prints the five highest and the five lowest among the USDT contracts.
+
+`fetch_funding_rates` returns a `HashMap<String, FundingRate>` keyed by symbol.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bybit
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Bybit, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Bybit::new(None);
+    exchange.load_markets(false, ()).await?;
+
+    // Without symbols Bybit returns the linear (USDT and USDC) perpetuals.
+    let rates = exchange.fetch_funding_rates(None, Params::none()).await?;
+    let mut rows: Vec<(&String, f64)> = rates
+        .iter()
+        .filter(|(symbol, _)| symbol.ends_with("/USDT:USDT"))
+        .filter_map(|(symbol, r)| Some((symbol, r.funding_rate?)))
+        .collect();
+    rows.sort_by(|a, b| b.1.total_cmp(&a.1));
+
+    println!("{} USDT perpetuals with a funding rate", rows.len());
+    println!("Highest (longs pay the most)");
+    for (symbol, rate) in rows.iter().take(5) {
+        println!("  {symbol:<22} {:+.4}%", rate * 100.0);
+    }
+    println!("Lowest (shorts pay the most)");
+    for (symbol, rate) in rows.iter().rev().take(5) {
+        println!("  {symbol:<22} {:+.4}%", rate * 100.0);
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+Highest (longs pay the most)
+  INX/USDT:USDT          +0.1568%
+  PLAYSOUT/USDT:USDT     +0.1524%
+  GMT/USDT:USDT          +0.1491%
+Lowest (shorts pay the most)
+  CYPH/USDT:USDT         -1.4327%
+  MINA/USDT:USDT         -0.8454%
+```
+
+The extremes are almost always small, volatile contracts. A rate of -1.4% for one settlement looks attractive to a long, but it exists because the contract trades far from its index, and the price can move by more than the funding collected.
+
+Rates apply per funding interval, and Bybit contracts do not all share the same interval. Check the interval before comparing two contracts.
+
+## Exchange reference
+
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)

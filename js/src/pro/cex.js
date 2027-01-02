@@ -7,7 +7,7 @@
 //  ---------------------------------------------------------------------------
 import { sha256 } from '@noble/hashes/sha2.js';
 import cexRest from '../cex.js';
-import { ArgumentsRequired, ExchangeError, BadRequest, InvalidNonce } from '../base/errors.js';
+import { ArgumentsRequired, ExchangeError, BadRequest, InvalidNonce, NetworkError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp, ArrayCache } from '../base/ws/Cache.js';
 //  ---------------------------------------------------------------------------
@@ -21,6 +21,7 @@ export default class cex extends cexRest {
                 'watchTickers': true,
                 'watchTrades': true,
                 'watchTradesForSymbols': false,
+                'unWatchTrades': true,
                 'watchMyTrades': true,
                 'watchOrders': true,
                 'watchOrderBook': true,
@@ -177,6 +178,59 @@ export default class cex extends cexRest {
         const trades = await this.watch(url, messageHash, request, subscriptionHash);
         return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
     }
+    /**
+     * @method
+     * @name cex#unWatchTrades
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://cex.io/websocket-api#old-pair-room
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once the unsubscribe request has been sent (cex does not acknowledge it)
+     */
+    async unWatchTrades(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const symbolValue = this.safeString(market, 'symbol', '');
+        const url = this.safeString(this.urls['api'], 'ws', '');
+        const client = this.client(url);
+        const subscriptionHash = 'old:' + symbolValue;
+        if (subscriptionHash in client.subscriptions) {
+            // leaves the same room watchTrades joined
+            const baseId = this.safeString(market, 'base', '');
+            const quoteId = this.safeString(market, 'quote', '');
+            const message = {
+                'e': 'unsubscribe',
+                'rooms': ['pair-' + baseId + '-' + quoteId],
+            };
+            try {
+                // use the same connection and throttle as watchTrades so we cannot overtake a queued subscribe
+                await this.sendWsMessage(url, this.deepExtend(message, params));
+            }
+            catch (e) {
+                throw new NetworkError(this.id + ' could not unsubscribe ' + subscriptionHash);
+            }
+        }
+        // cex does not acknowledge an unsubscribe, it just stops sending the room's messages,
+        // so the subscription is cleaned up as soon as the request is sent
+        const currentSymbol = this.safeString(this.options['watchTrades'], 'symbol');
+        if (currentSymbol === symbol) {
+            // one symbol is watched at a time, its trades resolve the shared 'trades' hash
+            const watchTradesDict = this.extend({}, this.safeDict(this.options, 'watchTrades', {}));
+            watchTradesDict['symbol'] = undefined;
+            this.options['watchTrades'] = watchTradesDict;
+            this.cleanUnsubscription(client, 'trades', 'unsubscribe:trades');
+        }
+        const subscription = {
+            'topic': 'trades',
+            'symbols': [symbol],
+        };
+        this.cleanCache(subscription);
+        const unsubHash = 'unsubscribe:' + subscriptionHash;
+        this.cleanUnsubscription(client, subscriptionHash, unsubHash);
+        return true;
+    }
     handleTradesSnapshot(client, message) {
         //
         //     {
@@ -233,6 +287,12 @@ export default class cex extends cexRest {
         //         ]
         //     }
         //
+        const symbol = this.safeString(this.options['watchTrades'], 'symbol');
+        if ((symbol === undefined) || !(symbol in this.trades)) {
+            // the room sends its history snapshot first, an update before it is a late frame of
+            // a room left by unWatchTrades, which cex does not acknowledge (trade frames carry no pair)
+            return;
+        }
         this.handleTradesInner(client, message);
     }
     handleTradesInner(client, message) {

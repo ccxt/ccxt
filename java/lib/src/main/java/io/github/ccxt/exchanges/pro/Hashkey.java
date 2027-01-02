@@ -32,7 +32,7 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", true); put("watchOHLCV", true); put("watchOrderBook", true); put("watchOrders", true); put("watchTicker", true); put("watchTrades", true); put("watchTradesForSymbols", false); put("watchPositions", false); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://stream-glb.hashkey.com/quote/ws/v1"); put("private", "wss://stream-glb.hashkey.com/api/v1/ws"); }}); put("test", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://stream-glb.sim.hashkeydev.com/quote/ws/v1"); put("private", "wss://stream-glb.sim.hashkeydev.com/api/v1/ws"); }}); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("listenKeyRefreshRate", 3600000L); put("listenKey", null); put("watchBalance", new HashMap<String, Object>() {{ put("fetchBalanceSnapshot", true); put("awaitBalanceSnapshot", false); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("keepAlive", 10000L); }}); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", true); put("watchOHLCV", true); put("watchOrderBook", true); put("watchOrders", true); put("watchTicker", true); put("watchTrades", true); put("watchTradesForSymbols", false); put("watchPositions", false); put("unWatchOHLCV", true); put("unWatchOrderBook", true); put("unWatchTicker", true); put("unWatchTrades", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://stream-glb.hashkey.com/quote/ws/v1"); put("private", "wss://stream-glb.hashkey.com/api/v1/ws"); }}); put("test", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("public", "wss://stream-glb.sim.hashkeydev.com/quote/ws/v1"); put("private", "wss://stream-glb.sim.hashkeydev.com/api/v1/ws"); }}); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("listenKeyRefreshRate", 3600000L); put("listenKey", null); put("watchBalance", new HashMap<String, Object>() {{ put("fetchBalanceSnapshot", true); put("awaitBalanceSnapshot", false); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("keepAlive", 10000L); }}); }});
     }
 
     public CompletableFuture<Object> wathPublic(Map<String, Object> market, String topic, String messageHash, Map<String, Object> params) {
@@ -47,6 +47,53 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
         request.put("event", "sub");
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("public") : null));
         return (this.<Object>watch(url, messageHash, this.deepExtend(request, params), messageHash, null)).join();
+    }
+
+    /**
+     * @description sends a cancel request for a public topic and drops the subscription and its cache
+     * @param {object} market the market to unsubscribe from
+     * @param {string} topic exchange topic name the subscription was opened with
+     * @param {string} subHash the messageHash the watch method subscribed with
+     * @param {object} subscription the cache to clean, see cleanCache
+     * @returns {boolean} true
+     */
+    public CompletableFuture<Boolean> unSubscribePublic(Map<String, Object> market, String topic, String subHash, Map<String, Object> subscription, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unSubscribePublicCore(market, topic, subHash, subscription, params));
+    }
+
+    private Boolean unSubscribePublicCore(Map<String, Object> market, String topic, String subHash, Map<String, Object> subscription, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("public") : null));
+        Client client = this.client(url);
+        Map<String, Object> _m2 = client.subscriptions;
+        Boolean isSubscribed = (((_m2) != null && (_m2).containsKey(subHash)));
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("symbol", ((market) == null ? null : (market).get("id")));
+        request.put("topic", topic);
+        request.put("event", "cancel");
+        Map<String, Object> message = this.deepExtend(request, params);
+        try {
+            if (Boolean.TRUE.equals(isSubscribed)) {
+                // Queue behind any subscribe still waiting for the connection or throttle.
+                (this.sendWsMessage(url, message)).join();
+            } else {
+                // Best effort only: do not open a new connection just to cancel.
+                ((client).send(message)).join();
+            }
+        } catch (Throwable _ex3) {
+            Throwable e = (_ex3 instanceof java.util.concurrent.CompletionException && _ex3.getCause() != null) ? _ex3.getCause() : _ex3;
+            if (Boolean.TRUE.equals(isSubscribed)) {
+                throw new NetworkError(((this.id + " could not unsubscribe ") + subHash));
+            }
+        }
+        // HashKey does not acknowledge cancels. Clean up after the write, but do not
+        // remove a new watch started during a best-effort cancel.
+        if (((Boolean.TRUE.equals(isSubscribed)) || (!((((client.subscriptions) != null && (client.subscriptions).containsKey(subHash))))))) {
+            this.cleanCache(subscription);
+            String unsubHash = ("unsubscribe:" + subHash);
+            this.cleanUnsubscription(client, subHash, unsubHash, false);
+        }
+        return true;
     }
 
     public CompletableFuture<io.github.ccxt.ws.ArrayCache> watchPrivate(String messageHash) {
@@ -96,6 +143,33 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
         return BaseExchange.toArray(this.filterBySinceLimit(ohlcv, since, limitResolved, 0L, true), OHLCV.class, OHLCV::new);
     }
 
+    /**
+     * @description stops watching candlesticks for a market and timeframe
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified symbol of the market to unwatch OHLCV data for
+     * @returns {boolean} true
+     */
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
+    }
+
+    private Boolean unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
+        if (timeframe == null) { timeframe = "1m"; }
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
+        String interval = this.safeString(this.timeframes, timeframe, timeframe);
+        String topic = ("kline_" + interval);
+        String subHash = ((("ohlcv:" + symbolValue) + ":") + timeframe);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "ohlcv");
+        subscription.put("symbolsAndTimeframes", new ArrayList<Object>(Arrays.asList(new ArrayList<String>(Arrays.asList(symbolValue, timeframe)))));
+        return (this.unSubscribePublic(market, topic, subHash, subscription, params)).join();
+    }
+
     public void handleOHLCV(Client client, Map<String, Object> message) {
         //
         //     {
@@ -132,6 +206,12 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
         if (((timeframe) == null)) {
             return;
         }
+        String messageHash = ((("ohlcv:" + symbol) + ":") + timeframe);
+        Map<String, Object> _m0 = client.subscriptions;
+        if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+            // Ignore candles still in flight after cancellation.
+            return;
+        }
         Map<String, Object> ohlcvsBySymbol = (Map<String, Object>) (Object) (this.ohlcvs);
         Map<String, Object> symbolOhlcvs = this.safeDict(ohlcvsBySymbol, symbol, new HashMap<String, Object>());
         if (!((((symbolOhlcvs) != null && (symbolOhlcvs).containsKey(timeframe))))) {
@@ -147,7 +227,6 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
             List<Object> parsed = this.parseWsOHLCV(candle, market);
             (stored).append(parsed);
         }
-        String messageHash = ((("ohlcv:" + symbol) + ":") + timeframe);
         (client).resolve(stored, messageHash);
     }
 
@@ -188,6 +267,30 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
         return new Ticker((this.wathPublic(market, topic, messageHash, params)).join());
     }
 
+    /**
+     * @description stops watching the ticker for a market
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @returns {boolean} true
+     */
+    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, params));
+    }
+
+    private Boolean unWatchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
+        String subHash = ("ticker:" + symbolValue);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "ticker");
+        subscription.put("symbols", new ArrayList<String>(Arrays.asList(symbolValue)));
+        return (this.unSubscribePublic(market, "realtimes", subHash, subscription, params)).join();
+    }
+
     public void handleTicker(Client client, Map<String, Object> message) {
         //
         //     {
@@ -221,6 +324,11 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
         Map<String, Object> ticker = this.parseTicker(this.safeDict(data, 0L, new HashMap<String, Object>()), null);
         String symbol = this.safeString(ticker, "symbol", "");
         String messageHash = ("ticker:" + symbol);
+        Map<String, Object> _m0 = client.subscriptions;
+        if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+            // a ticker hashkey pushed before it processed an unWatchTicker, which it does not acknowledge
+            return;
+        }
         (this.tickers).put((symbol), ticker);
         (client).resolve(ticker, messageHash);
     }
@@ -252,6 +360,30 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
         return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
+    /**
+     * @description stops watching trades for a market
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified market symbol of the market trades were made in
+     * @returns {boolean} true
+     */
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
+    }
+
+    private Boolean unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
+        String subHash = ("trades:" + symbolValue);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "trades");
+        subscription.put("symbols", new ArrayList<String>(Arrays.asList(symbolValue)));
+        return (this.unSubscribePublic(market, "trade", subHash, subscription, params)).join();
+    }
+
     public void handleTrades(Client client, Map<String, Object> message) {
         //
         //     {
@@ -280,6 +412,12 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
         String marketId = this.safeString(message, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
+        String messageHash = ("trades:" + symbol);
+        Map<String, Object> _m0 = client.subscriptions;
+        if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+            // Ignore trades still in flight after cancellation.
+            return;
+        }
         Map<String, Object> tradesBySymbol = this.trades;
         if (!((((tradesBySymbol) != null && (tradesBySymbol).containsKey(symbol))))) {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
@@ -296,7 +434,6 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
                 (stored).append(parsed);
             }
         }
-        String messageHash = (("trades" + ":") + symbol);
         (client).resolve(stored, messageHash);
     }
 
@@ -319,6 +456,30 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
         String messageHash = ("orderbook:" + symbolValue);
         io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.wathPublic(market, topic, messageHash, params)).join());
         return new OrderBook((orderbook).limit());
+    }
+
+    /**
+     * @description stops watching the order book for a market
+     * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+     * @param {string} symbol unified symbol of the market to unwatch the order book for
+     * @returns {boolean} true
+     */
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
+    }
+
+    private Boolean unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
+        String subHash = ("orderbook:" + symbolValue);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "orderbook");
+        subscription.put("symbols", new ArrayList<String>(Arrays.asList(symbolValue)));
+        return (this.unSubscribePublic(market, "depth", subHash, subscription, params)).join();
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message) {
@@ -354,6 +515,11 @@ public class Hashkey extends io.github.ccxt.exchanges.Hashkey {
         String marketId = this.safeString(message, "symbol");
         String symbol = this.safeSymbol(marketId, null, null, null);
         String messageHash = ("orderbook:" + symbol);
+        Map<String, Object> _m0 = client.subscriptions;
+        if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+            // Ignore snapshots still in flight after cancellation.
+            return;
+        }
         Map<String, Object> orderbooks = (Map<String, Object>) (Object) (this.orderbooks);
         if (!((((orderbooks) != null && (orderbooks).containsKey(symbol))))) {
             (orderbooks).put(symbol, this.orderBook(new HashMap<String, Object>()));

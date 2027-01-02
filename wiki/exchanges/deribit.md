@@ -48,15 +48,26 @@
 * [watchBalance](#watchbalance)
 * [watchTicker](#watchticker)
 * [watchTickers](#watchtickers)
+* [unWatchTicker](#unwatchticker)
+* [unWatchTickers](#unwatchtickers)
 * [watchBidsAsks](#watchbidsasks)
+* [unWatchBidsAsks](#unwatchbidsasks)
 * [watchTrades](#watchtrades)
 * [watchTradesForSymbols](#watchtradesforsymbols)
+* [unWatchTrades](#unwatchtrades)
+* [unWatchTradesForSymbols](#unwatchtradesforsymbols)
 * [watchMyTrades](#watchmytrades)
+* [unWatchMyTrades](#unwatchmytrades)
 * [watchOrderBook](#watchorderbook)
 * [watchOrderBookForSymbols](#watchorderbookforsymbols)
+* [unWatchOrderBook](#unwatchorderbook)
+* [unWatchOrderBookForSymbols](#unwatchorderbookforsymbols)
 * [watchOrders](#watchorders)
+* [unWatchOrders](#unwatchorders)
 * [watchOHLCV](#watchohlcv)
 * [watchOHLCVForSymbols](#watchohlcvforsymbols)
+* [unWatchOHLCV](#unwatchohlcv)
+* [unWatchOHLCVForSymbols](#unwatchohlcvforsymbols)
 
 <a name="fetchTime" id="fetchtime"></a>
 
@@ -1053,6 +1064,50 @@ deribit.watchTickers (symbols?, params?)
 ```
 
 
+<a name="unWatchTicker" id="unwatchticker"></a>
+
+### unWatchTicker{docsify-ignore}
+unsubscribes from the ticker channel
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.interval | <code>str</code> | No | the interval the subscription was opened with. Possible values: 100ms, raw |
+
+
+```javascript
+deribit.unWatchTicker (symbol, params?)
+```
+
+
+<a name="unWatchTickers" id="unwatchtickers"></a>
+
+### unWatchTickers{docsify-ignore}
+unsubscribes from the ticker channel for a list of symbols
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbols of the markets to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.interval | <code>str</code> | No | the interval the subscription was opened with. Possible values: 100ms, raw |
+
+
+```javascript
+deribit.unWatchTickers (symbols, params?)
+```
+
+
 <a name="watchBidsAsks" id="watchbidsasks"></a>
 
 ### watchBidsAsks{docsify-ignore}
@@ -1071,6 +1126,27 @@ watches best bid & ask for symbols
 
 ```javascript
 deribit.watchBidsAsks (symbols?, params?)
+```
+
+
+<a name="unWatchBidsAsks" id="unwatchbidsasks"></a>
+
+### unWatchBidsAsks{docsify-ignore}
+unsubscribes from the best bid & ask channel for a list of symbols
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbols of the markets to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+deribit.unWatchBidsAsks (symbols, params?)
 ```
 
 
@@ -1121,6 +1197,50 @@ deribit.watchTradesForSymbols (symbols, since?, limit?, params?)
 ```
 
 
+<a name="unWatchTrades" id="unwatchtrades"></a>
+
+### unWatchTrades{docsify-ignore}
+unsubscribes from the trades channel
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.interval | <code>str</code> | No | the interval the subscription was opened with. Possible values: 100ms, raw |
+
+
+```javascript
+deribit.unWatchTrades (symbol, params?)
+```
+
+
+<a name="unWatchTradesForSymbols" id="unwatchtradesforsymbols"></a>
+
+### unWatchTradesForSymbols{docsify-ignore}
+unsubscribes from the trades channel for a list of symbols
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbols of the markets to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.interval | <code>str</code> | No | the interval the subscription was opened with. Possible values: 100ms, raw |
+
+
+```javascript
+deribit.unWatchTradesForSymbols (symbols, params?)
+```
+
+
 <a name="watchMyTrades" id="watchmytrades"></a>
 
 ### watchMyTrades{docsify-ignore}
@@ -1142,6 +1262,28 @@ get the list of trades associated with the user
 
 ```javascript
 deribit.watchMyTrades (symbol, since?, limit?, params?)
+```
+
+
+<a name="unWatchMyTrades" id="unwatchmytrades"></a>
+
+### unWatchMyTrades{docsify-ignore}
+unsubscribes from the user trades channel
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | No | not used by deribit.unWatchMyTrades, the channel covers all markets |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.interval | <code>str</code> | No | the interval the subscription was opened with. Possible values: raw, 100ms |
+
+
+```javascript
+deribit.unWatchMyTrades (symbol?, params?)
 ```
 
 
@@ -1190,6 +1332,56 @@ deribit.watchOrderBookForSymbols (symbols, limit?, params?)
 ```
 
 
+<a name="unWatchOrderBook" id="unwatchorderbook"></a>
+
+### unWatchOrderBook{docsify-ignore}
+unsubscribes from the orderbook channel
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.interval | <code>string</code> | No | the interval the subscription was opened with. Possible values: 100ms, raw |
+| params.useDepthEndpoint | <code>boolean</code> | No | true if the subscription was opened on the book.group.depth.interval channel |
+| params.depth | <code>string</code> | No | the depth the subscription was opened with, used with useDepthEndpoint |
+| params.group | <code>string</code> | No | the group the subscription was opened with, used with useDepthEndpoint |
+
+
+```javascript
+deribit.unWatchOrderBook (symbol, params?)
+```
+
+
+<a name="unWatchOrderBookForSymbols" id="unwatchorderbookforsymbols"></a>
+
+### unWatchOrderBookForSymbols{docsify-ignore}
+unsubscribes from the orderbook channel for a list of symbols
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbols of the markets to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.interval | <code>string</code> | No | the interval the subscription was opened with. Possible values: 100ms, raw |
+| params.useDepthEndpoint | <code>boolean</code> | No | true if the subscription was opened on the book.group.depth.interval channel |
+| params.depth | <code>string</code> | No | the depth the subscription was opened with, used with useDepthEndpoint |
+| params.group | <code>string</code> | No | the group the subscription was opened with, used with useDepthEndpoint |
+
+
+```javascript
+deribit.unWatchOrderBookForSymbols (symbols, params?)
+```
+
+
 <a name="watchOrders" id="watchorders"></a>
 
 ### watchOrders{docsify-ignore}
@@ -1210,6 +1402,30 @@ watches information on multiple orders made by the user
 
 ```javascript
 deribit.watchOrders (symbol, since?, limit?, params?)
+```
+
+
+<a name="unWatchOrders" id="unwatchorders"></a>
+
+### unWatchOrders{docsify-ignore}
+unsubscribes from the user orders channel
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | No | not used by deribit.unWatchOrders, the channel covers all markets |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.interval | <code>str</code> | No | the interval the subscription was opened with. Possible values: raw, 100ms |
+| params.currency | <code>str</code> | No | the currency the subscription was opened with, default is any |
+| params.kind | <code>str</code> | No | the instrument kind the subscription was opened with, default is any |
+
+
+```javascript
+deribit.unWatchOrders (symbol?, params?)
 ```
 
 
@@ -1257,5 +1473,48 @@ watches historical candlestick data containing the open, high, low, and close pr
 
 ```javascript
 deribit.watchOHLCVForSymbols (symbolsAndTimeframes, since?, limit?, params?)
+```
+
+
+<a name="unWatchOHLCV" id="unwatchohlcv"></a>
+
+### unWatchOHLCV{docsify-ignore}
+unsubscribes from the candlestick channel
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| timeframe | <code>string</code> | Yes | the length of time each candle represents |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+deribit.unWatchOHLCV (symbol, timeframe, params?)
+```
+
+
+<a name="unWatchOHLCVForSymbols" id="unwatchohlcvforsymbols"></a>
+
+### unWatchOHLCVForSymbols{docsify-ignore}
+unsubscribes from the candlestick channel for a list of symbols and timeframes
+
+**Kind**: instance method of [<code>deribit</code>](#deribit)  
+**Returns**: <code>boolean</code> - status of the unwatch request
+
+**See**: https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbolsAndTimeframes | <code>Array&lt;Array&lt;string&gt;&gt;</code> | Yes | array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']] |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+deribit.unWatchOHLCVForSymbols (symbolsAndTimeframes, params?)
 ```
 

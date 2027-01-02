@@ -51,7 +51,7 @@ public partial class backpack : Exchange
         for (int i = 0; i < ((response)?.Count ?? 0); i++)
         {
             Dictionary<string, object> currency = this.parseCurrency(this.safeDict(response, i, new Dictionary<string, object>() {}));
-            if ((!((stock == true)) || ((this.safeString(currency, "type") == "stock"))))
+            if ((!((stock == true)) || ((this.safeString(currency, "type") == "other"))))
             {
                 string currencyCode = this.safeString(currency, "code", "");
                 currencies[currencyCode] = currency;
@@ -91,7 +91,7 @@ public partial class backpack : Exchange
             deposit = false;
             withdraw = false;
         }
-        string assetType = (((stock)) ? "stock" : "crypto");
+        string assetType = (((stock)) ? "other" : "crypto");
         return this.safeCurrencyStructure(new Dictionary<string, object>() { { "id", currencyId }, { "code", code }, { "precision", null }, { "type", assetType }, { "name", this.safeString(rawCurrency, "displayName") }, { "active", active }, { "deposit", deposit }, { "withdraw", withdraw }, { "fee", null }, { "limits", new Dictionary<string, object>() { { "deposit", new Dictionary<string, object>() { { "min", null }, { "max", null } } }, { "withdraw", new Dictionary<string, object>() { { "min", null }, { "max", null } } } } }, { "networks", parsedNetworks }, { "info", rawCurrency } });
     }
 
@@ -1156,27 +1156,42 @@ public partial class backpack : Exchange
         Int64? untilResolved = ((((until != null))) ? until : now);
         Int64 defaultStart = ((untilResolved ?? 0L) - windowLength);
         Int64? startSeconds = this.parseToInt((((double)defaultStart) / 1000.0));
+        Int64? endSeconds = this.parseToInt((((double)(untilResolved ?? 0L)) / 1000.0));
         if ((since != null))
         {
-            startSeconds = this.parseToInt((((double)(since ?? 0L)) / 1000.0));
+            Int64? windowStart = since;
+            // Align intraday and daily windows to the first requested candle.
+            bool fixedWindow = (duration <= 86400000L);
+            if (fixedWindow)
+            {
+                windowStart = (this.parseToInt(Math.Ceiling((((double)(since ?? 0L)) / ((double)duration)))) * duration);
+            }
+            startSeconds = this.parseToInt((((double)(windowStart ?? 0L)) / 1000.0));
+            if ((((until == null)) || ((fixedWindow && ((limit != null))))))
+            {
+                // Cap the exclusive end to the requested number of intervals.
+                Int64 windowEnd = this.parseToInt(this.sum(windowStart, windowLength));
+                Int64 windowEndSeconds = this.parseToInt((((double)windowEnd) / 1000.0));
+                if ((windowEndSeconds < endSeconds))
+                {
+                    endSeconds = windowEndSeconds;
+                }
+            }
         }
-        Int64? endSeconds = this.parseToInt((((double)(untilResolved ?? 0L)) / 1000.0));
-        if ((((since != null)) && ((until == null))))
+        List<object> ohlcvs = new List<object>();
+        if ((startSeconds < endSeconds))
         {
-            Int64 windowEnd = this.parseToInt(this.sum(since, windowLength));
-            Int64 cappedEnd = ((((windowEnd > now))) ? now : windowEnd);
-            endSeconds = this.parseToInt((((double)cappedEnd) / 1000.0));
+            request["startTime"] = startSeconds;
+            request["endTime"] = endSeconds;
+            string price = this.safeString(paramsUntil, "price");
+            IDictionary<string, object> paramsOmitted = ((((price != null))) ? this.omit(paramsUntil, "price") : paramsUntil);
+            if ((price != null))
+            {
+                request["priceType"] = this.capitalize(price);
+            }
+            List<object> response = await this.publicGetApiV1Klines(this.extend(request, paramsOmitted));
+            ohlcvs = response;
         }
-        request["startTime"] = startSeconds;
-        request["endTime"] = endSeconds;
-        string price = this.safeString(paramsUntil, "price");
-        IDictionary<string, object> paramsOmitted = ((((price != null))) ? this.omit(paramsUntil, "price") : paramsUntil);
-        if ((price != null))
-        {
-            request["priceType"] = this.capitalize(price);
-        }
-        List<object> response = await this.publicGetApiV1Klines(this.extend(request, paramsOmitted));
-        List<object> ohlcvs = response;
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved));
     }
 
