@@ -23,7 +23,7 @@ export default class btse extends Exchange {
             'rateLimit': 1000 / 75, // 75 requests per second
             'version': 'v3', // spot v3.3 and v3.2, swap v.2.3
             'certified': false,
-            'pro': false,
+            'pro': true,
             'has': {
                 'CORS': undefined,
                 'spot': true,
