@@ -1,0 +1,70 @@
+{
+    "BTC": {
+        "info": {},
+        "id": "BTC",
+        "numericId": null,
+        "code": "BTC",
+        "precision": 1e-08,
+        "type": "crypto",
+        "name": "Bitcoin",
+        "active": true,
+        "deposit": true,
+        "withdraw": true,
+        "fee": 2.8e-07,
+        "fees": {
+            "BEP20": 2.8e-07,
+            "BTC": 1.5e-05,
+            "BTCSEGWIT": 0.001,
+            "ERC20": 5.4e-06,
+            "BTCLIGHTNING": 1e-06
+        },
+        "networks": {},
+        "limits": {
+            "deposit": {
+                "min": 2e-08,
+                "max": null
+            },
+            "withdraw": {
+                "min": 5.6e-07,
+                "max": 10000000000
+            }
+        },
+        "margin": null
+    },
+    "ETH": {
+        "info": {},
+        "id": "ETH",
+        "numericId": null,
+        "code": "ETH",
+        "precision": 1e-06,
+        "type": "crypto",
+        "name": "Ethereum",
+        "active": true,
+        "deposit": true,
+        "withdraw": true,
+        "fee": 1e-05,
+        "fees": {
+            "BEP20": 1e-05,
+            "ETH": 0.0001,
+            "ARBITRUM": 2e-05,
+            "BASE": 5e-05,
+            "MANTA": 1e-05,
+            "OP": 1.5e-05,
+            "SCROLL": 1e-05,
+            "STARKNET": 1e-05,
+            "ZKSYNCERA": 4e-05
+        },
+        "networks": {},
+        "limits": {
+            "deposit": {
+                "min": 1e-08,
+                "max": null
+            },
+            "withdraw": {
+                "min": 2e-05,
+                "max": 35000
+            }
+        },
+        "margin": null
+    }
+}
