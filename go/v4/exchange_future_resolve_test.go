@@ -7,68 +7,43 @@ import (
 	"time"
 )
 
-// ---------------------------------------------------------------------------
-// Regression tests for the ws future resolve races
-// https://github.com/ccxt/ccxt/issues/29586 (lost wakeup, consumer hangs)
-// ---------------------------------------------------------------------------
+func testResolveClient() *Client { return NewClient("", nil, nil, nil, nil) }
 
-func testResolveClient() *Client {
-	// the futures, rejections and pong state live in the client's own owner
-	// goroutine, which NewClient starts before it returns the client
-	return NewClient("", nil, nil, nil, nil)
-}
-
-// Await checks resolved state and appends its subscriber under one lock, so
-// a concurrent Resolve can never notify an empty subscriber list and strand
-// the consumer. Before the fix the check and the append used two different
-// mutexes and a resolve landing in the gap hung the consumer forever.
-func TestFutureAwaitConcurrentResolveNeverHangs(t *testing.T) {
+func assertResolveNeverHangs(t *testing.T, iters int, label string, step func(i int, done chan struct{})) {
+	t.Helper()
 	prev := runtime.GOMAXPROCS(4)
 	defer runtime.GOMAXPROCS(prev)
-	const iters = 100000
 	for i := 0; i < iters; i++ {
-		fut := NewFuture()
-		got := make(chan struct{})
-		go func() {
-			<-fut.Await()
-			close(got)
-		}()
-		fut.Resolve(i)
-		select {
-		case <-got:
-		case <-time.After(100 * time.Millisecond):
-			t.Fatalf("lost wakeup: consumer hung at iteration %d", i)
-		}
-	}
-}
-
-// FutureRace subscribes under the same lock as its resolved check, a resolve
-// landing between the two would otherwise never wake the racer.
-func TestFutureRaceConcurrentResolveNeverHangs(t *testing.T) {
-	prev := runtime.GOMAXPROCS(4)
-	defer runtime.GOMAXPROCS(prev)
-	const iters = 20000
-	for i := 0; i < iters; i++ {
-		futs := []*Future{NewFuture(), NewFuture(), NewFuture()}
 		done := make(chan struct{})
-		go func() {
-			<-FutureRace(futs).Await()
-			close(done)
-		}()
-		futs[i%3].Resolve(i)
+		step(i, done)
 		select {
 		case <-done:
 		case <-time.After(100 * time.Millisecond):
-			t.Fatalf("FutureRace lost a wakeup at iteration %d", i)
+			t.Fatalf("%s lost wakeup at iteration %d", label, i)
 		}
 	}
+}
+
+func TestFutureAwaitConcurrentResolveNeverHangs(t *testing.T) {
+	assertResolveNeverHangs(t, 100000, "Future.Await", func(i int, done chan struct{}) {
+		fut := NewFuture()
+		go func() { <-fut.Await(); close(done) }()
+		fut.Resolve(i)
+	})
+}
+
+func TestFutureRaceConcurrentResolveNeverHangs(t *testing.T) {
+	assertResolveNeverHangs(t, 20000, "FutureRace", func(i int, done chan struct{}) {
+		futs := []*Future{NewFuture(), NewFuture(), NewFuture()}
+		go func() { <-FutureRace(futs).Await(); close(done) }()
+		futs[i%3].Resolve(i)
+	})
 }
 
 func TestClientRejectAbsentHash(t *testing.T) {
 	for _, hash := range []any{nil, (*string)(nil), ""} {
 		client := testResolveClient()
-		first := client.Future("ticker")
-		second := client.Future("trades")
+		first, second := client.Future("ticker"), client.Future("trades")
 		err := NewError("NetworkError", "unmatched subscription")
 		client.Reject(err, hash)
 		for _, pending := range []<-chan AsyncResult[any]{first, second} {
@@ -105,28 +80,22 @@ func TestClientConcurrentSubscriptionGroup(t *testing.T) {
 	}
 }
 
-// An error rejected while no consumer future exists is retained, ts parity,
-// and fails the next NewFuture fast, drained exactly once.
 func TestClientRejectRetainedWithoutWaiter(t *testing.T) {
-	client := testResolveClient()
-	hash := "ticker:BTC/USDT"
+	client, hash := testResolveClient(), "ticker:BTC/USDT"
 	client.Reject(NewError("NetworkError", "boom"), hash)
 	f := client.NewFuture(hash)
 	select {
 	case received := <-f.Await():
-		v := outcomeOf(received)
-		if _, isErr := v.(error); !isErr {
+		if v := outcomeOf(received); func() bool { _, ok := v.(error); return !ok }() {
 			t.Fatalf("expected retained error, got %v", v)
 		}
 	case <-time.After(100 * time.Millisecond):
 		t.Fatalf("retained rejection was not delivered")
 	}
-	// drained once: the next consumer is not poisoned by the old error
 	f2 := client.NewFuture(hash)
 	select {
 	case received := <-f2.Await():
-		v := outcomeOf(received)
-		t.Fatalf("stale rejection served twice: %v", v)
+		t.Fatalf("stale rejection served twice: %v", outcomeOf(received))
 	case <-time.After(30 * time.Millisecond):
 	}
 	client.Resolve("fresh", hash)
@@ -135,8 +104,6 @@ func TestClientRejectRetainedWithoutWaiter(t *testing.T) {
 	}
 }
 
-// NewFuture and Reject touch the same rejections map, which one owner goroutine
-// now holds alone; concurrent consumer and reject traffic must stay clean.
 func TestClientRejectionsAccessRaceClean(t *testing.T) {
 	client := testResolveClient()
 	var wg sync.WaitGroup

@@ -11,108 +11,70 @@ import (
 	"time"
 )
 
-// newTestExchange builds a base exchange the same way generated exchange
-// constructors do (InitParent wires up the HTTP client transport).
 func newTestExchange() *Exchange {
 	ex := &Exchange{}
 	ex.InitParent(map[string]any{}, ex.Describe(), ex)
 	return ex
 }
 
-// The base exchange HTTP client must use an explicit dual-stack transport
-// (DialContext set, dialing network "tcp") instead of a bare &http.Transport{}.
+func dialLoopback(t *testing.T, addr string, skipOnErr bool, dial func(context.Context, string, string) (net.Conn, error)) net.Conn {
+	t.Helper()
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		if skipOnErr {
+			t.Skipf("listener %s not available: %v", addr, err)
+		}
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	conn, err := dial(ctx, "tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatalf("failed to dial %s over tcp: %v", addr, err)
+	}
+	return conn
+}
+
 func TestDualStackHTTPClientTransport(t *testing.T) {
 	ex := newTestExchange()
 	if ex.httpClient == nil {
 		t.Fatal("httpClient must be initialized")
 	}
-	tr, ok := ex.httpClient.Transport.(*http.Transport)
-	if !ok {
-		t.Fatalf("expected *http.Transport, got %T", ex.httpClient.Transport)
-	}
-	if tr.DialContext == nil {
-		t.Fatal("base httpClient transport must set DialContext (dual-stack)")
+	if tr, ok := ex.httpClient.Transport.(*http.Transport); !ok || tr.DialContext == nil {
+		t.Fatalf("expected *http.Transport with DialContext, got %T", ex.httpClient.Transport)
 	}
 }
 
-// The dual-stack dialer must use the most aggressive Fast Fallback setting:
-// the smallest positive duration (1ns). Zero would mean the 300ms default and
-// a negative value would disable Happy Eyeballs fast fallback altogether.
 func TestDualStackDialerFallbackDelay(t *testing.T) {
-	d := newDualStackDialer()
-	if d.FallbackDelay != time.Nanosecond {
+	if d := newDualStackDialer(); d.FallbackDelay != time.Nanosecond || d.FallbackDelay <= 0 {
 		t.Fatalf("expected FallbackDelay == 1ns, got %v", d.FallbackDelay)
 	}
-	if d.FallbackDelay <= 0 {
-		t.Fatal("FallbackDelay must be positive (negative disables fast fallback, zero means 300ms)")
-	}
 }
 
-// newDualStackTransport must actually dial with network "tcp" (dual-stack,
-// Happy Eyeballs). Prove it against a real local listener.
 func TestDualStackTransportDialsTCP(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	defer ln.Close()
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			c.Close()
-		}
-	}()
-
-	tr := newDualStackTransport()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	conn, err := tr.DialContext(ctx, "tcp", ln.Addr().String())
-	if err != nil {
-		t.Fatalf("dual-stack transport failed to dial tcp: %v", err)
-	}
-	conn.Close()
+	dialLoopback(t, "127.0.0.1:0", false, newDualStackTransport().DialContext).Close()
 }
 
-// When IPv6 loopback is available, the same transport must reach an
-// IPv6-only listener using network "tcp" (i.e. it is not IPv4-only).
 func TestDualStackTransportDialsIPv6Loopback(t *testing.T) {
-	ln, err := net.Listen("tcp", "[::1]:0")
-	if err != nil {
-		t.Skipf("IPv6 loopback not available: %v", err)
-	}
-	defer ln.Close()
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			c.Close()
-		}
-	}()
-
-	tr := newDualStackTransport()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	conn, err := tr.DialContext(ctx, "tcp", ln.Addr().String())
-	if err != nil {
-		t.Fatalf("dual-stack transport failed to dial IPv6 loopback over tcp: %v", err)
-	}
+	conn := dialLoopback(t, "[::1]:0", true, newDualStackTransport().DialContext)
+	defer conn.Close()
 	if _, ok := conn.LocalAddr().(*net.TCPAddr); !ok {
 		t.Fatalf("expected TCP connection, got %T", conn.LocalAddr())
 	}
-	conn.Close()
 }
 
-// Proxy transports built by SetProxyAgents must keep the dual-stack dialer on
-// the HTTP/HTTPS branches; the SOCKS branch keeps its custom SOCKS5 dial
-// (created with network "tcp", never "tcp4").
 func TestDualStackProxyTransports(t *testing.T) {
 	ex := newTestExchange()
-
 	for name, args := range map[string][3]any{
 		"http":  {"http://127.0.0.1:8888", "", ""},
 		"https": {"", "http://127.0.0.1:8888", ""},
@@ -121,66 +83,27 @@ func TestDualStackProxyTransports(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s proxy: %v", name, err)
 		}
-		tr, ok := trAny.(*http.Transport)
-		if !ok {
-			t.Fatalf("%s proxy: expected *http.Transport, got %T", name, trAny)
-		}
-		if tr.DialContext == nil {
-			t.Fatalf("%s proxy transport must set DialContext (dual-stack)", name)
-		}
-		if tr.Proxy == nil {
-			t.Fatalf("%s proxy transport must keep its Proxy func", name)
+		if tr, ok := trAny.(*http.Transport); !ok || tr.DialContext == nil || tr.Proxy == nil {
+			t.Fatalf("%s proxy transport missing DialContext/Proxy: %T", name, trAny)
 		}
 	}
-
-	// SOCKS branch: custom dialer is preserved and no tcp4 sneaks in
 	trAny, err := ex.SetProxyAgents("", "", "socks5://127.0.0.1:1080")
 	if err != nil {
 		t.Fatalf("socks proxy: %v", err)
 	}
-	socksTr, ok := trAny.(*http.Transport)
-	if !ok {
-		t.Fatalf("socks proxy: expected *http.Transport, got %T", trAny)
-	}
-	if socksTr.Dial == nil && socksTr.DialContext == nil {
-		t.Fatal("socks proxy transport must keep its SOCKS5 dialer")
+	if socksTr, ok := trAny.(*http.Transport); !ok || (socksTr.Dial == nil && socksTr.DialContext == nil) {
+		t.Fatalf("socks proxy transport must keep its SOCKS5 dialer: %T", trAny)
 	}
 }
 
-// The WebSocket dialer must set NetDialContext so WS connections are
-// dual-stack too, and it must be able to dial network "tcp".
 func TestDualStackWSDialer(t *testing.T) {
 	d := newWSDialer(nil)
 	if d.NetDialContext == nil && d.NetDial == nil {
 		t.Fatal("WS dialer must set NetDialContext/NetDial for dual-stack dialing")
 	}
-
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	defer ln.Close()
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			c.Close()
-		}
-	}()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	conn, err := d.NetDialContext(ctx, "tcp", ln.Addr().String())
-	if err != nil {
-		t.Fatalf("WS dual-stack dialer failed to dial tcp: %v", err)
-	}
-	conn.Close()
+	dialLoopback(t, "127.0.0.1:0", false, d.NetDialContext).Close()
 }
 
-// Regression guard: no Go source file in this package may force a single-stack
-// network ("tcp4"/"tcp6"). All dialing must use "tcp".
 func TestDualStackNoSingleStackNetworks(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -188,7 +111,7 @@ func TestDualStackNoSingleStackNetworks(t *testing.T) {
 	}
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
-			continue // test files may mention the literals
+			continue
 		}
 		data, err := os.ReadFile(f)
 		if err != nil {

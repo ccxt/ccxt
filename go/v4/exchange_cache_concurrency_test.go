@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// Native concurrency tests: goroutine interleavings have no counterpart in
-// the shared single-event-loop TypeScript cache tests. Run with go test -race.
 type concurrentCache interface {
 	Append(any)
 	GetLimit(any, *int64) *int64
@@ -26,40 +24,25 @@ type concurrentCacheCase struct {
 }
 
 func concurrentCacheCases() []concurrentCacheCase {
-	cases := []concurrentCacheCase{}
-	for _, name := range []string{"plain", "id", "outcome", "side"} {
-		var cache concurrentCache
-		var inner *ArrayCache
-		field, key := "symbol", "id"
-		switch name {
-		case "plain":
-			inner = NewArrayCache(8)
-			cache = inner
-		case "id":
-			c := NewArrayCacheBySymbolById(8)
-			cache, inner = c, c.ArrayCache
-		case "outcome":
-			c := NewArrayCacheByOutcomeById(8)
-			cache, inner = c, c.ArrayCache
-			field = "outcome"
-		case "side":
-			c := NewArrayCacheBySymbolBySide()
-			cache, inner = c, c.ArrayCache
-			key = "side"
-		}
-		cases = append(cases, concurrentCacheCase{
+	makeCase := func(name string, cache concurrentCache, inner *ArrayCache, field, key string) concurrentCacheCase {
+		return concurrentCacheCase{
 			name: name, cache: cache,
-			row: func(i int) any {
-				return map[string]any{field: "A", key: strconv.Itoa(i % 8), "value": i}
-			},
+			row: func(i int) any { return map[string]any{field: "A", key: strconv.Itoa(i % 8), "value": i} },
 			validate: func() string {
 				out := ""
 				inner.submit(func() { out = validateArrayCache(inner, field, key) })
 				return out
 			},
-		})
+		}
 	}
-	return append(cases, timestampCase())
+	plain, byId, byOutcome, bySide := NewArrayCache(8), NewArrayCacheBySymbolById(8), NewArrayCacheByOutcomeById(8), NewArrayCacheBySymbolBySide()
+	return []concurrentCacheCase{
+		makeCase("plain", plain, plain, "symbol", "id"),
+		makeCase("id", byId, byId.ArrayCache, "symbol", "id"),
+		makeCase("outcome", byOutcome, byOutcome.ArrayCache, "outcome", "id"),
+		makeCase("side", bySide, bySide.ArrayCache, "symbol", "side"),
+		timestampCase(),
+	}
 }
 
 func validateArrayCache(inner *ArrayCache, field, key string) string {
@@ -72,8 +55,7 @@ func validateArrayCache(inner *ArrayCache, field, key string) string {
 	}
 	for _, row := range inner.Data {
 		m := row.(map[string]any)
-		stored, found := inner.Hashmap[cacheKeyOf(m, field)][cacheKeyOf(m, key)]
-		if !found || !reflect.DeepEqual(stored, row) {
+		if stored, found := inner.Hashmap[cacheKeyOf(m, field)][cacheKeyOf(m, key)]; !found || !reflect.DeepEqual(stored, row) {
 			return "clear left an orphaned or stale row"
 		}
 	}
@@ -81,13 +63,13 @@ func validateArrayCache(inner *ArrayCache, field, key string) string {
 }
 
 func timestampCase() concurrentCacheCase {
-	timestamp := NewArrayCacheByTimestamp(8)
+	ts := NewArrayCacheByTimestamp(8)
 	return concurrentCacheCase{
-		name: "timestamp", cache: timestamp,
+		name: "timestamp", cache: ts,
 		row: func(i int) any { return []any{i % 8, i} },
 		validate: func() string {
 			out := ""
-			timestamp.submit(func() { out = validateTs(timestamp) })
+			ts.submit(func() { out = validateTs(ts) })
 			return out
 		},
 	}
@@ -99,8 +81,7 @@ func validateTs(timestamp *ArrayCacheByTimestamp) string {
 	}
 	for _, row := range timestamp.Data {
 		ts, _ := cacheTimestampOf(row)
-		stored, found := timestamp.Hashmap[ts]
-		if !found || !reflect.DeepEqual(stored, row) {
+		if stored, found := timestamp.Hashmap[ts]; !found || !reflect.DeepEqual(stored, row) {
 			return "timestamp clear left an orphaned or stale row"
 		}
 	}
@@ -112,44 +93,40 @@ func runCacheWorkers(workers ...func()) {
 	start := make(chan struct{})
 	for _, work := range workers {
 		joined.Add(1)
-		go func() {
-			defer joined.Done()
-			<-start
-			work()
-		}()
+		go func() { defer joined.Done(); <-start; work() }()
 	}
 	close(start)
 	joined.Wait()
 }
 
+func forEachConcurrentCache(t *testing.T, fn func(*testing.T, concurrentCacheCase)) {
+	t.Helper()
+	for _, tc := range concurrentCacheCases() {
+		t.Run(tc.name, func(t *testing.T) { fn(t, tc) })
+	}
+}
+
 func TestArrayCacheConcurrentPolling(t *testing.T) {
-	for _, test := range concurrentCacheCases() {
-		t.Run(test.name, func(t *testing.T) {
-			// Fresh inputs belong to the writer. Snapshots remain shallow, so
-			// readers only inspect length, not maps being merged by Append.
-			runCacheWorkers(func() {
+	forEachConcurrentCache(t, func(t *testing.T, test concurrentCacheCase) {
+		runCacheWorkers(
+			func() {
 				for i := 0; i < 2000; i++ {
 					test.cache.Append(test.row(i))
 					runtime.Gosched()
 				}
-			}, func() {
+			},
+			func() {
 				for i := 0; i < 2000; i++ {
 					for _, symbol := range []any{nil, "A", "unknown"} {
-						// unbounded poll: a torn counter read could exceed the
-						// number of rows ever appended
-						// (an unseen symbol with no limit reads as absent: nil)
-						got := test.cache.GetLimit(symbol, nil)
-						if got == nil {
-							continue
-						}
-						if count := *got; count < 0 || count > 2000 {
-							t.Errorf("invalid concurrent update count: %v", count)
+						if got := test.cache.GetLimit(symbol, nil); got != nil && (*got < 0 || *got > 2000) {
+							t.Errorf("invalid concurrent update count: %v", *got)
 							return
 						}
 					}
 					runtime.Gosched()
 				}
-			}, func() {
+			},
+			func() {
 				for i := 0; i < 2000; i++ {
 					if len(test.cache.ToArray()) > 8 {
 						t.Error("concurrent append exceeded the retained key count")
@@ -157,75 +134,69 @@ func TestArrayCacheConcurrentPolling(t *testing.T) {
 					}
 					runtime.Gosched()
 				}
-			})
-			if err := test.validate(); err != "" {
-				t.Fatal(err)
-			}
-		})
-	}
+			},
+		)
+		if err := test.validate(); err != "" {
+			t.Fatal(err)
+		}
+	})
 }
 
 func TestArrayCacheClearIsAtomic(t *testing.T) {
-	for _, test := range concurrentCacheCases() {
-		t.Run(test.name, func(t *testing.T) {
-			for i := 0; i < 8; i++ {
-				test.cache.Append(test.row(i))
-			}
-			runCacheWorkers(func() {
+	forEachConcurrentCache(t, func(t *testing.T, test concurrentCacheCase) {
+		for i := 0; i < 8; i++ {
+			test.cache.Append(test.row(i))
+		}
+		runLoop := func(step func(int)) func() {
+			return func() {
 				for i := 0; i < 4000; i++ {
-					test.cache.Append(test.row(i))
+					step(i)
+					runtime.Gosched()
+				}
+			}
+		}
+		validateLoop := func(op func(int)) func() {
+			return func() {
+				for i := 0; i < 4000; i++ {
+					op(i)
 					if err := test.validate(); err != "" {
 						t.Error(err)
 						return
 					}
 					runtime.Gosched()
 				}
-			}, func() {
-				for i := 0; i < 4000; i++ {
-					test.cache.Clear()
-					if err := test.validate(); err != "" {
-						t.Error(err)
-						return
-					}
-					runtime.Gosched()
-				}
-			}, func() {
-				for i := 0; i < 4000; i++ {
-					test.cache.GetLimit(nil, nil)
-					test.cache.GetLimit("A", nil)
-					runtime.Gosched()
-				}
-			})
-			test.cache.Clear()
-			if len(test.cache.ToArray()) != 0 || *test.cache.GetLimit(nil, nil) != 0 {
-				t.Fatal("final clear must reset both storage and counters")
 			}
-		})
-	}
+		}
+		runCacheWorkers(
+			validateLoop(func(i int) { test.cache.Append(test.row(i)) }),
+			validateLoop(func(int) { test.cache.Clear() }),
+			runLoop(func(int) { test.cache.GetLimit(nil, nil); test.cache.GetLimit("A", nil) }),
+		)
+		test.cache.Clear()
+		if len(test.cache.ToArray()) != 0 || *test.cache.GetLimit(nil, nil) != 0 {
+			t.Fatal("final clear must reset both storage and counters")
+		}
+	})
 }
 
 func TestArrayCacheLockedPollingPreservesDeferredReset(t *testing.T) {
-	for _, test := range concurrentCacheCases() {
-		t.Run(test.name, func(t *testing.T) {
-			test.cache.Append(test.row(0))
-			test.cache.Append(test.row(1))
-			for i := 0; i < 2; i++ {
-				if *test.cache.GetLimit(nil, nil) != 2 || *test.cache.GetLimit("A", nil) != 2 {
-					t.Fatal("polling must defer reset until the next append")
-				}
+	forEachConcurrentCache(t, func(t *testing.T, test concurrentCacheCase) {
+		checkLimits := func(want int64, msg string) {
+			if *test.cache.GetLimit(nil, nil) != want || *test.cache.GetLimit("A", nil) != want {
+				t.Fatal(msg)
 			}
-			test.cache.Append(test.row(1))
-			if *test.cache.GetLimit(nil, nil) != 1 || *test.cache.GetLimit("A", nil) != 1 {
-				t.Fatal("append must consume the pending resets")
-			}
-			test.cache.Clear()
-			if len(test.cache.ToArray()) != 0 || *test.cache.GetLimit(nil, nil) != 0 {
-				t.Fatal("clear must reset cache and counters")
-			}
-			test.cache.Append(test.row(0))
-			if *test.cache.GetLimit(nil, nil) != 1 || *test.cache.GetLimit("A", nil) != 1 {
-				t.Fatal("append after clear must start fresh")
-			}
-		})
-	}
+		}
+		test.cache.Append(test.row(0))
+		test.cache.Append(test.row(1))
+		checkLimits(2, "polling must defer reset until the next append")
+		checkLimits(2, "polling must defer reset until the next append")
+		test.cache.Append(test.row(1))
+		checkLimits(1, "append must consume the pending resets")
+		test.cache.Clear()
+		if len(test.cache.ToArray()) != 0 || *test.cache.GetLimit(nil, nil) != 0 {
+			t.Fatal("clear must reset cache and counters")
+		}
+		test.cache.Append(test.row(0))
+		checkLimits(1, "append after clear must start fresh")
+	})
 }

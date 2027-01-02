@@ -14,13 +14,8 @@ func awaitClosed(t *testing.T, future *Future) {
 	if future == nil {
 		t.Fatal("Close returned a nil future")
 	}
-	select {
-	case res := <-future.Await():
-		if res.Err != nil {
-			t.Fatalf("Disconnected resolved with error: %v", res.Err)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("Close returned a Disconnected future that never resolves")
+	if res, _ := receiveWithin(t, future.Await()); res.Err != nil {
+		t.Fatalf("Disconnected resolved with error: %v", res.Err)
 	}
 }
 
@@ -43,12 +38,8 @@ func TestBaseExchangeCloseNeverConnected(t *testing.T) {
 	url := "ws://127.0.0.1:1"
 	ws := newNeverConnectedWSClient(url)
 	ex := &BaseExchange{Clients: map[string]*WSClient{url: ws}}
-	pending := ws.Future("ticker")
-	done := make(chan struct{})
-	go func() {
-		ex.Close()
-		close(done)
-	}()
+	pending, done := ws.Future("ticker"), make(chan struct{})
+	go func() { ex.Close(); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(time.Second):

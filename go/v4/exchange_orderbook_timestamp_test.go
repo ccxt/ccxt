@@ -4,36 +4,19 @@ import "testing"
 
 func TestOrderBookFieldSetters(t *testing.T) {
 	var ob OrderBookInterface = NewWsOrderBook(snapshotFixture(), nil)
-	ts := int64(1786541223727)
-	nonce := int64(7)
-	datetime := "2026-01-01T00:00:00.000Z"
-	symbol := "BTC/USDT"
+	ts, nonce, datetime, symbol := int64(1786541223727), int64(7), "2026-01-01T00:00:00.000Z", "BTC/USDT"
 	ob.SetTimestamp(&ts)
 	ob.SetDatetime(&datetime)
 	ob.SetNonce(&nonce)
 	ob.SetSymbol(&symbol)
-	if got := ob.GetValue("timestamp", nil); got != ts {
-		t.Fatalf("timestamp: got %v want %d", got, ts)
+	if ob.GetValue("timestamp", nil) != ts || ob.GetValue("datetime", nil) != datetime || ob.GetNonce() != nonce || ob.GetValue("symbol", nil) != symbol {
+		t.Fatalf("setters mismatch: ts=%v dt=%v nonce=%v sym=%v", ob.GetValue("timestamp", nil), ob.GetValue("datetime", nil), ob.GetNonce(), ob.GetValue("symbol", nil))
 	}
-	if got := ob.GetValue("datetime", nil); got != datetime {
-		t.Fatalf("datetime: got %v want %s", got, datetime)
-	}
-	if got := ob.GetNonce(); got != nonce {
-		t.Fatalf("nonce: got %v want %d", got, nonce)
-	}
-	if got := ob.GetValue("symbol", nil); got != symbol {
-		t.Fatalf("symbol: got %v want %s", got, symbol)
-	}
-	var absentInt *int64
-	var absentStr *string
-	ob.SetTimestamp(absentInt)
-	ob.SetDatetime(absentStr)
-	ob.SetNonce(absentInt)
-	ob.SetSymbol(absentStr)
-	if got := ob.GetValue("timestamp", nil); got != ts {
-		t.Fatalf("typed-nil timestamp must be a no-op, got %v", got)
-	}
-	if got := ob.GetNonce(); got != nonce {
-		t.Fatalf("typed-nil nonce must be a no-op, got %v", got)
+	ob.SetTimestamp((*int64)(nil))
+	ob.SetDatetime((*string)(nil))
+	ob.SetNonce((*int64)(nil))
+	ob.SetSymbol((*string)(nil))
+	if ob.GetValue("timestamp", nil) != ts || ob.GetNonce() != nonce {
+		t.Fatalf("typed-nil setters must be no-ops: ts=%v nonce=%v", ob.GetValue("timestamp", nil), ob.GetNonce())
 	}
 }

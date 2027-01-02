@@ -8,10 +8,8 @@ import (
 )
 
 func main() {
-	RUN_BASE_TESTS := base.GetCliArgValue("--baseTests")
-	WS_TESTS := base.GetCliArgValue("--ws")
-	if RUN_BASE_TESTS {
-		if WS_TESTS {
+	if base.GetCliArgValue("--baseTests") {
+		if base.GetCliArgValue("--ws") {
 			cache.TestWsCache()
 			cache.TestWsOrderBook()
 			fmt.Println("Base WS tests passed!")
@@ -21,16 +19,9 @@ func main() {
 			}
 			fmt.Println("Base REST tests passed!")
 		}
-
 		return
 	}
-	tests := base.NewTestMainClass()
-
-	argvExchange := base.GetCliPositionalArg(0)
-	argvSymbol := base.GetCliPositionalArg(1)
-	argvMethod := base.GetCliPositionalArgString(2)
-
-	res := <-tests.InitAsync(argvExchange, argvSymbol, argvMethod)
+	res := <-base.NewTestMainClass().InitAsync(base.GetCliPositionalArg(0), base.GetCliPositionalArg(1), base.GetCliPositionalArgString(2))
 	fmt.Printf("Got res: %v\n", res.Value)
 	if res.Err != nil {
 		panic(res.Err)

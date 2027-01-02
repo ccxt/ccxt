@@ -2,21 +2,16 @@ package ccxt
 
 import "testing"
 
-// the prediction caches and the base map fields are plain Go maps: a nil map and a missing key both answer absent
-func getEventPanics(ex *PredictionExchange, key string) (panicked bool) {
-	defer func() { panicked = recover() != nil }()
-	ex.GetEvent(key)
-	return false
+func getEventPanics(ex *PredictionExchange, key string) bool {
+	return recoverPanic(func() { ex.GetEvent(key) }) != nil
 }
 
-// GetEvent throws BadSymbol on a miss (as on the base); a nil map and a missing key both miss
 func TestPredictionCacheNilAndMissingKeyReads(t *testing.T) {
 	ex := &PredictionExchange{}
 	if !getEventPanics(ex, "e1") {
 		t.Fatalf("nil caches: GetEvent must throw")
 	}
-	ex.Events = map[string]any{"e1": map[string]any{"id": "e1"}}
-	ex.Events_by_slug = map[string]any{}
+	ex.Events, ex.Events_by_slug = map[string]any{"e1": map[string]any{"id": "e1"}}, map[string]any{}
 	if !getEventPanics(ex, "missing") {
 		t.Fatalf("missing key: GetEvent must throw")
 	}

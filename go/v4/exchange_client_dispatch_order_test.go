@@ -5,14 +5,9 @@ import (
 	"time"
 )
 
-// One frame settles two hashes. The waiter woken by the first one re-watches the
-// second; it must get a fresh future, never the sibling the same frame settles
-// (js resolves on a microtask, after the handler has settled both).
 func TestDispatchMessageSettlesAfterHandlerReturns(t *testing.T) {
 	client := NewClient("", nil, nil, nil, nil)
-	first := client.NewFuture("first")
-	second := client.NewFuture("second")
-
+	first, second := client.NewFuture("first"), client.NewFuture("second")
 	type observation struct {
 		secondPending bool
 		rewatched     *Future
@@ -20,12 +15,10 @@ func TestDispatchMessageSettlesAfterHandlerReturns(t *testing.T) {
 	observed := make(chan observation, 1)
 	go func() {
 		<-first.Await()
-		observed <- observation{secondPending: client.FutureHas("second"), rewatched: client.NewFuture("second")}
+		observed <- observation{client.FutureHas("second"), client.NewFuture("second")}
 	}()
-
-	client.OnMessageCallback = func(c any, message any) {
+	client.OnMessageCallback = func(any, any) {
 		client.Resolve("a", "first")
-		// with an eager settle the waiter runs here; give it the chance to look
 		select {
 		case got := <-observed:
 			observed <- got
@@ -34,18 +27,14 @@ func TestDispatchMessageSettlesAfterHandlerReturns(t *testing.T) {
 		client.Resolve("b", "second")
 	}
 	client.DispatchMessage(client, "frame")
-
 	var got observation
 	select {
 	case got = <-observed:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the waiter on the first hash was never woken")
 	}
-	if got.secondPending {
-		t.Fatal("the waiter woken by the first hash saw the second still pending")
-	}
-	if got.rewatched == second {
-		t.Fatal("a re-watch of the second hash took the future the same frame settles")
+	if got.secondPending || got.rewatched == second {
+		t.Fatalf("unexpected eager settle observation: pending=%v sameFuture=%v", got.secondPending, got.rewatched == second)
 	}
 	select {
 	case result := <-second.Await():

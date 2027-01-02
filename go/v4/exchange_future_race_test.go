@@ -8,211 +8,152 @@ import (
 	"time"
 )
 
-// ---------------------------------------------------------------------------
-// Future: basic resolve / reject
-// ---------------------------------------------------------------------------
+func newFutures(n int) []*Future {
+	futures := make([]*Future, n)
+	for i := range futures {
+		futures[i] = NewFuture()
+	}
+	return futures
+}
+
+func afterDelay(d time.Duration, fn func()) {
+	go func() {
+		time.Sleep(d)
+		fn()
+	}()
+}
+
+func awaitOutcomeWithin(t *testing.T, ch <-chan AsyncResult[any], d time.Duration) any {
+	t.Helper()
+	select {
+	case received := <-ch:
+		return outcomeOf(received)
+	case <-time.After(d):
+		t.Fatal("timed out")
+		return nil
+	}
+}
+
+func assertFutureVal(t *testing.T, ch <-chan AsyncResult[any], want any) {
+	t.Helper()
+	if got := awaitOutcomeWithin(t, ch, time.Second); got != want {
+		t.Fatalf("expected %v, got %v", want, got)
+	}
+}
+
+func assertFutureErr(t *testing.T, ch <-chan AsyncResult[any], wantMsg string) {
+	t.Helper()
+	got := awaitOutcomeWithin(t, ch, time.Second)
+	err, ok := got.(error)
+	if !ok {
+		t.Fatalf("expected error, got %T: %v", got, got)
+	}
+	if wantMsg != "" && err.Error() != wantMsg {
+		t.Fatalf("expected %q, got %q", wantMsg, err.Error())
+	}
+}
+
+func assertFutureNoResolve(t *testing.T, ch <-chan AsyncResult[any], d time.Duration) {
+	t.Helper()
+	select {
+	case received := <-ch:
+		t.Fatalf("did not expect a result, got %v", outcomeOf(received))
+	case <-time.After(d):
+	}
+}
+
+func baselineGoroutines() int {
+	runtime.GC()
+	time.Sleep(50 * time.Millisecond)
+	return runtime.NumGoroutine()
+}
 
 func TestFutureResolve(t *testing.T) {
 	f := NewFuture()
 	f.Resolve("test")
-
-	ch := f.Await()
-	result := outcomeOf(<-ch)
-	if result != "test" {
-		t.Fatalf("expected 'test', got %v", result)
-	}
+	assertFutureVal(t, f.Await(), "test")
 }
 
 func TestFutureResolveNil(t *testing.T) {
 	f := NewFuture()
 	f.Resolve()
-
-	ch := f.Await()
-	result := outcomeOf(<-ch)
-	if result != nil {
-		t.Fatalf("expected nil, got %v", result)
-	}
+	assertFutureVal(t, f.Await(), nil)
 }
 
 func TestFutureReject(t *testing.T) {
 	f := NewFuture()
-	testErr := errors.New("test error")
-	f.Reject(testErr)
-
-	ch := f.Await()
-	result := outcomeOf(<-ch)
-	err, ok := result.(error)
-	if !ok {
-		t.Fatalf("expected error, got %T: %v", result, result)
-	}
-	if err.Error() != "test error" {
-		t.Fatalf("expected 'test error', got '%s'", err.Error())
-	}
+	f.Reject(errors.New("test error"))
+	assertFutureErr(t, f.Await(), "test error")
 }
-
-// ---------------------------------------------------------------------------
-// Future: await before / after resolution
-// ---------------------------------------------------------------------------
 
 func TestFutureAwaitBeforeResolve(t *testing.T) {
 	f := NewFuture()
 	ch := f.Await()
-
-	go func() {
-		time.Sleep(10 * time.Millisecond)
-		f.Resolve("delayed")
-	}()
-
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "delayed" {
-			t.Fatalf("expected 'delayed', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out waiting for resolve")
-	}
+	afterDelay(10*time.Millisecond, func() { f.Resolve("delayed") })
+	assertFutureVal(t, ch, "delayed")
 }
 
 func TestFutureAwaitAfterResolve(t *testing.T) {
 	f := NewFuture()
 	f.Resolve("immediate")
-
-	ch := f.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "immediate" {
-			t.Fatalf("expected 'immediate', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out; Await on already-resolved future should return immediately")
-	}
+	assertFutureVal(t, f.Await(), "immediate")
 }
 
 func TestFutureAwaitBeforeReject(t *testing.T) {
 	f := NewFuture()
 	ch := f.Await()
-
-	go func() {
-		time.Sleep(10 * time.Millisecond)
-		f.Reject(errors.New("delayed error"))
-	}()
-
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		err, ok := result.(error)
-		if !ok {
-			t.Fatalf("expected error, got %T: %v", result, result)
-		}
-		if err.Error() != "delayed error" {
-			t.Fatalf("expected 'delayed error', got '%s'", err.Error())
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out waiting for reject")
-	}
+	afterDelay(10*time.Millisecond, func() { f.Reject(errors.New("delayed error")) })
+	assertFutureErr(t, ch, "delayed error")
 }
 
 func TestFutureAwaitAfterReject(t *testing.T) {
 	f := NewFuture()
 	f.Reject(errors.New("already rejected"))
-
-	ch := f.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		err, ok := result.(error)
-		if !ok {
-			t.Fatalf("expected error, got %T: %v", result, result)
-		}
-		if err.Error() != "already rejected" {
-			t.Fatalf("expected 'already rejected', got '%s'", err.Error())
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out; Await on already-rejected future should return immediately")
-	}
+	assertFutureErr(t, f.Await(), "already rejected")
 }
-
-// ---------------------------------------------------------------------------
-// Future: idempotency — only the first Resolve/Reject takes effect
-// ---------------------------------------------------------------------------
 
 func TestFutureResolveOnlyOnce(t *testing.T) {
 	f := NewFuture()
 	f.Resolve("first")
-	f.Resolve("second") // should be ignored
-
-	ch := f.Await()
-	result := outcomeOf(<-ch)
-	if result != "first" {
-		t.Fatalf("expected 'first', got %v", result)
-	}
+	f.Resolve("second")
+	assertFutureVal(t, f.Await(), "first")
 }
 
 func TestFutureRejectOnlyOnce(t *testing.T) {
 	f := NewFuture()
 	f.Reject(errors.New("first error"))
 	f.Reject(errors.New("second error"))
-
-	ch := f.Await()
-	result := outcomeOf(<-ch)
-	err := result.(error)
-	if err.Error() != "first error" {
-		t.Fatalf("expected 'first error', got '%s'", err.Error())
-	}
+	assertFutureErr(t, f.Await(), "first error")
 }
 
 func TestFutureResolveAfterRejectIgnored(t *testing.T) {
 	f := NewFuture()
 	f.Reject(errors.New("rejected"))
 	f.Resolve("too late")
-
-	ch := f.Await()
-	result := outcomeOf(<-ch)
-	if _, ok := result.(error); !ok {
-		t.Fatal("expected error from reject, got non-error (resolve was not ignored)")
-	}
+	assertFutureErr(t, f.Await(), "")
 }
 
 func TestFutureRejectAfterResolveIgnored(t *testing.T) {
 	f := NewFuture()
 	f.Resolve("resolved")
 	f.Reject(errors.New("too late"))
-
-	ch := f.Await()
-	result := outcomeOf(<-ch)
-	if _, ok := result.(error); ok {
-		t.Fatal("expected resolved value, got error (reject was not ignored)")
-	}
-	if result != "resolved" {
-		t.Fatalf("expected 'resolved', got %v", result)
-	}
+	assertFutureVal(t, f.Await(), "resolved")
 }
-
-// ---------------------------------------------------------------------------
-// Future: multiple Await callers on the same future
-// ---------------------------------------------------------------------------
 
 func TestFutureMultipleAwaiters(t *testing.T) {
 	f := NewFuture()
-
 	const n = 10
-	results := make([]interface{}, n)
+	results := make([]any, n)
 	var wg sync.WaitGroup
 	wg.Add(n)
-
 	for i := 0; i < n; i++ {
 		go func(idx int) {
 			defer wg.Done()
-			ch := f.Await()
-			results[idx] = outcomeOf(<-ch)
+			results[idx] = outcomeOf(<-f.Await())
 		}(i)
 	}
-
 	time.Sleep(10 * time.Millisecond)
 	f.Resolve("shared")
-
 	wg.Wait()
 	for i, r := range results {
 		if r != "shared" {
@@ -221,643 +162,207 @@ func TestFutureMultipleAwaiters(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// FutureRace: resolve before race
-// ---------------------------------------------------------------------------
-
 func TestRaceWithPrecompletedFuture(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	f1.Resolve("immediate success")
-
-	race := FutureRace([]*Future{f1, f2})
-	ch := race.Await()
-
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "immediate success" {
-			t.Fatalf("expected 'immediate success', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	f[0].Resolve("immediate success")
+	assertFutureVal(t, FutureRace(f).Await(), "immediate success")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: resolve after race (delayed)
-// ---------------------------------------------------------------------------
 
 func TestRaceSuccessAfter(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	race := FutureRace([]*Future{f1, f2})
-
-	go func() {
-		time.Sleep(10 * time.Millisecond)
-		f1.Resolve("first")
-	}()
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "first" {
-			t.Fatalf("expected 'first', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	race := FutureRace(f)
+	afterDelay(10*time.Millisecond, func() { f[0].Resolve("first") })
+	assertFutureVal(t, race.Await(), "first")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: resolve before calling race (synchronous)
-// ---------------------------------------------------------------------------
 
 func TestRaceSuccessBefore(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	race := FutureRace([]*Future{f1, f2})
-
-	f1.Resolve("first")
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "first" {
-			t.Fatalf("expected 'first', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	race := FutureRace(f)
+	f[0].Resolve("first")
+	assertFutureVal(t, race.Await(), "first")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: first rejection propagates
-// ---------------------------------------------------------------------------
 
 func TestRaceReturnFirstException(t *testing.T) {
-	f1 := NewFuture()
-	race := FutureRace([]*Future{f1})
-
-	f1.Reject(errors.New("Error in future1"))
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		err, ok := result.(error)
-		if !ok {
-			t.Fatalf("expected error, got %T: %v", result, result)
-		}
-		if err.Error() != "Error in future1" {
-			t.Fatalf("expected 'Error in future1', got '%s'", err.Error())
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := NewFuture()
+	race := FutureRace([]*Future{f})
+	f.Reject(errors.New("Error in future1"))
+	assertFutureErr(t, race.Await(), "Error in future1")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: mixed outcomes — first resolves, second rejects later
-// ---------------------------------------------------------------------------
 
 func TestRaceMixedOutcomes(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	race := FutureRace([]*Future{f1, f2})
-
-	f1.Resolve("first")
-
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		f2.Reject(errors.New("Error in future2"))
-	}()
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "first" {
-			t.Fatalf("expected 'first', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	race := FutureRace(f)
+	f[0].Resolve("first")
+	afterDelay(50*time.Millisecond, func() { f[1].Reject(errors.New("Error in future2")) })
+	assertFutureVal(t, race.Await(), "first")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: rejection wins when it comes first
-// ---------------------------------------------------------------------------
 
 func TestRaceRejectionWins(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	race := FutureRace([]*Future{f1, f2})
-
-	f1.Reject(errors.New("fast error"))
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		err, ok := result.(error)
-		if !ok {
-			t.Fatalf("expected error, got %T: %v", result, result)
-		}
-		if err.Error() != "fast error" {
-			t.Fatalf("expected 'fast error', got '%s'", err.Error())
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	race := FutureRace(f)
+	f[0].Reject(errors.New("fast error"))
+	assertFutureErr(t, race.Await(), "fast error")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: all futures reject — first rejection propagates
-// ---------------------------------------------------------------------------
 
 func TestRaceAllReject(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	race := FutureRace([]*Future{f1, f2})
-
-	go func() {
-		time.Sleep(10 * time.Millisecond)
-		f1.Reject(errors.New("error1"))
-	}()
-	go func() {
-		time.Sleep(20 * time.Millisecond)
-		f2.Reject(errors.New("error2"))
-	}()
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		err, ok := result.(error)
-		if !ok {
-			t.Fatalf("expected error, got %T: %v", result, result)
-		}
-		if err.Error() != "error1" {
-			t.Fatalf("expected 'error1', got '%s'", err.Error())
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	race := FutureRace(f)
+	afterDelay(10*time.Millisecond, func() { f[0].Reject(errors.New("error1")) })
+	afterDelay(20*time.Millisecond, func() { f[1].Reject(errors.New("error2")) })
+	assertFutureErr(t, race.Await(), "error1")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: timeout — race does not resolve within deadline
-// ---------------------------------------------------------------------------
 
 func TestRaceTimeout(t *testing.T) {
-	f1 := NewFuture()
-	race := FutureRace([]*Future{f1})
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		t.Fatalf("did not expect a result, got %v", result)
-	case <-time.After(100 * time.Millisecond):
-		// expected: race did not complete within deadline
-	}
-
-	// clean up
-	f1.Resolve("late")
+	f := NewFuture()
+	assertFutureNoResolve(t, FutureRace([]*Future{f}).Await(), 100*time.Millisecond)
+	f.Resolve("late")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: completes within a generous deadline
-// ---------------------------------------------------------------------------
 
 func TestRaceCompletesWithinDeadline(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-
-	go func() {
-		time.Sleep(10 * time.Millisecond)
-		f1.Resolve("completed first")
-	}()
-
-	race := FutureRace([]*Future{f1, f2})
-	ch := race.Await()
-
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "completed first" {
-			t.Fatalf("expected 'completed first', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out — race should have completed quickly")
-	}
+	f := newFutures(2)
+	afterDelay(10*time.Millisecond, func() { f[0].Resolve("completed first") })
+	assertFutureVal(t, FutureRace(f).Await(), "completed first")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: single future
-// ---------------------------------------------------------------------------
 
 func TestRaceSingleFuture(t *testing.T) {
 	f := NewFuture()
 	race := FutureRace([]*Future{f})
-
-	go func() {
-		time.Sleep(10 * time.Millisecond)
-		f.Resolve("only")
-	}()
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "only" {
-			t.Fatalf("expected 'only', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	afterDelay(10*time.Millisecond, func() { f.Resolve("only") })
+	assertFutureVal(t, race.Await(), "only")
 }
 
-// ---------------------------------------------------------------------------
-// FutureRace: many futures, only one resolves
-// ---------------------------------------------------------------------------
-
 func TestRaceManyFuturesOneResolves(t *testing.T) {
-	const n = 100
-	futures := make([]*Future, n)
-	for i := 0; i < n; i++ {
-		futures[i] = NewFuture()
-	}
-
+	futures := newFutures(100)
 	race := FutureRace(futures)
-
-	// resolve the 50th future
 	futures[49].Resolve("winner")
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "winner" {
-			t.Fatalf("expected 'winner', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
-
-	// clean up
+	assertFutureVal(t, race.Await(), "winner")
 	for _, f := range futures {
 		f.Resolve("done")
 	}
 }
 
-// ---------------------------------------------------------------------------
-// FutureRace: second future wins when first is slower
-// ---------------------------------------------------------------------------
-
 func TestRaceSecondFutureWins(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	race := FutureRace([]*Future{f1, f2})
-
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		f1.Resolve("slow")
-	}()
-	go func() {
-		time.Sleep(5 * time.Millisecond)
-		f2.Resolve("fast")
-	}()
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "fast" {
-			t.Fatalf("expected 'fast', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	race := FutureRace(f)
+	afterDelay(50*time.Millisecond, func() { f[0].Resolve("slow") })
+	afterDelay(5*time.Millisecond, func() { f[1].Resolve("fast") })
+	assertFutureVal(t, race.Await(), "fast")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: empty futures slice — should not panic, race never resolves
-// ---------------------------------------------------------------------------
 
 func TestRaceEmptyFutures(t *testing.T) {
-	race := FutureRace([]*Future{})
-	ch := race.Await()
-
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		t.Fatalf("empty race should never resolve, got %v", result)
-	case <-time.After(100 * time.Millisecond):
-		// expected
-	}
+	assertFutureNoResolve(t, FutureRace([]*Future{}).Await(), 100*time.Millisecond)
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: concurrent resolve of multiple futures
-// ---------------------------------------------------------------------------
 
 func TestRaceConcurrentResolves(t *testing.T) {
 	const n = 50
-	futures := make([]*Future, n)
-	for i := 0; i < n; i++ {
-		futures[i] = NewFuture()
-	}
-
+	futures := newFutures(n)
 	race := FutureRace(futures)
-
-	// resolve all futures concurrently
 	var wg sync.WaitGroup
 	wg.Add(n)
 	for i := 0; i < n; i++ {
-		go func(idx int) {
-			defer wg.Done()
-			futures[idx].Resolve(idx)
-		}(i)
+		go func(idx int) { defer wg.Done(); futures[idx].Resolve(idx) }(i)
 	}
-
-	ch := race.Await()
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		// any of 0..n-1 is valid
-		idx, ok := result.(int)
-		if !ok {
-			t.Fatalf("expected int, got %T: %v", result, result)
-		}
-		if idx < 0 || idx >= n {
-			t.Fatalf("unexpected index %d", idx)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
+	result := awaitOutcomeWithin(t, race.Await(), time.Second)
+	idx, ok := result.(int)
+	if !ok || idx < 0 || idx >= n {
+		t.Fatalf("expected int in [0,%d), got %T: %v", n, result, result)
 	}
 	wg.Wait()
 }
 
-// ---------------------------------------------------------------------------
-// FutureRace: race result is itself a Future — can be awaited multiple times
-// ---------------------------------------------------------------------------
-
 func TestRaceResultAwaitedMultipleTimes(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	race := FutureRace([]*Future{f1, f2})
-	f1.Resolve("value")
-
-	// First Await
-	ch1 := race.Await()
-	r1 := outcomeOf(<-ch1)
-	if r1 != "value" {
-		t.Fatalf("first await: expected 'value', got %v", r1)
-	}
-
-	// Second Await on the same resolved race future
-	ch2 := race.Await()
-	select {
-	case received := <-ch2:
-		r2 := outcomeOf(received)
-		if r2 != "value" {
-			t.Fatalf("second await: expected 'value', got %v", r2)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out on second await of resolved race future")
-	}
+	f := newFutures(2)
+	race := FutureRace(f)
+	f[0].Resolve("value")
+	assertFutureVal(t, race.Await(), "value")
+	assertFutureVal(t, race.Await(), "value")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: pre-rejected future in the list
-// ---------------------------------------------------------------------------
 
 func TestRaceWithPrerejectedFuture(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	f1.Reject(errors.New("already failed"))
-
-	race := FutureRace([]*Future{f1, f2})
-	ch := race.Await()
-
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		err, ok := result.(error)
-		if !ok {
-			t.Fatalf("expected error, got %T: %v", result, result)
-		}
-		if err.Error() != "already failed" {
-			t.Fatalf("expected 'already failed', got '%s'", err.Error())
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	f[0].Reject(errors.New("already failed"))
+	assertFutureErr(t, FutureRace(f).Await(), "already failed")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: pre-resolved future is NOT the first in the slice
-// ---------------------------------------------------------------------------
 
 func TestRacePrecompletedNotFirst(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	f2.Resolve("second was ready")
-
-	race := FutureRace([]*Future{f1, f2})
-	ch := race.Await()
-
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "second was ready" {
-			t.Fatalf("expected 'second was ready', got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	f[1].Resolve("second was ready")
+	assertFutureVal(t, FutureRace(f).Await(), "second was ready")
 }
-
-// ---------------------------------------------------------------------------
-// FutureRace: all pre-resolved — first wins
-// ---------------------------------------------------------------------------
 
 func TestRaceAllPreresolved(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-	f1.Resolve("first")
-	f2.Resolve("second")
-
-	race := FutureRace([]*Future{f1, f2})
-	ch := race.Await()
-
-	select {
-	case received := <-ch:
-		result := outcomeOf(received)
-		if result != "first" {
-			t.Fatalf("expected 'first' (iteration order), got %v", result)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	f := newFutures(2)
+	f[0].Resolve("first")
+	f[1].Resolve("second")
+	assertFutureVal(t, FutureRace(f).Await(), "first")
 }
 
-// ---------------------------------------------------------------------------
-// FutureRace: resolve with various value types
-// ---------------------------------------------------------------------------
-
 func TestRaceWithVariousTypes(t *testing.T) {
-	tests := []struct {
+	for _, tt := range []struct {
 		name  string
-		value interface{}
+		value any
 	}{
-		{"int", 42},
-		{"string", "hello"},
-		{"nil", nil},
-		{"slice", []int{1, 2, 3}},
-		{"map", map[string]int{"a": 1}},
-		{"bool", true},
-		{"float", 3.14},
-	}
-
-	for _, tt := range tests {
+		{"int", 42}, {"string", "hello"}, {"nil", nil}, {"slice", []int{1, 2, 3}},
+		{"map", map[string]int{"a": 1}}, {"bool", true}, {"float", 3.14},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := NewFuture()
 			race := FutureRace([]*Future{f})
 			f.Resolve(tt.value)
-
-			ch := race.Await()
-			select {
-			case received := <-ch:
-				result := outcomeOf(received)
-				// nil comparison needs special handling
-				if tt.value == nil {
-					if result != nil {
-						t.Fatalf("expected nil, got %v", result)
-					}
-				}
-				// for non-nil, just verify we got something (deep equality
-				// is complex for slices/maps; the point is it doesn't panic)
-			case <-time.After(time.Second):
-				t.Fatal("timed out")
+			got := awaitOutcomeWithin(t, race.Await(), time.Second)
+			if tt.value == nil && got != nil {
+				t.Fatalf("expected nil, got %v", got)
 			}
 		})
 	}
 }
 
-// ---------------------------------------------------------------------------
-// FutureRace: repeated racing of the same futures
-// ---------------------------------------------------------------------------
-
 func TestRaceRepeatedOnSameFutures(t *testing.T) {
-	f1 := NewFuture()
-	f2 := NewFuture()
-
-	race1 := FutureRace([]*Future{f1, f2})
-	race2 := FutureRace([]*Future{f1, f2})
-
-	f1.Resolve("shared value")
-
-	ch1 := race1.Await()
-	ch2 := race2.Await()
-
-	r1 := outcomeOf(<-ch1)
-	r2 := outcomeOf(<-ch2)
-
-	if r1 != "shared value" {
-		t.Fatalf("race1: expected 'shared value', got %v", r1)
-	}
-	if r2 != "shared value" {
-		t.Fatalf("race2: expected 'shared value', got %v", r2)
-	}
+	f := newFutures(2)
+	race1, race2 := FutureRace(f), FutureRace(f)
+	f[0].Resolve("shared value")
+	assertFutureVal(t, race1.Await(), "shared value")
+	assertFutureVal(t, race2.Await(), "shared value")
 }
 
-// ---------------------------------------------------------------------------
-// Goroutine leak: WatchMultiple simulation (#28182)
-// ---------------------------------------------------------------------------
-
 func TestFutureRaceGoroutineLeak(t *testing.T) {
-	const numFutures = 200
-	const iterations = 50
-
-	runtime.GC()
-	time.Sleep(50 * time.Millisecond)
-	baseGoroutines := runtime.NumGoroutine()
-
+	const numFutures, iterations = 200, 50
+	baseGoroutines := baselineGoroutines()
 	for i := 0; i < iterations; i++ {
-		futures := make([]*Future, numFutures)
-		for j := 0; j < numFutures; j++ {
-			futures[j] = NewFuture()
-		}
-
+		futures := newFutures(numFutures)
 		race := FutureRace(futures)
 		futures[0].Resolve("trade_data")
-
-		ch := race.Await()
-		result := outcomeOf(<-ch)
-		if result != "trade_data" {
+		if result := outcomeOf(<-race.Await()); result != "trade_data" {
 			t.Fatalf("expected trade_data, got %v", result)
 		}
 	}
-
 	time.Sleep(100 * time.Millisecond)
-	runtime.GC()
-	time.Sleep(50 * time.Millisecond)
-
-	goroutines := runtime.NumGoroutine()
+	goroutines := baselineGoroutines()
 	leaked := goroutines - baseGoroutines
-
 	t.Logf("base goroutines: %d, current: %d, leaked: %d", baseGoroutines, goroutines, leaked)
-
-	maxAllowed := numFutures * 2
-	if leaked > maxAllowed {
-		t.Errorf("goroutine leak detected: %d goroutines above baseline (max allowed: %d)", leaked, maxAllowed)
+	if leaked > numFutures*2 {
+		t.Errorf("goroutine leak detected: %d goroutines above baseline (max allowed: %d)", leaked, numFutures*2)
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Goroutine leak: worst case — unresolved losers
-// ---------------------------------------------------------------------------
-
 func TestFutureRaceGoroutineGrowthUnresolved(t *testing.T) {
-	const numFutures = 200
-	const iterations = 20
-
-	runtime.GC()
-	time.Sleep(50 * time.Millisecond)
-	baseGoroutines := runtime.NumGoroutine()
-
+	const numFutures, iterations = 200, 20
+	baseGoroutines := baselineGoroutines()
 	allFutures := make([][]*Future, iterations)
-
 	for i := 0; i < iterations; i++ {
-		futures := make([]*Future, numFutures)
-		for j := 0; j < numFutures; j++ {
-			futures[j] = NewFuture()
-		}
+		futures := newFutures(numFutures)
 		allFutures[i] = futures
-
 		race := FutureRace(futures)
 		futures[0].Resolve("data")
-
-		ch := race.Await()
-		<-ch
+		<-race.Await()
 	}
-
 	time.Sleep(100 * time.Millisecond)
 	goroutines := runtime.NumGoroutine()
 	leaked := goroutines - baseGoroutines
-
 	t.Logf("base goroutines: %d, current: %d, leaked: %d", baseGoroutines, goroutines, leaked)
-
-	maxAllowed := iterations * 5
-	if leaked > maxAllowed {
-		t.Errorf("goroutine leak detected: %d goroutines above baseline (max allowed: %d)", leaked, maxAllowed)
+	if leaked > iterations*5 {
+		t.Errorf("goroutine leak detected: %d goroutines above baseline (max allowed: %d)", leaked, iterations*5)
 	}
-
 	for _, futures := range allFutures {
 		for _, f := range futures {
 			f.Resolve("cleanup")
@@ -865,79 +370,41 @@ func TestFutureRaceGoroutineGrowthUnresolved(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// FutureRace: goroutine count scales O(1) not O(N) per call
-// ---------------------------------------------------------------------------
-
 func TestFutureRaceGoroutineCountIsConstant(t *testing.T) {
-	runtime.GC()
-	time.Sleep(50 * time.Millisecond)
-	before := runtime.NumGoroutine()
-
+	before := baselineGoroutines()
 	const n = 500
-	futures := make([]*Future, n)
-	for i := 0; i < n; i++ {
-		futures[i] = NewFuture()
-	}
+	futures := newFutures(n)
 	_ = FutureRace(futures)
-
 	runtime.Gosched()
 	time.Sleep(10 * time.Millisecond)
-	after := runtime.NumGoroutine()
-
-	spawned := after - before
+	spawned := runtime.NumGoroutine() - before
 	t.Logf("futures: %d, goroutines spawned: %d", n, spawned)
-
-	// Old impl would spawn 500 goroutines. New impl spawns 1.
-	// Allow small margin for runtime jitter.
 	if spawned > 10 {
 		t.Errorf("expected O(1) goroutines, but %d were spawned for %d futures", spawned, n)
 	}
-
-	// clean up
 	futures[0].Resolve("done")
 }
 
-// ---------------------------------------------------------------------------
-// Future: subscribers are cleaned up after resolve
-// ---------------------------------------------------------------------------
-
 func TestFutureSubscribersCleanedAfterResolve(t *testing.T) {
 	f := NewFuture()
-
-	// add several subscribers via Await
 	for i := 0; i < 10; i++ {
 		f.Await()
 	}
-
-	st := f.takeState()
-	countBefore := len(st.subs)
-	f.putState(st)
-	if countBefore != 10 {
-		t.Fatalf("expected 10 subscribers before resolve, got %d", countBefore)
+	subCount := func() int { st := f.takeState(); n := len(st.subs); f.putState(st); return n }
+	if got := subCount(); got != 10 {
+		t.Fatalf("expected 10 subscribers before resolve, got %d", got)
 	}
-
 	f.Resolve("done")
-
-	st = f.takeState()
-	countAfter := len(st.subs)
-	f.putState(st)
-	if countAfter != 0 {
-		t.Errorf("expected 0 subscribers after resolve, got %d", countAfter)
+	if got := subCount(); got != 0 {
+		t.Errorf("expected 0 subscribers after resolve, got %d", got)
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Future: concurrent resolve/reject safety (no panics)
-// ---------------------------------------------------------------------------
 
 func TestFutureConcurrentResolveRejectNoPanic(t *testing.T) {
 	const goroutines = 100
 	f := NewFuture()
-
 	var wg sync.WaitGroup
 	wg.Add(goroutines)
-
 	for i := 0; i < goroutines; i++ {
 		go func(idx int) {
 			defer wg.Done()
@@ -948,60 +415,32 @@ func TestFutureConcurrentResolveRejectNoPanic(t *testing.T) {
 			}
 		}(i)
 	}
-
 	wg.Wait()
-
-	// should be resolvable without panic
-	ch := f.Await()
-	select {
-	case <-ch:
-		// good — got a value
-	case <-time.After(time.Second):
-		t.Fatal("timed out")
-	}
+	awaitOutcomeWithin(t, f.Await(), time.Second)
 }
 
-// ---------------------------------------------------------------------------
-// FutureRace: concurrent racing and resolving (stress test)
-// ---------------------------------------------------------------------------
-
 func TestRaceConcurrentStress(t *testing.T) {
-	const races = 50
-	const futuresPerRace = 20
-
+	const races, futuresPerRace = 50, 20
 	var wg sync.WaitGroup
 	wg.Add(races)
-
 	for r := 0; r < races; r++ {
 		go func() {
 			defer wg.Done()
-			futures := make([]*Future, futuresPerRace)
-			for i := 0; i < futuresPerRace; i++ {
-				futures[i] = NewFuture()
-			}
-
+			futures := newFutures(futuresPerRace)
 			race := FutureRace(futures)
-
-			// resolve a random-ish future
 			futures[futuresPerRace/2].Resolve("ok")
-
-			ch := race.Await()
 			select {
-			case received := <-ch:
-				result := outcomeOf(received)
-				if result != "ok" {
+			case received := <-race.Await():
+				if outcomeOf(received) != "ok" {
 					panic("unexpected result")
 				}
 			case <-time.After(5 * time.Second):
 				panic("timed out in stress test")
 			}
-
-			// clean up
 			for _, f := range futures {
 				f.Resolve("cleanup")
 			}
 		}()
 	}
-
 	wg.Wait()
 }

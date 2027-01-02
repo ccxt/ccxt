@@ -5,48 +5,32 @@ import (
 	"testing"
 )
 
-// A nil-declared container local typed `map[string]any` / `[]any` is boxed into `any`
-// as a typed nil; every helper must read it exactly like the untyped nil it replaces.
 func TestTypedNilContainerReadsAsAbsent(t *testing.T) {
 	var nilMap map[string]any
 	var nilList []any
+	ex := &BaseExchange{}
 	for name, v := range map[string]any{"map": nilMap, "list": nilList, "untyped": nil} {
-		if derefScalar(v) != nil {
-			t.Errorf("%s: derefScalar = %#v, want nil", name, derefScalar(v))
+		if derefScalar(v) != nil || GetArg([]any{v}, 0, "def") != "def" || SafeValue(map[string]any{"k": v}, "k", "def") != "def" {
+			t.Errorf("%s: derefScalar/GetArg/SafeValue differed from absent", name)
 		}
-		if GetArg([]any{v}, 0, "def") != "def" {
-			t.Errorf("%s: GetArg did not answer the default", name)
-		}
-		ex := &BaseExchange{}
 		if ex.SafeDict(map[string]any{"k": v}, "k") != nil || ex.SafeList(map[string]any{"k": v}, "k") != nil {
-			t.Errorf("%s: SafeDict/SafeList = true", name)
-		}
-		if SafeValue(map[string]any{"k": v}, "k", "def") != "def" {
-			t.Errorf("%s: SafeValue did not answer the default", name)
+			t.Errorf("%s: SafeDict/SafeList != nil", name)
 		}
 		if ex.Omit(v, "k") != nil || ex.Clone(v) != nil || ex.ArrayConcat(v, []any{1}) != nil {
 			t.Errorf("%s: Omit/Clone/ArrayConcat differ from absent", name)
 		}
-		got, _ := json.Marshal(map[string]any{"fee": v})
-		if string(got) != `{"fee":null}` {
+		if got, _ := json.Marshal(map[string]any{"fee": v}); string(got) != `{"fee":null}` {
 			t.Errorf("%s: json = %s", name, got)
 		}
 	}
 }
 
-// negative controls: non-nil empty containers stay present and writable
 func TestEmptyContainerStaysPresent(t *testing.T) {
-	m := map[string]any{}
-	if derefScalar(m) == nil {
-		t.Errorf("empty map read as absent")
-	}
-	l := []any{}
-	if derefScalar(l) == nil {
-		t.Errorf("empty list read as absent")
+	if derefScalar(map[string]any{}) == nil || derefScalar([]any{}) == nil {
+		t.Errorf("empty map/list read as absent")
 	}
 	ex := &BaseExchange{}
-	noMatch := ex.FilterBy([]any{map[string]any{"a": "x"}}, "a", "y")
-	if noMatch == nil || len(noMatch) != 0 {
+	if noMatch := ex.FilterBy([]any{map[string]any{"a": "x"}}, "a", "y"); noMatch == nil || len(noMatch) != 0 {
 		t.Errorf("FilterBy no-match = %#v, want an empty list", noMatch)
 	}
 	if sorted := ex.Sort([]string{}); sorted == nil || len(sorted) != 0 {
@@ -57,22 +41,20 @@ func TestEmptyContainerStaysPresent(t *testing.T) {
 	}
 }
 
-// outcome runs f and reports its result, or "panic" if it panicked.
 func outcome(f func() any) (res any) {
 	defer func() {
-		if r := recover(); r != nil {
+		if recover() != nil {
 			res = "panic"
 		}
 	}()
 	return f()
 }
 
-// container sinks: a typed nil must give the same outcome as untyped nil
 func TestTypedNilContainerSinksMatchUntyped(t *testing.T) {
 	ex := &BaseExchange{}
 	var nilMap map[string]any
 	var nilList []any
-	sinks := map[string]func(v any) any{
+	for name, f := range map[string]func(v any) any{
 		"SortBy":          func(v any) any { return ex.SortBy(v, "a") },
 		"SortBy2":         func(v any) any { return ex.SortBy2(v, "a", "b") },
 		"GroupBy":         func(v any) any { return ex.GroupBy(v, "a") },
@@ -80,12 +62,10 @@ func TestTypedNilContainerSinksMatchUntyped(t *testing.T) {
 		"Rawencode":       func(v any) any { return ex.Rawencode(v) },
 		"Urlencode":       func(v any) any { return ex.Urlencode(v) },
 		"UrlencodeNested": func(v any) any { return ex.UrlencodeNested(v) },
-	}
-	for name, f := range sinks {
+	} {
 		want, _ := json.Marshal(outcome(func() any { return f(nil) }))
 		for kind, v := range map[string]any{"map": nilMap, "list": nilList} {
-			got, _ := json.Marshal(outcome(func() any { return f(v) }))
-			if string(got) != string(want) {
+			if got, _ := json.Marshal(outcome(func() any { return f(v) })); string(got) != string(want) {
 				t.Errorf("%s(typed-nil %s) = %s, untyped nil = %s", name, kind, got, want)
 			}
 		}

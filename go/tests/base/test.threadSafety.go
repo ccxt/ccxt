@@ -8,17 +8,6 @@ import (
 	ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
 )
 
-// One exchange instance is shared by many goroutines: every call of a user runs on its own
-// goroutine. These tests use one instance from many goroutines at once, without any network.
-//
-// Writing a Go map from two goroutines, or reading it while it is written, is a runtime
-// *fatal* ("concurrent map writes"), not a recoverable panic. So the options and the market
-// tables are not maps: the fields are *sync.Map / ccxt.SyncMap / ccxt.SafeBox values, safe by their type
-// (go/v4/exchange_safe_map.go). Run with the race detector to also catch unsynchronized
-// accesses that happen not to crash:
-//
-//	go run -C go -race ./tests/main.go --baseTests
-
 const threadSafetyGoroutines = 16
 
 func runConcurrently(goroutines int, body func(goroutine int)) {
@@ -28,7 +17,7 @@ func runConcurrently(goroutines int, body func(goroutine int)) {
 		wg.Add(1)
 		go func(goroutine int) {
 			defer wg.Done()
-			<-start // release everyone at once
+			<-start
 			body(goroutine)
 		}(g)
 	}
@@ -36,30 +25,31 @@ func runConcurrently(goroutines int, body func(goroutine int)) {
 	wg.Wait()
 }
 
-func TestThreadSafety() {
-	testOptionsSnapshot()
-	testOptionsConcurrentReadWrite()
-	testOptionsLockedCounter()
-	testBinanceRequestIdConcurrent()
-	testBinanceStreamConcurrent()
-	testBinanceOptionsReadWhileWritten()
-	testMarketsReloadWhileRead()
-	testWsCachesConcurrent()
-	testOrderBookConcurrent()
-	testOrderBookResetWhileLimited()
-	testWsClientFuturesConcurrent()
-	testWsClientStateConcurrent()
+func runWorkers(iterations int, ops ...func(g, i int)) {
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		op := ops[g%len(ops)]
+		for i := 0; i < iterations; i++ {
+			op(g, i)
+		}
+	})
 }
 
-// ---- options -------------------------------------------------------------------------------
+func TestThreadSafety() {
+	for _, fn := range []func(){
+		testOptionsSnapshot, testOptionsConcurrentReadWrite, testOptionsLockedCounter,
+		testBinanceRequestIdConcurrent, testBinanceStreamConcurrent, testBinanceOptionsReadWhileWritten,
+		testMarketsReloadWhileRead, testWsCachesConcurrent, testOrderBookConcurrent,
+		testOrderBookResetWhileLimited, testWsClientFuturesConcurrent, testWsClientStateConcurrent,
+	} {
+		fn()
+	}
+}
 
-// the options are a *sync.Map: the field itself is the thread-safe dictionary
 func testOptionsSnapshot() {
 	ex := ccxt.NewBinance(nil)
 	ccxt.SafeMapReplace(ex.Options, map[string]any{"a": 1})
 	Assert(ccxt.SafeMapLen(ex.Options) == 1 && ccxt.SafeMapGet(ex.Options, "a") == 1, "Replace must make the options those of its argument")
-	copied := ccxt.SafeMapToMap(ex.Options)
-	shared := ccxt.SafeMapToMap(ex.Options)
+	copied, shared := ccxt.SafeMapToMap(ex.Options), ccxt.SafeMapToMap(ex.Options)
 	ex.Options.Store("b", 2)
 	ex.Options.Store("a", 3)
 	Assert(len(copied) == 1 && copied["a"] == 1, "a copy taken before the writes must not change")
@@ -73,10 +63,9 @@ func testOptionsSnapshot() {
 	Assert(!present, "Delete must remove the key")
 	_, present = ex.GetOptions()["a"]
 	Assert(!present, "GetOptions must not show a deleted key")
-	ex.Options.Delete("missing") // a no-op, not a panic
+	ex.Options.Delete("missing")
 	key := "k"
-	value := "v"
-	ex.SetOption(&key, value) // a pointer key is stored as its value
+	ex.SetOption(&key, "v")
 	Assert(ccxt.SafeMapGet(ex.Options, "k") == "v", "SetOption must store under the dereferenced key")
 	Assert(*ex.SafeString(ex.Options, "k") == "v", "the safe readers must read a sync.Map")
 	ex.SetOption("d", 5)
@@ -94,48 +83,38 @@ func testOptionsSnapshot() {
 func testOptionsConcurrentReadWrite() {
 	ex := ccxt.NewBinance(nil)
 	const iterations = 2000
-	runConcurrently(threadSafetyGoroutines, func(g int) {
-		for i := 0; i < iterations; i++ {
-			switch g % 4 {
-			case 0:
-				ex.Options.Store(fmt.Sprintf("key%d", g), i)
-			case 1:
-				ex.Options.Store("shared", i)
-				ex.Options.Delete("shared")
-			case 2:
-				got := ex.SafeString(ex.Options, "defaultType")
-				Assert(got != nil && *got == "spot", "defaultType must not disappear from the options")
-				Assert(ccxt.SafeMapGet(ex.Options, "defaultType") == "spot", "defaultType must not disappear from the options")
-			default:
-				for range ccxt.SafeMapToMap(ex.Options) { // ranging over a snapshot is safe while others write
-				}
-				ex.Options.Range(func(key any, value any) bool { return true })
+	runWorkers(iterations,
+		func(g, i int) { ex.Options.Store(fmt.Sprintf("key%d", g), i) },
+		func(_, i int) { ex.Options.Store("shared", i); ex.Options.Delete("shared") },
+		func(_, _ int) {
+			got := ex.SafeString(ex.Options, "defaultType")
+			Assert(got != nil && *got == "spot", "defaultType must not disappear from the options")
+			Assert(ccxt.SafeMapGet(ex.Options, "defaultType") == "spot", "defaultType must not disappear from the options")
+		},
+		func(_, _ int) {
+			for range ccxt.SafeMapToMap(ex.Options) {
 			}
-		}
-	})
+			ex.Options.Range(func(any, any) bool { return true })
+		},
+	)
 	for g := 0; g < threadSafetyGoroutines; g += 4 {
-		Assert(ccxt.SafeMapGet(ex.Options, fmt.Sprintf("key%d", g)) == iterations-1, "the last write of every goroutine must be kept")
-		Assert(ccxt.SafeMapToMap(ex.Options)[fmt.Sprintf("key%d", g)] == iterations-1, "the snapshot must show the last write")
+		k := fmt.Sprintf("key%d", g)
+		Assert(ccxt.SafeMapGet(ex.Options, k) == iterations-1, "the last write of every goroutine must be kept")
+		Assert(ccxt.SafeMapToMap(ex.Options)[k] == iterations-1, "the snapshot must show the last write")
 	}
 }
 
-// a counter kept in the options needs LockId / UnlockId around its read-modify-write
 func testOptionsLockedCounter() {
 	ex := ccxt.NewBinance(nil)
 	const iterations = 1000
-	runConcurrently(threadSafetyGoroutines, func(g int) {
-		for i := 0; i < iterations; i++ {
-			ex.LockId()
-			ex.Options.Store("counter", *ex.SafeInteger(ex.Options, "counter", 0)+1)
-			ex.UnlockId()
-		}
+	runWorkers(iterations, func(_, _ int) {
+		ex.LockId()
+		ex.Options.Store("counter", *ex.SafeInteger(ex.Options, "counter", 0)+1)
+		ex.UnlockId()
 	})
-	got := *ex.SafeInteger(ex.Options, "counter", 0)
-	Assert(got == threadSafetyGoroutines*iterations, "every locked increment must be counted")
+	Assert(*ex.SafeInteger(ex.Options, "counter", 0) == threadSafetyGoroutines*iterations, "every locked increment must be counted")
 }
 
-// every call must get an id of its own: a duplicated id makes the exchange's answer to one
-// subscription resolve another one
 func testBinanceRequestIdConcurrent() {
 	ex := ccxtpro.NewBinance(nil)
 	urls := []string{"wss://stream.binance.com:9443/ws/0", "wss://fstream.binance.com/ws/1"}
@@ -163,17 +142,13 @@ func testBinanceRequestIdConcurrent() {
 	}
 }
 
-// a subscription hash is assigned a stream once, and the per-stream subscription counters
-// must add up to the subscriptions that were assigned
 func testBinanceStreamConcurrent() {
 	ex := ccxtpro.NewBinance(nil)
-	const hashesPerGoroutine = 100
-	const subscriptionsPerHash = 2
+	const hashesPerGoroutine, subscriptionsPerHash = 100, 2
 	streams := make([]map[string]string, threadSafetyGoroutines)
 	runConcurrently(threadSafetyGoroutines, func(g int) {
 		streams[g] = map[string]string{}
 		for i := 0; i < hashesPerGoroutine; i++ {
-			// half of the hashes are private to the goroutine, half are shared by all of them
 			hash := fmt.Sprintf("shared:%d", i)
 			if i%2 == 0 {
 				hash = fmt.Sprintf("goroutine%d:%d", g, i)
@@ -183,8 +158,8 @@ func testBinanceStreamConcurrent() {
 		}
 	})
 	assigned := map[string]string{}
-	for g := range streams {
-		for hash, stream := range streams[g] {
+	for _, m := range streams {
+		for hash, stream := range m {
 			previous, ok := assigned[hash]
 			Assert(!ok || previous == stream, "a hash must be assigned to one stream only")
 			assigned[hash] = stream
@@ -204,40 +179,28 @@ func testBinanceStreamConcurrent() {
 	Assert(*ex.SafeInteger(options, "streamIndex", int64(-1)) == int64(distinctHashes-1), "streamIndex must advance once per assignment")
 }
 
-// what a real program does: some goroutines subscribe (writing options) while others run
-// unified methods, all of which read options
 func testBinanceOptionsReadWhileWritten() {
 	ex := ccxtpro.NewBinance(nil)
 	url := "wss://stream.binance.com:9443/ws/0"
-	const iterations = 2000
-	runConcurrently(threadSafetyGoroutines, func(g int) {
-		for i := 0; i < iterations; i++ {
-			switch g % 4 {
-			case 0:
-				ex.RequestId(url)
-			case 1:
-				hash := fmt.Sprintf("goroutine%d:%d", g, i)
-				ex.Stream("spot", &hash, 1)
-			case 2:
-				// HandleOption is how a method reads its settings
-				Assert(ex.HandleOption("watchOrderBook", "limit", 5) != nil, "HandleOption must keep its default")
-				ex.HandleMarketTypeAndParams("watchOrderBook", nil, map[string]any{})
-			default:
-				Assert(*ex.SafeString(ex.Options, "defaultType", "") != "", "defaultType must not disappear from the options")
-				_ = ex.SafeDict(ex.Options, "streamLimits")
-			}
-		}
-	})
+	runWorkers(2000,
+		func(_, _ int) { ex.RequestId(url) },
+		func(g, i int) { hash := fmt.Sprintf("goroutine%d:%d", g, i); ex.Stream("spot", &hash, 1) },
+		func(_, _ int) {
+			Assert(ex.HandleOption("watchOrderBook", "limit", 5) != nil, "HandleOption must keep its default")
+			ex.HandleMarketTypeAndParams("watchOrderBook", nil, map[string]any{})
+		},
+		func(_, _ int) {
+			Assert(*ex.SafeString(ex.Options, "defaultType", "") != "", "defaultType must not disappear from the options")
+			_ = ex.SafeDict(ex.Options, "streamLimits")
+		},
+	)
 }
-
-// ---- markets -------------------------------------------------------------------------------
 
 func threadSafetyMarkets(count int) []any {
 	bases := []string{"BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "BNB"}
-	markets := []any{}
+	markets := make([]any, 0, count)
 	for i := 0; i < count; i++ {
-		base := bases[i%len(bases)]
-		quote := "USDT"
+		base, quote := bases[i%len(bases)], "USDT"
 		if i >= len(bases) {
 			quote = fmt.Sprintf("Q%d", i/len(bases))
 		}
@@ -251,76 +214,63 @@ func threadSafetyMarkets(count int) []any {
 	return markets
 }
 
-// LoadMarkets (true) replaces the market and currency tables while other goroutines are in the
-// middle of calls that read them: SetMarkets is what publishes them
 func testMarketsReloadWhileRead() {
 	ex := ccxt.NewBinance(nil)
 	ex.SetMarkets(threadSafetyMarkets(16))
-	const iterations = 300
 	btcUsdt, ethUsdtId, btc := "BTC/USDT", "ETHUSDT", "BTC"
-	runConcurrently(threadSafetyGoroutines, func(g int) {
-		for i := 0; i < iterations; i++ {
-			switch g % 4 {
-			case 0:
-				// a reload: the same first 16 markets every time, sometimes more
-				ex.SetMarkets(threadSafetyMarkets(16 + (i%3)*8))
-			case 1:
-				market := ex.Market(&btcUsdt)
-				Assert(market["id"] == "BTCUSDT", "Market () must find a market during a reload")
-				Assert(ex.SafeMarket(&ethUsdtId)["symbol"] == "ETH/USDT", "SafeMarket () must resolve an id during a reload")
-			case 2:
-				_, known := ex.Markets.Load("SOL/USDT")
-				Assert(known, "the markets table must hold a market during a reload")
-				_, known = ccxt.SafeMapToMap(ex.Markets)["SOL/USDT"]
-				Assert(known, "a snapshot of the markets must hold a market during a reload")
-				for _, symbol := range ex.Symbols.Get() {
-					_ = symbol
-				}
-			default:
-				currency := ex.Currency(&btc)
-				Assert(currency["code"] == "BTC", "Currency () must find a currency during a reload")
-				for code := range ccxt.SafeMapToMap(ex.Currencies) {
-					_ = code
-				}
+	runWorkers(300,
+		func(_, i int) { ex.SetMarkets(threadSafetyMarkets(16 + (i%3)*8)) },
+		func(_, _ int) {
+			Assert(ex.Market(&btcUsdt)["id"] == "BTCUSDT", "Market () must find a market during a reload")
+			Assert(ex.SafeMarket(&ethUsdtId)["symbol"] == "ETH/USDT", "SafeMarket () must resolve an id during a reload")
+		},
+		func(_, _ int) {
+			_, known := ex.Markets.Load("SOL/USDT")
+			Assert(known, "the markets table must hold a market during a reload")
+			_, known = ccxt.SafeMapToMap(ex.Markets)["SOL/USDT"]
+			Assert(known, "a snapshot of the markets must hold a market during a reload")
+			for range ex.Symbols.Get() {
 			}
-		}
-	})
+		},
+		func(_, _ int) {
+			Assert(ex.Currency(&btc)["code"] == "BTC", "Currency () must find a currency during a reload")
+			for range ccxt.SafeMapToMap(ex.Currencies) {
+			}
+		},
+	)
 	Assert(ccxt.SafeMapLen(ex.Markets) >= 16 && len(ex.GetMarkets()) >= 16, "the markets must be there after the reloads")
 }
 
-// ---- websocket state -----------------------------------------------------------------------
-
-// every connection runs its frame handler on its own goroutine: handlers of two connections
-// write the same caches while the caller's goroutines read them
 func testWsCachesConcurrent() {
 	ex := ccxtpro.NewBinance(nil)
-	const iterations = 1000
 	symbols := []string{"BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT"}
-	runConcurrently(threadSafetyGoroutines, func(g int) {
-		for i := 0; i < iterations; i++ {
-			symbol := symbols[(g+i)%len(symbols)]
-			switch g % 4 {
-			case 0:
-				ex.Tickers.Store(symbol, ccxt.Ticker{})
-				ex.Bidsasks.Store(symbol, ccxt.Ticker{})
-				ex.Balance.Store(symbol, map[string]any{"free": i})
-			case 1:
-				ex.Orderbooks.Store(symbol, ex.OrderBook())
-				ex.Ohlcvs.Store(symbol, map[string]any{"1m": i})
-				ex.Tickers.Delete(symbol)
-			case 2:
-				_ = ex.Tickers.Get(symbol)
-				_, _ = ex.Orderbooks.Load(symbol)
-				_ = ex.SafeDict(ex.Balance, symbol)
-				_ = ex.SafeValue(&ex.Ohlcvs, symbol)
-			default:
-				for range ex.Tickers.ToMap() {
-				}
-				_ = ex.Orderbooks.Len()
-				_ = ccxt.SafeMapToMap(ex.Balance)
+	runWorkers(1000,
+		func(g, i int) {
+			s := symbols[(g+i)%len(symbols)]
+			ex.Tickers.Store(s, ccxt.Ticker{})
+			ex.Bidsasks.Store(s, ccxt.Ticker{})
+			ex.Balance.Store(s, map[string]any{"free": i})
+		},
+		func(g, i int) {
+			s := symbols[(g+i)%len(symbols)]
+			ex.Orderbooks.Store(s, ex.OrderBook())
+			ex.Ohlcvs.Store(s, map[string]any{"1m": i})
+			ex.Tickers.Delete(s)
+		},
+		func(g, i int) {
+			s := symbols[(g+i)%len(symbols)]
+			_ = ex.Tickers.Get(s)
+			_, _ = ex.Orderbooks.Load(s)
+			_ = ex.SafeDict(ex.Balance, s)
+			_ = ex.SafeValue(&ex.Ohlcvs, s)
+		},
+		func(_, _ int) {
+			for range ex.Tickers.ToMap() {
 			}
-		}
-	})
+			_ = ex.Orderbooks.Len()
+			_ = ccxt.SafeMapToMap(ex.Balance)
+		},
+	)
 	Assert(ex.Orderbooks.Len() == len(symbols) && ex.Orderbooks.Get("BTC/USDT") != nil, "every stored order book must be kept")
 	Assert(ex.Ohlcvs.Get("BTC/USDT")["1m"] != nil && ex.Ohlcvs.Get("missing") == nil, "a typed cache reads its values back")
 	var unset ccxt.SyncMap[int]
@@ -331,75 +281,50 @@ func testWsCachesConcurrent() {
 	Assert(!unset.IsNil() && unset.Len() == 1 && unset.Get("b") == 3 && !stale, "Replace must leave the entries of its argument only")
 }
 
-// one book is written by the frame handler (deltas, cache) and by the snapshot fetch (reset)
-// while the caller reads it
 func testOrderBookConcurrent() {
 	book := ccxt.NewWsOrderBook(map[string]any{"symbol": "BTC/USDT"}, nil)
 	const iterations = 1000
-	runConcurrently(threadSafetyGoroutines, func(g int) {
-		for i := 0; i < iterations; i++ {
+	runWorkers(iterations,
+		func(_, i int) { nonce := int64(i); book.AppendCache(map[string]any{"u": i}); book.SetNonce(&nonce) },
+		func(_, i int) {
 			nonce := int64(i)
-			switch g % 4 {
-			case 0:
-				book.AppendCache(map[string]any{"u": i})
-				book.SetNonce(&nonce)
-			case 1:
-				book.Reset(map[string]any{"symbol": "BTC/USDT", "nonce": nonce, "timestamp": nonce, "bids": []any{[]any{1.0, 2.0}}, "asks": []any{[]any{3.0, 4.0}}})
-				book.ClearNonce()
-			case 2:
-				_ = book.GetCache()
-				_ = book.GetNonce()
-				_ = book.GetValue("timestamp", nil)
-			default:
-				_ = book.ToMap()
-				_ = book.Copy()
-			}
-		}
-	})
+			book.Reset(map[string]any{"symbol": "BTC/USDT", "nonce": nonce, "timestamp": nonce, "bids": []any{[]any{1.0, 2.0}}, "asks": []any{[]any{3.0, 4.0}}})
+			book.ClearNonce()
+		},
+		func(_, _ int) { _ = book.GetCache(); _ = book.GetNonce(); _ = book.GetValue("timestamp", nil) },
+		func(_, _ int) { _ = book.ToMap(); _ = book.Copy() },
+	)
 	Assert(len(book.GetCache()) == threadSafetyGoroutines/4*iterations, "every appended delta must be kept")
 	Assert(book.GetValue("symbol", nil) == "BTC/USDT", "the book keeps its symbol")
 }
 
-// the reconnect backoff of a url and the last error of a client are written by the
-// connection goroutines and read by callers
 func testWsClientStateConcurrent() {
 	ex := ccxtpro.NewBinance(nil)
 	client := &ccxt.Client{}
 	failure := fmt.Errorf("connection lost")
-	const iterations = 500
-	runConcurrently(threadSafetyGoroutines, func(g int) {
-		for i := 0; i < iterations; i++ {
-			switch g % 4 {
-			case 0:
-				ex.CalculateWsBackoffDelay("wss://a")
-			case 1:
-				ex.CalculateWsBackoffDelay(fmt.Sprintf("wss://%d", i%3))
-			case 2:
-				client.SetError(failure)
-			default:
-				err := client.GetError()
-				Assert(err == nil || err == failure, "the client error is read whole")
-			}
-		}
-	})
+	runWorkers(500,
+		func(_, _ int) { ex.CalculateWsBackoffDelay("wss://a") },
+		func(_, i int) { ex.CalculateWsBackoffDelay(fmt.Sprintf("wss://%d", i%3)) },
+		func(_, _ int) { client.SetError(failure) },
+		func(_, _ int) {
+			err := client.GetError()
+			Assert(err == nil || err == failure, "the client error is read whole")
+		},
+	)
 	Assert(client.GetError() == failure, "the last error must be kept")
 	Assert(ex.CalculateWsBackoffDelay("wss://fresh") == 0, "the first attempt of a url connects immediately")
 	Assert(ex.CalculateWsBackoffDelay("wss://fresh") > 0, "the next attempt of that url backs off")
 }
 
-// the frame handler resets and updates a book while the goroutine that watches it
-// calls Limit () on the same book, and a third one reads it: seen live on bybit,
-// where it ended in an index-out-of-range panic inside the side
 func testOrderBookResetWhileLimited() {
-	// kind 0 is [price, size], 1 adds a count, 2 adds an id
-	extra := func(kind int, i int) any {
+	extra := func(kind, i int) any {
 		if kind == 1 {
 			return float64(i + 1)
 		}
 		return fmt.Sprintf("%d", i)
 	}
 	rows := func(base float64, kind int) []any {
-		levels := []any{}
+		levels := make([]any, 0, 20)
 		for i := 0; i < 20; i++ {
 			level := []any{base + float64(i), 1.0}
 			if kind > 0 {
@@ -418,56 +343,35 @@ func testOrderBookResetWhileLimited() {
 		ccxt.NewCountedOrderBook(snapshot(0, 1), depth),
 		ccxt.NewIndexedOrderBook(snapshot(0, 2), depth),
 	}
-	const iterations = 300
-	for index, entry := range books {
-		book := entry
-		third := index
+	for third, book := range books {
+		third, book := third, book
 		asks := book.GetAsks()
-		runConcurrently(threadSafetyGoroutines, func(g int) {
-			for i := 0; i < iterations; i++ {
-				switch g % 4 {
-				case 0:
-					book.Reset(snapshot(int64(i), third))
-				case 1:
-					book.Limit()
-				case 2:
-					delta := []any{200 + float64(i%20), float64(i % 3)}
-					if third > 0 {
-						delta = append(delta, extra(third, i%20))
-					}
-					asks.StoreArray(delta)
-				default:
-					_ = book.ToMap()
-					_ = asks.Len()
+		runWorkers(300,
+			func(_, i int) { book.Reset(snapshot(int64(i), third)) },
+			func(_, _ int) { book.Limit() },
+			func(_, i int) {
+				delta := []any{200 + float64(i%20), float64(i % 3)}
+				if third > 0 {
+					delta = append(delta, extra(third, i%20))
 				}
-			}
-		})
+				asks.StoreArray(delta)
+			},
+			func(_, _ int) { _ = book.ToMap(); _ = asks.Len() },
+		)
 		book.Limit()
 		Assert(asks.Len() <= depth, "a limited side never holds more than its depth")
 		Assert(len(asks.GetData()) == asks.Len(), "the rows and the length of a side stay in step")
 	}
 }
 
-// the store goroutine publishes a new futures table on every subscribe and
-// resolve, while the frame handler asks whether a hash is still pending
 func testWsClientFuturesConcurrent() {
 	client := ccxt.NewClient("wss://example.invalid", nil, nil, nil, nil)
-	const iterations = 300
-	runConcurrently(threadSafetyGoroutines, func(g int) {
-		for i := 0; i < iterations; i++ {
-			hash := fmt.Sprintf("hash:%d", i%8)
-			switch g % 4 {
-			case 0:
-				client.ReusableFuture(hash)
-			case 1:
-				client.Resolve(i, hash)
-			case 2:
-				_ = client.FutureHas(hash)
-			default:
-				_ = len(client.GetFutures())
-			}
-		}
-	})
+	runWorkers(300,
+		func(_, i int) { client.ReusableFuture(fmt.Sprintf("hash:%d", i%8)) },
+		func(_, i int) { client.Resolve(i, fmt.Sprintf("hash:%d", i%8)) },
+		func(_, i int) { _ = client.FutureHas(fmt.Sprintf("hash:%d", i%8)) },
+		func(_, _ int) { _ = len(client.GetFutures()) },
+	)
 	client.ReusableFuture("kept")
 	Assert(client.FutureHas("kept"), "a pending future is visible once it is published")
 }

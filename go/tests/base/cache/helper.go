@@ -5,62 +5,34 @@ import (
 	"github.com/ccxt/tests/base"
 )
 
-func Assert(a bool) {
-	base.Assert(a)
+func firstArg(params []any) any {
+	if len(params) > 0 {
+		return params[0]
+	}
+	return nil
 }
 
-func IsEqual(a any, b any) bool {
-	return base.IsEqual(a, b)
-}
-
+func Assert(a bool)         { base.Assert(a) }
+func IsEqual(a, b any) bool { return base.IsEqual(a, b) }
 func NewOrderBook(ob any, params ...any) *ccxt.WsOrderBook {
-	var depth any
-	if len(params) > 0 {
-		depth = params[0]
-	}
-	return ccxt.NewWsOrderBook(ob, depth)
+	return ccxt.NewWsOrderBook(ob, firstArg(params))
 }
-
 func NewIndexedOrderBook(ob any, params ...any) *ccxt.IndexedOrderBook {
-	var depth any
-	if len(params) > 0 {
-		depth = params[0]
-	}
-	return ccxt.NewIndexedOrderBook(ob, depth)
+	return ccxt.NewIndexedOrderBook(ob, firstArg(params))
 }
-
 func NewCountedOrderBook(ob any, params ...any) *ccxt.CountedOrderBook {
-	var depth any
-	if len(params) > 0 {
-		depth = params[0]
-	}
-	return ccxt.NewCountedOrderBook(ob, depth)
+	return ccxt.NewCountedOrderBook(ob, firstArg(params))
 }
-
 func NewArrayCacheBySymbolById(params ...any) *ccxt.ArrayCacheBySymbolById {
 	return ccxt.NewArrayCacheBySymbolById(params...)
 }
-
 func NewArrayCacheByOutcomeById(params ...any) *ccxt.ArrayCacheByOutcomeById {
 	return ccxt.NewArrayCacheByOutcomeById(params...)
 }
-
-func NewArrayCache(size any) *ccxt.ArrayCache {
-	return ccxt.NewArrayCache(size)
-}
-
-// variadic like the sibling wrappers above: the generated test constructs both
-// `new ArrayCacheByTimestamp ()` and the maxSize-limited `new ArrayCacheByTimestamp (3)`.
-// ccxt.NewArrayCacheByTimestamp itself takes exactly one arg and is called that way
-// from every generated pro exchange, so the optionality is absorbed here.
+func NewArrayCache(size any) *ccxt.ArrayCache { return ccxt.NewArrayCache(size) }
 func NewArrayCacheByTimestamp(params ...any) *ccxt.ArrayCacheByTimestamp {
-	var maxSize any
-	if len(params) > 0 {
-		maxSize = params[0]
-	}
-	return ccxt.NewArrayCacheByTimestamp(maxSize)
+	return ccxt.NewArrayCacheByTimestamp(firstArg(params))
 }
-
 func NewArrayCacheBySymbolBySide() *ccxt.ArrayCacheBySymbolBySide {
 	return ccxt.NewArrayCacheBySymbolBySide()
 }

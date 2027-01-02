@@ -9,8 +9,7 @@ import (
 )
 
 func TestFindNearestCeilingDepth(t *testing.T) {
-	ex := &BaseExchange{}
-	depths := []int64{10, 50, 100, 500}
+	ex, depths := &BaseExchange{}, []int64{10, 50, 100, 500}
 	for limit, want := range map[int64]int64{1: 10, 23: 50, 100: 100, 501: 500} {
 		if got := ex.FindNearestCeiling(depths, limit); got != want {
 			t.Errorf("depth %d: got %T(%v), want int64(%d)", limit, got, got, want)
@@ -21,47 +20,34 @@ func TestFindNearestCeilingDepth(t *testing.T) {
 	}
 }
 
-// fetchOHLCV divides a bar-timestamp difference by the duration; every operand
-// kind the generated test can pass must report a round quotient
 func TestIsRoundNumberOfTimestampQuotient(t *testing.T) {
 	ex := &BaseExchange{}
-	diffs := []float64{float64(int64(60000)), float64(60000), float64(int64(120000)), float64(int64(1794676500000) - int64(1794676440000)), float64(1794676500000) - float64(1794676440000)}
-	for _, diff := range diffs {
-		if !ex.IsRoundNumber(diff / 60000) {
-			t.Errorf("IsRoundNumber(%T %v / 60000) = false", diff, diff)
-		}
-	}
-	for _, v := range []float64{1, 1.0, 3, -2, -4.0, 0} {
+	for _, v := range []float64{
+		float64(int64(60000)) / 60000, float64(60000) / 60000, float64(int64(120000)) / 60000,
+		float64(int64(1794676500000)-int64(1794676440000)) / 60000,
+		(float64(1794676500000) - float64(1794676440000)) / 60000,
+		1, 1.0, 3, -2, -4.0, 0,
+	} {
 		if !ex.IsRoundNumber(v) {
-			t.Errorf("IsRoundNumber(%T %v) = false", v, v)
+			t.Errorf("IsRoundNumber(%v) = false", v)
 		}
 	}
-	if ex.IsRoundNumber(float64(90000) / float64(60000)) {
-		t.Errorf("IsRoundNumber(1.5) = true")
-	}
-	for _, v := range []float64{1.5, -2.25, math.NaN()} {
+	for _, v := range []float64{float64(90000) / float64(60000), 1.5, -2.25, math.NaN()} {
 		if ex.IsRoundNumber(v) {
-			t.Errorf("IsRoundNumber(%T %v) = true", v, v)
+			t.Errorf("IsRoundNumber(%v) = true", v)
 		}
 	}
 }
 
-// indodax / krakenfutures sign() return the url as a *string local
 func TestFetchAcceptsPointerUrl(t *testing.T) {
-	ex := &BaseExchange{}
-	url := "http://127.0.0.1:1/x"
-	method := "GET"
-	r := <-ex.FetchAsync(&url, &method, nil, nil)
-	if r.Err != nil && strings.Contains(fmt.Sprint(r.Err), "must be a string") {
+	ex, url, method := &BaseExchange{}, "http://127.0.0.1:1/x", "GET"
+	if r := <-ex.FetchAsync(&url, &method, nil, nil); r.Err != nil && strings.Contains(fmt.Sprint(r.Err), "must be a string") {
 		t.Fatalf("FetchAsync(*string url, *string method) rejected the pointer: %v", r.Err)
 	}
 }
 
-// one goroutine only: Store / Limit / Reset keep Data, Index and Length aligned,
-// so the live StoreArray slice panics are not an index bug of the side itself
 func TestOrderBookSideSingleOwnerFuzz(t *testing.T) {
-	rng := rand.New(rand.NewSource(7))
-	ob := NewWsOrderBook(map[string]any{}, 25)
+	rng, ob := rand.New(rand.NewSource(7)), NewWsOrderBook(map[string]any{}, 25)
 	for i := 0; i < 200000; i++ {
 		switch op := rng.Intn(100); {
 		case op < 90:
@@ -73,7 +59,7 @@ func TestOrderBookSideSingleOwnerFuzz(t *testing.T) {
 		case op < 99:
 			ob.Limit()
 		default:
-			rows := []any{}
+			rows := make([]any, 0, 40)
 			for j := 0; j < rng.Intn(40); j++ {
 				rows = append(rows, []any{float64(rng.Intn(3000) + 1), float64(1)})
 			}
@@ -82,7 +68,6 @@ func TestOrderBookSideSingleOwnerFuzz(t *testing.T) {
 	}
 }
 
-// bingx/hyperliquid/kucoin/derive: fetchMarkets over typed sub-fetches must not read as empty
 func typedMarketsTask(symbol string) <-chan AsyncResult[[]MarketInterface] {
 	ch := make(chan AsyncResult[[]MarketInterface], 1)
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList([]any{map[string]any{
@@ -92,8 +77,6 @@ func typedMarketsTask(symbol string) <-chan AsyncResult[[]MarketInterface] {
 	return ch
 }
 
-// bingx/hyperliquid/kucoin shape: PromiseAllTyped over typed `<-chan AsyncResult[[]MarketInterface]`
-// cores, then StructListsToLists + SafeList + ArrayConcat over the result list.
 func TestPromiseAllTypedMarketListsConcat(t *testing.T) {
 	e := &BaseExchange{}
 	r := <-PromiseAllTyped[[]MarketInterface, AsyncResult[[]MarketInterface]](typedMarketsTask("BTC/USDT"), typedMarketsTask("ETH/USDT"))
@@ -101,25 +84,19 @@ func TestPromiseAllTypedMarketListsConcat(t *testing.T) {
 		t.Fatal(r.Err)
 	}
 	promises := StructListsToLists(r.Value, MarketInterfaceToMap)
-	var first []any
-	if 0 < len(promises) {
+	first := []any{}
+	if len(promises) > 0 && promises[0] != nil {
 		first = promises[0]
 	}
-	if first == nil {
-		first = []any{}
-	}
-	second := e.SafeList(promises, 1, []any{}) // hyperliquid / kucoin form
-	all := e.ArrayConcat(first, second)
+	all := e.ArrayConcat(first, e.SafeList(promises, 1, []any{}))
 	if len(all) != 2 {
-		t.Fatalf("typed sub-fetch results dropped by PromiseAllTyped consumers: got %d markets (elem %T), want 2", len(all), promises[0])
+		t.Fatalf("typed sub-fetch results dropped: got %d markets (elem %T), want 2", len(all), promises[0])
 	}
 	if s := e.SafeString(all[0], "symbol"); s == nil || *s != "BTC/USDT" {
 		t.Fatalf("market row not readable as a dict: %#v", all[0])
 	}
 }
 
-// derive shape: getMarketsPaginated (TS Promise<Dict[]>, raw instruments) must not be
-// retyped to []MarketInterface, which drops every raw key before ParseMarkets runs.
 func TestDeriveLoadMarketsFromMockedResponse(t *testing.T) {
 	ex := NewDerive(map[string]any{})
 	ex.SetFetchResponse(map[string]any{
@@ -143,48 +120,40 @@ func TestDeriveLoadMarketsFromMockedResponse(t *testing.T) {
 	}
 }
 
-// Precise.ToString (phemex fromEn, bitget) must match ts/src/base/Precise.ts toString
 func TestPreciseToStringMatchesTs(t *testing.T) {
-	cases := []struct {
+	for _, c := range []struct {
 		n    string
-		dec  int64
+		dec  int
 		want string
 	}{
 		{"150000000", 8, "1.5"}, {"123450000", 4, "12345"}, {"10000", 8, "0.0001"}, {"-15", 1, "-1.5"},
 		{"-5", 3, "-0.005"}, {"12", -2, "1200"}, {"0", 5, "0"}, {"123", 3, "0.123"}, {"1234", 2, "12.34"},
-	}
-	for _, c := range cases {
+	} {
 		pr := NewPrecise(c.n)
-		pr.Decimals += int(c.dec)
+		pr.Decimals += c.dec
 		if got := pr.ToString(); got != c.want {
 			t.Errorf("Precise(%s, +%d).ToString() = %q, want %q", c.n, c.dec, got, c.want)
 		}
 	}
 }
 
-// sxbet fetchEvent: info is the raw list of fixture markets; the typed event must keep it
 func TestPredictionEventKeepsListInfo(t *testing.T) {
-	raw := []any{map[string]any{"marketHash": "0xabc"}}
-	ev := NewPredictionEvent(map[string]any{"id": "f1", "title": "x", "markets": []any{}, "info": raw})
+	ev := NewPredictionEvent(map[string]any{"id": "f1", "title": "x", "markets": []any{}, "info": []any{map[string]any{"marketHash": "0xabc"}}})
 	if got, ok := PredictionEventToMap(ev)["info"].([]any); !ok || len(got) != 1 {
 		t.Fatalf("event info dropped: %#v", ev.Info)
 	}
 }
 
-// myriad / limitless / predictfun sign: yParity and chainId reach intToRlpHex as SafeInteger's
-// *int64; 0 is the empty byte string and 137 is "89" (was "00"-style / empty for every value)
 func TestIntToRlpHexOfSafeInteger(t *testing.T) {
 	ex := &PredictionExchange{}
 	row := map[string]any{"zero": int64(0), "one": int64(1), "chain": int64(137), "big": int64(4096)}
-	cases := []struct{ key, want string }{{"zero", ""}, {"one", "01"}, {"chain", "89"}, {"big", "1000"}}
-	for _, c := range cases {
+	for _, c := range []struct{ key, want string }{{"zero", ""}, {"one", "01"}, {"chain", "89"}, {"big", "1000"}} {
 		if got := ex.IntToRlpHex(ex.SafeInteger(row, c.key)); got != c.want {
 			t.Errorf("IntToRlpHex(SafeInteger %s) = %#v, want %q", c.key, got, c.want)
 		}
 	}
 }
 
-// CountedOrderBookSide.StoreArray: a zero count deletes the level whatever numeric kind it has
 func TestCountedOrderBookSideZeroCountDeletes(t *testing.T) {
 	for _, zero := range []any{float64(0), int64(0), int(0)} {
 		side := NewCountedOrderBookSide(false, []any{}, nil)
