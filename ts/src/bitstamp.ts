@@ -993,7 +993,9 @@ export default class bitstamp extends Exchange {
         //     "pair": "BTC/USD"
         // }
         //
-        const marketId = this.safeString (ticker, 'pair');
+        // the pair is BTC/USD or BTC/USD-PERP, the market ids are btcusd and btcusd-perp
+        const pair = this.safeStringLower (ticker, 'pair');
+        const marketId = (pair === undefined) ? undefined : pair.replace ('/', '');
         const symbol = this.safeSymbol (marketId, market);
         const timestamp = this.safeTimestamp (ticker, 'timestamp');
         const vwap = this.safeString (ticker, 'vwap');

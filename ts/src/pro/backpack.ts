@@ -1075,6 +1075,12 @@ export default class backpack extends backpackRest {
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false);
         const messageHashes: string[] = [];
         const topics: string[] = [];
+        const url: string = this.urls['api']['ws']['public'];
+        let subscriptions: Dict = {};
+        if (url in this.clients) {
+            const client = this.client (url);
+            subscriptions = client.subscriptions;
+        }
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             messageHashes.push ('orderbook:' + symbol);
@@ -1083,6 +1089,11 @@ export default class backpack extends backpackRest {
             topics.push ('depth.' + this.safeString (market, 'id', ''));
             if (!(symbol in this.orderbooks)) {
                 this.orderbooks[symbol] = this.orderBook ({}, limit);
+            } else if (!(('orderbook:' + symbol) in subscriptions)) {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                const stored: WsOrderBook = this.orderbooks[symbol];
+                stored['nonce'] = undefined;
+                stored.cache = [];
             }
         }
         const orderbook = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ])) as WsOrderBook;

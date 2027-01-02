@@ -328,6 +328,31 @@ function testWsOrderBook () {
 
     // --------------------------------------------------------------------------------------------------------------------
 
+    // reset () has to drop the ids together with the rows. a leftover id made
+    // python throw as soon as a second snapshot or a delta carried it again
+    const resetIndexed = new IndexedOrderBook ({
+        'bids': [ [ 100.0, 1, 'a' ], [ 99.0, 2, 'b' ] ],
+        'asks': [ [ 101.0, 1, 'c' ], [ 102.0, 2, 'd' ] ],
+    });
+    resetIndexed.reset ({
+        'bids': [ [ 100.0, 3, 'a' ] ],
+        'asks': [ [ 103.0, 4, 'c' ] ],
+    });
+    assert (resetIndexed['bids'].length === 1);
+    assert (resetIndexed['asks'].length === 1);
+    const resetBids = resetIndexed['bids'];
+    const resetAsks = resetIndexed['asks'];
+    resetBids.storeArray ([ 98.0, 5, 'b' ]);
+    resetAsks.storeArray ([ 102.0, 6, 'd' ]);
+    resetBids.storeArray ([ 100.0, 0, 'a' ]);
+    resetAsks.storeArray ([ 103.0, 0, 'c' ]);
+    assert (resetBids.length === 1);
+    assert (resetAsks.length === 1);
+    assert (resetBids[0][0] === 98);
+    assert (resetAsks[0][0] === 102);
+
+    // --------------------------------------------------------------------------------------------------------------------
+
     const countedOrderBook = new CountedOrderBook (countedOrderBookInput);
     const limitedCountedOrderBook = new CountedOrderBook (countedOrderBookInput, 5);
     countedOrderBook.limit ();

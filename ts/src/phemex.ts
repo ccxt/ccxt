@@ -1555,11 +1555,17 @@ export default class phemex extends Exchange {
         const symbol = this.safeString (marketResolved, 'symbol');
         const timestamp = this.safeIntegerProduct (ticker, 'timestamp', 0.000001);
         const last = this.fromEp (this.safeString2 (ticker, 'lastEp', 'closeRp'), marketResolved);
-        const quoteVolume = this.fromEr (this.safeString2 (ticker, 'turnoverEv', 'turnoverRv'), marketResolved);
-        const volume = this.safeString (ticker, 'volume');
-        let baseVolume: Str = volume;
-        if (volume === undefined) {
-            baseVolume = this.fromEv (this.safeString2 (ticker, 'volumeEv', 'volumeRq'), marketResolved);
+        let quoteVolume = this.fromEr (this.safeString2 (ticker, 'turnoverEv', 'turnoverRv'), marketResolved);
+        // only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+        let baseVolume = this.safeString2 (ticker, 'volume', 'volumeRq');
+        if (baseVolume === undefined) {
+            baseVolume = this.fromEv (this.safeString (ticker, 'volumeEv'), marketResolved);
+        }
+        if (this.safeBool (marketResolved, 'inverse', false)) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            const contracts = baseVolume;
+            baseVolume = quoteVolume;
+            quoteVolume = Precise.stringMul (contracts, this.safeString (marketResolved, 'contractSize'));
         }
         const open = this.fromEp (this.safeString (ticker, 'openEp'), marketResolved);
         return this.safeTicker ({

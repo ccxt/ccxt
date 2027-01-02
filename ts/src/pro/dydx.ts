@@ -256,11 +256,17 @@ export default class dydx extends dydxRest {
             orderbook = this.orderBook ();
         }
         const orderbookDict: Dict = orderbook;
+        if (this.safeString (message, 'type') === 'subscribed') {
+            // A subscription snapshot replaces any levels kept across a reconnect.
+            const snapshot = this.parseOrderBook (content, symbol, undefined, 'bids', 'asks', 'price', 'size');
+            orderbook.reset (snapshot);
+        } else {
+            const asks = this.safeList (content, 'asks', []);
+            const bids = this.safeList (content, 'bids', []);
+            this.handleDeltas (orderbookDict['asks'], asks);
+            this.handleDeltas (orderbookDict['bids'], bids);
+        }
         orderbookDict['symbol'] = symbol;
-        const asks = this.safeList (content, 'asks', []);
-        const bids = this.safeList (content, 'bids', []);
-        this.handleDeltas (orderbookDict['asks'], asks);
-        this.handleDeltas (orderbookDict['bids'], bids);
         orderbookDict['nonce'] = this.safeInteger (message, 'message_id');
         const messageHash = 'orderbook:' + symbol;
         orderbooks[symbol] = orderbook;

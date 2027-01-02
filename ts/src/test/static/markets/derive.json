@@ -393,5 +393,96 @@
             "fifo_min_allocation": "1",
             "pro_rata_amount_step": "0.001"
         }
+    },
+    "BTC/USDC:USDC-270101-52000-C": {
+        "id": "BTC-20270101-52000-C",
+        "lowercaseId": null,
+        "symbol": "BTC/USDC:USDC-270101-52000-C",
+        "base": "BTC",
+        "quote": "USDC",
+        "settle": "USDC",
+        "baseId": "BTC",
+        "quoteId": "USDC",
+        "settleId": "USDC",
+        "type": "option",
+        "spot": false,
+        "margin": false,
+        "swap": false,
+        "future": false,
+        "option": true,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": true,
+        "inverse": false,
+        "subType": "linear",
+        "taker": 0.0003,
+        "maker": 0.0001,
+        "contractSize": 1,
+        "expiry": 1798790400000,
+        "expiryDatetime": "2027-01-01T08:00:00.000Z",
+        "strike": 52000,
+        "optionType": "call",
+        "precision": {
+            "amount": 0.00001,
+            "price": 1
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": 0.01,
+                "max": 1000
+            },
+            "price": {
+                "min": null,
+                "max": null
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            }
+        },
+        "marginModes": {
+            "cross": null,
+            "isolated": null
+        },
+        "created": null,
+        "info": {
+            "instrument_type": "option",
+            "instrument_name": "BTC-20270101-52000-C",
+            "risk_universe_id": 1,
+            "scheduled_activation": 1796976000,
+            "scheduled_deactivation": 1798790340,
+            "is_active": true,
+            "tick_size": "1",
+            "minimum_amount": "0.01",
+            "maximum_amount": "1000",
+            "amount_step": "0.00001",
+            "mark_price_fee_rate_cap": "0.125",
+            "maker_fee_rate": "0.0001",
+            "taker_fee_rate": "0.0003",
+            "base_fee": "0.1",
+            "base_currency": "BTC",
+            "quote_currency": "USDC",
+            "option_details": {
+                "index": "BTC-USD",
+                "expiry": 1798790400,
+                "strike": "52000",
+                "option_type": "C",
+                "settlement_price": null
+            },
+            "perp_details": null,
+            "erc20_details": null,
+            "base_asset_address": "0xd0711b9eBE84b778483709CDe62BacFDBAE13623",
+            "base_asset_sub_id": "39614103590962107998570765568",
+            "pro_rata_fraction": "0.8",
+            "fifo_min_allocation": "1",
+            "pro_rata_amount_step": "0.001"
+        },
+        "tierBased": null,
+        "percentage": null
     }
 }

@@ -373,6 +373,56 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "fetchOHLCV paginated until inside a candle uses the last complete boundary",
+                "method": "fetchOHLCV",
+                "url": "https://api.bitvavo.com/v2/BTC-EUR/candles?interval=1m&start=1702353840000&end=1702353900000&limit=2",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    1702353840000,
+                    null,
+                    {
+                        "paginate": true,
+                        "paginationCalls": 1,
+                        "maxEntriesPerRequest": 2,
+                        "until": 1702353930000
+                    }
+                ]
+            },
+            {
+                "description": "fetchOHLCV pagination respects narrower Bitvavo start and end bounds",
+                "method": "fetchOHLCV",
+                "url": "https://api.bitvavo.com/v2/BTC-EUR/candles?interval=1m&start=1702353900000&end=1702354080000&limit=5",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    1702353840000,
+                    null,
+                    {
+                        "paginate": true,
+                        "paginationCalls": 1,
+                        "maxEntriesPerRequest": 5,
+                        "until": 1702354140000,
+                        "start": 1702353900000,
+                        "end": 1702354080000
+                    }
+                ]
+            },
+            {
+                "description": "fetchOHLCV with since and until without a limit keeps the requested range",
+                "method": "fetchOHLCV",
+                "url": "https://api.bitvavo.com/v2/BTC-EUR/candles?interval=1m&start=1702353840000&end=1702443840000&limit=1440",
+                "input": [
+                    "BTC/EUR",
+                    "1m",
+                    1702353840000,
+                    null,
+                    {
+                        "until": 1702443840000
+                    }
+                ]
+            },
+            {
                 "description": "over limit",
                 "method": "fetchOHLCV",
                 "url": "https://api.bitvavo.com/v2/BTC-USDC/candles?interval=1m&limit=1440",

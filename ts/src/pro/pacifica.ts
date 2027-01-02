@@ -579,8 +579,7 @@ export default class pacifica extends pacificaRest {
         }
         const messageHash = 'orderbook:' + symbol;
         if (!(symbol in this.orderbooks)) {
-            const ob = this.orderBook (snapshot);
-            this.orderbooks[symbol] = ob;
+            this.orderbooks[symbol] = this.orderBook ({});
         }
         const orderbook = this.orderbooks[symbol];
         orderbook.reset (snapshot);

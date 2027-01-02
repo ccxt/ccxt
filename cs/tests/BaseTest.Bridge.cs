@@ -87,5 +87,8 @@ public partial class BaseTest
 
         // hand-written C#-only: a wrong-typed option throws BadRequest (offline)
         testOptionTypes();
+
+        // hand-written C#-only: typed markets keep every flag when converted back to dicts (offline)
+        testMarketFlagsRoundTrip();
     }
 }
