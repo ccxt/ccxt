@@ -17,6 +17,7 @@ import testPrecisionFromStringZero from './test.precisionFromString.js';
 import testBingxTestOrder from './test.bingxTestOrder.js';
 import testFetchTradesDiagnostics from './test.fetchTradesDiagnostics.js';
 import testOptionTypes from './test.optionTypes.js';
+import testKrakenFuturesRateLimiterCosts from './test.krakenfuturesRateLimiterCosts.js';
 import testValidateServerSsl from './test.validateServerSsl.js';
 import testUndiciBody from './test.undiciBody.js';
 import testProxyAgentCache from './test.proxyAgentCache.js';
@@ -34,6 +35,7 @@ async function testLanguageSpecific () {
     testDecodeProtoMsg ();
     testDydxProto ();
     testOptionTypes ();
+    testKrakenFuturesRateLimiterCosts ();
     testPrecisionFromStringZero ();
     await testBingxTestOrder ();
     await testFetchTradesDiagnostics ();
