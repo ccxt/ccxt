@@ -414,4 +414,954 @@ func TestWsCache() {
 	var arg41 int64 = int64(100)
 	evictGlobalCount := cacheEvictSeen.GetLimit(nil, &arg41)
 	Assert(IsEqual(evictGlobalCount, 2))
+	cacheTailUpdate := NewArrayCacheBySymbolById(4)
+	cacheTailUpdate.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o1",
+		"status": "open",
+		"amount": 1,
+		"fee":    10,
+	})
+	cacheTailUpdate.Append(map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "o2",
+		"status": "open",
+		"amount": 2,
+		"fee":    20,
+	})
+	cacheTailUpdate.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o3",
+		"status": "open",
+		"amount": 3,
+		"fee":    30,
+	})
+	cacheTailUpdate.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o3",
+		"status": "partially_filled",
+		"filled": 1,
+	})
+	tailLen1 := len(cacheTailUpdate.ToArray())
+	Assert(tailLen1 == 3)
+	Assert(reflect.DeepEqual(cacheTailUpdate.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o1",
+		"status": "open",
+		"amount": 1,
+		"fee":    10,
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "o2",
+		"status": "open",
+		"amount": 2,
+		"fee":    20,
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o3",
+		"status": "partially_filled",
+		"amount": 3,
+		"fee":    30,
+		"filled": 1,
+	}}))
+	cacheTailUpdate.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o3",
+		"status": "closed",
+		"filled": 3,
+	})
+	tailLen2 := len(cacheTailUpdate.ToArray())
+	Assert(tailLen2 == 3)
+	Assert(reflect.DeepEqual(cacheTailUpdate.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o1",
+		"status": "open",
+		"amount": 1,
+		"fee":    10,
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "o2",
+		"status": "open",
+		"amount": 2,
+		"fee":    20,
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o3",
+		"status": "closed",
+		"amount": 3,
+		"fee":    30,
+		"filled": 3,
+	}}))
+	tailSymLimit1 := cacheTailUpdate.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(tailSymLimit1, 2))
+	tailAllLimit1 := cacheTailUpdate.GetLimit(nil, nil)
+	Assert(IsEqual(tailAllLimit1, 3))
+	cacheTailUpdate.Append(map[string]any{"symbol": "BTC/USDT", "id": "o3", "note": "final1"})
+	cacheTailUpdate.Append(map[string]any{"symbol": "BTC/USDT", "id": "o3", "note": "final2"})
+	tailLen3 := len(cacheTailUpdate.ToArray())
+	Assert(tailLen3 == 3)
+	Assert(reflect.DeepEqual(cacheTailUpdate.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o1",
+		"status": "open",
+		"amount": 1,
+		"fee":    10,
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "o2",
+		"status": "open",
+		"amount": 2,
+		"fee":    20,
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o3",
+		"status": "closed",
+		"amount": 3,
+		"fee":    30,
+		"filled": 3,
+		"note":   "final2",
+	}}))
+	tailSymLimit2 := cacheTailUpdate.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(tailSymLimit2, 1))
+	tailAllLimit2 := cacheTailUpdate.GetLimit(nil, nil)
+	Assert(IsEqual(tailAllLimit2, 1))
+	cacheTailUpdate.Append(map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "o4",
+		"status": "open",
+		"amount": 4,
+	})
+	cacheTailUpdate.Append(map[string]any{"symbol": "XRP/USDT", "id": "o4", "status": "closed"})
+	tailLenAtMax := len(cacheTailUpdate.ToArray())
+	Assert(tailLenAtMax == 4)
+	Assert(reflect.DeepEqual(cacheTailUpdate.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o1",
+		"status": "open",
+		"amount": 1,
+		"fee":    10,
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "o2",
+		"status": "open",
+		"amount": 2,
+		"fee":    20,
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "o3",
+		"status": "closed",
+		"amount": 3,
+		"fee":    30,
+		"filled": 3,
+		"note":   "final2",
+	}, map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "o4",
+		"status": "closed",
+		"amount": 4,
+	}}))
+	cacheSizeOne := NewArrayCacheBySymbolById(1)
+	cacheSizeOne.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "solo",
+		"status": "open",
+		"amount": 5,
+	})
+	cacheSizeOne.Append(map[string]any{"symbol": "BTC/USDT", "id": "solo", "status": "closed"})
+	sizeOneLen := len(cacheSizeOne.ToArray())
+	Assert(sizeOneLen == 1)
+	Assert(reflect.DeepEqual(cacheSizeOne.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "solo",
+		"status": "closed",
+		"amount": 5,
+	}}))
+	sizeOneSymLimit := cacheSizeOne.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(sizeOneSymLimit, 1))
+	sizeOneAllLimit := cacheSizeOne.GetLimit(nil, nil)
+	Assert(IsEqual(sizeOneAllLimit, 1))
+	cacheMoveBelowMax := NewArrayCacheBySymbolById(6)
+	cacheMoveBelowMax.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "1",
+		"v":      1,
+		"keep":   "k1",
+	})
+	cacheMoveBelowMax.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "2",
+		"v":      2,
+		"keep":   "k2",
+	})
+	cacheMoveBelowMax.Append(map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "3",
+		"v":      3,
+		"keep":   "k3",
+	})
+	cacheMoveBelowMax.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "4",
+		"v":      4,
+		"keep":   "k4",
+	})
+	cacheMoveBelowMax.Append(map[string]any{"symbol": "BTC/USDT", "id": "2", "v": 20})
+	belowMaxLen1 := len(cacheMoveBelowMax.ToArray())
+	Assert(belowMaxLen1 == 4)
+	Assert(reflect.DeepEqual(cacheMoveBelowMax.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "1",
+		"v":      1,
+		"keep":   "k1",
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "3",
+		"v":      3,
+		"keep":   "k3",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "4",
+		"v":      4,
+		"keep":   "k4",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "2",
+		"v":      20,
+		"keep":   "k2",
+	}}))
+	cacheMoveBelowMax.Append(map[string]any{"symbol": "BTC/USDT", "id": "1", "v": 10})
+	belowMaxLen2 := len(cacheMoveBelowMax.ToArray())
+	Assert(belowMaxLen2 == 4)
+	Assert(reflect.DeepEqual(cacheMoveBelowMax.ToArray(), []any{map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "3",
+		"v":      3,
+		"keep":   "k3",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "4",
+		"v":      4,
+		"keep":   "k4",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "2",
+		"v":      20,
+		"keep":   "k2",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "1",
+		"v":      10,
+		"keep":   "k1",
+	}}))
+	belowMaxSymLimit := cacheMoveBelowMax.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(belowMaxSymLimit, 3))
+	belowMaxAllLimit := cacheMoveBelowMax.GetLimit(nil, nil)
+	Assert(IsEqual(belowMaxAllLimit, 4))
+	cacheMoveAtMax := NewArrayCacheBySymbolById(4)
+	cacheMoveAtMax.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "1",
+		"v":      1,
+		"tag":    "t1",
+	})
+	cacheMoveAtMax.Append(map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "2",
+		"v":      2,
+		"tag":    "t2",
+	})
+	cacheMoveAtMax.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "3",
+		"v":      3,
+		"tag":    "t3",
+	})
+	cacheMoveAtMax.Append(map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "4",
+		"v":      4,
+		"tag":    "t4",
+	})
+	cacheMoveAtMax.Append(map[string]any{"symbol": "ETH/USDT", "id": "4", "v": 40})
+	atMaxLen1 := len(cacheMoveAtMax.ToArray())
+	Assert(atMaxLen1 == 4)
+	Assert(reflect.DeepEqual(cacheMoveAtMax.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "1",
+		"v":      1,
+		"tag":    "t1",
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "2",
+		"v":      2,
+		"tag":    "t2",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "3",
+		"v":      3,
+		"tag":    "t3",
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "4",
+		"v":      40,
+		"tag":    "t4",
+	}}))
+	cacheMoveAtMax.Append(map[string]any{"symbol": "ETH/USDT", "id": "2", "v": 20})
+	atMaxLen2 := len(cacheMoveAtMax.ToArray())
+	Assert(atMaxLen2 == 4)
+	Assert(reflect.DeepEqual(cacheMoveAtMax.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "1",
+		"v":      1,
+		"tag":    "t1",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "3",
+		"v":      3,
+		"tag":    "t3",
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "4",
+		"v":      40,
+		"tag":    "t4",
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "2",
+		"v":      20,
+		"tag":    "t2",
+	}}))
+	cacheMoveAtMax.Append(map[string]any{"symbol": "BTC/USDT", "id": "1", "v": 10})
+	atMaxLen3 := len(cacheMoveAtMax.ToArray())
+	Assert(atMaxLen3 == 4)
+	Assert(reflect.DeepEqual(cacheMoveAtMax.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "3",
+		"v":      3,
+		"tag":    "t3",
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "4",
+		"v":      40,
+		"tag":    "t4",
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "2",
+		"v":      20,
+		"tag":    "t2",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "1",
+		"v":      10,
+		"tag":    "t1",
+	}}))
+	atMaxBtcLimit := cacheMoveAtMax.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(atMaxBtcLimit, 2))
+	atMaxEthLimit := cacheMoveAtMax.GetLimit("ETH/USDT", nil)
+	Assert(IsEqual(atMaxEthLimit, 2))
+	atMaxAllLimit := cacheMoveAtMax.GetLimit(nil, nil)
+	Assert(IsEqual(atMaxAllLimit, 4))
+	cacheLifecycle := NewArrayCacheBySymbolById(3)
+	cacheLifecycle.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "b1",
+		"v":      1,
+		"orig":   "b1",
+	})
+	cacheLifecycle.Append(map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "e1",
+		"v":      2,
+		"orig":   "e1",
+	})
+	cacheLifecycle.Append(map[string]any{
+		"symbol": "SOL/USDT",
+		"id":     "s1",
+		"v":      3,
+		"orig":   "s1",
+	})
+	cacheLifecycle.Append(map[string]any{"symbol": "SOL/USDT", "id": "s1", "v": 30})
+	cacheLifecycle.Append(map[string]any{"symbol": "ETH/USDT", "id": "e1", "v": 20})
+	cacheLifecycle.Append(map[string]any{"symbol": "BTC/USDT", "id": "b1", "v": 10})
+	Assert(reflect.DeepEqual(cacheLifecycle.ToArray(), []any{map[string]any{
+		"symbol": "SOL/USDT",
+		"id":     "s1",
+		"v":      30,
+		"orig":   "s1",
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "e1",
+		"v":      20,
+		"orig":   "e1",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "b1",
+		"v":      10,
+		"orig":   "b1",
+	}}))
+	lcBtcBeforeEvict := cacheLifecycle.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(lcBtcBeforeEvict, 1))
+	cacheLifecycle.Append(map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "x1",
+		"v":      4,
+		"orig":   "x1",
+	})
+	lcLen1 := len(cacheLifecycle.ToArray())
+	Assert(lcLen1 == 3)
+	Assert(reflect.DeepEqual(cacheLifecycle.ToArray(), []any{map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "e1",
+		"v":      20,
+		"orig":   "e1",
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "b1",
+		"v":      10,
+		"orig":   "b1",
+	}, map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "x1",
+		"v":      4,
+		"orig":   "x1",
+	}}))
+	keys42 := []string{}
+	for key := range cacheLifecycle.Hashmap {
+		keys42 = append(keys42, key)
+	}
+	lcKeys1 := keys42
+	lcBucketCount1 := len(lcKeys1)
+	Assert(lcBucketCount1 == 3)
+	lcSolAfterEvict := cacheLifecycle.GetLimit("SOL/USDT", nil)
+	Assert(IsEqual(lcSolAfterEvict, 0))
+	lcXrpAfterEvict := cacheLifecycle.GetLimit("XRP/USDT", nil)
+	Assert(IsEqual(lcXrpAfterEvict, 1))
+	lcAllAfterEvict := cacheLifecycle.GetLimit(nil, nil)
+	Assert(IsEqual(lcAllAfterEvict, 3))
+	lcEthBeforeReinsert := cacheLifecycle.GetLimit("ETH/USDT", nil)
+	Assert(IsEqual(lcEthBeforeReinsert, 1))
+	cacheLifecycle.Append(map[string]any{"symbol": "SOL/USDT", "id": "s1", "v": 300})
+	lcLen2 := len(cacheLifecycle.ToArray())
+	Assert(lcLen2 == 3)
+	Assert(reflect.DeepEqual(cacheLifecycle.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "b1",
+		"v":      10,
+		"orig":   "b1",
+	}, map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "x1",
+		"v":      4,
+		"orig":   "x1",
+	}, map[string]any{"symbol": "SOL/USDT", "id": "s1", "v": 300}}))
+	keys43 := []string{}
+	for key := range cacheLifecycle.Hashmap {
+		keys43 = append(keys43, key)
+	}
+	lcKeys2 := keys43
+	lcBucketCount2 := len(lcKeys2)
+	Assert(lcBucketCount2 == 3)
+	lcSolReinserted := cacheLifecycle.GetLimit("SOL/USDT", nil)
+	Assert(IsEqual(lcSolReinserted, 1))
+	lcEthEvicted := cacheLifecycle.GetLimit("ETH/USDT", nil)
+	Assert(IsEqual(lcEthEvicted, 0))
+	lcAllAfterReinsert := cacheLifecycle.GetLimit(nil, nil)
+	Assert(IsEqual(lcAllAfterReinsert, 1))
+	cacheLifecycle.Append(map[string]any{"symbol": "BTC/USDT", "id": "b1", "v": 100})
+	lcLen3 := len(cacheLifecycle.ToArray())
+	Assert(lcLen3 == 3)
+	Assert(reflect.DeepEqual(cacheLifecycle.ToArray(), []any{map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "x1",
+		"v":      4,
+		"orig":   "x1",
+	}, map[string]any{"symbol": "SOL/USDT", "id": "s1", "v": 300}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "b1",
+		"v":      100,
+		"orig":   "b1",
+	}}))
+	lcBtcFinal := cacheLifecycle.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(lcBtcFinal, 1))
+	lcAllFinal := cacheLifecycle.GetLimit(nil, nil)
+	Assert(IsEqual(lcAllFinal, 1))
+	cachePartialBucket := NewArrayCacheBySymbolById(3)
+	cachePartialBucket.Append(map[string]any{"symbol": "BTC/USDT", "id": "b1", "v": 1})
+	cachePartialBucket.Append(map[string]any{"symbol": "BTC/USDT", "id": "b2", "v": 2})
+	cachePartialBucket.Append(map[string]any{"symbol": "ETH/USDT", "id": "e1", "v": 3})
+	cachePartialBucket.Append(map[string]any{"symbol": "SOL/USDT", "id": "s1", "v": 4})
+	pbLen1 := len(cachePartialBucket.ToArray())
+	Assert(pbLen1 == 3)
+	keys44 := []string{}
+	for key := range cachePartialBucket.Hashmap {
+		keys44 = append(keys44, key)
+	}
+	pbKeys1 := keys44
+	pbBucketCount1 := len(pbKeys1)
+	Assert(pbBucketCount1 == 3)
+	pbBtcLimit := cachePartialBucket.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(pbBtcLimit, 1))
+	pbAllLimit := cachePartialBucket.GetLimit(nil, nil)
+	Assert(IsEqual(pbAllLimit, 3))
+	cachePartialBucket.Append(map[string]any{"symbol": "BTC/USDT", "id": "b2", "v": 20})
+	Assert(reflect.DeepEqual(cachePartialBucket.ToArray(), []any{map[string]any{"symbol": "ETH/USDT", "id": "e1", "v": 3}, map[string]any{"symbol": "SOL/USDT", "id": "s1", "v": 4}, map[string]any{"symbol": "BTC/USDT", "id": "b2", "v": 20}}))
+	cacheSharedPositions := NewArrayCacheBySymbolById(4)
+	cacheSharedPositions.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "same",
+		"tag":    "btc",
+		"v":      1,
+	})
+	cacheSharedPositions.Append(map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "same",
+		"tag":    "eth",
+		"v":      2,
+	})
+	cacheSharedPositions.Append(map[string]any{
+		"symbol": "SOL/USDT",
+		"id":     "same",
+		"tag":    "sol",
+		"v":      3,
+	})
+	cacheSharedPositions.Append(map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "same",
+		"tag":    "xrp",
+		"v":      4,
+	})
+	cacheSharedPositions.Append(map[string]any{"symbol": "XRP/USDT", "id": "same", "v": 40})
+	Assert(reflect.DeepEqual(cacheSharedPositions.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "same",
+		"tag":    "btc",
+		"v":      1,
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "same",
+		"tag":    "eth",
+		"v":      2,
+	}, map[string]any{
+		"symbol": "SOL/USDT",
+		"id":     "same",
+		"tag":    "sol",
+		"v":      3,
+	}, map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "same",
+		"tag":    "xrp",
+		"v":      40,
+	}}))
+	cacheSharedPositions.Append(map[string]any{"symbol": "ETH/USDT", "id": "same", "v": 20})
+	Assert(reflect.DeepEqual(cacheSharedPositions.ToArray(), []any{map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "same",
+		"tag":    "btc",
+		"v":      1,
+	}, map[string]any{
+		"symbol": "SOL/USDT",
+		"id":     "same",
+		"tag":    "sol",
+		"v":      3,
+	}, map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "same",
+		"tag":    "xrp",
+		"v":      40,
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "same",
+		"tag":    "eth",
+		"v":      20,
+	}}))
+	cacheSharedPositions.Append(map[string]any{"symbol": "BTC/USDT", "id": "same", "v": 10})
+	sharedPosLen := len(cacheSharedPositions.ToArray())
+	Assert(sharedPosLen == 4)
+	Assert(reflect.DeepEqual(cacheSharedPositions.ToArray(), []any{map[string]any{
+		"symbol": "SOL/USDT",
+		"id":     "same",
+		"tag":    "sol",
+		"v":      3,
+	}, map[string]any{
+		"symbol": "XRP/USDT",
+		"id":     "same",
+		"tag":    "xrp",
+		"v":      40,
+	}, map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "same",
+		"tag":    "eth",
+		"v":      20,
+	}, map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "same",
+		"tag":    "btc",
+		"v":      10,
+	}}))
+	sharedBtcLimit := cacheSharedPositions.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(sharedBtcLimit, 1))
+	sharedEthLimit := cacheSharedPositions.GetLimit("ETH/USDT", nil)
+	Assert(IsEqual(sharedEthLimit, 1))
+	sharedAllLimit := cacheSharedPositions.GetLimit(nil, nil)
+	Assert(IsEqual(sharedAllLimit, 4))
+	cacheOutcomePositions := NewArrayCacheByOutcomeById(3)
+	cacheOutcomePositions.Append(map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "yes",
+		"id":      "ord1",
+		"tag":     "y",
+		"v":       1,
+	})
+	cacheOutcomePositions.Append(map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "no",
+		"id":      "ord1",
+		"tag":     "n",
+		"v":       2,
+	})
+	cacheOutcomePositions.Append(map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "maybe",
+		"id":      "ord1",
+		"tag":     "m",
+		"v":       3,
+	})
+	cacheOutcomePositions.Append(map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "maybe",
+		"id":      "ord1",
+		"v":       30,
+	})
+	Assert(reflect.DeepEqual(cacheOutcomePositions.ToArray(), []any{map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "yes",
+		"id":      "ord1",
+		"tag":     "y",
+		"v":       1,
+	}, map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "no",
+		"id":      "ord1",
+		"tag":     "n",
+		"v":       2,
+	}, map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "maybe",
+		"id":      "ord1",
+		"tag":     "m",
+		"v":       30,
+	}}))
+	cacheOutcomePositions.Append(map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "no",
+		"id":      "ord1",
+		"v":       20,
+	})
+	Assert(reflect.DeepEqual(cacheOutcomePositions.ToArray(), []any{map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "yes",
+		"id":      "ord1",
+		"tag":     "y",
+		"v":       1,
+	}, map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "maybe",
+		"id":      "ord1",
+		"tag":     "m",
+		"v":       30,
+	}, map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "no",
+		"id":      "ord1",
+		"tag":     "n",
+		"v":       20,
+	}}))
+	cacheOutcomePositions.Append(map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "yes",
+		"id":      "ord1",
+		"v":       10,
+	})
+	outcomePosLen := len(cacheOutcomePositions.ToArray())
+	Assert(outcomePosLen == 3)
+	Assert(reflect.DeepEqual(cacheOutcomePositions.ToArray(), []any{map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "maybe",
+		"id":      "ord1",
+		"tag":     "m",
+		"v":       30,
+	}, map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "no",
+		"id":      "ord1",
+		"tag":     "n",
+		"v":       20,
+	}, map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "yes",
+		"id":      "ord1",
+		"tag":     "y",
+		"v":       10,
+	}}))
+	outcomeYesLimit := cacheOutcomePositions.GetLimit("yes", nil)
+	Assert(IsEqual(outcomeYesLimit, 1))
+	outcomeNoLimit := cacheOutcomePositions.GetLimit("no", nil)
+	Assert(IsEqual(outcomeNoLimit, 1))
+	outcomeAllLimit := cacheOutcomePositions.GetLimit(nil, nil)
+	Assert(IsEqual(outcomeAllLimit, 3))
+	cacheOutcomePositions.Append(map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "other",
+		"id":      "ord1",
+		"tag":     "o",
+		"v":       4,
+	})
+	keys45 := []string{}
+	for key := range cacheOutcomePositions.Hashmap {
+		keys45 = append(keys45, key)
+	}
+	outcomeKeys1 := keys45
+	outcomeBucketCount1 := len(outcomeKeys1)
+	Assert(outcomeBucketCount1 == 3)
+	cacheOutcomePositions.Append(map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "maybe",
+		"id":      "ord1",
+		"v":       300,
+	})
+	outcomeLenFinal := len(cacheOutcomePositions.ToArray())
+	Assert(outcomeLenFinal == 3)
+	Assert(reflect.DeepEqual(cacheOutcomePositions.ToArray(), []any{map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "yes",
+		"id":      "ord1",
+		"tag":     "y",
+		"v":       10,
+	}, map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "other",
+		"id":      "ord1",
+		"tag":     "o",
+		"v":       4,
+	}, map[string]any{
+		"symbol":  "ELECTION-2028",
+		"outcome": "maybe",
+		"id":      "ord1",
+		"v":       300,
+	}}))
+	cacheClearReuse := NewArrayCacheBySymbolById(3)
+	cacheClearReuse.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "1",
+		"v":      1,
+		"old":    "stale1",
+	})
+	cacheClearReuse.Append(map[string]any{
+		"symbol": "ETH/USDT",
+		"id":     "2",
+		"v":      2,
+		"old":    "stale2",
+	})
+	cacheClearReuse.Append(map[string]any{
+		"symbol": "BTC/USDT",
+		"id":     "3",
+		"v":      3,
+		"old":    "stale3",
+	})
+	cacheClearReuse.Append(map[string]any{
+		"symbol": "SOL/USDT",
+		"id":     "4",
+		"v":      4,
+		"old":    "stale4",
+	})
+	cacheClearReuse.GetLimit("BTC/USDT", nil)
+	cacheClearReuse.GetLimit(nil, nil)
+	cacheClearReuse.Clear()
+	clearReuseLen0 := len(cacheClearReuse.ToArray())
+	Assert(clearReuseLen0 == 0)
+	keys46 := []string{}
+	for key := range cacheClearReuse.Hashmap {
+		keys46 = append(keys46, key)
+	}
+	clearReuseKeys0 := keys46
+	clearReuseBucket0 := len(clearReuseKeys0)
+	Assert(clearReuseBucket0 == 0)
+	var arg47 int64 = int64(10)
+	clearReuseAll0 := cacheClearReuse.GetLimit(nil, &arg47)
+	Assert(IsEqual(clearReuseAll0, 0))
+	var arg48 int64 = int64(10)
+	clearReuseSym0 := cacheClearReuse.GetLimit("BTC/USDT", &arg48)
+	Assert(IsEqual(clearReuseSym0, 10))
+	cacheClearReuse.Append(map[string]any{"symbol": "SOL/USDT", "id": "4", "v": 40})
+	cacheClearReuse.Append(map[string]any{"symbol": "BTC/USDT", "id": "3", "v": 30})
+	cacheClearReuse.Append(map[string]any{"symbol": "ETH/USDT", "id": "2", "v": 20})
+	clearReuseLen1 := len(cacheClearReuse.ToArray())
+	Assert(clearReuseLen1 == 3)
+	Assert(reflect.DeepEqual(cacheClearReuse.ToArray(), []any{map[string]any{"symbol": "SOL/USDT", "id": "4", "v": 40}, map[string]any{"symbol": "BTC/USDT", "id": "3", "v": 30}, map[string]any{"symbol": "ETH/USDT", "id": "2", "v": 20}}))
+	cacheClearReuse.Append(map[string]any{"symbol": "ETH/USDT", "id": "2", "v": 200})
+	cacheClearReuse.Append(map[string]any{"symbol": "BTC/USDT", "id": "3", "v": 300})
+	cacheClearReuse.Append(map[string]any{"symbol": "SOL/USDT", "id": "4", "v": 400})
+	clearReuseLen2 := len(cacheClearReuse.ToArray())
+	Assert(clearReuseLen2 == 3)
+	Assert(reflect.DeepEqual(cacheClearReuse.ToArray(), []any{map[string]any{"symbol": "ETH/USDT", "id": "2", "v": 200}, map[string]any{"symbol": "BTC/USDT", "id": "3", "v": 300}, map[string]any{"symbol": "SOL/USDT", "id": "4", "v": 400}}))
+	clearReuseBtcLimit := cacheClearReuse.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(clearReuseBtcLimit, 1))
+	clearReuseAllLimit := cacheClearReuse.GetLimit(nil, nil)
+	Assert(IsEqual(clearReuseAllLimit, 3))
+	cacheClearReuse.Append(map[string]any{"symbol": "BTC/USDT", "id": "1", "v": 100})
+	clearReuseLen3 := len(cacheClearReuse.ToArray())
+	Assert(clearReuseLen3 == 3)
+	Assert(reflect.DeepEqual(cacheClearReuse.ToArray(), []any{map[string]any{"symbol": "BTC/USDT", "id": "3", "v": 300}, map[string]any{"symbol": "SOL/USDT", "id": "4", "v": 400}, map[string]any{"symbol": "BTC/USDT", "id": "1", "v": 100}}))
+	keys49 := []string{}
+	for key := range cacheClearReuse.Hashmap {
+		keys49 = append(keys49, key)
+	}
+	clearReuseKeys3 := keys49
+	clearReuseBucket3 := len(clearReuseKeys3)
+	Assert(clearReuseBucket3 == 2)
+	cacheSidePositions := NewArrayCacheBySymbolBySide()
+	cacheSidePositions.Append(map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "long",
+		"contracts": 1,
+		"entry":     100,
+	})
+	cacheSidePositions.Append(map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "short",
+		"contracts": 2,
+		"entry":     200,
+	})
+	cacheSidePositions.Append(map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "long",
+		"contracts": 3,
+		"entry":     300,
+	})
+	cacheSidePositions.Append(map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "short",
+		"contracts": 4,
+		"entry":     400,
+	})
+	cacheSidePositions.Append(map[string]any{"symbol": "ETH/USDT", "side": "short", "contracts": 40})
+	sidePosLen1 := len(cacheSidePositions.ToArray())
+	Assert(sidePosLen1 == 4)
+	Assert(reflect.DeepEqual(cacheSidePositions.ToArray(), []any{map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "long",
+		"contracts": 1,
+		"entry":     100,
+	}, map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "short",
+		"contracts": 2,
+		"entry":     200,
+	}, map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "long",
+		"contracts": 3,
+		"entry":     300,
+	}, map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "short",
+		"contracts": 40,
+		"entry":     400,
+	}}))
+	cacheSidePositions.Append(map[string]any{"symbol": "BTC/USDT", "side": "short", "contracts": 20})
+	Assert(reflect.DeepEqual(cacheSidePositions.ToArray(), []any{map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "long",
+		"contracts": 1,
+		"entry":     100,
+	}, map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "long",
+		"contracts": 3,
+		"entry":     300,
+	}, map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "short",
+		"contracts": 40,
+		"entry":     400,
+	}, map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "short",
+		"contracts": 20,
+		"entry":     200,
+	}}))
+	cacheSidePositions.Append(map[string]any{"symbol": "BTC/USDT", "side": "long", "contracts": 10})
+	sidePosLen2 := len(cacheSidePositions.ToArray())
+	Assert(sidePosLen2 == 4)
+	Assert(reflect.DeepEqual(cacheSidePositions.ToArray(), []any{map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "long",
+		"contracts": 3,
+		"entry":     300,
+	}, map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "short",
+		"contracts": 40,
+		"entry":     400,
+	}, map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "short",
+		"contracts": 20,
+		"entry":     200,
+	}, map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "long",
+		"contracts": 10,
+		"entry":     100,
+	}}))
+	sidePosBtcLimit := cacheSidePositions.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(sidePosBtcLimit, 2))
+	sidePosEthLimit := cacheSidePositions.GetLimit("ETH/USDT", nil)
+	Assert(IsEqual(sidePosEthLimit, 2))
+	sidePosAllLimit := cacheSidePositions.GetLimit(nil, nil)
+	Assert(IsEqual(sidePosAllLimit, 4))
+	cacheSidePositions.Append(map[string]any{"symbol": "BTC/USDT", "side": "long", "contracts": 11})
+	cacheSidePositions.Append(map[string]any{"symbol": "BTC/USDT", "side": "long", "contracts": 12})
+	sidePosLen3 := len(cacheSidePositions.ToArray())
+	Assert(sidePosLen3 == 4)
+	Assert(reflect.DeepEqual(cacheSidePositions.ToArray(), []any{map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "long",
+		"contracts": 3,
+		"entry":     300,
+	}, map[string]any{
+		"symbol":    "ETH/USDT",
+		"side":      "short",
+		"contracts": 40,
+		"entry":     400,
+	}, map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "short",
+		"contracts": 20,
+		"entry":     200,
+	}, map[string]any{
+		"symbol":    "BTC/USDT",
+		"side":      "long",
+		"contracts": 12,
+		"entry":     100,
+	}}))
+	sidePosBtcLimit2 := cacheSidePositions.GetLimit("BTC/USDT", nil)
+	Assert(IsEqual(sidePosBtcLimit2, 1))
+	sidePosAllLimit2 := cacheSidePositions.GetLimit(nil, nil)
+	Assert(IsEqual(sidePosAllLimit2, 1))
+	cacheSidePositions.Clear()
+	sidePosClearedLen := len(cacheSidePositions.ToArray())
+	Assert(sidePosClearedLen == 0)
+	keys50 := []string{}
+	for key := range cacheSidePositions.Hashmap {
+		keys50 = append(keys50, key)
+	}
+	sidePosClearedKeys := keys50
+	sidePosClearedBuckets := len(sidePosClearedKeys)
+	Assert(sidePosClearedBuckets == 0)
+	cacheSidePositions.Append(map[string]any{"symbol": "BTC/USDT", "side": "long", "contracts": 5})
+	cacheSidePositions.Append(map[string]any{"symbol": "ETH/USDT", "side": "long", "contracts": 6})
+	cacheSidePositions.Append(map[string]any{"symbol": "BTC/USDT", "side": "long", "contracts": 50})
+	sidePosReusedLen := len(cacheSidePositions.ToArray())
+	Assert(sidePosReusedLen == 2)
+	Assert(reflect.DeepEqual(cacheSidePositions.ToArray(), []any{map[string]any{"symbol": "ETH/USDT", "side": "long", "contracts": 6}, map[string]any{"symbol": "BTC/USDT", "side": "long", "contracts": 50}}))
 }
