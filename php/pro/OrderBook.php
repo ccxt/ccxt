@@ -42,25 +42,23 @@ class OrderBook extends \ArrayObject implements \JsonSerializable {
         // phantom FLOAT_MAX sentinels desynced index vs data (+2 at every reset) and corrupted
         // books under limit() - real prices left in the index tail with no data rows behind them,
         // producing {"1": size} rows and stale levels, see https://github.com/ccxt/ccxt/issues/26967
-        $this['asks']->index = array();
-        $this['asks']->exchangeArray(array());
-        if ($this['asks'] instanceof IndexedOrderBookSide) {
-            $this['asks']->hashmap = array();
+        $asks = $this['asks'];
+        $asks->index = array();
+        $asks->exchangeArray(array());
+        if ($asks instanceof IndexedOrderBookSide) {
+            $asks->hashmap = array();
         }
         if (array_key_exists('asks', $snapshot) && is_array($snapshot['asks'])) {
-            foreach ($snapshot['asks'] as $delta) {
-                $this['asks']->storeArray ($delta);
-            }
+            $asks->storeArrays($snapshot['asks']);
         }
-        $this['bids']->index = array();
-        $this['bids']->exchangeArray(array());
-        if ($this['bids'] instanceof IndexedOrderBookSide) {
-            $this['bids']->hashmap = array();
+        $bids = $this['bids'];
+        $bids->index = array();
+        $bids->exchangeArray(array());
+        if ($bids instanceof IndexedOrderBookSide) {
+            $bids->hashmap = array();
         }
         if (array_key_exists('bids', $snapshot) && is_array($snapshot['bids'])) {
-            foreach ($snapshot['bids'] as $delta) {
-                $this['bids']->storeArray ($delta);
-            }
+            $bids->storeArrays($snapshot['bids']);
         }
         @$this['symbol'] = $snapshot['symbol'];
         @$this['nonce'] = $snapshot['nonce'];

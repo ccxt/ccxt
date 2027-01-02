@@ -2,11 +2,23 @@
 
 namespace ccxt\pro;
 
+use function abs;
+use function array_is_list;
+use function array_key_exists;
+use function array_slice;
+use function array_splice;
+use function count;
+use function is_array;
+use function is_float;
+use function is_int;
+use function is_scalar;
+use function is_string;
+
 function bisectLeft($arr, $x) {
     $low = 0;
     $high = count($arr) - 1;
     while ($low <= $high) {
-        $mid = intdiv(($low + $high), 2);
+        $mid = ($low + $high) >> 1;
         if ($arr[$mid] - $x < 0) $low = $mid + 1;
         else $high = $mid - 1;
     }
@@ -24,6 +36,46 @@ class OrderBookSide extends \ArrayObject implements \JsonSerializable {
         $this->depth = $depth ? $depth : PHP_INT_MAX;
         $this->index = array();
 
+        $this->storeArrays($deltas);
+    }
+
+    // loads a strictly sorted prefix into an empty side in one pass and
+    // delegates any remaining rows to storeArray; subclasses fall through
+    public function storeArrays($deltas) {
+        if ($deltas === array()) {
+            return;
+        }
+        if (is_array($deltas) && array_is_list($deltas) && count($this->index) === 0 && parent::count() === 0 && (static::class === Asks::class || static::class === Bids::class)) {
+            $n = count($deltas);
+            $side = static::$side;
+            $index = array();
+            $i = 0;
+            $prev = 0;
+            for (; $i < $n; $i++) {
+                $delta = $deltas[$i];
+                if (!is_array($delta) || !isset($delta[0], $delta[1])) {
+                    break;
+                }
+                $price = $delta[0];
+                if ((!is_float($price) && !is_int($price)) || !$delta[1]) {
+                    break;
+                }
+                $index_price = $side ? -$price : $price;
+                if ($i > 0 ? !($prev < $index_price) : ($index_price !== $index_price)) {
+                    break;
+                }
+                $index[] = $index_price;
+                $prev = $index_price;
+            }
+            if ($i > 0) {
+                $this->index = $index;
+                $this->exchangeArray($i === $n ? $deltas : array_slice($deltas, 0, $i));
+            }
+            for (; $i < $n; $i++) {
+                $this->storeArray($deltas[$i]);
+            }
+            return;
+        }
         foreach ($deltas as $delta) {
             $this->storeArray($delta);
         }
@@ -34,8 +86,8 @@ class OrderBookSide extends \ArrayObject implements \JsonSerializable {
         // a scalar price landing at the end of both arrays can be appended; NAN,
         // unequal to itself, takes the splice too, which warns about it on php 8.5
         if (is_scalar($index_price) && $index_price === $index_price && $index === count($this->index) && $index === parent::count()) {
-            $this->index[] = $index_price;
-            $this[] = $row;
+            $this->index[$index] = $index_price;
+            $this[$index] = $row;
             return;
         }
         array_splice($this->index, $index, 0, $index_price);
@@ -93,20 +145,14 @@ class OrderBookSide extends \ArrayObject implements \JsonSerializable {
     }
 
     public function copy() {
-        $deltas = array();
-        foreach ($this as $delta) {
-            $deltas[] = $delta;
-        }
-        return new static($deltas, $this->depth);
+        return new static($this->getArrayCopy(), $this->depth);
     }
 
     public function limit() {
         $difference = count($this) - $this->depth;
         if ($difference > 0) {
-            array_splice($this->index, -$difference);
-            $tmp = $this->exchangeArray(tmp);
-            array_splice($tmp, -$difference);
-            $this->exchangeArray($tmp);
+            $this->index = array_slice($this->index, 0, -$difference);
+            $this->exchangeArray(array_slice($this->exchangeArray(tmp), 0, -$difference));
         }
         $this->assertIndexAligned();
     }
@@ -131,6 +177,46 @@ class OrderBookSide extends \ArrayObject implements \JsonSerializable {
 class CountedOrderBookSide extends OrderBookSide {
     public function __construct($deltas = array(), $depth = null) {
         parent::__construct($deltas, $depth);
+    }
+
+    public function storeArrays($deltas) {
+        if ($deltas === array()) {
+            return;
+        }
+        if (is_array($deltas) && array_is_list($deltas) && count($this->index) === 0 && parent::count() === 0 && (static::class === CountedAsks::class || static::class === CountedBids::class)) {
+            $n = count($deltas);
+            $side = static::$side;
+            $index = array();
+            $i = 0;
+            $prev = 0;
+            for (; $i < $n; $i++) {
+                $delta = $deltas[$i];
+                if (!is_array($delta) || !isset($delta[0], $delta[1], $delta[2])) {
+                    break;
+                }
+                $price = $delta[0];
+                if ((!is_float($price) && !is_int($price)) || !$delta[1] || !$delta[2]) {
+                    break;
+                }
+                $index_price = $side ? -$price : $price;
+                if ($i > 0 ? !($prev < $index_price) : ($index_price !== $index_price)) {
+                    break;
+                }
+                $index[] = $index_price;
+                $prev = $index_price;
+            }
+            if ($i > 0) {
+                $this->index = $index;
+                $this->exchangeArray($i === $n ? $deltas : array_slice($deltas, 0, $i));
+            }
+            for (; $i < $n; $i++) {
+                $this->storeArray($deltas[$i]);
+            }
+            return;
+        }
+        foreach ($deltas as $delta) {
+            $this->storeArray($delta);
+        }
     }
 
     public function store($price, $size, $id = null) {
@@ -171,17 +257,60 @@ class IndexedOrderBookSide extends OrderBookSide {
         parent::__construct($deltas, $depth);
     }
 
+    public function storeArrays($deltas) {
+        if ($deltas === array()) {
+            return;
+        }
+        if (is_array($deltas) && array_is_list($deltas) && count($this->index) === 0 && parent::count() === 0 && count($this->hashmap) === 0 && (static::class === IndexedAsks::class || static::class === IndexedBids::class)) {
+            $n = count($deltas);
+            $side = static::$side;
+            $index = array();
+            $hashmap = array();
+            $i = 0;
+            $prev = 0;
+            for (; $i < $n; $i++) {
+                $delta = $deltas[$i];
+                if (!is_array($delta) || !isset($delta[0], $delta[1], $delta[2])) {
+                    break;
+                }
+                $price = $delta[0];
+                $id = $delta[2];
+                if ((!is_float($price) && !is_int($price)) || !$delta[1] || (!is_int($id) && !is_string($id)) || isset($hashmap[$id])) {
+                    break;
+                }
+                $index_price = $side ? -$price : $price;
+                if ($i > 0 ? !($prev < $index_price) : ($index_price !== $index_price)) {
+                    break;
+                }
+                $index[] = $index_price;
+                $hashmap[$id] = $index_price;
+                $prev = $index_price;
+            }
+            if ($i > 0) {
+                $this->index = $index;
+                $this->hashmap = $hashmap;
+                $this->exchangeArray($i === $n ? $deltas : array_slice($deltas, 0, $i));
+            }
+            for (; $i < $n; $i++) {
+                $this->storeArray($deltas[$i]);
+            }
+            return;
+        }
+        foreach ($deltas as $delta) {
+            $this->storeArray($delta);
+        }
+    }
+
     public function limit() {
         // remove the trimmed rows' ids from the hashmap before the trim,
         // python already did, php and js leaked them and the next delta for
         // a trimmed id walked off the live region, see the python
         // remove_index hook for the reference behavior
-        $difference = count($this) - $this->depth;
+        $total = count($this);
+        $difference = $total - $this->depth;
         if ($difference > 0) {
-            $tmp = $this->getArrayCopy();
-            $total = count($tmp);
             for ($i = $total - $difference; $i < $total; $i++) {
-                unset($this->hashmap[$tmp[$i][2]]);
+                unset($this->hashmap[$this[$i][2]]);
             }
         }
         parent::limit();

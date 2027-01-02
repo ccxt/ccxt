@@ -240,6 +240,8 @@ function test_php_order_book_snapshots() {
         'integers and floats' => array(1, 1.0, 1.5, 2, 2.0, 3.0, 3),
         // NAN leaves the index unsorted, the search must still take the same path
         'not a number' => array(1, 2, NAN, 5, 3, 9, NAN, 12, 4),
+        'infinities' => array(-INF, -PHP_FLOAT_MAX, -1.5, 0.0, 1.5, PHP_FLOAT_MAX, INF, INF, -INF),
+        'large int and float' => array(PHP_INT_MIN, 9007199254740992, 9007199254740993, 9007199254740992.0, PHP_INT_MAX - 1, PHP_INT_MAX),
         'strings and floats' => array('1.5', 1.5, '2', 2, '10', '9', 9.5, '0010', 10.0),
     );
     foreach ($snapshots as $label => $snapshot) {
@@ -337,6 +339,110 @@ function test_php_order_book_reset() {
             order_book_check($book['bids']->index === array(-10, -9, -8, -7), $kind . ' bids index after reset ' . $round);
         }
     }
+    // indexed reset() drops old order ids so dropped or moved ids stay aligned
+    $indexed = new IndexedOrderBook(array(), 4);
+    $indexed->reset(array(
+        'asks' => array(array(101, 1, 'a1'), array(102, 1, 'a2'), array(103, 1, 'a3'), array(104, 1, 'a4'), array(105, 1, 'a5')),
+        'bids' => array(array(100, 1, 'b1'), array(99, 1, 'b2'), array(98, 1, 'b3'), array(97, 1, 'b4'), array(96, 1, 'b5')),
+        'symbol' => 'BTC/USDT', 'nonce' => 1, 'timestamp' => 1000,
+    ));
+    $indexed->limit();
+    order_book_check(count($indexed['asks']->hashmap) === 4 && count($indexed['bids']->hashmap) === 4, 'indexed hashmap trimmed on limit');
+    $indexed->reset(array(
+        'asks' => array(array(103, 5, 'a1'), array(106, 2, 'a6')),
+        'bids' => array(array(99, 5, 'b1'), array(95, 2, 'b6')),
+        'symbol' => 'BTC/USDT', 'nonce' => 2, 'timestamp' => 2000,
+    ));
+    $indexed['asks']->storeArray(array(102, 0, 'a2'));
+    $indexed['asks']->storeArray(array(107, 3, 'a2'));
+    $indexed['asks']->storeArray(array(103, 0, 'a1'));
+    $indexed['bids']->storeArray(array(98, 0, 'b2'));
+    $indexed['bids']->storeArray(array(94, 3, 'b2'));
+    $indexed['bids']->storeArray(array(99, 0, 'b1'));
+    order_book_check($indexed['asks']->getArrayCopy() === array(array(106, 2, 'a6'), array(107, 3, 'a2')), 'indexed asks after reset deltas');
+    order_book_check($indexed['asks']->hashmap === array('a6' => 106, 'a2' => 107), 'indexed asks hashmap after reset deltas');
+    order_book_check($indexed['bids']->getArrayCopy() === array(array(95, 2, 'b6'), array(94, 3, 'b2')), 'indexed bids after reset deltas');
+    order_book_check($indexed['bids']->hashmap === array('b6' => -95, 'b2' => -94), 'indexed bids hashmap after reset deltas');
+    $indexed->reset(array());
+    order_book_check(count($indexed['asks']) === 0 && $indexed['asks']->hashmap === array(), 'indexed empty reset asks');
+    order_book_check(count($indexed['bids']) === 0 && $indexed['bids']->hashmap === array(), 'indexed empty reset bids');
+}
+
+function test_php_order_book_bulk_load() {
+    // partial-prefix bailouts, non-list arrays, generators, and copy parity
+    $cases = array(
+        'trailing zero' => array(array(10.0, 1, 'a'), array(11.0, 2, 'b'), array(12.0, 3, 'c'), array(12.0, 0, 'c')),
+        'trailing dup id' => array(array(10.0, 1, 'a'), array(11.0, 2, 'b'), array(12.0, 9, 'a')),
+        'int and string id' => array(array(10.0, 1, 123), array(11.0, 2, '123')),
+        'nontransitive ids' => array(array(100, 1, '2'), array(100, 1, '10'), array(100, 1, '10a')),
+        'non-list keys' => array(5 => array(10.0, 1, 'a'), 9 => array(11.0, 2, 'b')),
+        'nan mid snapshot' => array(array(1, 1, 'a'), array(NAN, 1, 'b'), array(0.5, 1, 'c'), array(5, 1, 'd')),
+        'mixed int float' => array(array(1, 10, 'a'), array(1.0, 20, 'b')),
+    );
+    foreach ($cases as $label => $rows) {
+        foreach (order_book_side_types() as list($class, $kind, $negate)) {
+            $reference = new ReferenceOrderBookSide($kind, $negate);
+            foreach ($rows as $row) {
+                $reference->storeArray($row);
+            }
+            $side = new $class($rows);
+            order_book_compare($side, $reference, $class . ' bulk ' . $label);
+            // copy() must match rebuilding from the copied rows
+            $ref_copy = new ReferenceOrderBookSide($kind, $negate);
+            foreach ($reference->rows as $row) {
+                $ref_copy->storeArray($row);
+            }
+            order_book_compare($side->copy(), $ref_copy, $class . ' copy ' . $label);
+        }
+    }
+    // generator input and partial state preserved before a short-row exception
+    foreach (order_book_side_types() as list($class, $kind, $negate)) {
+        $rows = array(array(10.0, 1, 'a'), array(20.0, 2, 'b'), array(30.0, 3, 'c'));
+        $gen = (function () use ($rows) { foreach ($rows as $row) { yield $row; } })();
+        $reference = new ReferenceOrderBookSide($kind, $negate);
+        foreach ($rows as $row) {
+            $reference->storeArray($row);
+        }
+        order_book_compare(new $class($gen), $reference, $class . ' generator');
+    }
+    $bad = array(array(10.0, 1), array(11.0, 2), array(12.0));
+    $side = new Asks();
+    $ref = new ReferenceOrderBookSide('plain', false);
+    $actual = order_book_outcome(function () use ($side, $bad) { $side->storeArrays($bad); });
+    $expected = order_book_outcome(function () use ($ref, $bad) { foreach ($bad as $d) { $ref->storeArray($d); } });
+    order_book_check($actual === $expected && $actual === 'ErrorException', 'partial bulk exception class');
+    order_book_compare($side, $ref, 'partial bulk state before exception');
+    // mutating caller array after bulk load must not affect the stored side
+    $input = array(array(10.0, 1.0), array(20.0, 2.0));
+    $isolated = new Asks($input);
+    $input[0][1] = 999.0;
+    $input[] = array(30.0, 3.0);
+    order_book_check(count($isolated) === 2 && $isolated[0][1] === 1.0, 'bulk input array isolation');
+    // custom subclass overriding storeArray must not be bypassed
+    $sub = new class(array(array(10.0, 1), array(20.0, 2))) extends Asks {
+        public $calls = 0;
+        public function storeArray($delta) {
+            $this->calls++;
+            parent::storeArray($delta);
+        }
+    };
+    order_book_check($sub->calls === 2 && count($sub) === 2, 'custom subclass storeArray invoked');
+}
+
+function test_php_order_book_unset_tail_keys() {
+    // explicit index assignment keeps contiguous list keys even after tail unset
+    foreach (array('pop', 'unset') as $mode) {
+        $side = new Asks(array(array(1, 1), array(2, 1), array(3, 1)));
+        unset($side[2]);
+        if ($mode === 'pop') {
+            array_pop($side->index);
+        } else {
+            unset($side->index[2]);
+        }
+        $side->storeArray(array(4, 1));
+        order_book_check(array_keys($side->getArrayCopy()) === array(0, 1, 2), 'tail unset row keys (' . $mode . ')');
+        order_book_check(array_keys($side->index) === array(0, 1, 2), 'tail unset index keys (' . $mode . ')');
+    }
 }
 
 function test_ws_order_book_php() {
@@ -345,5 +451,7 @@ function test_ws_order_book_php() {
     test_php_order_book_random_deltas();
     test_php_order_book_appends_do_not_alias();
     test_php_order_book_reset();
+    test_php_order_book_bulk_load();
+    test_php_order_book_unset_tail_keys();
     print('php OrderBookSide regression probes passed: ' . $GLOBALS['order_book_php_checks'] . " assertions\n");
 }
