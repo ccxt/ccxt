@@ -1219,8 +1219,10 @@ impl Bybit {
         let mut open: Option<String> = self.safe_string_k_opt(ticker, "prevPrice24h", &[]);
         let mut percentage: Option<String> = self.safe_string_k_opt(ticker, "price24hPcnt", &[]);
         percentage = (if let Value::Str(__s) = Precise::stringMul(&(percentage), "100") { Some(__s.into_owned()) } else { None });
-        let mut quoteVolume: Option<String> = self.safe_string_k_opt(ticker, "turnover24h", &[]);
-        let mut baseVolume: Option<String> = self.safe_string_k_opt(ticker, "volume24h", &[]);
+        // inverse contracts report volume24h in the quote currency and turnover24h in the base currency
+        let isInverse: bool = self.safe_bool_k_opt(&(marketResolved), "inverse", &[]).unwrap_or(false);
+        let mut baseVolume: Option<String> = (if isInverse { self.safe_string_k_opt(ticker, "turnover24h", &[]) } else { self.safe_string_k_opt(ticker, "volume24h", &[]) });
+        let mut quoteVolume: Option<String> = (if isInverse { self.safe_string_k_opt(ticker, "volume24h", &[]) } else { self.safe_string_k_opt(ticker, "turnover24h", &[]) });
         let mut bid: Option<String> = self.safe_string_k_opt(ticker, "bid1Price", &[]);
         let mut ask: Option<String> = self.safe_string_k_opt(ticker, "ask1Price", &[]);
         let mut high: Option<String> = self.safe_string_k_opt(ticker, "highPrice24h", &[]);
@@ -5223,7 +5225,12 @@ impl Bybit {
             notional = self.safe_string2_opt(position, Value::from("positionValue"), Value::from("cumExitValue"), &[]);
         }
         let mut unrealisedPnl: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(position, "unrealisedPnl", &[])));
-        let mut initialMarginString: Option<String> = self.safe_string2_opt(position, Value::from("positionIM"), Value::from("cumEntryValue"), &[]);
+        let mut initialMarginString: Option<String> = self.safe_string_k_opt(position, "positionIM", &[]);
+        if (((initialMarginString).is_none()) && (isHistory)) {
+            // cumEntryValue is the entry notional (qty * avgEntryPrice), not the
+            // margin locked up, so the margin is that value over the leverage
+            initialMarginString = (if let Value::Str(__s) = Precise::stringDiv(&(self.safe_string_k_opt(position, "cumEntryValue", &[])), &(self.safe_string_k_opt(position, "leverage", &[]))) { Some(__s.into_owned()) } else { None });
+        }
         let mut maintenanceMarginString: Option<String> = self.safe_string_k_opt(position, "positionMM", &[]);
         let timestamp: Option<i64> = self.safe_integer2_i64(position, Value::from("createdTime"), Value::from("createdAt"));
         let mut lastUpdateTimestamp: Option<i64> = self.parse8601(&(self.safe_string_k_opt(position, "updated_at", &[])));

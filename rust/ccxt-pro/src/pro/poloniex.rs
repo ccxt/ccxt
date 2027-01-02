@@ -1225,8 +1225,6 @@ impl Poloniex {
                 let mut subscription: Dict = self.safe_dict_or(&((client).subscriptions), &(messageHash), Value::Null);
                 let limit: Option<i64> = self.safe_integer_k_i64(&(subscription), "limit");
                 let timestamp: Option<i64> = self.safe_integer_k_i64(&(item), "ts");
-                let mut asks: List = self.safe_list_k_t(&(item), "asks");
-                let mut bids: List = self.safe_list_k_t(&(item), "bids");
                 if ((snapshot) || (update)) {
                     if !(self.orderbooks.has(&(symbol))) {
                         if !(snapshot) {
@@ -1241,9 +1239,11 @@ impl Poloniex {
                         // replacing it: a consumer awakened earlier keeps a
                         // reference to the old object and would be orphaned
                         // from later updates on a resync/reconnect otherwise
-                        { (orderbook).reset(Value::Dict({ let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(symbol)); Arc::new(__m) })); };
-                    }
-                    if true {
+                        let mut parsedSnapshot: Dict = self.parse_order_book((if let Some(__d) = item { Value::Dict(__d) } else { Value::Null }), Value::from(symbol), &[Value::from(timestamp)]);
+                        { (orderbook).reset(Value::Dict(parsedSnapshot)); };
+                    } else {
+                        let mut asks: List = self.safe_list_k_t(&(item), "asks");
+                        let mut bids: List = self.safe_list_k_t(&(item), "bids");
                         {
                             let mut j: i64 = 0i64;
                             let __end_4: i64 = ((bids).len() as i64);
@@ -1257,8 +1257,6 @@ impl Poloniex {
                                 { (bidsSide).store(price, amount); };
                             }
                         }
-                    }
-                    if true {
                         {
                             let mut j: i64 = 0i64;
                             let __end_7: i64 = ((asks).len() as i64);
@@ -1272,10 +1270,10 @@ impl Poloniex {
                                 { (asksSide).store(price, amount); };
                             }
                         }
+                        let mut book: Option<Book> = (orderbook).clone();
+                        book.set_book_meta("timestamp", Value::from(timestamp));
+                        book.set_book_meta("datetime", self.iso8601(&(timestamp)));
                     }
-                    let mut book: Option<Book> = (orderbook).clone();
-                    book.set_book_meta("timestamp", Value::from(timestamp));
-                    book.set_book_meta("datetime", self.iso8601(&(timestamp)));
                     { (client).resolve(Value::from(orderbook), Some((messageHash).as_str())); };
                 }
             }

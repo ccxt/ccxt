@@ -112,6 +112,7 @@ impl ExchangeBase for Bitvavo {
                 "handle_trade" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_trade(&__da0, arg_dict_borrow(args, 1)); Value::Null },
                 "handle_fetch_ohlcv" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_fetch_ohlcv(&__da0, arg_dict_borrow(args, 1)); Value::Null },
                 "handle_ohlcv" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); self.handle_ohlcv(&__da0, arg_dict_borrow(args, 1)); Value::Null },
+                "restart_order_book" => { let __da0 = arg_ref(args, 0).as_text(); let __da1 = arg_ref(args, 1).as_text(); let __da2 = arg_ref(args, 2).as_text(); self.restart_order_book(__da0.as_deref().unwrap_or(""), __da1.as_deref().unwrap_or(""), __da2.as_deref().unwrap_or("")); Value::Null },
                 "handle_delta" => { self.handle_delta(&mut Side::of(arg_val(args, 0)), arg_ref(args, 1)); Value::Null },
                 "handle_deltas" => { self.handle_deltas(Side::of(arg_val(args, 0)), arg_list_borrow(args, 1)); Value::Null },
                 "handle_order_book_message" => { let __da0 = ClientHandle::from_value(arg_ref(args, 0)); Value::from(self.handle_order_book_message(&__da0, arg_dict_borrow(args, 1), Option::<Book>::from(arg_val(args, 2)))) },
@@ -181,6 +182,7 @@ impl Bitvavo {
             "watch_ohlcv_for_symbols" => enqueue_spawn_refs("watch_ohlcv_for_symbols", args),
             "un_watch_ohlcv" => enqueue_spawn_refs("un_watch_ohlcv", args),
             "un_watch_ohlcv_for_symbols" => enqueue_spawn_refs("un_watch_ohlcv_for_symbols", args),
+            "restart_order_book" => { let __da0 = arg_ref_ref(args, 0).as_text(); let __da1 = arg_ref_ref(args, 1).as_text(); let __da2 = arg_ref_ref(args, 2).as_text(); self.restart_order_book(__da0.as_deref().unwrap_or(""), __da1.as_deref().unwrap_or(""), __da2.as_deref().unwrap_or("")); },
             "watch_order_book" => enqueue_spawn_refs("watch_order_book", args),
             "watch_order_book_for_symbols" => enqueue_spawn_refs("watch_order_book_for_symbols", args),
             "un_watch_order_book" => enqueue_spawn_refs("un_watch_order_book", args),
@@ -740,6 +742,19 @@ impl Bitvavo {
         }).await?))
     }
 
+    pub fn restart_order_book(&mut self, url: &str, messageHash: &str, symbol: &str) {
+        let mut subscriptions: Dict = Dict::default();
+        if { let __t: &Value = &(self.clients); let __k = (url).to_string(); if let Value::Dict(__d) = __t { __d.contains_key(__k.as_str()) } else if let Value::Arr(__a) = __t { if let Ok(__i) = __k.parse::<usize>() { __i < __a.len() } else { false } } else { false } } {
+            let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some(url))));
+            subscriptions = Arc::clone(&((client).subscriptions));
+        }
+        if ((self.orderbooks.has(&(symbol))) && (!((subscriptions).contains_key(messageHash)))) {
+            let mut stored: Option<Book> = self.orderbooks.lookup(&(symbol));
+            stored.set_book_meta("nonce", Value::Null);
+            stored.set_book_meta("cache", Value::Arr(List::default()));
+        }
+    }
+
     pub async fn watch_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<Params> + Send) -> Result<OrderBook> {
         let mut symbol: String = symbol.to_string();
         let mut limit: Option<i64> = limit;
@@ -756,6 +771,7 @@ impl Bitvavo {
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("action".to_string(), Value::from("subscribe")); __m.insert("channels".to_string(), Value::Arr(Arc::new(vec![Value::Dict({ let mut __m = IndexMap::new(); __m.insert("name".to_string(), Value::from((name).as_str())); __m.insert("markets".to_string(), Value::Arr(Arc::new(vec![Value::from(((market).id).as_deref())]))); Arc::new(__m) })]))); __m };
             let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(7); __m.insert("messageHash".to_string(), Value::from((messageHash).as_str())); __m.insert("name".to_string(), Value::from(name)); __m.insert("symbol".to_string(), Value::from(symbolValue)); __m.insert("marketId".to_string(), Value::from(((market).id).as_deref())); __m.insert("method".to_string(), Value::from("handle_order_book_subscription")); __m.insert("limit".to_string(), Value::from(limit)); __m.insert("params".to_string(), Value::from(&(params))); __m };
             let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
+            self.restart_order_book((url).as_str(), (messageHash).as_str(), symbolValue);
             let mut orderbook: Option<Book> = Option::<Book>::from(self.watch(Some((url).as_str()), Some((messageHash).as_str()), message, Some((messageHash).as_str()), subscription).await);
             return BookSlot::limit(&mut orderbook);
         }).await?))
@@ -788,8 +804,17 @@ impl Bitvavo {
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("action".to_string(), Value::from("subscribe")); __m.insert("channels".to_string(), Value::Arr(Arc::new(vec![Value::Dict({ let mut __m = IndexMap::new(); __m.insert("name".to_string(), Value::from((name).as_str())); __m.insert("markets".to_string(), Value::Array(marketIds)); Arc::new(__m) })]))); __m };
             // the per-market snapshot machinery reads the marketId from the buffered
             // delta messages, so the shared subscription only carries the common fields
-            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("name".to_string(), Value::from(name)); __m.insert("symbols".to_string(), (if let Some(__a) = symbolsNormalized { Value::Arr(__a) } else { Value::Null })); __m.insert("limit".to_string(), Value::from(limit)); __m.insert("params".to_string(), Value::from(&(params))); __m };
+            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(4); __m.insert("name".to_string(), Value::from(name)); __m.insert("symbols".to_string(), Value::from(&(symbolsNormalized))); __m.insert("limit".to_string(), Value::from(limit)); __m.insert("params".to_string(), Value::from(&(params))); __m };
             let mut message: Dict = self.extend_t(Value::Map(request), &[&(params)]);
+            {
+                let mut i: i64 = 0i64;
+                let __end_4: i64 = (if let Some(__a) = (symbolsNormalized).as_ref() { __a.len() as i64 } else { 0i64 });
+                let __step_5: i64 = 1i64;
+                let mut __first_6 = true;
+                while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
+                    { let __ca1 = self.safe_string_opt(&(messageHashes), &(i), &[]).unwrap_or_default(); let __ca2 = { let __v: &Value = { let __i = i; if __i >= 0 { if let Some(__a) = (symbolsNormalized).as_ref() { __a.get(__i as usize).unwrap_or(&NULL) } else { &NULL } } else { &NULL } }; if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }; self.restart_order_book((url).as_str(), __ca1.as_str(), __ca2.as_str()) };
+                }
+            }
             let mut orderbook: Option<Book> = Option::<Book>::from(self.watch_multiple(Some((url).as_str()), (messageHashes).as_slice(), message, (messageHashes).as_slice(), subscription).await);
             return BookSlot::limit(&mut orderbook);
         }).await?))

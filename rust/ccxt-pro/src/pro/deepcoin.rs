@@ -772,14 +772,12 @@ impl Deepcoin {
         }
         let mut orderbook: Option<Book> = Option::<Book>::from(((orderbooks).get((symbol).as_deref().unwrap_or("")).unwrap_or(&NULL)).clone());
         let mut type_var: Option<String> = self.safe_string_k_opt(message, "t", &[]);
-        if (self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "timestamp")).is_none() {
-            if (((type_var).as_deref()) == Some("f")) {
-                // snapshot
-                self.handle_order_book_snapshot(client, message);
-            } else {
-                // cache the updates until the snapshot is received
-                orderbook.cache_push(Value::from(message));
-            }
+        if (((type_var).as_deref()) == Some("f")) {
+            // a snapshot replaces the book, also the one kept from before a reconnect
+            self.handle_order_book_snapshot(client, message);
+        } else if (self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "timestamp")).is_none() {
+            // cache the updates until the snapshot is received
+            orderbook.cache_push(Value::from(message));
         } else {
             self.handle_order_book_message(client, message, (orderbook).clone());
             let mut messageHash: String = format!("{}{}{}", "orderbook", "::", (symbol).as_deref().unwrap_or(""));

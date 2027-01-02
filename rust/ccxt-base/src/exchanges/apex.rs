@@ -543,7 +543,7 @@ impl Apex {
         let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, None, None);
         let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), Some(&(marketResolved)), &[]).as_text().map(Cow::into_owned);
         let mut last: Option<String> = self.safe_string_k_opt(ticker, "lastPrice", &[]);
-        let mut percentage: Option<String> = self.safe_string_k_opt(ticker, "price24hPcnt", &[]);
+        let mut percentage: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(self.safe_string_k_opt(ticker, "price24hPcnt", &[])), "100") { Some(__s.into_owned()) } else { None });
         let mut quoteVolume: Option<String> = self.safe_string_k_opt(ticker, "turnover24h", &[]);
         let mut baseVolume: Option<String> = self.safe_string_k_opt(ticker, "volume24h", &[]);
         let mut high: Option<String> = self.safe_string_k_opt(ticker, "highPrice24h", &[]);

@@ -566,6 +566,23 @@ impl Xt {
             let mut name: String = format!("{}{}", "depth_update@", marketId);
             if (levels).is_some() {
                 name = format!("{}{}{}{}", "depth@", marketId, ",", (levels).as_deref().unwrap_or(""));
+            } else {
+                let mut tradeType: String = ((if (market).spot { "spot" } else { "contract" })).to_string();
+                let mut tail: String = ((if (market).spot { "public" } else { "market" })).to_string();
+                let mut url: String = format!("{}{}{}", self.safe_string_opt(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")), &(tradeType), &[]).unwrap_or_default(), "/", tail);
+                let mut messageHash: String = format!("{}{}{}", name, "::", tradeType);
+                let symbolValue: &str = ((market).symbol).as_str();
+                let mut subscriptions: Dict = Dict::default();
+                if { let __t: &Value = &(self.clients); let __k = (url).clone(); if let Value::Dict(__d) = __t { __d.contains_key(__k.as_str()) } else if let Value::Arr(__a) = __t { if let Ok(__i) = __k.parse::<usize>() { __i < __a.len() } else { false } } else { false } } {
+                    let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
+                    subscriptions = Arc::clone(&((client).subscriptions));
+                }
+                if ((self.orderbooks.has(&(symbolValue))) && (!((subscriptions).contains_key((messageHash).as_str())))) {
+                    // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                    let mut stored: Option<Book> = self.orderbooks.lookup(&(symbolValue));
+                    stored.set_book_meta("nonce", Value::Null);
+                    stored.set_book_meta("cache", Value::Arr(List::default()));
+                }
             }
             let mut orderbook: Option<Book> = Option::<Book>::from(self.subscribe((name).as_str(), "public", "watchOrderBook", Some(&(market)), None, &(paramsOmitted)).await);
             return BookSlot::limit(&mut orderbook);
@@ -1235,11 +1252,16 @@ impl Xt {
         let mut data: Dict = self.safe_dict_k_t(message, "data");
         let mut marketId: Option<String> = self.safe_string_k_opt(&(data), "s", &[]);
         if (marketId).is_some() {
+            let isLimitedDepth: bool = (((self.safe_string_k_opt(message, "topic", &[])).as_deref()) == Some("depth"));
             let mut event: String = self.safe_string_k_opt(message, "event", &[]).unwrap_or_default();
-            let mut splitEvent: List = { let __t: &str = (event).as_str(); let __s: &str = ","; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
-            event = self.safe_string_opt(&(splitEvent), &(0i64), &[]).unwrap_or_default();
+            if !(isLimitedDepth) {
+                // contract updates have a suffix that is not in the subscription: depth_update@btc_usdt,100ms
+                let mut splitEvent: List = { let __t: &str = (event).as_str(); let __s: &str = ","; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
+                event = self.safe_string_opt(&(splitEvent), &(0i64), &[]).unwrap_or_default();
+            }
+            let mut contractUrl: String = self.safe_string_k_opt(&(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")), "contract", &[]).unwrap_or_default();
             let mut tradeType: String = ("spot").to_string();
-            if ((true) && ((data).contains_key("fu"))) {
+            if (({ let __to = (client).url(); let __t: &str = __to.as_deref().unwrap_or(""); let __s: &str = (contractUrl).as_str(); if let Some(__b) = __t.find(__s) { __t[..__b].chars().count() as i64 } else { -1i64 } }) >= (0i64)) {
                 tradeType = ("contract").to_string();
             }
             let mut market: Market = self.safe_market((marketId).as_deref(), None::<&Market>, &[Value::Null, Value::from((tradeType).as_str())]);
@@ -1253,6 +1275,14 @@ impl Xt {
                 { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(Dict::default()), Value::from(limit)]); CacheStore::put(&mut self.orderbooks, __key, __book); }
             }
             let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
+            if isLimitedDepth {
+                // every frame of the limited depth stream is the whole book of the subscribed levels
+                let mut snapshot: Dict = self.parse_order_book(&(data), Value::from(symbol), &[Value::from(self.safe_integer_k_i64(&(data), "t")), Value::from("b"), Value::from("a")]);
+                { let __key = ("nonce").to_string(); let __item = Value::from(self.safe_integer_n_i64(&(data), ["i", "u", "id"])); Arc::make_mut(&mut snapshot).insert(__key, __item); }
+                { (orderbook).reset(Value::Dict(snapshot)); };
+                { (client).resolve(Value::from(orderbook), Some((messageHash).as_str())); };
+                return;
+            }
             let nonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
             if (nonce).is_none() {
                 let mut cache: List = (orderbook).cache_items();

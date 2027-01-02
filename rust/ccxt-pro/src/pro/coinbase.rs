@@ -999,6 +999,7 @@ impl Coinbase {
             return;
         }
         let mut datetime: Option<String> = self.safe_string_k_opt(message, "timestamp", &[]);
+        let timestamp: Option<i64> = self.parse8601(&(datetime));
         {
             let mut i: i64 = 0i64;
             let __end_1: i64 = (if let Some(__a) = (events).as_ref() { __a.len() as i64 } else { 0i64 });
@@ -1025,13 +1026,42 @@ impl Coinbase {
                 }
                 let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
                 if (((type_var).as_deref()) == Some("snapshot")) {
+                    let mut bids: List = List::default();
+                    let mut asks: List = List::default();
+                    {
+                        let mut j: i64 = 0i64;
+                        let __end_4: i64 = ((updates).len() as i64);
+                        let __step_5: i64 = 1i64;
+                        let mut __first_6 = true;
+                        while { if !__first_6 { j += __step_5; } __first_6 = false; j < __end_4 } {
+                            let mut trade: Option<Dict> = self.safe_dict_or_o(&(updates), &(j), Value::Null);
+                            let mut sideId: Option<String> = self.safe_string_k_opt(&(trade), "side", &[]);
+                            let mut side: Option<String> = self.safe_string_opt(self.options.get("sides").unwrap_or(&NULL), &(sideId), &[]);
+                            let price: Option<f64> = self.safe_number_k_f64(&(trade), "price_level");
+                            let amount: Option<f64> = self.safe_number_k_f64(&(trade), "new_quantity");
+                            if (((side).as_deref()) == Some("asks")) {
+                                if (((price).is_some()) && ((amount).is_some())) {
+                                    Arc::make_mut(&mut asks).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount)])));
+                                }
+                            } else if (((side).as_deref()) == Some("bids")) {
+                                if (((price).is_some()) && ((amount).is_some())) {
+                                    Arc::make_mut(&mut bids).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount)])));
+                                }
+                            } else {
+                                panic!("{}", exchange_error(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " invalid order book side")));
+                            }
+                        }
+                    }
+                    let mut snapshot: Dict = { let mut __m = IndexMap::with_capacity(6); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("bids".to_string(), Value::Arr(self.sort_by_t(bids, Value::from(0i64), &[Value::from(true)]))); __m.insert("asks".to_string(), Value::Arr(self.sort_by_t(asks, Value::from(0i64), &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), Value::from((datetime).as_deref())); __m.insert("nonce".to_string(), Value::Null); Arc::new(__m) };
                     // reset in place so consumers holding a reference keep receiving updates after a resync
-                    { (orderbook).reset(Value::Dict(Dict::default())); };
+                    { (orderbook).reset(Value::Dict(snapshot)); };
+                    orderbook.set_book_meta("datetime", Value::from((datetime).as_deref()));
+                } else {
+                    self.handle_order_book_helper((orderbook).clone(), &(updates));
+                    orderbook.set_book_meta("timestamp", Value::from(timestamp));
+                    orderbook.set_book_meta("datetime", Value::from((datetime).as_deref()));
+                    orderbook.set_book_meta("symbol", Value::from(symbol));
                 }
-                self.handle_order_book_helper((orderbook).clone(), &(updates));
-                orderbook.set_book_meta("timestamp", Value::from(self.parse8601(&(datetime))));
-                orderbook.set_book_meta("datetime", Value::from((datetime).as_deref()));
-                orderbook.set_book_meta("symbol", Value::from(symbol));
                 { (client).resolve((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), Some((messageHash).as_str())); };
                 { let __ca2: Value = Value::from(orderbook); self.try_resolve_usdc(client, (messageHash).as_str(), &(__ca2)) };
             }

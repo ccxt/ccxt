@@ -2742,11 +2742,10 @@ impl TestMainClass {
             let e = CaughtError::from_panic(__panic);
             spotOrderRequest = exchange.last_request_body().as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
-        let spotOrder = if let Value::Dict(__d) = exchange.safe_dict(&spotOrderRequest, Value::Int(0i64), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
-        let clientOrderId = spotOrder.get("clOrdId").unwrap_or(&NULL);
+        let clientOrderId = spotOrderRequest.key_read("clOrdId");
         let idString = id.to_string();
         assert((clientOrderId.as_str().unwrap_or_default().starts_with(idString.as_str()) == true), &[Value::from(format!("{}{}{}{}", "okx - spot clientOrderId: ", clientOrderId, " does not start with id: ", idString))]);
-        let spotTag = spotOrder.get("tag").unwrap_or(&NULL);
+        let spotTag = spotOrderRequest.key_read("tag");
         assert((spotTag.as_str() == Some(id)), &[Value::from(format!("{}{}{}{}", "okx - id: ", id, " different from spot tag: ", spotTag))]);
         let mut swapOrderRequest = Value::Map(IndexMap::new());
         let __result = FutureExt::catch_unwind(AssertUnwindSafe(async {
@@ -2756,10 +2755,9 @@ impl TestMainClass {
             let e = CaughtError::from_panic(__panic);
             swapOrderRequest = exchange.last_request_body().as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()).map(Value::from).unwrap_or(Value::Null);
         }
-        let swapOrder = if let Value::Dict(__d) = exchange.safe_dict(&swapOrderRequest, Value::Int(0i64), &[Value::Map(IndexMap::new())]) { __d } else { Default::default() };
-        let clientOrderIdSwap = swapOrder.get("clOrdId").unwrap_or(&NULL);
+        let clientOrderIdSwap = swapOrderRequest.key_read("clOrdId");
         assert((clientOrderIdSwap.as_str().unwrap_or_default().starts_with(idString.as_str()) == true), &[Value::from(format!("{}{}{}{}", "okx - swap clientOrderId: ", clientOrderIdSwap, " does not start with id: ", idString))]);
-        let swapTag = swapOrder.get("tag").unwrap_or(&NULL);
+        let swapTag = swapOrderRequest.key_read("tag");
         assert((swapTag.as_str() == Some(id)), &[Value::from(format!("{}{}{}{}", "okx - id: ", id, " different from swap tag: ", swapTag))]);
         if !(isSync()) {
             close(Value::Null).await;

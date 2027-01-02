@@ -827,12 +827,54 @@ impl Deribit {
         let mut storedOrderBook: Option<Book> = self.orderbooks.lookup(&(symbol));
         let mut asks: List = self.safe_list_k_t(&(data), "asks");
         let mut bids: List = self.safe_list_k_t(&(data), "bids");
-        self.handle_deltas(Side::of((storedOrderBook).book_field("asks")), &(asks));
-        self.handle_deltas(Side::of((storedOrderBook).book_field("bids")), &(bids));
-        storedOrderBook.set_book_meta("nonce", Value::from(timestamp));
-        storedOrderBook.set_book_meta("timestamp", Value::from(timestamp));
-        storedOrderBook.set_book_meta("datetime", self.iso8601(&(timestamp)));
-        storedOrderBook.set_book_meta("symbol", Value::from((symbol).as_deref()));
+        let mut frameType: Option<String> = self.safe_string_k_opt(&(data), "type", &[]);
+        if (((frameType).as_deref()) == Some("snapshot")) {
+            let mut bidsSnapshot: List = List::default();
+            {
+                let mut i: i64 = 0i64;
+                let __end_1: i64 = ((bids).len() as i64);
+                let __step_2: i64 = 1i64;
+                let mut __first_3 = true;
+                while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                    let mut bid: List = self.safe_list_t(&(bids), &(i));
+                    let mut action: Option<String> = self.safe_string_opt(&(bid), &(0i64), &[]);
+                    if (((((action).as_deref()) == Some("new"))) || ((((action).as_deref()) == Some("change")))) {
+                        let price: Option<f64> = self.safe_number_f64(&(bid), Value::from(1i64));
+                        let amount: Option<f64> = self.safe_number_f64(&(bid), Value::from(2i64));
+                        if (((price).is_some()) && ((amount).is_some())) {
+                            Arc::make_mut(&mut bidsSnapshot).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount), Value::from(1i64)])));
+                        }
+                    }
+                }
+            }
+            let mut asksSnapshot: List = List::default();
+            {
+                let mut i: i64 = 0i64;
+                let __end_4: i64 = ((asks).len() as i64);
+                let __step_5: i64 = 1i64;
+                let mut __first_6 = true;
+                while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
+                    let mut ask: List = self.safe_list_t(&(asks), &(i));
+                    let mut action: Option<String> = self.safe_string_opt(&(ask), &(0i64), &[]);
+                    if (((((action).as_deref()) == Some("new"))) || ((((action).as_deref()) == Some("change")))) {
+                        let price: Option<f64> = self.safe_number_f64(&(ask), Value::from(1i64));
+                        let amount: Option<f64> = self.safe_number_f64(&(ask), Value::from(2i64));
+                        if (((price).is_some()) && ((amount).is_some())) {
+                            Arc::make_mut(&mut asksSnapshot).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount), Value::from(1i64)])));
+                        }
+                    }
+                }
+            }
+            let mut snapshot: Dict = { let mut __m = IndexMap::with_capacity(6); __m.insert("symbol".to_string(), Value::from((symbol).as_deref())); __m.insert("bids".to_string(), Value::Arr(self.sort_by_t(bidsSnapshot, Value::from(0i64), &[Value::from(true)]))); __m.insert("asks".to_string(), Value::Arr(self.sort_by_t(asksSnapshot, Value::from(0i64), &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("nonce".to_string(), Value::from(timestamp)); Arc::new(__m) };
+            { (storedOrderBook).reset(Value::Dict(snapshot)); };
+        } else {
+            self.handle_deltas(Side::of((storedOrderBook).book_field("asks")), &(asks));
+            self.handle_deltas(Side::of((storedOrderBook).book_field("bids")), &(bids));
+            storedOrderBook.set_book_meta("nonce", Value::from(timestamp));
+            storedOrderBook.set_book_meta("timestamp", Value::from(timestamp));
+            storedOrderBook.set_book_meta("datetime", self.iso8601(&(timestamp)));
+            storedOrderBook.set_book_meta("symbol", Value::from((symbol).as_deref()));
+        }
         let mut messageHash: String = format!("{}{}{}{}", "book|", (symbol).as_deref().unwrap_or(""), "|", descriptor);
         { (client).resolve(Value::from(storedOrderBook), Some((messageHash).as_str())); };
     }

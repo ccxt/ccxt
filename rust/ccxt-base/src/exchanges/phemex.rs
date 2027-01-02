@@ -1000,10 +1000,16 @@ impl Phemex {
         let timestamp: Option<i64> = self.safe_integer_product_k_i64(ticker, "timestamp", Value::from(0.000001f64));
         let mut last: Option<String> = { let __ca0 = self.safe_string2_opt(ticker, Value::from("lastEp"), Value::from("closeRp"), &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) };
         let mut quoteVolume: Option<String> = { let __ca0 = self.safe_string2_opt(ticker, Value::from("turnoverEv"), Value::from("turnoverRv"), &[]); self.from_er(__ca0.as_deref(), Some(&(marketResolved))) };
-        let mut volume: Option<String> = self.safe_string_k_opt(ticker, "volume", &[]);
-        let mut baseVolume: Option<String> = (volume).clone();
-        if (volume).is_none() {
-            baseVolume = { let __ca0 = self.safe_string2_opt(ticker, Value::from("volumeEv"), Value::from("volumeRq"), &[]); self.from_ev(__ca0.as_deref(), Some(&(marketResolved))) };
+        // only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+        let mut baseVolume: Option<String> = self.safe_string2_opt(ticker, Value::from("volume"), Value::from("volumeRq"), &[]);
+        if (baseVolume).is_none() {
+            baseVolume = { let __ca0 = self.safe_string_k_opt(ticker, "volumeEv", &[]); self.from_ev(__ca0.as_deref(), Some(&(marketResolved))) };
+        }
+        if self.safe_bool_k_opt(&(marketResolved), "inverse", &[]).unwrap_or(false) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            let mut contracts: Option<String> = baseVolume;
+            baseVolume = quoteVolume;
+            quoteVolume = (if let Value::Str(__s) = Precise::stringMul(&(contracts), &(self.safe_string_k_opt(&(marketResolved), "contractSize", &[]))) { Some(__s.into_owned()) } else { None });
         }
         let mut open: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "openEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) };
         return Some(self.safe_ticker(Value::Dict({ let mut __m = IndexMap::with_capacity(20); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("high".to_string(), Value::from({ let __ca0 = self.safe_string2_opt(ticker, Value::from("highEp"), Value::from("highRp"), &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) })); __m.insert("low".to_string(), Value::from({ let __ca0 = self.safe_string2_opt(ticker, Value::from("lowEp"), Value::from("lowRp"), &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) })); __m.insert("bid".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(ticker, "bidEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) })); __m.insert("bidVolume".to_string(), Value::Null); __m.insert("ask".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(ticker, "askEp", &[]); self.from_ep(__ca0.as_deref(), Some(&(marketResolved))) })); __m.insert("askVolume".to_string(), Value::Null); __m.insert("vwap".to_string(), Value::Null); __m.insert("open".to_string(), Value::from(open)); __m.insert("close".to_string(), Value::from((last).as_deref())); __m.insert("last".to_string(), Value::from(last)); __m.insert("previousClose".to_string(), Value::Null); __m.insert("change".to_string(), Value::Null); __m.insert("percentage".to_string(), Value::Null); __m.insert("average".to_string(), Value::Null); __m.insert("baseVolume".to_string(), Value::from(baseVolume)); __m.insert("quoteVolume".to_string(), Value::from(quoteVolume)); __m.insert("info".to_string(), Value::from(ticker)); Arc::new(__m) }), Some(&(marketResolved))));

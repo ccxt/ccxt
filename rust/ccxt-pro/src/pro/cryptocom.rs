@@ -435,15 +435,12 @@ impl Cryptocom {
         let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
         let mut channel: Option<String> = self.safe_string_k_opt(message, "channel", &[]);
         let nonce: Option<i64> = self.safe_integer2_i64(&(data), Value::from("u"), Value::from("s"));
-        let mut books: Option<Dict> = (data).clone();
         if (((channel).as_deref()) == Some("book")) {
-            { (orderbook).reset(Value::Dict(Dict::default())); };
-            orderbook.set_book_meta("symbol", Value::from((symbol).as_str()));
-            orderbook.set_book_meta("timestamp", Value::from(timestamp));
-            orderbook.set_book_meta("datetime", self.iso8601(&(timestamp)));
-            orderbook.set_book_meta("nonce", Value::from(nonce));
+            let mut snapshot: Dict = self.parse_order_book((if let Some(__d) = data { Value::Dict(__d) } else { Value::Null }), Value::from((symbol).as_str()), &[Value::from(timestamp)]);
+            { let __key = ("nonce").to_string(); let __item = Value::from(nonce); Arc::make_mut(&mut snapshot).insert(__key, __item); }
+            { (orderbook).reset(Value::Dict(snapshot)); };
         } else {
-            books = Some(self.safe_dict_k_t(&(data), "update"));
+            let mut books: Dict = self.safe_dict_k_t(&(data), "update");
             let previousNonce: Option<i64> = self.safe_integer_k_i64(&(data), "pu");
             let currentNonce: Option<i64> = self.safe_integer_k_i64((if let Some(__x) = (orderbook).as_ref() { Value::from(__x) } else { Value::Null }), "nonce");
             if ((currentNonce) != (previousNonce)) {
@@ -452,11 +449,10 @@ impl Cryptocom {
                     panic!("{}", checksum_error(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = &(self.orderbook_checksum_message(Value::from(symbol))); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } })));
                 }
             }
+            { let __ca1: List = self.safe_list_k_t(&(books), "asks"); self.handle_deltas(Side::of((orderbook).book_field("asks")), &(__ca1)) };
+            { let __ca1: List = self.safe_list_k_t(&(books), "bids"); self.handle_deltas(Side::of((orderbook).book_field("bids")), &(__ca1)) };
+            orderbook.set_book_meta("nonce", Value::from(nonce));
         }
-        { let __ca1: List = self.safe_list_k_t(&(books), "asks"); self.handle_deltas(Side::of((orderbook).book_field("asks")), &(__ca1)) };
-        { let __ca1: List = self.safe_list_k_t(&(books), "bids"); self.handle_deltas(Side::of((orderbook).book_field("bids")), &(__ca1)) };
-        orderbook.set_book_meta("nonce", Value::from(nonce));
-        { let __key = &(symbol); let __book = (orderbook).clone(); CacheStore::put(&mut self.orderbooks, __key, __book); }
         let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
         { (client).resolve(Value::from(orderbook), Some((messageHash).as_str())); };
     }

@@ -736,7 +736,9 @@ impl Grvt {
         let mut fee: Option<Dict> = None;
         let mut feeString: Option<String> = self.safe_string_k_opt(&(trade), "fee", &[]);
         if (feeString).is_some() {
-            fee = Some({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(self.parse_number_f64(&(feeString)))); __m.insert("currency".to_string(), Value::from(((marketResolved).quote).as_str())); __m.insert("rate".to_string(), Value::from(self.safe_number_k_f64(&(trade), "fee_rate"))); Arc::new(__m) });
+            // fee_rate is a percentage (e.g. "0.045" for the 0.045% taker fee), unified rate is a fraction
+            let mut feeRateString: Option<String> = self.safe_string_k_opt(&(trade), "fee_rate", &[]);
+            fee = Some({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(self.parse_number_f64(&(feeString)))); __m.insert("currency".to_string(), Value::from(((marketResolved).quote).as_str())); __m.insert("rate".to_string(), Value::from(self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&(feeRateString), "100") { Some(__s.into_owned()) } else { None }))))); Arc::new(__m) });
         }
         return Some(self.safe_trade({ let mut __m = IndexMap::with_capacity(13); __m.insert("info".to_string(), Value::from(&(trade))); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(&(trade), "trade_id", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("side".to_string(), Value::from(side)); __m.insert("takerOrMaker".to_string(), Value::from(takerOrMaker)); __m.insert("price".to_string(), Value::from(self.safe_string_k_opt(&(trade), "price", &[]))); __m.insert("amount".to_string(), Value::from(self.safe_string_k_opt(&(trade), "size", &[]))); __m.insert("cost".to_string(), Value::Null); __m.insert("fee".to_string(), (if let Some(__d) = fee { Value::Dict(__d) } else { Value::Null })); __m.insert("order".to_string(), Value::from(self.safe_string_k_opt(&(trade), "order_id", &[]))); Arc::new(__m) }, Some(&(marketResolved))));
     }
@@ -768,12 +770,21 @@ impl Grvt {
             let mut selectedPriceType: String = { let __d: &str = "last"; self.safe_string_k_opt(&(paramsPaginate), "priceType", &[&__d]).unwrap_or_default() };
             { let __key = ("type").to_string(); let __item = Value::from(self.safe_string_opt(&(priceTypeMap), &(selectedPriceType), &[])); request.insert(__key, __item); }
             if (limit).is_some() {
-                { let __key = ("limit").to_string(); let __item = Value::from(((limit).unwrap_or(0)).min(1000i64)); request.insert(__key, __item); }
+                { let __key = ("limit").to_string(); let __item = Value::from(((limit).unwrap_or(0)).min(maxLimit)); request.insert(__key, __item); }
             }
+            let mut paramsRange: Dict = Arc::clone(&(paramsPaginate));
             if (since).is_some() {
                 { let __key = ("start_time").to_string(); let __item = Value::from(self.number_to_string(&((((since).unwrap_or(0)) * (1000000i64))))); request.insert(__key, __item); }
+                // the exchange returns the latest candles of the range, so the range has to end after limit candles
+                let mut unifiedTimeframe: Option<String> = (if matches!(self.timeframes.as_ref(), Some(__d) if __d.contains_key((timeframe).as_str())) { Some((timeframe).clone()) } else { self.find_timeframe(Value::from((timeframe).as_str()), &[]) });
+                let duration: i64 = ((self.parse_timeframe(&(unifiedTimeframe))) * (1000i64));
+                let requestLimit: i64 = self.safe_integer_k_i64(&(request), "limit").unwrap_or(maxLimit);
+                { let __key = ("limit").to_string(); let __item = Value::from(requestLimit); request.insert(__key, __item); }
+                let endByLimit: Option<i64> = (if let (Some(__n0), Some(__n1),) = (since, Some(((((duration) * (requestLimit))) - (1i64))),) { Some(__n0 + __n1) } else { None });
+                let until: Option<i64> = self.safe_integer2_i64(&(paramsPaginate), Value::from("until"), Value::from("till")).or(endByLimit);
+                paramsRange = self.extend_t(paramsPaginate, &[&({ let mut __m = IndexMap::new(); __m.insert("until".to_string(), Value::from(((until).unwrap_or(0)).min((endByLimit).unwrap_or(0)))); Arc::new(__m) })]);
             }
-            let (__d0_3, __d1_4) = self.handle_until_option_string("end_time", Arc::new(request), &(paramsPaginate), 1000000i64);
+            let (__d0_3, __d1_4) = self.handle_until_option_string("end_time", Arc::new(request), &(paramsRange), 1000000i64);
             let mut requestUntilOptionString: Dict = __d0_3;
             let mut paramsUntilOptionString: Dict = __d1_4;
             let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(requestUntilOptionString, &[&(paramsUntilOptionString)])); self.call_method_owned_as::<crate::value::Dict>("public_market_post_full_v1_kline", __a0).await }).unwrap_or_default();
@@ -2644,7 +2655,7 @@ impl Grvt {
     pub fn handle_until_option_string(&self, key: &str, mut request: Dict, params: &Dict, mut multiplier: i64) -> (Dict, Dict) {
         let until: Option<i64> = self.safe_integer2_i64(params, Value::from("until"), Value::from("till"));
         if (until).is_some() {
-            { let __key = (key).to_string(); let __item = Value::from(self.number_to_string(&(self.parse_to_int(&((((until).unwrap_or(0)) * (multiplier))))))); Arc::make_mut(&mut request).insert(__key, __item); }
+            { let __key = (key).to_string(); let __item = Value::from((if let Value::Str(__s) = Precise::stringMul(&(self.number_to_string(&(until))), &(self.number_to_string(&(multiplier)))) { Some(__s.into_owned()) } else { None })); Arc::make_mut(&mut request).insert(__key, __item); }
             return { let __v = &(Arc::new(vec![Value::Dict(request), Value::Dict(self.omit_t(params, &["until", "till"], &[]))])); let __a = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(0)) { __d } else { Dict::default() }; let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) };
         }
         return { let __v = &(Arc::new(vec![Value::Dict(request), Value::from(params)])); let __a = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(0)) { __d } else { Dict::default() }; let __b = if let Value::Dict(__d) = KeyRead::read(&__v, &Value::Int(1)) { __d } else { Dict::default() }; (__a, __b) };

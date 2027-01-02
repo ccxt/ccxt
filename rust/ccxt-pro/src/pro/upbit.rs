@@ -345,8 +345,8 @@ impl Upbit {
         // and reinitialize it again with new bidasks
         let mut data: List = self.safe_list_k_t(message, "orderbook_units");
         let timestamp: Option<i64> = self.safe_integer_k_i64(message, "timestamp");
-        let mut bidsSnapshot: Vec<Value> = Vec::new();
-        let mut asksSnapshot: Vec<Value> = Vec::new();
+        let mut bidsSnapshot: List = List::default();
+        let mut asksSnapshot: List = List::default();
         {
             let mut i: i64 = 0i64;
             let __end_1: i64 = ((data).len() as i64);
@@ -359,18 +359,21 @@ impl Upbit {
                 let askPrice: Option<f64> = self.safe_number_k_f64(&(entry), "ask_price");
                 let askSize: Option<f64> = self.safe_number_k_f64(&(entry), "ask_size");
                 if (((bidPrice).is_some()) && ((bidSize).is_some())) {
-                    bidsSnapshot.push(Value::Arr(Arc::new(vec![Value::from(bidPrice), Value::from(bidSize)])));
+                    Arc::make_mut(&mut bidsSnapshot).push(Value::Arr(Arc::new(vec![Value::from(bidPrice), Value::from(bidSize)])));
                 }
                 if (((askPrice).is_some()) && ((askSize).is_some())) {
-                    asksSnapshot.push(Value::Arr(Arc::new(vec![Value::from(askPrice), Value::from(askSize)])));
+                    Arc::make_mut(&mut asksSnapshot).push(Value::Arr(Arc::new(vec![Value::from(askPrice), Value::from(askSize)])));
                 }
             }
         }
-        let mut snapshot: Dict = self.parse_order_book({ let mut __m = IndexMap::new(); __m.insert("bids".to_string(), Value::Array(bidsSnapshot)); __m.insert("asks".to_string(), Value::Array(asksSnapshot)); Arc::new(__m) }, Value::from((symbol).as_deref()), &[Value::from(timestamp)]);
-        let mut orderbook: Book = self.order_book(&[Value::Dict(snapshot), Value::from(limit)]);
-        { let __key = &(symbol); let __book = (orderbook).clone(); CacheStore::put(&mut self.orderbooks, __key, __book); }
+        let mut snapshot: Dict = { let mut __m = IndexMap::with_capacity(6); __m.insert("symbol".to_string(), Value::from((symbol).as_deref())); __m.insert("bids".to_string(), Value::Arr(self.sort_by_t(bidsSnapshot, Value::from(0i64), &[Value::from(true)]))); __m.insert("asks".to_string(), Value::Arr(self.sort_by_t(asksSnapshot, Value::from(0i64), &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("nonce".to_string(), Value::Null); Arc::new(__m) };
+        if !(self.orderbooks.has(&(symbol))) {
+            { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(Dict::default()), Value::from(limit)]); CacheStore::put(&mut self.orderbooks, __key, __book); }
+        }
+        let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
+        { (orderbook).reset(Value::Dict(snapshot)); };
         let mut messageHash: String = format!("{}{}", "orderbook:", (symbol).as_deref().unwrap_or(""));
-        { (client).resolve(orderbook, Some((messageHash).as_str())); };
+        { (client).resolve(Value::from(orderbook), Some((messageHash).as_str())); };
     }
 
     pub fn handle_trades(&mut self, client: &ClientHandle, message: &Dict) {
