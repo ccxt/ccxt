@@ -6873,7 +6873,14 @@ function emitStmt(ctx: GoEmitCtx, stmt: IRStmt, indent: string): string[] {
 
         // Choose concrete Go local type based on initializer & IR varType
         let finalType = initRes.goType === 'map[string]any' && ctx.marketSnapshot(stmt) ? ctx.q('MarketInterface') : declType;
-        if (stmt.isMutated && finalType === '*float64' && (stmt.init.kind === 'nullLit' || stmt.init.kind === 'varRef')
+        if (ctx.isWs && stmt.isConst && stmt.init.kind === 'cast' && initRes.goType === ctx.q('WsArrayCache')
+            && stmt.init.targetType.kind === 'class' && stmt.init.targetType.name === 'ArrayCacheBySymbolById'
+            && stmt.init.expr.kind === 'propGet' && stmt.init.expr.target.kind === 'thisRef' && stmt.init.expr.prop === 'orders') {
+            // The shared cache interface omits Clear. Preserve the explicit order-cache type
+            // and the backing storage even when InitParent allocated a plain ArrayCache.
+            initRes.code = `${ctx.pkgPrefix}AsArrayCacheBySymbolById(${initRes.code})`;
+            initRes.goType = finalType = ctx.q('*ArrayCacheBySymbolById');
+        } else if (stmt.isMutated && finalType === '*float64' && (stmt.init.kind === 'nullLit' || stmt.init.kind === 'varRef')
             && ctx.locals?.numericPayload(stmt)) {
             // These payload-only writes can switch from nil to either boxed
             // integer or float. Do not lose precision by converting to Num.
