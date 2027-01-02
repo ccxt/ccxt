@@ -1,53 +1,40 @@
 <?php
 namespace ccxt;
 
-// hand-written php-only test: a wrong-typed string option passes through unchanged in php
-// (only the C#, Java and Go ports throw on it); a wrong bool throws
+// Hand-written PHP-only test: wrong-typed string option passes through; wrong bool throws.
 function test_option_types() {
-    $exchange = new \ccxt\Exchange(array(
-        'id' => 'sampleexchange',
-        'options' => array(
-            'fetchX' => array(
-                'wrongBool' => 'yes',
-                'wrongString' => 5,
-            ),
-        ),
-    ));
+    $exchange = new \ccxt\Exchange(['id' => 'sampleexchange', 'options' => ['fetchX' => ['wrongBool' => 'yes', 'wrongString' => 5]]]);
     $caught = false;
     try {
-        $exchange->handle_option_bool_and_params(array(), 'fetchX', 'wrongBool', false);
+        $exchange->handle_option_bool_and_params([], 'fetchX', 'wrongBool', false);
     } catch (\ccxt\BadRequest $e) {
-        $caught = strpos($e->getMessage(), 'fetchX() option wrongBool must be a boolean') !== false;
+        $caught = str_contains($e->getMessage(), 'fetchX() option wrongBool must be a boolean');
     }
     assert($caught);
-    list($value, $params) = $exchange->handle_option_string_and_params(array(), 'fetchX', 'wrongString', 'x');
+    [$value, $params] = $exchange->handle_option_string_and_params([], 'fetchX', 'wrongString', 'x');
     assert($value === 5);
-    list($value, $params) = $exchange->handle_margin_mode_and_params('fetchX', array('marginMode' => false));
-    assert($value === false);
-    assert(!array_key_exists('marginMode', $params));
+    [$value, $params] = $exchange->handle_margin_mode_and_params('fetchX', ['marginMode' => false]);
+    assert($value === false && !array_key_exists('marginMode', $params));
 }
 
 function test_proxy_callbacks() {
-    $args = array('https://example.com', 'POST', array('X-Test' => '1'), 'body');
-    $callback = function (...$received) use ($args) {
-        assert($received === $args);
-        return 'http://proxy.example';
-    };
-    foreach (array(new Exchange(), new \ccxt\async\Exchange()) as $exchange) {
-        foreach (array('proxy', 'proxyUrlCallback', 'proxy_url_callback') as $key) {
-            $exchange->$key = $callback;
+    $args = ['https://example.com', 'POST', ['X-Test' => '1'], 'body'];
+    $cb = function (...$received) use ($args) { assert($received === $args); return 'http://proxy.example'; };
+    foreach ([new Exchange(), new \ccxt\async\Exchange()] as $exchange) {
+        foreach (['proxy', 'proxyUrlCallback', 'proxy_url_callback'] as $key) {
+            $exchange->$key = $cb;
             assert($exchange->check_proxy_url_settings(...$args) === 'http://proxy.example');
             $exchange->$key = null;
         }
         $exchange->proxy = 'http://static.example';
         assert($exchange->check_proxy_url_settings(...$args) === 'http://static.example');
         $exchange->proxy = null;
-        foreach (array('http', 'https', 'socks') as $index => $protocol) {
-            $expected = array(null, null, null);
-            $expected[$index] = 'http://proxy.example';
-            foreach (array('ProxyCallback', '_proxy_callback') as $suffix) {
-                $key = $protocol . $suffix;
-                $exchange->$key = $callback;
+        foreach (['http', 'https', 'socks'] as $i => $proto) {
+            $expected = [null, null, null];
+            $expected[$i] = 'http://proxy.example';
+            foreach (['ProxyCallback', '_proxy_callback'] as $suffix) {
+                $key = $proto . $suffix;
+                $exchange->$key = $cb;
                 assert($exchange->check_proxy_settings(...$args) === $expected);
                 $exchange->$key = null;
             }
@@ -56,14 +43,13 @@ function test_proxy_callbacks() {
 }
 
 function test_numeric_options() {
-    foreach (array(new Exchange(), new \ccxt\async\Exchange()) as $exchange) {
+    foreach ([new Exchange(), new \ccxt\async\Exchange()] as $exchange) {
         $exchange->rateLimiterAlgorithm = 'rollingWindow';
-        foreach (array(0.0, 0, '0', 60000) as $window) {
+        foreach ([0.0, 0, '0', 60000] as $window) {
             $exchange->rollingWindowSize = $window;
             $exchange->tokenBucket = null;
             $exchange->init_rest_rate_limiter();
-            $isZero = $window === 0 || $window === 0.0;
-            assert($exchange->tokenBucket['algorithm'] === ($isZero ? 'leakyBucket' : 'rollingWindow'));
+            assert($exchange->tokenBucket['algorithm'] === (($window === 0 || $window === 0.0) ? 'leakyBucket' : 'rollingWindow'));
         }
         assert($exchange->timeframe_from_milliseconds(60000) === '1m');
     }
