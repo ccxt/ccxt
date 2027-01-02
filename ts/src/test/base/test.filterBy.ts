@@ -42,6 +42,10 @@ function testFilterBy () {
     }
     const selected = exchange.filterByArray (rows, 'symbol', symbols, false);
     testSharedMethods.assertDeepEqual (exchange, undefined, 'testFilterByArray', selected, expected);
+    // Note: the limit = 0 asserts for filterByLimit, filterBySinceLimit
+    // and filterByValueSinceLimit live in the JS-only
+    // language_specific/test.filterByLimitZero.ts, because the Go and
+    // Rust test emitters cannot compile direct calls to those helpers.
 }
 
 export default testFilterBy;
