@@ -13,7 +13,6 @@ import { rsa, jwt } from '../../base/functions/rsa.js';
 
 function equals (a: any, b: any) {
     // does not check if b has more properties than a
-    // eslint-disable-next-line no-restricted-syntax
     for (const prop of Object.keys (a)) {
         if (a[prop] !== b[prop]) {
             return false;
@@ -23,57 +22,17 @@ function equals (a: any, b: any) {
 }
 
 function testCryptography () {
-
-    // const exchange = new Exchange ();
-
-    // ---------------------------------------------------------------------------------------------------------------------
-
     assert (hash (encode (''), sha256, 'hex') === 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
     assert (hash (encode ('cheese'), sha256, 'hex') === '873ac9ffea4dd04fa719e8920cd6938f0c23cd678af330939cff53c3d2855f34');
-
     assert (hash (encode (''), md5, 'hex') === 'd41d8cd98f00b204e9800998ecf8427e');
     assert (hash (encode ('sexyfish'), md5, 'hex') === 'c8a35464aa9d5683585786f44d5889f8');
-
     assert (hash (encode (''), sha1, 'hex') === 'da39a3ee5e6b4b0d3255bfef95601890afd80709');
     assert (hash (encode ('nutella'), sha1, 'hex') === 'b3d60a34b744159793c483b067c56d8affc5111a');
     assert (hmac (encode ('hello'), encode ('there'), sha256, 'hex') === '551e1c1ecbce0fe9b643745a376584a6289f5f43a46861b315fac9edc8d52a26');
     assert (hmac (encode ('a message'), encode ('a secret'), md5, 'hex') === '0bfa503bdbc7358185fcd49b4869e23d');
-
-    // ---------------------------------------------------------------------------------------------------------------------
-
     const privateKey = '1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a';
-
-    assert (equals (ecdsa ('1a', privateKey, secp256k1, sha256), {
-        'r': '23dcb2a2a3728a35eb1a35cc01743c4609550d9cceaf2083550f13a9eb135f9f',
-        's': '317963fcac18e4ec9f7921b97d7ea0c82a873dd6299cbfb6af016e08ef5ed667',
-        'v': 0,
-    }));
-
-    assert (equals (ecdsa (privateKey, privateKey, secp256k1, undefined), {
-        'r': 'b84a36a6fbabd5277ede578448b93d48e70b38efb5b15b1d4e2a298accf938b1',
-        's': '66ebfb8221cda925526e699a59cd221bb4cc84bdc563024b1802c4d9e1d8bbe9',
-        'v': 1,
-    }));
-
-    // ---------------------------------------------------------------------------------------------------------------------
-
-    //
-    // assert (exchange.hashMessage (privateKey) === '0x59ea5d98c3500c3729f95cf98aa91663f498518cc401360df2912742c232207f');
-    //
-    // assert (equals (exchange.signHash ('0x59ea5d98c3500c3729f95cf98aa91663f498518cc401360df2912742c232207f', privateKey), {
-    //     'r': '0x6f684aa41c02da83dac3039d8805ddbe79a03b1297e247c7742cab8dfc19d341',
-    //     's': '0x62473881674550563cb028ff40a7846fd53620ddf40a20cc1003b8484a109a4a',
-    //     'v': 27
-    // }));
-    //
-    // assert (equals (exchange.signMessage (privateKey, privateKey), {
-    //     'r': '0x6f684aa41c02da83dac3039d8805ddbe79a03b1297e247c7742cab8dfc19d341',
-    //     's': '0x62473881674550563cb028ff40a7846fd53620ddf40a20cc1003b8484a109a4a',
-    //     'v': 27
-    // }));
-    //
-    // ---------------------------------------------------------------------------------------------------------------------
-
+    assert (equals (ecdsa ('1a', privateKey, secp256k1, sha256), { 'r': '23dcb2a2a3728a35eb1a35cc01743c4609550d9cceaf2083550f13a9eb135f9f', 's': '317963fcac18e4ec9f7921b97d7ea0c82a873dd6299cbfb6af016e08ef5ed667', 'v': 0 }));
+    assert (equals (ecdsa (privateKey, privateKey, secp256k1, undefined), { 'r': 'b84a36a6fbabd5277ede578448b93d48e70b38efb5b15b1d4e2a298accf938b1', 's': '66ebfb8221cda925526e699a59cd221bb4cc84bdc563024b1802c4d9e1d8bbe9', 'v': 1 }));
     const pemKeyArray = [
         '-----BEGIN RSA PRIVATE KEY-----',
         'MIIEpAIBAAKCAQEAqUtXQXv2uSm9zPvdJTRpu5/65rBjAoHmIiowAs+u7fY0QP9O',
