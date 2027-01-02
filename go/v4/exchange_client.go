@@ -441,6 +441,9 @@ func IsJSON(b []byte) bool {
 	return json.Unmarshal(b, &js) == nil
 }
 
+// largeNumberPattern matches the numbers OnMessage quotes, compiled once rather than per message
+var largeNumberPattern = regexp.MustCompile(`:(\d{15,}),`)
+
 func (this *Client) OnMessage(messageEvent any) {
 	// if we use onmessage we get MessageEvent objects
 	// MessageEvent {isTrusted: true, data: "{"e":"depthUpdate","E":1581358737706,"s":"ETHBTC",…"0.06200000"]],"a":[["0.02261300","0.00000000"]]}", origin: "wss://stream.binance.com:9443", lastEventId: "", source: null, …}
@@ -487,8 +490,7 @@ func (this *Client) OnMessage(messageEvent any) {
 	var parsedMessage any
 	if this.IsJsonEncodedObject(messageStr) {
 		// Replace large numbers with strings to prevent precision loss
-		re := regexp.MustCompile(`:(\d{15,}),`)
-		messageStr = re.ReplaceAllString(messageStr, `:"$1",`)
+		messageStr = largeNumberPattern.ReplaceAllString(messageStr, `:"$1",`)
 
 		parsedMessage = (*BaseExchange)(nil).ParseJson(messageStr)
 		if parsedMessage == nil {
