@@ -34,7 +34,9 @@ export default class binancecoinm extends binance {
                         'inverse',
                     ],
                 },
+                'defaultType': 'swap',
                 'defaultSubType': 'inverse',
+                'fetchTransfers': 'spot', // the default fromAccount
                 'leverageBrackets': undefined,
             },
         });

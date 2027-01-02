@@ -1,0 +1,45 @@
+{
+    "exchange": "binancecoinm",
+    "skipKeys": [
+        "signature",
+        "timestamp",
+        "recvWindow"
+    ],
+    "outputType": "urlencoded",
+    "methods": {
+        "fetchTradingFees": [
+            {
+                "description": "coin-m trading fees without params",
+                "method": "fetchTradingFees",
+                "url": "https://dapi.binance.com/dapi/v1/account?timestamp=1702887258875&recvWindow=10000&signature=a9795caccb458e83f728210d51abeb6c51d5e6b67ced6562a9f4839910e189fd",
+                "input": []
+            }
+        ],
+        "fetchMyLiquidations": [
+            {
+                "description": "coin-m liquidations without a symbol",
+                "method": "fetchMyLiquidations",
+                "url": "https://dapi.binance.com/dapi/v1/forceOrders?autoCloseType=LIQUIDATION&timestamp=1702887258875&recvWindow=10000&signature=a9795caccb458e83f728210d51abeb6c51d5e6b67ced6562a9f4839910e189fd",
+                "input": []
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "coin-m ticker with a symbol without the settle currency",
+                "method": "fetchTicker",
+                "url": "https://dapi.binance.com/dapi/v1/ticker/24hr?symbol=BTCUSD_PERP",
+                "input": [
+                    "BTC/USD"
+                ]
+            }
+        ],
+        "fetchTransfers": [
+            {
+                "description": "transfers still default to the spot account",
+                "method": "fetchTransfers",
+                "url": "https://api.binance.com/sapi/v1/asset/transfer?type=MAIN_UMFUTURE&timestamp=1702887258875&recvWindow=10000&signature=a9795caccb458e83f728210d51abeb6c51d5e6b67ced6562a9f4839910e189fd",
+                "input": []
+            }
+        ]
+    }
+}

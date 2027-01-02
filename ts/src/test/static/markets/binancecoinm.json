@@ -1,0 +1,292 @@
+{
+    "BTC/USD:BTC": {
+        "id": "BTCUSD_PERP",
+        "lowercaseId": "btcusd_perp",
+        "symbol": "BTC/USD:BTC",
+        "base": "BTC",
+        "quote": "USD",
+        "settle": "BTC",
+        "baseId": "BTC",
+        "quoteId": "USD",
+        "settleId": "BTC",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": false,
+        "inverse": true,
+        "subType": "inverse",
+        "taker": 0.0005,
+        "maker": 0.0001,
+        "contractSize": 100,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 1,
+            "price": 0.1,
+            "base": 1e-08,
+            "quote": 1e-08
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": 1,
+                "max": 1000000
+            },
+            "price": {
+                "min": 1000,
+                "max": 4520958
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            },
+            "market": {
+                "min": 1,
+                "max": 60000
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": 1597042800000,
+        "info": {
+            "symbol": "BTCUSD_PERP",
+            "pair": "BTCUSD",
+            "contractType": "PERPETUAL",
+            "deliveryDate": "4133404800000",
+            "onboardDate": "1597042800000",
+            "contractStatus": "TRADING",
+            "contractSize": "100",
+            "maintMarginPercent": "2.5000",
+            "requiredMarginPercent": "5.0000",
+            "baseAsset": "BTC",
+            "quoteAsset": "USD",
+            "marginAsset": "BTC",
+            "pricePrecision": "1",
+            "quantityPrecision": "0",
+            "baseAssetPrecision": "8",
+            "quotePrecision": "8",
+            "underlyingType": "COIN",
+            "underlyingSubType": [
+                "PoW"
+            ],
+            "triggerProtect": "0.0500",
+            "liquidationFee": "0.015000",
+            "marketTakeBound": "0.05",
+            "equalQtyPrecision": "4",
+            "maxMoveOrderLimit": "10000",
+            "filters": [
+                {
+                    "minPrice": "1000",
+                    "filterType": "PRICE_FILTER",
+                    "maxPrice": "4520958",
+                    "tickSize": "0.1"
+                },
+                {
+                    "filterType": "LOT_SIZE",
+                    "maxQty": "1000000",
+                    "stepSize": "1",
+                    "minQty": "1"
+                },
+                {
+                    "stepSize": "1",
+                    "filterType": "MARKET_LOT_SIZE",
+                    "maxQty": "60000",
+                    "minQty": "1"
+                },
+                {
+                    "filterType": "MAX_NUM_ORDERS",
+                    "limit": "200"
+                },
+                {
+                    "limit": "20",
+                    "filterType": "MAX_NUM_ALGO_ORDERS"
+                },
+                {
+                    "multiplierDecimal": "4",
+                    "multiplierUp": "1.0500",
+                    "filterType": "PERCENT_PRICE",
+                    "multiplierDown": "0.9500"
+                }
+            ],
+            "orderTypes": [
+                "LIMIT",
+                "MARKET",
+                "STOP",
+                "STOP_MARKET",
+                "TAKE_PROFIT",
+                "TAKE_PROFIT_MARKET",
+                "TRAILING_STOP_MARKET"
+            ],
+            "timeInForce": [
+                "GTC",
+                "IOC",
+                "FOK",
+                "GTX"
+            ],
+            "permissionSets": [
+                "GRID"
+            ]
+        },
+        "tierBased": false,
+        "percentage": true,
+        "feeSide": "get"
+    },
+    "ETH/USD:ETH": {
+        "id": "ETHUSD_PERP",
+        "lowercaseId": "ethusd_perp",
+        "symbol": "ETH/USD:ETH",
+        "base": "ETH",
+        "quote": "USD",
+        "settle": "ETH",
+        "baseId": "ETH",
+        "quoteId": "USD",
+        "settleId": "ETH",
+        "type": "swap",
+        "spot": false,
+        "margin": false,
+        "swap": true,
+        "future": false,
+        "option": false,
+        "index": null,
+        "active": true,
+        "contract": true,
+        "linear": false,
+        "inverse": true,
+        "subType": "inverse",
+        "taker": 0.0005,
+        "maker": 0.0001,
+        "contractSize": 10,
+        "expiry": null,
+        "expiryDatetime": null,
+        "strike": null,
+        "optionType": null,
+        "precision": {
+            "amount": 1,
+            "price": 0.01,
+            "base": 1e-08,
+            "quote": 1e-08
+        },
+        "limits": {
+            "leverage": {
+                "min": null,
+                "max": null
+            },
+            "amount": {
+                "min": 1,
+                "max": 1000000
+            },
+            "price": {
+                "min": 50,
+                "max": 306159
+            },
+            "cost": {
+                "min": null,
+                "max": null
+            },
+            "market": {
+                "min": 1,
+                "max": 500000
+            }
+        },
+        "marginModes": {
+            "cross": true,
+            "isolated": true
+        },
+        "created": 1597734000000,
+        "info": {
+            "symbol": "ETHUSD_PERP",
+            "pair": "ETHUSD",
+            "contractType": "PERPETUAL",
+            "deliveryDate": "4133404800000",
+            "onboardDate": "1597734000000",
+            "contractStatus": "TRADING",
+            "contractSize": "10",
+            "maintMarginPercent": "2.5000",
+            "requiredMarginPercent": "5.0000",
+            "baseAsset": "ETH",
+            "quoteAsset": "USD",
+            "marginAsset": "ETH",
+            "pricePrecision": "2",
+            "quantityPrecision": "0",
+            "baseAssetPrecision": "8",
+            "quotePrecision": "8",
+            "underlyingType": "COIN",
+            "underlyingSubType": [
+                "Layer-1"
+            ],
+            "triggerProtect": "0.0500",
+            "liquidationFee": "0.015000",
+            "marketTakeBound": "0.05",
+            "equalQtyPrecision": "4",
+            "maxMoveOrderLimit": "10000",
+            "filters": [
+                {
+                    "maxPrice": "306159",
+                    "filterType": "PRICE_FILTER",
+                    "minPrice": "50",
+                    "tickSize": "0.01"
+                },
+                {
+                    "minQty": "1",
+                    "maxQty": "1000000",
+                    "filterType": "LOT_SIZE",
+                    "stepSize": "1"
+                },
+                {
+                    "maxQty": "500000",
+                    "filterType": "MARKET_LOT_SIZE",
+                    "stepSize": "1",
+                    "minQty": "1"
+                },
+                {
+                    "filterType": "MAX_NUM_ORDERS",
+                    "limit": "200"
+                },
+                {
+                    "filterType": "MAX_NUM_ALGO_ORDERS",
+                    "limit": "20"
+                },
+                {
+                    "multiplierUp": "1.0500",
+                    "multiplierDecimal": "4",
+                    "filterType": "PERCENT_PRICE",
+                    "multiplierDown": "0.9500"
+                }
+            ],
+            "orderTypes": [
+                "LIMIT",
+                "MARKET",
+                "STOP",
+                "STOP_MARKET",
+                "TAKE_PROFIT",
+                "TAKE_PROFIT_MARKET",
+                "TRAILING_STOP_MARKET"
+            ],
+            "timeInForce": [
+                "GTC",
+                "IOC",
+                "FOK",
+                "GTX"
+            ],
+            "permissionSets": [
+                "GRID"
+            ]
+        },
+        "tierBased": false,
+        "percentage": true,
+        "feeSide": "get"
+    }
+}
