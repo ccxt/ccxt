@@ -4829,6 +4829,71 @@
                         "fee": null
                     }
                 ]
+            },
+            {
+                "description": "vault deposits match a checksummed vaultAddress",
+                "method": "fetchDeposits",
+                "input": [
+                    "USDC",
+                    null,
+                    null,
+                    {
+                        "vaultAddress": "0xDFC24b077bC1425AD1DEA75bCB6f8158E10Df303"
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "time": 1733968369395,
+                        "hash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "delta": {
+                            "type": "vaultDeposit",
+                            "vault": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+                            "usdc": "10.0"
+                        }
+                    },
+                    {
+                        "time": 1733968368395,
+                        "hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+                        "delta": {
+                            "type": "vaultDeposit",
+                            "vault": "0x2222222222222222222222222222222222222222",
+                            "usdc": "1.0"
+                        }
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "time": 1733968369395,
+                            "hash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                            "delta": {
+                                "type": "vaultDeposit",
+                                "vault": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+                                "usdc": "10.0"
+                            },
+                            "type": "vaultDeposit"
+                        },
+                        "id": null,
+                        "txid": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "timestamp": 1733968369395,
+                        "datetime": "2024-12-12T01:52:49.395Z",
+                        "network": null,
+                        "address": null,
+                        "addressTo": null,
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": null,
+                        "amount": 10,
+                        "currency": null,
+                        "status": null,
+                        "updated": null,
+                        "comment": null,
+                        "internal": false,
+                        "fee": null
+                    }
+                ]
             }
         ],
         "fetchWithdrawals": [
@@ -4902,6 +4967,71 @@
                             "currency": "USDC",
                             "cost": 1
                         }
+                    }
+                ]
+            },
+            {
+                "description": "vault withdrawals match a checksummed vaultAddress",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "USDC",
+                    null,
+                    null,
+                    {
+                        "vaultAddress": "0xDFC24b077bC1425AD1DEA75bCB6f8158E10Df303"
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "time": 1733968469395,
+                        "hash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                        "delta": {
+                            "type": "vaultWithdraw",
+                            "vault": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+                            "usdc": "5.0"
+                        }
+                    },
+                    {
+                        "time": 1733968468395,
+                        "hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+                        "delta": {
+                            "type": "vaultWithdraw",
+                            "vault": "0x2222222222222222222222222222222222222222",
+                            "usdc": "1.0"
+                        }
+                    }
+                ],
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "time": 1733968469395,
+                            "hash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                            "delta": {
+                                "type": "vaultWithdraw",
+                                "vault": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+                                "usdc": "5.0"
+                            },
+                            "type": "vaultWithdraw"
+                        },
+                        "id": null,
+                        "txid": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                        "timestamp": 1733968469395,
+                        "datetime": "2024-12-12T01:54:29.395Z",
+                        "network": null,
+                        "address": null,
+                        "addressTo": null,
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": null,
+                        "amount": 5,
+                        "currency": null,
+                        "status": null,
+                        "updated": null,
+                        "comment": null,
+                        "internal": false,
+                        "fee": null
                     }
                 ]
             }
