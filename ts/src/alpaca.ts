@@ -362,16 +362,9 @@ export default class alpaca extends Exchange {
                         'triggerPrice': true,
                         'triggerPriceType': undefined,
                         'triggerDirection': false,
-                        'stopLossPrice': false, // todo
-                        'takeProfitPrice': false, // todo
-                        'attachedStopLossTakeProfit': {
-                            'triggerPriceType': {
-                                'last': true,
-                                'mark': true,
-                                'index': true,
-                            },
-                            'price': true,
-                        },
+                        'stopLossPrice': false,
+                        'takeProfitPrice': false,
+                        'attachedStopLossTakeProfit': undefined, // crypto orders carry no order_class, so bracket legs are unavailable
                         'timeInForce': {
                             'IOC': true,
                             'FOK': false, // {"code":42210000,"message":"invalid crypto time_in_force"} — verified live 2026-09-13
@@ -379,7 +372,7 @@ export default class alpaca extends Exchange {
                             'GTD': false,
                         },
                         'hedged': false,
-                        'trailing': true, // todo: implementation
+                        'trailing': false, // the venue accepts only market, limit and stop_limit for crypto orders
                         'leverage': false,
                         'marketBuyRequiresPrice': false,
                         'marketBuyByCost': false,
