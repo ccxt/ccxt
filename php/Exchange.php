@@ -2790,6 +2790,9 @@ class BaseExchange {
         if ($value === null) {
             return $default;
         } else {
+            if ($this->number === 'floatval' && !is_numeric($value)) {
+                return $default;
+            }
             try {
                 return $this->number($value);
             } catch (Exception $e) {
