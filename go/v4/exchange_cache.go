@@ -21,6 +21,7 @@ package ccxt
 
 import (
 	"fmt"
+	"maps"
 	"strconv"
 	"sync"
 )
@@ -103,26 +104,104 @@ func (c *BaseCache) Clear() {
 
 // clearOwned empties the array under the cache lock.
 func (c *BaseCache) clearOwned() {
+	clear(c.Data)
 	c.Data = c.Data[:0]
 }
 
 // cacheKeyOf reads a nesting key (symbol / outcome / id) off an item and
-// normalises it to a string. Exchanges do send integer order ids, so a bare
-// `m[field].(string)` assertion silently misses them and the update is appended
-// as a duplicate row instead of being merged in.
+// normalises it to a string so numeric or pointer-carried ids match string keys.
 func cacheKeyOf(m map[string]any, field string) string {
-	v := SafeValue(m, field, nil)
+	if m == nil {
+		return ""
+	}
+	v, ok := m[field]
+	if !ok || v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return cacheKeyOfValue(v)
+}
+
+func cacheKeyOfValue(v any) string {
+	v = derefScalar(v)
 	if v == nil {
 		return ""
 	}
 	switch s := v.(type) {
 	case string:
 		return s
+	case int:
+		return strconv.Itoa(s)
+	case int64:
+		return strconv.FormatInt(s, 10)
 	case float64:
 		return strconv.FormatFloat(s, 'f', -1, 64)
 	default:
 		return fmt.Sprint(v)
 	}
+}
+
+// cacheEntryHash computes a fast 64-bit FNV-1a fingerprint of (key, sub).
+// Matches are verified against exact keys before moving a row.
+func cacheEntryHash(key, sub string) uint64 {
+	const (
+		offset64 = 14695981039346656037
+		prime64  = 1099511628211
+	)
+	h := uint64(offset64)
+	for i := 0; i < len(sub); i++ {
+		h ^= uint64(sub[i])
+		h *= prime64
+	}
+	h ^= 0xff
+	h *= prime64
+	for i := 0; i < len(key); i++ {
+		h ^= uint64(key[i])
+		h *= prime64
+	}
+	return h
+}
+
+// shiftAppend drops s[0] and appends item in amortized O(1) using spare slice capacity.
+func shiftAppend[T any](s []T, item T) []T {
+	n := len(s)
+	if n == 0 {
+		return append(s, item)
+	}
+	if n == 1 {
+		s[0] = item
+		return s
+	}
+	if cap(s) > n {
+		var zero T
+		s[0] = zero
+		return append(s[1:], item)
+	}
+	buf := make([]T, n, n*2)
+	copy(buf, s[1:])
+	buf[n-1] = item
+	return buf
+}
+
+// mergeMapCopy returns a fresh merged map so published rows are never mutated in place.
+func mergeMapCopy(old, incoming map[string]any) map[string]any {
+	var merged map[string]any
+	if old == nil {
+		merged = make(map[string]any, len(incoming))
+	} else if len(incoming) > len(old) {
+		merged = make(map[string]any, len(incoming))
+		for k, v := range old {
+			merged[k] = v
+		}
+	} else {
+		merged = maps.Clone(old)
+	}
+	for k, v := range incoming {
+		merged[k] = v
+	}
+	return merged
 }
 
 // cacheTimestampOf extracts the leading timestamp of an OHLCV-like row.
@@ -153,8 +232,8 @@ func cacheTimestampOf(item any) (int64, bool) {
 // AppendInternal is the raw append ArrayCache's appendOwned calls; it never takes the lock itself.
 func (c *BaseCache) AppendInternal(item any) {
 	if c.MaxSize > 0 && len(c.Data) >= c.MaxSize {
-		// drop the oldest element (behaviour identical to JS shift())
-		c.Data = c.Data[1:]
+		c.Data = shiftAppend(c.Data, item)
+		return
 	}
 	c.Data = append(c.Data, item)
 }
@@ -178,6 +257,7 @@ type ArrayCache struct {
 	clearUpdatesBySymbol     map[string]bool `json:"-"`
 	nestedNewUpdatesBySymbol bool            `json:"-"`
 	keyField                 string          `json:"-"`
+	hashes                   []uint64        `json:"-"`
 }
 
 func parseCacheMaxSize(maxSize any) int {
@@ -206,14 +286,11 @@ func NewArrayCache(MaxSize any) *ArrayCache {
 }
 
 // trackAppendLocked records one append against the getLimit counters.
-// When nestedNewUpdatesBySymbol is set (ById / BySide), distinctId is stored in
-// seenUpdatesBySymbol and newUpdatesBySymbol gets the set size — same as Cache.ts.
-// Plain ArrayCache just increments the int. Runs under the cache lock.
+// Nested caches track distinct ids/sides in seen sets; plain ArrayCache increments counts.
 func (c *ArrayCache) trackAppendLocked(key string, distinctId string) {
 	if c.clearAllUpdates {
 		c.clearAllUpdates = false
-		// the global poll consumes only the global scope: the symbol-scoped
-		// seen sets, counts and pending flags belong to the symbol consumers
+		// Global poll resets only the global scope; symbol scopes reset on their own polls.
 		c.allNewUpdates = 0
 		c.seenUpdatesAll = make(map[string]*Set)
 	}
@@ -223,31 +300,144 @@ func (c *ArrayCache) trackAppendLocked(key string, distinctId string) {
 			idSet = NewSet()
 			c.seenUpdatesBySymbol[key] = idSet
 		}
-		if c.clearUpdatesBySymbol[key] {
-			c.clearUpdatesBySymbol[key] = false
+		if len(c.clearUpdatesBySymbol) > 0 && c.clearUpdatesBySymbol[key] {
+			delete(c.clearUpdatesBySymbol, key)
 			idSet.Clear()
 		}
-		idSet.Add(distinctId)
-		c.newUpdatesBySymbol[key] = idSet.Size()
-		// the global scope keeps its own seen sets: the symbol-scoped poll clears
-		// the symbol set, and deriving the global count from that set double-counts
-		// an id that updates again after a symbol poll
+		if !idSet.Contains(distinctId) {
+			idSet.Add(distinctId)
+			c.newUpdatesBySymbol[key] = idSet.Size()
+		}
 		allIdSet := c.seenUpdatesAll[key]
 		if allIdSet == nil {
 			allIdSet = NewSet()
 			c.seenUpdatesAll[key] = allIdSet
 		}
-		beforeAllSize := allIdSet.Size()
-		allIdSet.Add(distinctId)
-		c.allNewUpdates += allIdSet.Size() - beforeAllSize
+		if !allIdSet.Contains(distinctId) {
+			allIdSet.Add(distinctId)
+			c.allNewUpdates++
+		}
 		return
 	}
-	if c.clearUpdatesBySymbol[key] {
-		c.clearUpdatesBySymbol[key] = false
+	if len(c.clearUpdatesBySymbol) > 0 && c.clearUpdatesBySymbol[key] {
+		delete(c.clearUpdatesBySymbol, key)
 		c.newUpdatesBySymbol[key] = 0
 	}
 	c.newUpdatesBySymbol[key]++
 	c.allNewUpdates++
+}
+
+// evictMetaLocked removes an evicted (key, id) from Hashmap and both poll scopes.
+func (c *ArrayCache) evictMetaLocked(removedSymbol, removedId string) {
+	if removedSymbol == "" || removedId == "" {
+		return
+	}
+	if byId := c.Hashmap[removedSymbol]; byId != nil {
+		delete(byId, removedId)
+		if len(byId) == 0 {
+			delete(c.Hashmap, removedSymbol)
+		}
+	}
+	// Evicted ids leave both seen scopes so counts track the retained window.
+	if symbolSeen := c.seenUpdatesBySymbol[removedSymbol]; symbolSeen != nil {
+		before := symbolSeen.Size()
+		symbolSeen.Remove(removedId)
+		if symbolSeen.Size() < before {
+			c.newUpdatesBySymbol[removedSymbol]--
+			if symbolSeen.Size() == 0 {
+				delete(c.seenUpdatesBySymbol, removedSymbol)
+			}
+		}
+	}
+	if allSeen := c.seenUpdatesAll[removedSymbol]; allSeen != nil {
+		before := allSeen.Size()
+		allSeen.Remove(removedId)
+		if allSeen.Size() < before {
+			c.allNewUpdates--
+			if allSeen.Size() == 0 {
+				delete(c.seenUpdatesAll, removedSymbol)
+			}
+		}
+	}
+}
+
+func (c *ArrayCache) rowMatchesLocked(i int, keyField, key, subField, sub string) bool {
+	row, ok := c.Data[i].(map[string]any)
+	return ok && cacheKeyOf(row, subField) == sub && cacheKeyOf(row, keyField) == key
+}
+
+// appendRowLocked appends item to Data and keeps the parallel hash slice aligned.
+func (c *ArrayCache) appendRowLocked(item any, h uint64) {
+	aligned := len(c.hashes) == len(c.Data)
+	if c.MaxSize > 0 && len(c.Data) >= c.MaxSize {
+		c.Data = shiftAppend(c.Data, item)
+		if aligned {
+			c.hashes = shiftAppend(c.hashes, h)
+		}
+		return
+	}
+	c.Data = append(c.Data, item)
+	if aligned {
+		c.hashes = append(c.hashes, h)
+	}
+}
+
+// moveToEndLocked locates the existing (key, sub) row from both ends and moves it to the tail.
+func (c *ArrayCache) moveToEndLocked(keyField, key, subField, sub string, h uint64, item any) {
+	last := len(c.Data) - 1
+	if last < 0 {
+		return
+	}
+	aligned := len(c.hashes) == len(c.Data)
+	found := -1
+	if aligned {
+		hs := c.hashes
+		for lo, hi := 0, last; lo <= hi; {
+			if hs[hi] == h && c.rowMatchesLocked(hi, keyField, key, subField, sub) {
+				found = hi
+				break
+			}
+			if lo < hi && hs[lo] == h && c.rowMatchesLocked(lo, keyField, key, subField, sub) {
+				found = lo
+				break
+			}
+			lo++
+			hi--
+		}
+	} else {
+		for lo, hi := 0, last; lo <= hi; {
+			if c.rowMatchesLocked(hi, keyField, key, subField, sub) {
+				found = hi
+				break
+			}
+			if lo < hi && c.rowMatchesLocked(lo, keyField, key, subField, sub) {
+				found = lo
+				break
+			}
+			lo++
+			hi--
+		}
+	}
+	if found < 0 {
+		return
+	}
+	if found == last {
+		c.Data[last] = item
+		return
+	}
+	if found == 0 {
+		c.Data = shiftAppend(c.Data, item)
+		if aligned {
+			c.hashes = shiftAppend(c.hashes, h)
+		}
+		return
+	}
+	copy(c.Data[found:], c.Data[found+1:])
+	c.Data[last] = item
+	if aligned {
+		copy(c.hashes[found:], c.hashes[found+1:])
+		c.hashes[last] = h
+	}
 }
 
 func (c *ArrayCache) Append(item any) {
@@ -258,48 +448,30 @@ func (c *ArrayCache) Append(item any) {
 
 // appendOwned is Append's body, run under the cache lock.
 func (c *ArrayCache) appendOwned(item any) {
-	// We expect the incoming item to at least expose a "symbol" field; try to
-	// extract it when it is a map[string]any – if not present we still
-	// store the item, it just won't participate in Hashmap logic.
 	keyField := c.keyField
 	if keyField == "" {
 		keyField = "symbol"
 	}
 	var symbol, id string
-	if m, ok := item.(map[string]any); ok {
-		// stringify instead of type-asserting: exchanges do send integer order ids,
-		// and a failed `.(string)` assertion left id == "" so the update was appended
-		// as a duplicate row instead of merging into the existing one
+	m, isMap := item.(map[string]any)
+	if isMap {
 		symbol = cacheKeyOf(m, keyField)
 		id = cacheKeyOf(m, "id")
 	}
 
-	// Basic ring-buffer semantics
 	shouldAppend := true
 	if symbol != "" && id != "" {
-		// keep reference for O(1) updates / de-dupe
 		byId := c.Hashmap[symbol]
 		if byId == nil {
 			byId = make(map[string]any)
 			c.Hashmap[symbol] = byId
 		}
 		if old, exists := byId[id]; exists {
-			// merge copy-on-write: never mutate the stored map in place. Previously
-			// returned items (via ToArray -> WatchOrders etc.) share these map
-			// references and are read by user goroutines without a lock, so an
-			// in-place write here is a fatal "concurrent map read and map write"
-			if om, ok := old.(map[string]any); ok {
-				if nm, ok := item.(map[string]any); ok {
-					merged := make(map[string]any, len(om)+len(nm))
-					for k, v := range om {
-						merged[k] = v
-					}
-					for k, v := range nm {
-						merged[k] = v
-					}
-					byId[id] = merged
-					item = merged // the array slot is replaced below
-				}
+			// Copy-on-write merge: returned maps may be read concurrently without a lock.
+			if om, ok := old.(map[string]any); ok && isMap {
+				merged := mergeMapCopy(om, m)
+				byId[id] = merged
+				item = merged
 			}
 			shouldAppend = false
 		} else {
@@ -307,62 +479,20 @@ func (c *ArrayCache) appendOwned(item any) {
 		}
 	}
 
-	if c.MaxSize != 0 && c.MaxSize == len(c.Data) && shouldAppend {
-		// remove first elem from data
-		removed := c.Data[0]
-		removedMap, ok := removed.(map[string]any)
-		if ok {
-			removedSymbol := cacheKeyOf(removedMap, keyField)
-			removedId := cacheKeyOf(removedMap, "id")
-			if removedSymbol != "" && removedId != "" {
-				byId := c.Hashmap[removedSymbol]
-				if byId != nil {
-					delete(byId, removedId)
-					if len(byId) == 0 {
-						delete(c.Hashmap, removedSymbol)
-					}
-				}
-				// the evicted id also leaves both seen scopes so single-scope
-				// pollers stay bounded - the counts mean distinct ids within
-				// the retained window
-				if symbolSeen := c.seenUpdatesBySymbol[removedSymbol]; symbolSeen != nil && symbolSeen.Contains(removedId) {
-					symbolSeen.Remove(removedId)
-					c.newUpdatesBySymbol[removedSymbol] = c.newUpdatesBySymbol[removedSymbol] - 1
-					if symbolSeen.Size() == 0 {
-						delete(c.seenUpdatesBySymbol, removedSymbol)
-					}
-				}
-				if allSeen := c.seenUpdatesAll[removedSymbol]; allSeen != nil && allSeen.Contains(removedId) {
-					allSeen.Remove(removedId)
-					c.allNewUpdates = c.allNewUpdates - 1
-					if allSeen.Size() == 0 {
-						delete(c.seenUpdatesAll, removedSymbol)
-					}
-				}
-			}
-		}
-		c.Data = append(c.Data[:0], c.Data[1:]...)
-		// delete from c.hashMap as well
-
+	var h uint64
+	if symbol != "" && id != "" {
+		h = cacheEntryHash(symbol, id)
 	}
 
 	if shouldAppend {
-		c.AppendInternal(item)
-	} else {
-		// move to the end of the array to reflect recent update
-		// match on both the key field (e.g. symbol) and id - different symbols can
-		// share an order id (binance uses per-symbol id sequences), and matching on
-		// id alone would move the wrong row, see ccxt/ccxt#26092
-		for i, v := range c.Data {
-			row, isRow := v.(map[string]any)
-			if isRow && cacheKeyOf(row, "id") == id && cacheKeyOf(row, keyField) == symbol {
-				// remove from current position
-				c.Data = append(c.Data[:i], c.Data[i+1:]...)
-				// append to the end
-				c.Data = append(c.Data, item)
-				break
+		if c.MaxSize > 0 && len(c.Data) >= c.MaxSize {
+			if removedMap, ok := c.Data[0].(map[string]any); ok {
+				c.evictMetaLocked(cacheKeyOf(removedMap, keyField), cacheKeyOf(removedMap, "id"))
 			}
 		}
+		c.appendRowLocked(item, h)
+	} else {
+		c.moveToEndLocked(keyField, symbol, "id", id, h, item)
 	}
 
 	c.trackAppendLocked(symbol, id)
@@ -374,7 +504,9 @@ func (c *ArrayCache) Clear() {
 
 // clearOwned empties the array, the by-id index and both poll scopes under the cache lock.
 func (c *ArrayCache) clearOwned() {
+	clear(c.Data)
 	c.Data = c.Data[:0]
+	c.hashes = c.hashes[:0]
 	c.Hashmap = make(map[string]map[string]any)
 	c.newUpdatesBySymbol = make(map[string]int)
 	c.seenUpdatesBySymbol = make(map[string]*Set)
@@ -421,7 +553,10 @@ func (c *ArrayCache) getLimitOwned(symbol any, limit *int64) *int64 {
 		newUpdatesValue = &allNewUpdates
 		c.clearAllUpdates = true
 	} else {
-		sym := fmt.Sprint(symbol)
+		sym, ok := symbol.(string)
+		if !ok {
+			sym = fmt.Sprint(symbol)
+		}
 		if count, found := c.newUpdatesBySymbol[sym]; found {
 			newUpdatesValue = &count
 		}
@@ -447,24 +582,30 @@ func (c *ArrayCache) Remove(symbol string) {
 
 // removeOwned drops every row of the symbol under the cache lock.
 func (c *ArrayCache) removeOwned(symbol string) {
-	// Remove from hashmap
 	delete(c.Hashmap, symbol)
-
 	delete(c.newUpdatesBySymbol, symbol)
 	delete(c.seenUpdatesBySymbol, symbol)
 	delete(c.clearUpdatesBySymbol, symbol)
 
-	// Filter out items with this symbol from Data
 	filteredData := make([]any, 0, len(c.Data))
-	for _, item := range c.Data {
+	aligned := len(c.hashes) == len(c.Data)
+	var filteredHashes []uint64
+	if aligned {
+		filteredHashes = make([]uint64, 0, len(c.Data))
+	}
+	for i, item := range c.Data {
 		if m, ok := item.(map[string]any); ok {
 			if cacheKeyOf(m, "symbol") == symbol {
-				continue // Skip this item
+				continue
 			}
 		}
 		filteredData = append(filteredData, item)
+		if aligned {
+			filteredHashes = append(filteredHashes, c.hashes[i])
+		}
 	}
 	c.Data = filteredData
+	c.hashes = filteredHashes
 }
 
 // ArrayCacheByTimestamp keeps the most recent N entries identified by their
@@ -706,64 +847,35 @@ func (c *ArrayCacheBySymbolBySide) Append(item any) {
 // appendBySideOwned is Append's body, run under the cache lock.
 func (c *ArrayCacheBySymbolBySide) appendBySideOwned(item any) {
 	var symbol, side string
-	if m, ok := item.(map[string]any); ok {
-		// stringify instead of type-asserting: parsed positions carry *string symbol and
-		// side, and a failed `.(string)` keyed every position under "" so they all merged
+	m, isMap := item.(map[string]any)
+	if isMap {
 		symbol = cacheKeyOf(m, "symbol")
 		side = cacheKeyOf(m, "side")
 	}
 
 	shouldAppend := true
-
-	// if symbol != "" && side != "" {
-	// 	bySide := c.Hashmap[symbol]
-	// 	if bySide == nil {
-	// 		bySide = make(map[string]any)
-	// 		c.Hashmap[symbol] = bySide
-	// 	}
-	// 	bySide[side] = item
-	// }
-
-	if _, found := c.Hashmap[symbol]; !found {
-		c.Hashmap[symbol] = make(map[string]any)
+	bySide := c.Hashmap[symbol]
+	if bySide == nil {
+		bySide = make(map[string]any)
+		c.Hashmap[symbol] = bySide
 	}
 
-	bySide := c.Hashmap[symbol]
-
 	if old, exists := bySide[side]; exists {
-		// merge copy-on-write, same reasoning as ArrayCache.Append: previously
-		// returned items share these map references and are read without a lock
-		if om, ok := old.(map[string]any); ok {
-			if nm, ok := item.(map[string]any); ok {
-				merged := make(map[string]any, len(om)+len(nm))
-				for k, v := range om {
-					merged[k] = v
-				}
-				for k, v := range nm {
-					merged[k] = v
-				}
-				bySide[side] = merged
-				item = merged // the array slot is replaced below
-			}
+		// Copy-on-write merge: returned maps may be read concurrently without a lock.
+		if om, ok := old.(map[string]any); ok && isMap {
+			merged := mergeMapCopy(om, m)
+			bySide[side] = merged
+			item = merged
 		}
 		shouldAppend = false
 	} else {
 		bySide[side] = item
 	}
+	h := cacheEntryHash(symbol, side)
 	if shouldAppend {
-		c.AppendInternal(item)
+		c.appendRowLocked(item, h)
 	} else {
-		// move to the end of the array to reflect recent update
-		for i, v := range c.Data {
-			vm, ok := v.(map[string]any)
-			if ok && cacheKeyOf(vm, "side") == side && cacheKeyOf(vm, "symbol") == symbol {
-				// remove from current position
-				c.Data = append(c.Data[:i], c.Data[i+1:]...)
-				// append to the end
-				c.Data = append(c.Data, item)
-				break
-			}
-		}
+		c.moveToEndLocked("symbol", symbol, "side", side, h, item)
 	}
 
 	c.trackAppendLocked(symbol, side)
@@ -814,5 +926,5 @@ func (s *Set) Clear() {
 	if s == nil {
 		return
 	}
-	s.elements = make(map[string]struct{})
+	clear(s.elements)
 }
