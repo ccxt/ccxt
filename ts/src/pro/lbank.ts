@@ -1,6 +1,6 @@
 
 import lbankRest from '../lbank.js';
-import { BadRequest, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
+import { AuthenticationError, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import type { BalanceAccount, Balances, Dict, Int, List, Market, OHLCV, Order, OrderBook, Str, Ticker, Trade, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
@@ -32,6 +32,8 @@ export default class lbank extends lbankRest {
             'urls': {
                 'api': {
                     'ws': 'wss://www.lbkex.net/ws/V2/',
+                    'publicV3': 'wss://openapi.lbank.com/wss/openapi/public',
+                    'privateV3': 'wss://openapi.lbank.com/wss/openapi/user/private',
                 },
             },
             'options': {
@@ -67,9 +69,8 @@ export default class lbank extends lbankRest {
     }
 
     checkContractMarket (market: Market, methodName: string): void {
-        // the spot ws rejects futures ids and lbank's contract ws protocol is not published,
-        // see https://github.com/ccxt/ccxt/issues/26864
-        if ((market !== undefined) && (market['contract'])) {
+        // Only the legacy one-shot fetch methods use the spot-only V2 socket.
+        if ((market !== undefined) && (this.safeBool (market, 'contract', false))) {
             const marketType = this.safeString (market, 'type', '');
             throw new NotSupported (this.id + ' ' + methodName + '() does not support ' + marketType + ' markets yet');
         }
@@ -77,31 +78,44 @@ export default class lbank extends lbankRest {
 
     /**
      * @ignore
-     * @method
-     * @description sends an unsubscribe request and drops the subscription and its cache
-     * @param {string} subHash the messageHash the watch method subscribed with
-     * @param {object} request the unsubscribe request
-     * @param {object} subscription the cache to clean, see cleanCache
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {boolean} true
+     * @description builds a V3 subscription or unsubscription for one topic
      */
-    async unSubscribe (subHash: string, request: Dict, subscription: Dict, params: Dict = {}): Promise<boolean> {
-        const url: string = this.urls['api']['ws'];
+    wsRequest (operation: string, messageHash: string, channel: string, topic: string, payload: Dict): Dict {
+        return {
+            'op': operation,
+            'tid': messageHash,
+            'ts': this.milliseconds (),
+            'tps': [ { 'ch': channel, 't': topic, 'p': payload } ],
+        };
+    }
+
+    /**
+     * @ignore
+     * @description builds a subscription for a public spot or linear stream
+     */
+    publicRequestV3 (market: Dict, topic: string, messageHash: string, params: Dict): Dict {
+        const channel = this.safeBool (market, 'spot', false) ? 'spot' : 'linear';
+        const payload = this.extend (params, { 'pairs': [ market['id'] ] });
+        return this.wsRequest ('sub', messageHash, channel, topic, payload);
+    }
+
+    /**
+     * @ignore
+     * @description unsubscribes with the original topic parameters and clears the local cache
+     */
+    async unSubscribe (subHash: string, subscription: Dict): Promise<boolean> {
+        const url = this.urls['api']['publicV3'];
         const client = this.client (url);
-        if (subHash in client.subscriptions) {
-            try {
-                await client.send (this.deepExtend (request, params));
-            } catch (e) {
-                // the socket is not open (yet), so the queued subscribe has not gone out either -
-                // keep the subscription instead of letting that subscribe stream unwatched
-                throw new NetworkError (this.id + ' could not unsubscribe ' + subHash + ', the websocket connection is not open');
-            }
+        const original = this.safeDict (client.subscriptions, subHash);
+        if (original === undefined) {
+            return true;
         }
-        // lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
-        // so the subscription is cleaned up as soon as the request is sent
+        const messageHash = 'unsubscribe:' + subHash;
+        const request = this.extend (original, { 'op': 'unsub', 'tid': messageHash, 'ts': this.milliseconds () });
+        // V3 stops the stream without sending an unsubscribe acknowledgement.
+        await client.send (request);
         this.cleanCache (subscription);
-        const unsubHash = 'unsubscribe:' + subHash;
-        this.cleanUnsubscription (client, subHash, unsubHash);
+        this.cleanUnsubscription (client, subHash, messageHash);
         return true;
     }
 
@@ -149,7 +163,7 @@ export default class lbank extends lbankRest {
     /**
      * @method
      * @name lbank#watchOHLCV
-     * @see https://www.lbank.com/en-US/docs/index.html#subscription-of-k-line-data
+     * @see https://www.lbank.com/apidocs/websocket/public/kline/
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
@@ -163,31 +177,18 @@ export default class lbank extends lbankRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        this.checkContractMarket (market, 'watchOHLCV');
-        const watchOHLCVOptions: Dict = this.options['watchOHLCV'];
-        const timeframes = this.safeDict (watchOHLCVOptions, 'timeframes', {});
-        const timeframeId = this.safeString (timeframes, timeframe, timeframe);
-        const messageHash = 'ohlcv:' + market['symbol'] + ':' + timeframeId;
-        const url = this.urls['api']['ws'];
-        const subscribe: Dict = {
-            'action': 'subscribe',
-            'subscribe': 'kbar',
-            'kbar': timeframeId,
-            'pair': market['id'],
-        };
-        const request = this.deepExtend (subscribe, params);
-        const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, request, messageHash);
-        let limitResolved: Int = limit;
-        if (this.newUpdates) {
-            limitResolved = ohlcv.getLimit (symbol, limit);
-        }
+        const payload = this.extend (params, { 'pd': timeframe });
+        const messageHash = 'kline:' + market['symbol'] + ':' + timeframe;
+        const request = this.publicRequestV3 (market, 'kline', messageHash, payload);
+        const ohlcv: ArrayCacheByTimestamp = await this.watch (this.urls['api']['publicV3'], messageHash, request, messageHash, request);
+        const limitResolved = this.newUpdates ? ohlcv.getLimit (market['symbol'], limit) : limit;
         return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
     /**
      * @method
      * @name lbank#unWatchOHLCV
-     * @see https://www.lbank.com/en-US/docs/index.html#subscription-of-k-line-data
+     * @see https://www.lbank.com/apidocs/websocket/subscription/
      * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @param {string} symbol unified symbol of the market to unwatch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
@@ -199,25 +200,11 @@ export default class lbank extends lbankRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        this.checkContractMarket (market, 'unWatchOHLCV');
-        const watchOHLCVOptions: Dict = this.options['watchOHLCV'];
-        const timeframes = this.safeDict (watchOHLCVOptions, 'timeframes', {});
-        const timeframeId = this.safeString (timeframes, timeframe);
-        if (timeframeId === undefined) {
-            throw new BadRequest (this.id + ' unWatchOHLCV() does not support the ' + timeframe + ' timeframe');
-        }
-        const request: Dict = {
-            'action': 'unsubscribe',
-            'subscribe': 'kbar',
-            'kbar': timeframeId,
-            'pair': market['id'],
-        };
-        const subscription: Dict = {
+        const subscription = {
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [ [ market['symbol'], timeframe ] ],
         };
-        const symbolValue: string = market['symbol'];
-        return await this.unSubscribe ('ohlcv:' + symbolValue + ':' + timeframeId, request, subscription, params);
+        return await this.unSubscribe ('kline:' + market['symbol'] + ':' + timeframe, subscription);
     }
 
     handleOHLCV (client: Client, message: Dict): void {
@@ -355,7 +342,7 @@ export default class lbank extends lbankRest {
     /**
      * @method
      * @name lbank#watchTicker
-     * @see https://www.lbank.com/en-US/docs/index.html#market
+     * @see https://www.lbank.com/apidocs/websocket/public/ticker/
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} params extra parameters specific to the exchange API endpoint
@@ -366,16 +353,9 @@ export default class lbank extends lbankRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        this.checkContractMarket (market, 'watchTicker');
-        const url = this.urls['api']['ws'];
-        const messageHash = 'ticker:' + market['symbol'];
-        const message: Dict = {
-            'action': 'subscribe',
-            'subscribe': 'tick',
-            'pair': market['id'],
-        };
-        const request = this.deepExtend (message, params);
-        return await this.watch (url, messageHash, request, messageHash, request);
+        const messageHash = 'tick:' + market['symbol'];
+        const request = this.publicRequestV3 (market, 'tick', messageHash, params);
+        return await this.watch (this.urls['api']['publicV3'], messageHash, request, messageHash, request);
     }
 
     handleTicker (client: Client, message: Dict): void {
@@ -495,7 +475,7 @@ export default class lbank extends lbankRest {
     /**
      * @method
      * @name lbank#watchTrades
-     * @see https://www.lbank.com/en-US/docs/index.html#trade-record
+     * @see https://www.lbank.com/apidocs/websocket/public/recent-trades/
      * @description get the list of most recent trades for a particular symbol
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
@@ -508,24 +488,17 @@ export default class lbank extends lbankRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        this.checkContractMarket (market, 'watchTrades');
-        const url = this.urls['api']['ws'];
-        const messageHash = 'trades:' + market['symbol'];
-        const message: Dict = {
-            'action': 'subscribe',
-            'subscribe': 'trade',
-            'pair': market['id'],
-        };
-        const request = this.deepExtend (message, params);
-        const trades = await this.watch (url, messageHash, request, messageHash, request);
-        const result = this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
-        return this.sortBy (result, 'timestamp') as Trade[]; // needed bcz of https://github.com/ccxt/ccxt/actions/runs/21364685870/job/61493905690?pr=27750#step:11:1067
+        const messageHash = 'trade:' + market['symbol'];
+        const request = this.publicRequestV3 (market, 'trade', messageHash, params);
+        const trades = await this.watch (this.urls['api']['publicV3'], messageHash, request, messageHash, request);
+        const limitResolved = this.newUpdates ? trades.getLimit (market['symbol'], limit) : limit;
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
     /**
      * @method
      * @name lbank#unWatchTrades
-     * @see https://www.lbank.com/en-US/docs/index.html#trade-record
+     * @see https://www.lbank.com/apidocs/websocket/subscription/
      * @description unWatches the list of most recent trades for a particular symbol
      * @param {string} symbol unified symbol of the market to unwatch trades for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -536,18 +509,8 @@ export default class lbank extends lbankRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        this.checkContractMarket (market, 'unWatchTrades');
-        const request: Dict = {
-            'action': 'unsubscribe',
-            'subscribe': 'trade',
-            'pair': market['id'],
-        };
-        const subscription: Dict = {
-            'topic': 'trades',
-            'symbols': [ market['symbol'] ],
-        };
-        const symbolValue: string = market['symbol'];
-        return await this.unSubscribe ('trades:' + symbolValue, request, subscription, params);
+        const subscription = { 'topic': 'trades', 'symbols': [ market['symbol'] ] };
+        return await this.unSubscribe ('trade:' + market['symbol'], subscription);
     }
 
     handleTrades (client: Client, message: Dict): void {
@@ -655,225 +618,45 @@ export default class lbank extends lbankRest {
     /**
      * @method
      * @name lbank#watchOrders
-     * @see https://www.lbank.com/en-US/docs/index.html#update-subscribed-orders
-     * @description get the list of trades associated with the user
-     * @param {string} [symbol] unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
+     * @see https://www.lbank.com/apidocs/websocket/private/orders/
+     * @description watches order updates for the selected account
+     * @param {string} [symbol] unified symbol of the market to fetch orders for
+     * @param {int} [since] timestamp in ms of the earliest order to fetch
+     * @param {int} [limit] the maximum amount of orders to fetch
      * @param {object} params extra parameters specific to the exchange API endpoint
-     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
+     * @param {string} [params.type] 'spot' or 'swap' when no symbol is specified
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const key = await this.authenticate (params);
-        const url = this.urls['api']['ws'];
-        let messageHash: Str = undefined;
-        const symbolResolved: Str = (symbol === undefined) ? undefined : this.symbol (symbol);
-        const message: Dict = {
-            'action': 'subscribe',
-            'subscribe': 'orderUpdate',
-            'subscribeKey': key,
-            'pair': 'all',
-        };
-        if (symbol === undefined) {
-            messageHash = 'orders:all';
-        } else {
-            const market = this.market (symbol);
-            messageHash = 'orders:' + market['symbol'];
-            message['pair'] = market['id'];
-        }
-        const request = this.deepExtend (message, params);
-        const orders: ArrayCacheBySymbolById = await this.watch (url, messageHash, request, messageHash, request);
-        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limit, true);
-    }
-
-    handleOrders (client: Client, message: Dict): void {
-        //
-        //     {
-        //         "orderUpdate":{
-        //             "amount":"0.003",
-        //             "orderStatus":2,
-        //             "price":"0.02455211",
-        //             "role":"maker",
-        //             "updateTime":1561704577786,
-        //             "uuid":"d0db191d-xxxxx-4418-xxxxx-fbb1xxxx2ea9",
-        //             "txUuid":"da88f354d5xxxxxxa12128aa5bdcb3",
-        //             "volumePrice":"0.00007365633"
-        //         },
-        //         "pair":"eth_btc",
-        //         "type":"orderUpdate",
-        //         "SERVER":"V2",
-        //         "TS":"2019-06-28T14:49:37.816"
-        //     }
-        //
-        const marketId = this.safeString (message, 'pair');
-        const symbol = this.safeSymbol (marketId, undefined, '_');
-        const order = this.parseWsOrder (message);
-        if (this.orders === undefined) {
-            const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
-            this.orders = new ArrayCacheBySymbolById (limit);
-        }
-        const myOrders = this.orders;
-        myOrders.append (order);
-        client.resolve (myOrders, 'orders');
-        const messageHash = 'orders:' + symbol;
-        client.resolve (myOrders, messageHash);
-    }
-
-    override parseWsOrder (order: Dict, market: Market = undefined): Order {
-        //
-        //     {
-        //         "orderUpdate":{
-        //             "amount":"0.003",
-        //             "orderStatus":2,
-        //             "price":"0.02455211",
-        //             "role":"maker",
-        //             "updateTime":1561704577786,
-        //             "uuid":"d0db191d-xxxxx-4418-xxxxx-fbb1xxxx2ea9",
-        //             "txUuid":"da88f354d5xxxxxxa12128aa5bdcb3",
-        //             "volumePrice":"0.00007365633"
-        //         },
-        //         "pair":"eth_btc",
-        //         "type":"orderUpdate",
-        //         "SERVER":"V2",
-        //         "TS":"2019-06-28T14:49:37.816"
-        //     }
-        //     {
-        //         "SERVER": "V2",
-        //         "orderUpdate": {
-        //            "accAmt": "0",
-        //            "amount": "0",
-        //            "avgPrice": "0",
-        //            "customerID": "",
-        //            "orderAmt": "5",
-        //            "orderPrice": "0.009834",
-        //            "orderStatus": 0,
-        //            "price": "0.009834",
-        //            "remainAmt": "5",
-        //            "role": "taker",
-        //            "symbol": "lbk_usdt",
-        //            "type": "buy_market",
-        //            "updateTime": 1705676718532,
-        //            "uuid": "9b94ab2d-a510-4abe-a784-44a9d9c38ec7",
-        //            "volumePrice": "0"
-        //         },
-        //         "type": "orderUpdate",
-        //         "pair": "lbk_usdt",
-        //         "TS": "2024-01-19T23:05:18.548"
-        //     }
-        //
-        const orderUpdate = this.safeDict (order, 'orderUpdate', {});
-        const rawType = this.safeString (orderUpdate, 'type', '');
-        const typeParts = rawType.split ('_');
-        const side = this.safeString (typeParts, 0);
-        const exchangeType = this.safeString (typeParts, 1);
-        let type: Str = undefined;
-        if (rawType !== 'buy' && rawType !== 'sell') {
-            type = (exchangeType === 'market') ? 'market' : 'limit';
-        }
-        const marketId = this.safeString (order, 'pair');
-        const symbol = this.safeSymbol (marketId, market, '_');
-        const timestamp = this.safeInteger (orderUpdate, 'updateTime');
-        const status = this.safeString (orderUpdate, 'orderStatus');
-        const orderAmount = this.safeString (orderUpdate, 'orderAmt');
-        let cost: Str = undefined;
-        if ((type === 'market') && (side === 'buy')) {
-            cost = orderAmount;
-        }
-        return this.safeOrder ({
-            'info': order,
-            'id': this.safeString (orderUpdate, 'uuid'),
-            'clientOrderId': this.safeString (orderUpdate, 'customerID'),
-            'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
-            'lastTradeTimestamp': undefined,
-            'lastUpdateTimestamp': this.safeInteger (orderUpdate, 'updateTime'),
-            'symbol': symbol,
-            'type': type,
-            'side': side,
-            'price': this.safeString2 (orderUpdate, 'price', 'orderPrice'),
-            'stopPrice': undefined,
-            'average': this.safeString (orderUpdate, 'avgPrice'),
-            'amount': this.safeString2 (orderUpdate, 'amount', 'orderAmt'),
-            'remaining': this.safeString (orderUpdate, 'remainAmt'),
-            'filled': this.safeString (orderUpdate, 'accAmt'),
-            'status': this.parseWsOrderStatus (status),
-            'fee': undefined,
-            'cost': cost,
-            'trades': undefined,
-        }, market);
-    }
-
-    parseWsOrderStatus (status: Str): Str {
-        const statuses: Dict = {
-            '-1': 'canceled',  // Withdrawn
-            '0': 'open',   // Unsettled
-            '1': 'open',   // Partial sale
-            '2': 'closed', // Completed
-            '4': 'closed',  // Withrawing
-        };
-        return this.safeString (statuses, status, status);
+        const market: Market = (symbol === undefined) ? undefined : this.market (symbol);
+        const [ marketType ] = this.handleMarketTypeAndParams ('watchOrders', market, params);
+        const topic = (marketType === 'spot') ? 'spotTradingOrders' : 'futureTradingOrders';
+        const symbolResolved = (symbol === undefined) ? undefined : this.symbol (symbol);
+        const messageHash = (symbolResolved === undefined) ? topic : (topic + ':' + symbolResolved);
+        const orders = await this.watchPrivateV3 (topic, messageHash) as ArrayCacheBySymbolById;
+        const limitResolved = this.newUpdates ? orders.getLimit (symbolResolved, limit) : limit;
+        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
     /**
      * @method
      * @name lbank#watchBalance
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
-     * @see https://www.lbank.com/docs/index.html#update-subscribed-asset
+     * @see https://www.lbank.com/apidocs/websocket/private/wallet/
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] 'spot' or 'swap' when no symbol is specified
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const key = await this.authenticate (params);
-        const url = this.urls['api']['ws'];
-        const messageHash = 'balance';
-        const message: Dict = {
-            'action': 'subscribe',
-            'subscribe': 'assetUpdate',
-            'subscribeKey': key,
-        };
-        const request = this.deepExtend (message, params);
-        return await this.watch (url, messageHash, request, messageHash, request);
-    }
-
-    handleBalance (client: Client, message: Dict): void {
-        //
-        //     {
-        //         "data": {
-        //             "asset": "114548.31881315",
-        //             "assetCode": "usdt",
-        //             "free": "97430.6739041",
-        //             "freeze": "17117.64490905",
-        //             "time": 1627300043270,
-        //             "type": "ORDER_CREATE"
-        //         },
-        //         "SERVER": "V2",
-        //         "type": "assetUpdate",
-        //         "TS": "2021-07-26T19:48:03.548"
-        //     }
-        //
-        const data = this.safeDict (message, 'data', {});
-        const timestamp = this.parse8601 (this.safeString (message, 'TS'));
-        const datetime = this.iso8601 (timestamp);
-        this.balance['info'] = data;
-        this.balance['timestamp'] = timestamp;
-        this.balance['datetime'] = datetime;
-        const currencyId = this.safeString (data, 'assetCode');
-        const code = this.safeCurrencyCode (currencyId);
-        const account: BalanceAccount = this.account ();
-        account['free'] = this.safeString (data, 'free');
-        account['used'] = this.safeString (data, 'freeze');
-        account['total'] = this.safeString (data, 'asset');
-        if (code !== undefined) {
-            this.balance[code] = account;
-        }
-        this.balance = this.safeBalance (this.balance);
-        client.resolve (this.balance, 'balance');
+        const [ marketType ] = this.handleMarketTypeAndParams ('watchBalance', undefined, params);
+        const topic = (marketType === 'spot') ? 'spotTradingWallets' : 'futureTradingWallets';
+        return await this.watchPrivateV3 (topic, topic) as Balances;
     }
 
     /**
@@ -909,7 +692,7 @@ export default class lbank extends lbankRest {
     /**
      * @method
      * @name lbank#watchOrderBook
-     * @see https://www.lbank.com/en-US/docs/index.html#market-depth
+     * @see https://www.lbank.com/apidocs/websocket/public/order-book/
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int|undefined} limit the maximum amount of order book entries to return
@@ -921,20 +704,12 @@ export default class lbank extends lbankRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        this.checkContractMarket (market, 'watchOrderBook');
-        const url = this.urls['api']['ws'];
-        const messageHash = 'orderbook:' + market['symbol'];
-        const paramsOmitted: Dict = this.omit (params, 'aggregation');
-        const limitResolved: Int = (limit === undefined) ? 100 : limit;
-        const subscribe: Dict = {
-            'action': 'subscribe',
-            'subscribe': 'depth',
-            'depth': limitResolved,
-            'pair': market['id'],
-        };
-        const request = this.deepExtend (subscribe, paramsOmitted);
-        const orderbook: WsOrderBook = await this.watch (url, messageHash, request, messageHash);
-        return orderbook.limit ();
+        const payload = this.extend (this.omit (params, 'aggregation'), { 'l': 25 });
+        const messageHash = 'depth:' + market['symbol'];
+        const request = this.publicRequestV3 (market, 'depth', messageHash, payload);
+        const subscription = this.extend (request, { 'limit': limit });
+        const book: WsOrderBook = await this.watch (this.urls['api']['publicV3'], messageHash, request, messageHash, subscription);
+        return book.limit ();
     }
 
     handleOrderBook (client: Client, message: Dict): void {
@@ -1046,6 +821,10 @@ export default class lbank extends lbankRest {
     }
 
     override handleMessage (client: Client, message: Dict): void {
+        if (client.url !== this.safeString (this.urls['api'], 'ws')) {
+            this.handleMessageV3 (client, message);
+            return;
+        }
         const status = this.safeString (message, 'status');
         if (status === 'error') {
             this.handleErrorMessage (client, message);
@@ -1061,8 +840,6 @@ export default class lbank extends lbankRest {
             'depth': this.handleOrderBook,
             'trade': this.handleTrades,
             'tick': this.handleTicker,
-            'orderUpdate': this.handleOrders,
-            'assetUpdate': this.handleBalance,
         };
         if ((type !== undefined) && (type in handlers)) {
             const handler = handlers[type];
@@ -1070,70 +847,224 @@ export default class lbank extends lbankRest {
         }
     }
 
-    async authenticate (params: Dict = {}): Promise<Str> {
-        // single-flight leader election, see https://github.com/ccxt/ccxt/issues/29393:
-        // concurrent watchOrders/watchBalance callers would each POST subscribe/get_key or
-        // subscribe/refresh_key and burn rate limit on a subscribeKey that is immediately
-        // overwritten. the flight lives in client.futures of this exchange's own ws client under
-        // a key that is not a messageHash, and settles via client.resolve / client.reject only
+    /**
+     * @ignore
+     * @description signs the V3 login once per private connection
+     */
+    async authenticate (): Promise<Str> {
         this.checkRequiredCredentials ();
-        const url = this.urls['api']['ws'];
+        const url = this.urls['api']['privateV3'];
         const client = this.client (url);
-        const now = this.milliseconds ();
-        const messageHash = 'authenticateFlight';
-        if (messageHash in client.futures) {
-            // a flight is already in progress - wake when the leader settles
-            // it: the subscribeKey is then in the bucket
-            await client.future (messageHash);
-            return this.safeString (this.safeDict (client.subscriptions, 'authenticated'), 'key');
+        if ('loggedIn' in client.subscriptions) {
+            return this.safeString (client.subscriptions, 'loggedIn');
         }
-        const future = client.reusableFuture (messageHash);
-        try {
-            const authenticated = this.safeDict (client.subscriptions, 'authenticated');
-            if (authenticated === undefined) {
-                const response = await this.spotPrivatePostSubscribeGetKey (params);
-                //
-                // {"result":true,"data":"4e9958623e6006bd7b13ff9f36c03b36132f0f8da37f70b14ff2c4eab1fe0c97","error_code":0,"ts":1705602277198}
-                //
-                const result = this.safeBool (response, 'result', false);
-                if (!result) {
-                    throw new ExchangeError (this.id + ' failed to get subscribe key');
+        const timestamp = this.milliseconds ();
+        const payload: Dict = { 'api_key': this.apiKey, 'timestamp': timestamp };
+        const auth = this.urlencode (this.keysort (payload));
+        payload['sign'] = this.signLbankParams (auth, this.secret.length > 256);
+        const request = {
+            'op': 'login',
+            'isPrivate': true,
+            'ts': timestamp,
+            'tid': 'authenticated',
+            'tps': [ { 'p': payload } ],
+        };
+        return await this.watch (url, 'authenticated', request, 'authenticated');
+    }
+
+    /**
+     * @ignore
+     * @description shares one subscription per account topic across symbol watchers
+     */
+    async watchPrivateV3 (topic: string, messageHash: string): Promise<ArrayCacheBySymbolById | Balances> {
+        await this.authenticate ();
+        const request = this.wsRequest ('sub', topic, 'tradingMaker', topic, {});
+        return await this.watch (this.urls['api']['privateV3'], messageHash, request, topic, {});
+    }
+
+    /**
+     * @ignore
+     * @description handles private account updates independently for spot and futures
+     */
+    handlePrivateV3 (client: Client, message: Dict, topic: string): void {
+        const rows = this.safeList (message, 'data', [ this.safeDict (message, 'data', {}) ]);
+        const subscription = this.safeDict (client.subscriptions, topic, {});
+        if ((topic === 'spotTradingOrders') || (topic === 'futureTradingOrders')) {
+            if (!('orders' in subscription)) {
+                const cacheLimit = this.safeInteger (this.options, 'ordersLimit', 1000);
+                subscription['orders'] = new ArrayCacheBySymbolById (cacheLimit);
+            }
+            const orders = subscription['orders'];
+            for (let i = 0; i < rows.length; i++) {
+                const order = this.parseOrder (rows[i]);
+                orders.append (order);
+                client.resolve (orders, topic + ':' + this.safeString (order, 'symbol', ''));
+                client.resolve (orders, topic);
+            }
+        } else {
+            const accountType = (topic === 'spotTradingWallets') ? 'spot' : 'swap';
+            for (let i = 0; i < rows.length; i++) {
+                const data = rows[i];
+                const wallets = this.safeList (data, 'currencyWalletList', []);
+                const balance: Dict = this.safeDict (this.balance, accountType, {});
+                balance['info'] = data;
+                for (let j = 0; j < wallets.length; j++) {
+                    const wallet = wallets[j];
+                    const code = this.safeCurrencyCode (this.safeString (wallet, 'currency')) as string;
+                    const account: BalanceAccount = this.account ();
+                    account['free'] = this.safeString (wallet, 'availableBalance');
+                    account['used'] = this.safeString (wallet, 'assetFrozenAmount');
+                    balance[code] = account;
                 }
-                client.subscriptions['authenticated'] = {
-                    'key': this.safeString (response, 'data'),
-                    'expires': this.sum (now, 3300000), // SubscribeKey lasts one hour, refresh it every 55 minutes
-                };
+                this.balance[accountType] = this.safeBalance (balance);
+                client.resolve (this.balance[accountType], topic);
+            }
+        }
+    }
+
+    /**
+     * @ignore
+     * @description parses public V3 snapshots and trade batches
+     */
+    handlePublicV3 (client: Client, data: Dict, topic: string): void {
+        const marketId = this.safeString (data, 's');
+        const market = this.safeMarket (marketId);
+        const symbol = market['symbol'];
+        const timeframe = this.safeString (data, 'pd', '');
+        let messageHash = topic + ':' + symbol;
+        if (topic === 'kline') {
+            messageHash += ':' + timeframe;
+        }
+        if (!(messageHash in client.subscriptions)) {
+            return;
+        }
+        const timestamp = this.safeInteger (data, 't', 0);
+        if (topic === 'depth') {
+            const snapshot = this.parseOrderBook (data, symbol, timestamp, 'b', 'a');
+            snapshot['nonce'] = this.safeInteger (data, 'q');
+            if (!(symbol in this.orderbooks)) {
+                const subscription = this.safeDict (client.subscriptions, messageHash);
+                const depth = this.safeInteger (subscription, 'limit', 25);
+                this.orderbooks[symbol] = this.orderBook ({}, depth);
+            }
+            const book = this.orderbooks[symbol];
+            book.reset (snapshot);
+            client.resolve (book, messageHash);
+        } else if (topic === 'tick') {
+            const ticker = this.safeTicker ({
+                'symbol': symbol,
+                'timestamp': timestamp,
+                'datetime': this.iso8601 (timestamp),
+                'high': this.safeString (data, 'h'),
+                'low': this.safeString (data, 'l'),
+                'bid': this.safeString (data, 'bp1'),
+                'bidVolume': this.safeString (data, 'bz1'),
+                'ask': this.safeString (data, 'ap1'),
+                'askVolume': this.safeString (data, 'az1'),
+                'open': this.safeString (data, 'o'),
+                'last': this.safeString (data, 'p'),
+                'baseVolume': this.safeString (data, 'v'),
+                'quoteVolume': this.safeString (data, 'tv'),
+                'info': data,
+            }, market);
+            this.tickers[symbol] = ticker;
+            client.resolve (ticker, messageHash);
+        } else if (topic === 'trade') {
+            if (!(symbol in this.trades)) {
+                const cacheLimit = this.safeInteger (this.options, 'tradesLimit', 1000);
+                this.trades[symbol] = new ArrayCache (cacheLimit);
+            }
+            const trades = this.trades[symbol];
+            const rows = this.safeList (data, 'x', []);
+            for (let i = 0; i < rows.length; i++) {
+                const row = rows[i];
+                const tradeTime = this.safeInteger (row, 't');
+                const side = (this.safeString (row, 'd') === 'b') ? 'buy' : 'sell';
+                const trade = this.safeTrade ({
+                    'id': this.safeString (row, 'i'),
+                    'symbol': symbol,
+                    'timestamp': tradeTime,
+                    'datetime': this.iso8601 (tradeTime),
+                    'side': side,
+                    'price': this.safeString (row, 'p'),
+                    'amount': this.safeString (row, 'z'),
+                    'cost': this.safeString (row, 'v'),
+                    'info': row,
+                }, market);
+                trades.append (trade);
+            }
+            client.resolve (trades, messageHash);
+        } else if (topic === 'kline') {
+            if (!(symbol in this.ohlcvs)) {
+                this.ohlcvs[symbol] = {};
+            }
+            if (!(timeframe in this.ohlcvs[symbol])) {
+                const cacheLimit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+                this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (cacheLimit);
+            }
+            const candles = this.ohlcvs[symbol][timeframe];
+            // Spot timestamps refer to the latest tick within the candle.
+            const duration = this.parseTimeframe (timeframe) * 1000;
+            candles.append ([
+                timestamp - (timestamp % duration),
+                this.safeNumber (data, 'o'),
+                this.safeNumber (data, 'h'),
+                this.safeNumber (data, 'l'),
+                this.safeNumber (data, 'c'),
+                this.safeNumber (data, 'v'),
+            ]);
+            client.resolve (candles, messageHash);
+        }
+    }
+
+    override ping (client: Client): Dict | undefined {
+        if (client.url === this.safeString (this.urls['api'], 'ws')) {
+            return undefined;
+        }
+        return { 'op': 'ping', 'ts': this.milliseconds () };
+    }
+
+    /**
+     * @ignore
+     * @description routes acknowledgements, failures and data on the V3 sockets
+     */
+    handleMessageV3 (client: Client, message: Dict): void {
+        const data = this.safeDict (message, 'data', {});
+        const operation = this.safeString (message, 'op', this.safeString (data, 'op'));
+        const messageHash = this.safeString (message, 'tid');
+        const code = this.safeInteger (data, 'code');
+        if (operation === 'pong') {
+            client.lastPong = this.milliseconds ();
+        } else if (operation === 'login') {
+            if (code === 200) {
+                client.subscriptions['loggedIn'] = 'authenticated';
+                client.resolve ('authenticated', 'authenticated');
             } else {
-                const expires = this.safeInteger (authenticated, 'expires', 0);
-                if (expires < now) {
-                    const request: Dict = {
-                        'subscribeKey': authenticated['key'],
-                    };
-                    const response = await this.spotPrivatePostSubscribeRefreshKey (this.extend (request, params));
-                    //
-                    //    {"result": "true"}
-                    //
-                    const result = this.safeString (response, 'result');
-                    if (result !== 'true') {
-                        throw new ExchangeError (this.id + ' failed to refresh the SubscribeKey');
+                delete client.subscriptions['authenticated'];
+                client.reject (new AuthenticationError (this.id + ' ' + this.safeString (data, 'message', 'login failed')), 'authenticated');
+            }
+        } else if (code !== undefined) {
+            if (code !== 200) {
+                const error = new ExchangeError (this.id + ' ' + this.safeString (data, 'message', 'subscription failed'));
+                if (messageHash !== undefined) {
+                    delete client.subscriptions[messageHash];
+                    const hashes = Object.keys (client.futures);
+                    for (let i = 0; i < hashes.length; i++) {
+                        const hash = hashes[i];
+                        if ((hash === messageHash) || (hash.indexOf (messageHash + ':') === 0)) {
+                            client.reject (error, hash);
+                        }
                     }
-                    client.subscriptions['authenticated'] = {
-                        'key': this.safeString (authenticated, 'key'),
-                        'expires': this.sum (now, 3300000), // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
-                    };
                 }
             }
-            // settle the flight through the client so that every write to the
-            // futures map happens inside the base class
-            client.resolve (this.safeString (this.safeDict (client.subscriptions, 'authenticated'), 'key'), messageHash);
-        } catch (e) {
-            // reject the flight - all waiters throw and the next caller
-            // re-leads instead of deadlocking on a dead flight
-            client.reject (e, messageHash);
+        } else {
+            const descriptor = this.safeDict (message, 'tps', {});
+            const topic = this.safeString (descriptor, 't', '');
+            if (this.safeString (descriptor, 'ch') === 'tradingMaker') {
+                this.handlePrivateV3 (client, message, topic);
+            } else {
+                this.handlePublicV3 (client, data, topic);
+            }
         }
-        // rethrows a rejected flight to the leader and attaches the handler
-        // that keeps an alone leader from crashing on an unhandled rejection
-        await future;
-        return this.safeString (this.safeDict (client.subscriptions, 'authenticated'), 'key');
     }
 }
