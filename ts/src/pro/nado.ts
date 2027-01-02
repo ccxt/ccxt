@@ -1205,6 +1205,7 @@ export default class nado extends nadoRest {
         client.subscriptions['unsubscription:' + this.safeString (request, 'id', '')] = {
             'messageHash': messageHash,
             'unsubscribeHash': unsubscribeHash,
+            'subscribeHash': 'subscribe:' + this.json (request['stream']),
         };
         return await this.watch (url, unsubscribeHash, request, unsubscribeHash, subscription);
     }
@@ -1225,6 +1226,7 @@ export default class nado extends nadoRest {
             client.subscriptions['unsubscription:' + this.safeString (request, 'id', '')] = {
                 'messageHash': messageHash,
                 'unsubscribeHash': unsubscribeHash,
+                'subscribeHash': 'subscribe:' + this.json (request['stream']),
             };
             await this.watchMultiple (url, [ unsubscribeHash ], request, [ unsubscribeHash ], subscription);
         }
@@ -1783,6 +1785,11 @@ export default class nado extends nadoRest {
             const messageHash = this.safeString (unsubscription, 'messageHash');
             const unsubscribeHash = this.safeString (unsubscription, 'unsubscribeHash');
             delete client.subscriptions['unsubscription:' + id];
+            // the stream is kept under its own hash too, left there the next watch would not subscribe again
+            const subscribeHash = this.safeString (unsubscription, 'subscribeHash');
+            if ((subscribeHash !== undefined) && (subscribeHash in client.subscriptions)) {
+                delete client.subscriptions[subscribeHash];
+            }
             if (messageHash !== undefined) {
                 this.cleanUnsubscription (client, messageHash, unsubscribeHash);
                 this.handleUnsubscriptionCache (messageHash);
