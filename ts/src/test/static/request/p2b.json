@@ -3,7 +3,8 @@
     "skipKeys": [
         "nonce",
         "startTime",
-        "endTime"
+        "endTime",
+        "offset"
     ],
     "outputType": "json",
     "methods": {
@@ -101,6 +102,18 @@
             }
         ],
         "fetchOHLCV": [
+            {
+                "description": "ohlcv window reached from since",
+                "method": "fetchOHLCV",
+                "url": "https://api.p2pb2b.com/api/v2/public/market/kline?market=BTC_USDT&interval=1m&limit=10&offset=591",
+                "input": [
+                    "BTC/USDT",
+                    "1m",
+                    1798147680000,
+                    10
+                ],
+                "output": null
+            },
             {
                 "description": "over limit",
                 "method": "fetchOHLCV",
