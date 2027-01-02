@@ -102,6 +102,7 @@ async function vssEverything () {
         vss (doc, 'ccxt-pro = "{version}"', version, true)
         vss (doc, 'ccxt-prediction = "{version}"', version, true)
     }
+    vss ('./.claude/skills/ccxt-typescript/SKILL.md', 'ccxt@{version}', version, true)
 
     log.bright.green ('Version single-sourced successfully.')
 }
