@@ -1,0 +1,107 @@
+{
+  "name": "ccxt-harness",
+  "productName": "CCXT Harness",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Local desktop app where an AI you choose builds, runs and watches crypto trading strategies through CCXT",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/main.mjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "test": "tsx --test test/*.test.ts",
+    "test:app": "node build.mjs && tsx test/app.ts",
+    "test:panels": "node build.mjs && tsx test/panels.ts",
+    "test:account": "tsx test/account.ts",
+    "test:xperp": "tsx test/xperp.ts",
+    "test:live": "tsx test/live.ts",
+    "test:record": "tsx test/record.ts",
+    "test:update": "tsx test/update.ts",
+    "typecheck": "tsc -p .",
+    "release": "node scripts/release.mjs",
+    "dist": "node build.mjs && electron-builder"
+  },
+  "build": {
+    "appId": "com.ccxt.harness",
+    "files": [
+      "dist/**",
+      "!dist/**/*.map",
+      "playbooks/**",
+      "!node_modules/bufferutil/build/**"
+    ],
+    "asarUnpack": [
+      "playbooks/**"
+    ],
+    "icon": "dist/icons/icon.png",
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "category": "public.app-category.finance",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "CCXT-Harness-${version}-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "CCXT-Harness-${version}-win-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office;Finance",
+      "maintainer": "CCXT <info@ccxt.trade>",
+      "synopsis": "Trade crypto with an AI, on your own computer",
+      "artifactName": "CCXT-Harness-${version}-linux-x64.${ext}",
+      "syncDesktopName": true
+    },
+    "publish": null,
+    "npmRebuild": false,
+    "toolsets": {
+      "appimage": "1.0.3"
+    }
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "ccxt": "^4.6.0",
+    "http-proxy-agent": "^7.0.2",
+    "https-proxy-agent": "^7.0.7",
+    "openai": "^7.82.1",
+    "quickjs-emscripten": "^0.32.0",
+    "undici": "^7.30.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/ibm-plex-sans": "^6.0.1",
+    "@fontsource/ibm-plex-sans-condensed": "^6.0.1",
+    "@fontsource/vt323": "^6.0.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "ccxt-mcp": "^0.1.3",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lightweight-charts": "^5.4.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-grid-layout": "^3.1.0",
+    "react-resizable": "^5.0.0",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  },
+  "homepage": "https://github.com/ccxt/ccxt",
+  "desktopName": "ccxt-harness.desktop"
+}

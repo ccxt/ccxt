@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "module": "esnext", "moduleResolution": "bundler", "jsx": "react-jsx",
+    "strict": true, "noEmit": true, "skipLibCheck": true, "types": ["node"], "noUncheckedSideEffectImports": false
+  },
+  "include": ["src", "test"]
+}

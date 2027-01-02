@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1046" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="CCXT Harness runs as a window, a main process and an engine process on the user's computer. Every order passes one check before it reaches an exchange.">
+<defs><marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1b2430"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f6feb"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b45309"/></marker></defs>
+<rect width="1400" height="1046" fill="#fff"/>
+<text x="30" y="38" font-size="22" font-weight="700" fill="#1b2430" text-anchor="start">CCXT Harness: how it is built</text>
+<text x="30" y="62" font-size="14" font-weight="400" fill="#5a6675" text-anchor="start">Everything inside the left column runs on the user’s computer, in three separate processes. Only the engine reaches the exchanges.</text>
+<rect x="30" y="84" width="1010" height="132" rx="10" fill="#f4f6f8" stroke="#9aa5b1"/>
+<text x="48" y="111" font-size="16" font-weight="700" fill="#1b2430" text-anchor="start">Window</text>
+<text x="127.4" y="111" font-size="13" font-weight="400" fill="#5a6675" text-anchor="start">React in a sandboxed page with no network access</text>
+<rect x="50" y="126" width="280" height="74" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="63" y="149" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Chat</text>
+<text x="63" y="169" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">What the user asks for,</text>
+<text x="63" y="186" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">approvals, files</text>
+<rect x="350" y="126" width="330" height="74" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="363" y="149" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Widgets and price chart</text>
+<text x="363" y="169" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Built-in windows the AI arranges;</text>
+<text x="363" y="186" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">drawings shared by the user and the AI</text>
+<rect x="700" y="126" width="320" height="74" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="713" y="149" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Custom panels</text>
+<text x="713" y="169" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">HTML the AI writes, in a sealed frame</text>
+<text x="713" y="186" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">with no origin and no network</text>
+<rect x="30" y="272" width="1010" height="116" rx="10" fill="#f4f6f8" stroke="#9aa5b1"/>
+<text x="48" y="299" font-size="16" font-weight="700" fill="#1b2430" text-anchor="start">Main process</text>
+<text x="180.8" y="299" font-size="13" font-weight="400" fill="#5a6675" text-anchor="start">Electron</text>
+<rect x="50" y="312" width="220" height="62" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="63" y="335" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Bridge</text>
+<text x="63" y="355" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Calls from the window only</text>
+<rect x="290" y="312" width="250" height="62" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="303" y="335" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Key vault</text>
+<text x="303" y="355" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Encrypted with the OS key store</text>
+<rect x="560" y="312" width="200" height="62" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="573" y="335" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Tray and alerts</text>
+<text x="573" y="355" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Runs with the window closed</text>
+<rect x="780" y="312" width="240" height="62" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="793" y="335" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Updater</text>
+<text x="793" y="355" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Takes only signed versions</text>
+<path d="M250 216 L250 312" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)" marker-start="url(#k)"/>
+<text x="262" y="250" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">calls and live updates</text>
+<rect x="30" y="444" width="1010" height="572" rx="10" fill="#f4f6f8" stroke="#9aa5b1"/>
+<text x="48" y="471" font-size="16" font-weight="700" fill="#1b2430" text-anchor="start">Engine process</text>
+<text x="280" y="471" font-size="13" font-weight="400" fill="#5a6675" text-anchor="start">Node.js, with CCXT inside</text>
+<path d="M250 374 L250 524" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)" marker-start="url(#k)"/>
+<text x="262" y="414" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">calls from the user</text>
+<path d="M415 374 L415 444" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
+<text x="427" y="424" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">keys</text>
+<rect x="50" y="524" width="250" height="92" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="63" y="547" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">AI agent</text>
+<text x="63" y="567" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Reads the request, picks tools,</text>
+<text x="63" y="584" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">keeps the chat history.</text>
+<text x="63" y="601" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Not in the trading loop</text>
+<rect x="395" y="524" width="270" height="92" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="408" y="547" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Tools</text>
+<text x="408" y="567" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Scan markets, draw, arrange windows,</text>
+<text x="408" y="584" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">write strategies, set watches.</text>
+<text x="408" y="601" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">No withdraw, no change of limits</text>
+<rect x="760" y="524" width="260" height="92" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="773" y="547" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Watches</text>
+<text x="773" y="567" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Price, drawing, move, schedule,</text>
+<text x="773" y="584" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">news, MCP event.</text>
+<text x="773" y="601" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Free until one fires</text>
+<path d="M300 570 L395 570" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
+<text x="330" y="562" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">uses</text>
+<path d="M800 524 L800 494 L200 494 L200 524" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
+<text x="420" y="488" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">wakes the AI, at most 12 times an hour by default</text>
+<rect x="50" y="676" width="250" height="92" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="63" y="699" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Strategies</text>
+<text x="63" y="719" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Code the AI wrote, in a QuickJS</text>
+<text x="63" y="736" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">sandbox: no network, no files.</text>
+<text x="63" y="753" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Runs every few seconds, no AI</text>
+<path d="M460 616 L460 648 L230 648 L230 676" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
+<text x="300" y="642" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">writes and starts</text>
+<rect x="395" y="676" width="270" height="92" rx="6" fill="#fff7ed" stroke="#b45309" stroke-width="2.4"/>
+<text x="408" y="699" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Orders: the only way out</text>
+<text x="408" y="719" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Limits, approvals and halt for every</text>
+<text x="408" y="736" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">order, whether it comes from the user,</text>
+<text x="408" y="753" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">the AI, a strategy or a panel</text>
+<path d="M300 722 L395 722" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#o)"/>
+<text x="326" y="714" font-size="12" font-weight="600" fill="#b45309" text-anchor="start">orders</text>
+<path d="M560 616 L560 676" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#o)"/>
+<text x="570" y="650" font-size="12" font-weight="600" fill="#b45309" text-anchor="start">orders</text>
+<rect x="760" y="676" width="260" height="92" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="773" y="699" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Brokers</text>
+<text x="773" y="719" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Paper: simulated on live prices</text>
+<text x="773" y="736" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Testnet and real: through CCXT</text>
+<path d="M665 722 L760 722" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#o)"/>
+<text x="674" y="714" font-size="12" font-weight="600" fill="#b45309" text-anchor="start">if allowed</text>
+<rect x="395" y="826" width="270" height="74" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="408" y="849" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Market data</text>
+<text x="408" y="869" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">CCXT WebSockets, with polling</text>
+<text x="408" y="886" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">where an exchange has none</text>
+<rect x="50" y="826" width="250" height="74" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="63" y="849" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Recorder and backtests</text>
+<text x="63" y="869" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Saves live order books; replays the</text>
+<text x="63" y="886" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">same strategy code on them</text>
+<path d="M395 848 L300 848" fill="none" stroke="#1f6feb" stroke-width="2" marker-end="url(#b)"/>
+<text x="326" y="840" font-size="12" font-weight="600" fill="#1f6feb" text-anchor="start">records</text>
+<path d="M430 826 L430 798 L150 798 L150 768" fill="none" stroke="#1f6feb" stroke-width="2" marker-end="url(#b)"/>
+<text x="240" y="792" font-size="12" font-weight="600" fill="#1f6feb" text-anchor="start">prices and books</text>
+<path d="M665 848 L738 848 L738 596 L760 596" fill="none" stroke="#1f6feb" stroke-width="2" marker-end="url(#b)"/>
+<text x="744" y="788" font-size="12" font-weight="600" fill="#1f6feb" text-anchor="start">prices</text>
+<path d="M100 826 L100 768" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)" marker-start="url(#k)"/>
+<text x="92" y="801" font-size="12" font-weight="400" fill="#1b2430" text-anchor="end">tests</text>
+<rect x="760" y="826" width="260" height="74" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="773" y="849" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Connections</text>
+<text x="773" y="869" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">News feeds, MCP servers, Telegram,</text>
+<text x="773" y="886" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">usage count</text>
+<rect x="50" y="930" width="970" height="66" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="63" y="953" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Files on this computer</text>
+<text x="63" y="973" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Workspaces, strategies, orders, recordings and settings, as plain files. Keys are never written here: they stay in the vault.</text>
+<rect x="1130" y="84" width="240" height="932" rx="10" fill="#f4f6f8" stroke="#9aa5b1"/>
+<text x="1148" y="111" font-size="16" font-weight="700" fill="#1b2430" text-anchor="start">Outside</text>
+<text x="1236.3" y="111" font-size="13" font-weight="400" fill="#5a6675" text-anchor="start"></text>
+<rect x="1146" y="312" width="208" height="62" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="1159" y="335" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">GitHub releases</text>
+<text x="1159" y="355" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">New versions</text>
+<path d="M1146 343 L1020 343" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
+<text x="1050" y="335" font-size="12" font-weight="400" fill="#1b2430" text-anchor="start">downloads</text>
+<rect x="1146" y="524" width="208" height="92" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="1159" y="547" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">AI provider</text>
+<text x="1159" y="567" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">API key, ChatGPT plan, or</text>
+<text x="1159" y="584" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">a model on the computer</text>
+<text x="1159" y="601" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">itself</text>
+<path d="M120 524 L120 508 L1090 508 L1090 556 L1146 556" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
+<text x="1030" y="503" font-size="12" font-weight="400" fill="#1b2430" text-anchor="end">chat and market data, never keys</text>
+<rect x="1146" y="676" width="208" height="92" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="1159" y="699" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">Exchanges</text>
+<text x="1159" y="719" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">100+ through CCXT, and</text>
+<text x="1159" y="736" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">prediction markets</text>
+<path d="M1020 722 L1146 722" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#o)"/>
+<text x="1064" y="714" font-size="12" font-weight="600" fill="#b45309" text-anchor="start">orders</text>
+<path d="M1250 768 L1250 798 L1070 798 L1070 916 L530 916 L530 900" fill="none" stroke="#1f6feb" stroke-width="2" marker-end="url(#b)"/>
+<text x="700" y="911" font-size="12" font-weight="600" fill="#1f6feb" text-anchor="start">live prices</text>
+<rect x="1146" y="836" width="208" height="64" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="1159" y="859" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">News, MCP, Telegram</text>
+<text x="1159" y="879" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">MCP and Telegram: if added</text>
+<path d="M1020 863 L1146 863" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)" marker-start="url(#k)"/>
+<rect x="1146" y="926" width="208" height="64" rx="6" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<text x="1159" y="949" font-size="14" font-weight="700" fill="#1b2430" text-anchor="start">PostHog</text>
+<text x="1159" y="969" font-size="12.5" font-weight="400" fill="#5a6675" text-anchor="start">Only after a yes</text>
+<path d="M1020 886 L1110 886 L1110 958 L1146 958" fill="none" stroke="#1b2430" stroke-width="1.4" marker-end="url(#k)"/>
+</svg>
