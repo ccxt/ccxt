@@ -106,10 +106,7 @@ export default class delta extends Exchange {
                 '4h': '4h',
                 '6h': '6h',
                 '1d': '1d',
-                '7d': '7d',
                 '1w': '1w',
-                '2w': '2w',
-                '1M': '30d',
             },
             'urls': {
                 'logo': 'https://user-images.githubusercontent.com/1294454/99450025-3be60a00-2931-11eb-9302-f4fd8d8589aa.jpg',
