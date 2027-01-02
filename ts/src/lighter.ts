@@ -1852,13 +1852,16 @@ export default class lighter extends Exchange {
         let endTs: Int = undefined;
         if (since !== undefined) {
             startTs = since;
+            // the exchange returns the latest 500 candles of the window, so end it at most 500 candles after since
+            const countLimit: int = (limit === undefined) ? 500 : this.parseToInt (Math.min (limit, 500));
+            const windowEnd = this.sum (since, this.parseTimeframe (timeframe) * countLimit * 1000);
             if (until !== undefined) {
-                endTs = until;
-            } else if (limit !== undefined) {
-                const duration = this.parseTimeframe (timeframe);
-                endTs = this.sum (since, duration * limit * 1000);
+                endTs = Math.min (windowEnd, until);
+            } else if (limit === undefined) {
+                // not later than now: the exchange repeats its answer to the same end for some seconds
+                endTs = Math.min (windowEnd, now);
             } else {
-                endTs = now;
+                endTs = windowEnd;
             }
         } else {
             const count = this.safeInteger ({ 'limit': limit }, 'limit', 100);

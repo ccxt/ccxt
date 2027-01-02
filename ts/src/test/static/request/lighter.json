@@ -330,6 +330,44 @@
                     1763060345862,
                     100
                 ]
+            },
+            {
+                "description": "since and no limit: 500 candles from since, not the latest 500",
+                "method": "fetchOHLCV",
+                "url": "https://mainnet.zklighter.elliot.ai/api/v1/candles?market_id=0&count_back=0&resolution=1h&start_timestamp=1790208000000&end_timestamp=1792008000000",
+                "input": [
+                    "ETH/USDC:USDC",
+                    "1h",
+                    1790208000000
+                ]
+            },
+            {
+                "description": "since and an until further away than 500 candles",
+                "method": "fetchOHLCV",
+                "url": "https://mainnet.zklighter.elliot.ai/api/v1/candles?market_id=0&count_back=0&resolution=1h&start_timestamp=1790208000000&end_timestamp=1792008000000",
+                "input": [
+                    "ETH/USDC:USDC",
+                    "1h",
+                    1790208000000,
+                    null,
+                    {
+                        "until": 1797984000000
+                    }
+                ]
+            },
+            {
+                "description": "since, limit and until: whichever ends first",
+                "method": "fetchOHLCV",
+                "url": "https://mainnet.zklighter.elliot.ai/api/v1/candles?market_id=0&count_back=0&resolution=1h&start_timestamp=1790208000000&end_timestamp=1790244000000",
+                "input": [
+                    "ETH/USDC:USDC",
+                    "1h",
+                    1790208000000,
+                    10,
+                    {
+                        "until": 1797984000000
+                    }
+                ]
             }
         ],
         "fetchFundingRates": [
