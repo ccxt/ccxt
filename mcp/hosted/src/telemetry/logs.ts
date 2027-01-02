@@ -18,6 +18,7 @@ export const MAX_LOG_ATTRIBUTES = 40;
 const FORBIDDEN_LOG_KEYS: ReadonlySet<string> = new Set ([
     'arguments', 'args', 'params', 'parameters', 'input', 'result', 'results', 'response',
     'body', 'payload', 'content', 'structuredcontent', 'headers', 'header', 'ip', 'ipaddress',
+    'alertsid', 'destination', 'url',
     'remoteaddress', 'xforwardedfor', 'forwardedfor', 'clientip', 'clientkey', 'subject',
 ]);
 

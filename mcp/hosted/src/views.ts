@@ -1,4 +1,4 @@
-import { buildViewCatalog, readUiAsset, withViewAnalytics, type AssetReader, type ViewAnalytics, type ViewCatalog } from '../../ts/ui.js';
+import { readUiAsset, withViewAnalytics, type AssetReader, type ViewAnalytics } from '../../ts/ui.js';
 
 // The MCP Apps views are authored in mcp/ts/ui. Under tsx (dev, tests) they are read from
 // there; the production bundle has no such directory, so scripts/build.mjs inlines every
@@ -13,7 +13,7 @@ export function embeddedAssets (): Record<string, string> | undefined {
 
 // analytics: where the views report a press on a store badge (the telemetry's PostHog
 // project); omitted, they report nothing. The same value must reach the views' CSP (app.ts)
-export function loadViewCatalog (analytics?: ViewAnalytics): ViewCatalog {
+export function viewReader (analytics?: ViewAnalytics): AssetReader {
     const assets = embeddedAssets ();
     const bundled: AssetReader = (file) => {
         const text = assets?.[file];
@@ -23,5 +23,5 @@ export function loadViewCatalog (analytics?: ViewAnalytics): ViewCatalog {
         return text;
     };
     const read = (assets === undefined) ? readUiAsset : bundled;
-    return buildViewCatalog ((analytics === undefined) ? read : withViewAnalytics (read, analytics));
+    return (analytics === undefined) ? read : withViewAnalytics (read, analytics);
 }

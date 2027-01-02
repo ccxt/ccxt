@@ -32,7 +32,7 @@ export interface RunningServer {
 export async function startHostedServer (options: StartOptions): Promise<RunningServer> {
     const { config, telemetry } = options;
     const runtime = createRuntime (config, options.ccxt, telemetry, { 'now': options.now, 'random': options.random });
-    const hosted = createHostedApp ({ config, 'shared': runtime.shared, 'exchanges': runtime.exchanges, telemetry, 'now': options.now });
+    const hosted = createHostedApp ({ config, 'shared': runtime.shared, 'exchanges': runtime.exchanges, telemetry, 'alerts': runtime.alerts, 'now': options.now });
     const server: any = await new Promise ((resolve) => {
         // Connection hygiene for the origin behind nginx. The read timeouts are given at
         // creation, with a short connectionsCheckingInterval: Node enforces them only on

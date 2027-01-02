@@ -45,6 +45,8 @@ const TOKEN_CHAR = 'A-Za-z0-9+\\/=_-';
 const SECRET_VALUE_SOURCES: readonly (readonly [ string, string ])[] = [
     [ '\\bph[cxs]_[A-Za-z0-9]{16,}', '' ],
     [ '\\bsk-[A-Za-z0-9_-]{8,}', '' ],
+    // Alerts IDs, the alerts panel's passes, webhook signing secrets
+    [ '\\b(?:al|alp|whsec)_[A-Za-z0-9+\\/=_.-]{8,}', '' ],
     [ '-----BEGIN [A-Z ]*(?:PRIVATE KEY|CERTIFICATE)-----', '' ],
     [ '\\bbearer\\s+[A-Za-z0-9._~+\\/-]{8,}=*', 'i' ],
     [ '\\beyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{8,}(?:\\.[A-Za-z0-9_-]+)?', '' ],

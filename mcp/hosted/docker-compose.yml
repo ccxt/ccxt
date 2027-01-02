@@ -39,6 +39,11 @@ services:
       # loopback only: the public entry point is nginx, never this port. HOST_PORT (.env)
       # moves it when 8080 is taken on the machine; nginx's upstream must name the same port
       - "127.0.0.1:${HOST_PORT:-8080}:8080"
+    networks:
+      # The way out. Without a priority Docker picks the first network by name, which is the alerts
+      # service's: its firewall drops calls to this machine, and fetch_route makes them
+      default: { gw_priority: 1 }
+      alerts: {}
     read_only: true # the bundle writes nothing; markets are kept in memory
     mem_limit: 1536m
     memswap_limit: 1536m
@@ -79,3 +84,11 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+
+networks:
+  default: {}
+  # The network of the alerts service, when it runs on this machine: ALERTS_NETWORK=ccxt-alerts-api and
+  # ALERTS_NETWORK_EXTERNAL=true in .env, with ALERTS_API_URL=http://alerts:8080. Otherwise an empty one
+  alerts:
+    name: ${ALERTS_NETWORK:-${COMPOSE_PROJECT_NAME}-alerts}
+    external: ${ALERTS_NETWORK_EXTERNAL:-false}

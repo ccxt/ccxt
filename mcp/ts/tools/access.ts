@@ -16,7 +16,8 @@ import { isRegisteredSecret } from '../redact.js';
 //             its reach is the whole ccxt surface, so it is never part of a curated profile
 // - routing:  quotes and executes multi-venue routes through the CCXT order router
 // - meta:     reports this server's own local configuration
-export type AccessClass = 'public' | 'account' | 'write' | 'funds' | 'stream' | 'executor' | 'routing' | 'meta';
+// - alerts:   a deployment's own price alerts (the hosted server's; no tool of this package)
+export type AccessClass = 'public' | 'account' | 'write' | 'funds' | 'stream' | 'executor' | 'routing' | 'meta' | 'alerts';
 
 // One row per registered tool. A test fails when a registered tool is missing here or a
 // row names a tool that no longer exists, and registration itself refuses an unclassified
@@ -75,6 +76,9 @@ export function accessClassOf (tool: string): AccessClass | undefined {
 export interface ToolProfile {
     name: string;
     allows: (tool: string, access: AccessClass) => boolean;
+    // the class of a tool only this deployment has (BuildServerOptions.extend registers it);
+    // asked for names that are not in TOOL_ACCESS, so it cannot reclassify a tool that is
+    classify?: (tool: string) => AccessClass | undefined;
     // optional last word on an allowed tool's definition, e.g. dropping a description's
     // pointer to a tool this profile hides. Must return a config of the same shape
     adjust?: (tool: string, config: any) => any;
@@ -175,7 +179,7 @@ function credentialRejection (keyPath: string, hosted: boolean) {
 export function installRegistrationGuard (server: McpServer, ctx: ServerContext, profile: ToolProfile): void {
     const register = server.registerTool.bind (server) as (...args: any[]) => any;
     (server as any).registerTool = (name: string, config: any, handler: (args: any, request: any) => any) => {
-        const access = accessClassOf (name);
+        const access = accessClassOf (name) ?? profile.classify?.(name);
         if (access === undefined) {
             throw new Error ('tool ' + name + ' has no access class — add it to TOOL_ACCESS in tools/access.ts');
         }

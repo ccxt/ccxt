@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { AlertsCaller } from './alerts/identity.js';
 
 export type CacheOutcome = 'hit' | 'miss' | 'coalesced';
 
@@ -16,6 +17,7 @@ export interface CallScope {
     upstreamCalls: number; // cache misses started by this call (bounded per call)
     cache: Set<CacheOutcome>;
     exchange?: string;
+    alerts?: AlertsCaller; // only when an alerts flag is on
     // set by the telemetry wiring so the cache outcome reaches analytics events too
     onCache?: (outcome: CacheOutcome, exchange: string) => void;
 }

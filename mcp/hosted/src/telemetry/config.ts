@@ -2,6 +2,8 @@
 // default that is safe to ship: with no POSTHOG_PROJECT_TOKEN the service runs with a
 // no-op analytics client and stdout-only logs, and makes no network request at all.
 
+import { alertsInternalTest } from '../alerts/config.js';
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export const LOG_LEVELS: readonly LogLevel[] = [ 'debug', 'info', 'warn', 'error' ];
@@ -35,6 +37,9 @@ export interface TelemetryConfig {
     // immutable build identifier (git sha, image digest) -> $mcp_server_build
     serverBuild?: string;
     deployment: string;
+    // every event and request line carries internal_test: true. Set while market alerts are on
+    // anywhere but in production, so a staging copy stays out of the usage numbers
+    internalTest: boolean;
     logLevel: LogLevel;
     // HMAC key for client_hash. Shared by every instance so one client hashes the same
     // everywhere on a given day; a random per-process key is used when it is missing
@@ -94,6 +99,18 @@ export const DEFAULT_EXPECTED_ERROR_CODES: readonly string[] = Object.freeze ([
     'RESULT_TOO_LARGE',
     'EXCHANGE_WARMING',
     'LIVE_UNAVAILABLE',
+    // the alert tools (the codes of the alerts service)
+    'INVALID_RULE',
+    'UNKNOWN_SYMBOL',
+    'DESTINATION_REFUSED',
+    'UNAUTHORIZED',
+    'ALERTS_ID_NEEDED',
+    'NOT_FOUND',
+    'LIMIT_REACHED',
+    'STILL_LOADING',
+    'EXCHANGE_BUSY',
+    'FEED_UNAVAILABLE',
+    'UNAVAILABLE',
 ]);
 
 function flag (value: string | undefined, fallback: boolean): boolean {
@@ -151,6 +168,7 @@ export function telemetryConfigFromEnv (env: Record<string, string | undefined> 
         'serviceVersion': env['SERVICE_VERSION'] || 'dev',
         'serverBuild': env['SERVER_BUILD'] || env['GIT_SHA'] || undefined,
         'deployment': env['DEPLOYMENT_ENV'] || 'development',
+        'internalTest': alertsInternalTest (env),
         'logLevel': level (env['LOG_LEVEL']),
         'clientHashSecret': env['CLIENT_HASH_SECRET'] || undefined,
         'analytics': {

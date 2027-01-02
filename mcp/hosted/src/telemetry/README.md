@@ -43,6 +43,7 @@ The events come from [`@posthog/mcp`](https://posthog.com/docs/mcp-analytics), p
 | `$mcp_unknown_tool` | A call to a tool this server does not list (for example `get_balance` from a host that remembers the local server's tools). The SDK answers it with a JSON-RPC error; the event carries the requested name and no arguments. |
 | `$exception` | An *unexpected* tool failure only, for PostHog Error Tracking. See "Errors" below. |
 | `app_badge_clicked` | A press on a store badge (CCXT Terminal on the App Store or Google Play) in a view. Sent by the view itself, not by this server. See "Events sent by the views" below. |
+| `alert_send_clicked` | A press on "Send to chat" of a view's "Create alert" box. Sent by the view itself, only with `ALERTS_TOOLS=on`. See "Events sent by the views" below. |
 
 ### Events sent by the views
 
@@ -62,7 +63,9 @@ The view then posts one `app_badge_clicked` event per press to `<POSTHOG_HOST>/i
 | `$geoip_disable` | `true` |
 | `$lib` | `ccxt-mcp-view` |
 
-Its `distinct_id` is a random id made for that view on screen; it is not stored and does not match `client_hash` or any server event. These events are not sampled and carry none of the "Properties on every event" below.
+With `ALERTS_TOOLS=on`, a press on "Send to chat" in the chart, the order book or the price board sends one `alert_send_clicked` event the same way. It has `view`, `shape` (`level` or `range`) and the three `$` properties above, and nothing of the request: no market, no price.
+
+The `distinct_id` of both events is a random id made for that view on screen; it is not stored and does not match `client_hash` or any server event. These events are not sampled and carry none of the "Properties on every event" below.
 
 **The request goes from the user's browser to PostHog, so PostHog sees the user's IP address**, unlike every server event. Turn on "Discard client IP data" in the PostHog project if addresses must not be stored. Nothing is sent when telemetry is off, when `POSTHOG_HOST` is not an `https` origin, or on the local server.
 
@@ -126,6 +129,8 @@ Its `distinct_id` is a random id made for that view on screen; it is not stored 
    - objects at 50 keys;
    - nesting at 6 levels;
    - the whole value at 2 KB. Past that, only its size and a 2 KB prefix of the already-cleaned JSON are sent.
+
+**The alert tools** (`ALERTS_TOOLS=on`) are about one person's own data, so nothing of the above is sent for them. Their `$mcp_parameters` hold only `kind`, `exchange`, `condition`, `window`, `fire`, `cooldown`, the destination `type` and the panel's `action`; there is no `$mcp_response` and no `$mcp_intent`, and an error's text is replaced by its code. Alerts IDs, panel passes and webhook secrets (`al_`, `alp_`, `whsec_`) are redacted in every other text too. While an alerts flag is on, every event and request line of a deployment whose `DEPLOYMENT_ENV` is not `production` carries `internal_test: true`.
 
 The hosted server also rejects unknown arguments, so a credential sent as an argument fails validation and is never used. It is still redacted from the analytics of that failed call.
 
