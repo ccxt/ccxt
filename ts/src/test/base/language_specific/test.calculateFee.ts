@@ -46,6 +46,67 @@ function testCalculateFee () {
             'cost': fees[takerOrMaker] * amount * price,
         });
     });
+
+    // contract markets: amount is in contracts, so the fee is charged on
+    // amount * contractSize valued in settle currency. JS-only for now:
+    // the transpiled base tests cannot call calculateFee on a locally
+    // constructed Exchange in every port (Java/Rust params handling)
+    const contractExchange = new Exchange ({
+        'id': 'sampleexchange',
+        'markets': {
+            'BTC/USDT:USDT': {
+                'id': 'BTCUSDT',
+                'symbol': 'BTC/USDT:USDT',
+                'base': 'BTC',
+                'quote': 'USDT',
+                'settle': 'USDT',
+                'spot': false,
+                'swap': true,
+                'contract': true,
+                'linear': true,
+                'inverse': false,
+                'contractSize': 0.01,
+                'taker': 0.0005,
+                'maker': 0.0002,
+                'feeSide': 'quote',
+            },
+            'BTC/USD:BTC': {
+                'id': 'BTCUSD',
+                'symbol': 'BTC/USD:BTC',
+                'base': 'BTC',
+                'quote': 'USD',
+                'settle': 'BTC',
+                'spot': false,
+                'swap': true,
+                'contract': true,
+                'linear': false,
+                'inverse': true,
+                'contractSize': 100,
+                'taker': 0.0005,
+                'maker': 0.0001,
+                'feeSide': 'base',
+            },
+        },
+    });
+
+    // linear swap: 10 * 0.01 * 100000 = 10000 USDT notional
+    const linearFee = contractExchange.calculateFee ('BTC/USDT:USDT', 'limit', 'buy', 10, 100000, 'taker', {});
+    equal (linearFee['currency'], 'USDT');
+    equal (linearFee['cost'], 5);
+
+    // inverse swap: 1 * 100 / 100000 = 0.001 BTC notional
+    const inverseFee = contractExchange.calculateFee ('BTC/USD:BTC', 'limit', 'buy', 1, 100000, 'taker', {});
+    equal (inverseFee['currency'], 'BTC');
+    equal (inverseFee['cost'], 0.0000005);
+
+    // a missing price must not silently return an undefined cost
+    let caught = false;
+    try {
+        contractExchange.calculateFee ('BTC/USDT:USDT', 'market', 'buy', 10, 0, 'taker', {});
+    } catch (error) {
+        caught = true;
+    }
+    equal (caught, true);
 }
 
 export default testCalculateFee;
