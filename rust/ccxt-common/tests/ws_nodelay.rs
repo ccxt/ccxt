@@ -1,15 +1,14 @@
 //! Every websocket ccxt opens has Nagle's algorithm off: with it on, the kernel holds
 //! a small write back until the previous one is acknowledged, a full round trip.
-//! The cost: a burst of about 100 or more small messages on one connection can end up to
-//! 20 ms later, because its first packets are no longer merged into full ones.
+//! Ready queued frames are still coalesced in userspace before each flush.
 //! The tests read the option from the client's own socket, so no timing is involved.
-#![cfg(unix)]
+#![cfg(any(target_os = "linux", target_os = "macos"))]
 
 use ccxt_common::order_router::OrderRouter;
 use ccxt_common::pro::ws_client::{drop_client, ensure_client};
 use ccxt_common::value::Value;
 use futures::{SinkExt, StreamExt};
-use std::net::SocketAddr;
+use std::net::{SocketAddr, UdpSocket};
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -22,8 +21,14 @@ fn nodelay_of(local: SocketAddr) -> bool {
         fn dup(fd: RawFd) -> RawFd;
     }
 
-    std::fs::read_dir("/dev/fd")
-        .unwrap()
+    #[cfg(target_os = "linux")]
+    let mut fd_dir = std::fs::read_dir("/proc/self/fd")
+        .or_else(|_| std::fs::read_dir("/dev/fd"))
+        .unwrap();
+    #[cfg(not(target_os = "linux"))]
+    let mut fd_dir = std::fs::read_dir("/dev/fd").unwrap();
+
+    fd_dir
         .find_map(|entry| {
             let fd = entry.ok()?.file_name().to_str()?.parse().ok()?;
             // Another test can close the descriptor after we list it, so we cannot borrow it.
@@ -35,8 +40,11 @@ fn nodelay_of(local: SocketAddr) -> bool {
             // SAFETY: dup returned a new open descriptor owned only by this call.
             let owned = unsafe { OwnedFd::from_raw_fd(copy) };
             let socket = std::net::TcpStream::from(owned);
-            // connected sockets only: a non-socket or a listener has no peer address
-            (socket.peer_addr().is_ok() && socket.local_addr().ok()? == local).then(|| socket.nodelay().unwrap())
+            // connected TCP sockets only: skip non-sockets, listeners, and non-TCP FDs
+            if socket.peer_addr().is_err() || socket.local_addr().ok()? != local {
+                return None;
+            }
+            socket.nodelay().ok()
         })
         .expect("the client socket is open")
 }
@@ -99,4 +107,21 @@ async fn order_router_stream_has_nodelay() {
     };
     router.watch_route("BTC", "USDT", &params, &mut on_route).await.unwrap();
     assert_eq!(nodelay, Some(true));
+}
+
+#[tokio::test]
+async fn nodelay_of_skips_connected_udp_socket_on_same_local_port() {
+    let (addr, peer) = spawn_server(false).await;
+    // Hold a lower FD slot, connect TCP at a higher FD, then bind UDP to the same
+    // ephemeral port so the FD scan encounters a connected non-TCP socket first.
+    let placeholder = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let url = format!("ws://{addr}");
+    ensure_client(&url, None, false).await.unwrap();
+    let local = peer.await.unwrap();
+    drop(placeholder);
+    let udp = UdpSocket::bind(local).unwrap();
+    udp.connect(addr).unwrap();
+    assert!(nodelay_of(local));
+    drop(udp);
+    drop_client(&url);
 }
