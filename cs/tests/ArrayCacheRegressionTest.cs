@@ -54,6 +54,7 @@ public partial class BaseTest
         testArrayCacheBySymbolByIdSharedHashmap();
         testArrayCacheKeyScanPreservesConversions();
         testArrayCacheStringKeyFallbacks();
+        testWsCacheReadWindows();
     }
 
     private void testArrayCacheKeyScanPreservesConversions()
