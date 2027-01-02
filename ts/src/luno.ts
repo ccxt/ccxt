@@ -390,7 +390,7 @@ export default class luno extends Exchange {
                         'trailing': false,
                         'leverage': false,
                         'marketBuyByCost': true,
-                        'marketBuyRequiresPrice': false,
+                        'marketBuyRequiresPrice': true,
                         'selfTradePrevention': false,
                         'iceberg': false,
                     },
@@ -1349,11 +1349,24 @@ export default class luno extends Exchange {
             'pair': market['id'],
         };
         this.checkRequiredArgument ('createOrder', side, 'side');
+        let paramsRemaining: Dict = params;
         if (type === 'market') {
             request['type'] = side.toUpperCase ();
-            // todo add createMarketBuyOrderRequires price logic as it is implemented in the other exchanges
             if (side === 'buy') {
-                request['counter_volume'] = this.amountToPrecision (precisionSymbol, amount);
+                let createMarketBuyOrderRequiresPrice: Bool = true;
+                [ createMarketBuyOrderRequiresPrice, paramsRemaining ] = this.handleOptionBoolAndParams (params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+                const cost = this.safeString (paramsRemaining, 'cost');
+                paramsRemaining = this.omit (paramsRemaining, 'cost');
+                let quoteAmount: Str = this.numberToString (amount);
+                if (cost !== undefined) {
+                    quoteAmount = cost;
+                } else if (createMarketBuyOrderRequiresPrice) {
+                    if (price === undefined) {
+                        throw new InvalidOrder (this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively pass the cost param, or set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
+                    }
+                    quoteAmount = Precise.stringMul (quoteAmount, this.numberToString (price));
+                }
+                request['counter_volume'] = this.costToPrecision (precisionSymbol, quoteAmount);
             } else {
                 request['base_volume'] = this.amountToPrecision (precisionSymbol, amount);
             }
@@ -1362,7 +1375,7 @@ export default class luno extends Exchange {
             request['price'] = this.priceToPrecision (precisionSymbol, price);
             request['type'] = (side === 'buy') ? 'BID' : 'ASK';
         }
-        const query: Dict = this.extend (request, params);
+        const query: Dict = this.extend (request, paramsRemaining);
         const response: NullableDict = (type === 'market') ? await this.privatePostMarketorder (query) : await this.privatePostPostorder (query);
         if (response === undefined) {
             throw new NullResponse (this.id + ' createOrder() returned empty response');
