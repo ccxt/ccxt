@@ -12,7 +12,7 @@
                     "iso": "2025-07-29T05:45:08Z",
                     "epoch": 1753767908
                 },
-                "parsedResponse": 1753767908
+                "parsedResponse": 1753767908000
             }
         ],
         "fetchMarkets": [

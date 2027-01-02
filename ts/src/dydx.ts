@@ -481,7 +481,7 @@ export default class dydx extends Exchange {
         //     "epoch": 1753024333.466
         // }
         //
-        return this.safeInteger (response, 'epoch');
+        return this.safeTimestamp (response, 'epoch');
     }
 
     override parseMarket (market: Dict): Market {
