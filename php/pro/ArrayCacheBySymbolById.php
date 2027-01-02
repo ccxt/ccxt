@@ -6,6 +6,12 @@ class ArrayCacheBySymbolById extends ArrayCache {
     public $hashmap;
     public $key_field;
     private $index;
+    private $entries;
+    private $next_slot;
+    private $head_slot;
+    private $tail_slot;
+    private $deque_dirty;
+    private $deque_mutated;
 
     public function __construct($max_size = null) {
         parent::__construct($max_size);
@@ -13,123 +19,273 @@ class ArrayCacheBySymbolById extends ArrayCache {
         $this->key_field = 'symbol'; // first nesting level (overridden by ArrayCacheByOutcomeById)
         $this->hashmap = array();
         $this->index = array();
+        $this->entries = array();
+        $this->next_slot = 0;
+        $this->head_slot = 0;
+        $this->tail_slot = -1;
+        $this->deque_dirty = false;
+        $this->deque_mutated = false;
+    }
+
+    public function &__get($name) {
+        if ($name === 'deque') {
+            $this->deque_dirty = false;
+            $this->deque = array_values($this->entries);
+            return $this->deque;
+        }
+        trigger_error('Undefined property: ' . static::class . '::$' . $name, E_USER_WARNING);
+        $null = null;
+        return $null;
+    }
+
+    public function __isset($name): bool {
+        return $name === 'deque';
+    }
+
+    public function __set($name, $value): void {
+        if ($name === 'deque') {
+            $this->deque = $value;
+            if ($this->deque_dirty) {
+                $this->deque_dirty = false;
+                $this->deque_mutated = true;
+            }
+            return;
+        }
+        $this->$name = $value;
+    }
+
+    public function count() : int {
+        return $this->deque_dirty ? count($this->entries) : count($this->deque);
+    }
+
+    public function offsetSet($index, $newval) : void {
+        if ($this->deque_dirty) {
+            $this->deque_dirty = false;
+            $this->deque = array_values($this->entries);
+        }
+        parent::offsetSet($index, $newval);
+        $this->deque_mutated = true;
+    }
+
+    public function offsetUnset($index) : void {
+        if ($this->deque_dirty) {
+            $this->deque_dirty = false;
+            $this->deque = array_values($this->entries);
+        }
+        parent::offsetUnset($index);
+        $this->deque_mutated = true;
+    }
+
+    private function move_mutated_deque(int $old_slot, int $new_slot, &$item): void {
+        $ordinal = array_search($old_slot, array_keys($this->entries), true);
+        unset($this->entries[$old_slot]);
+        $this->entries[$new_slot] = &$item;
+        $this->tail_slot = $new_slot;
+        if ($ordinal !== false) {
+            array_splice($this->deque, $ordinal, 1);
+        }
+        $this->deque[] = &$item;
+    }
+
+    private function drop_index_slot(string $key, string $id, int $slot): void {
+        if (!isset($this->index[$key][$id])) {
+            return;
+        }
+        $entry = $this->index[$key][$id];
+        if ($entry === $slot) {
+            unset($this->index[$key][$id]);
+            if (empty($this->index[$key])) {
+                unset($this->index[$key]);
+            }
+            return;
+        }
+        if (is_array($entry)) {
+            $pos = array_search($slot, $entry, true);
+            if ($pos !== false) {
+                array_splice($entry, $pos, 1);
+                if (count($entry) === 1) {
+                    $this->index[$key][$id] = $entry[0];
+                } elseif (empty($entry)) {
+                    unset($this->index[$key][$id]);
+                    if (empty($this->index[$key])) {
+                        unset($this->index[$key]);
+                    }
+                } else {
+                    $this->index[$key][$id] = $entry;
+                }
+            }
+        }
     }
 
     public function append($item) {
-        $key = $this->as_string($item[$this->key_field]);
-        $id = $this->as_string($item['id']);
-        if (array_key_exists($key, $this->hashmap)) {
-            $by_id = &$this->hashmap[$key];
-        } else {
-            $by_id = array();
-            $this->hashmap[$key] = &$by_id;
+        $raw_key = $item[$this->key_field];
+        $key = is_string($raw_key) ? $raw_key : $this->as_string($raw_key);
+        $raw_id = $item['id'];
+        $id = is_string($raw_id) ? $raw_id : $this->as_string($raw_id);
+        if (!$this->deque_dirty && !$this->deque_mutated && (count($this->deque) !== count($this->entries) || !array_is_list($this->deque))) {
+            $this->deque_mutated = true;
         }
-        if (array_key_exists($id, $by_id)) {
-            $prev_ref = &$by_id[$id];
-            # field-wise merge, mirroring `for (const prop in item)` in the
-            # typescript source - a partial update (say `{ status: closed }`)
-            # must not drop the fee, amount, trades ... it does not mention
+        if (isset($this->hashmap[$key][$id])) {
+            $prev_ref = &$this->hashmap[$key][$id];
+            // Field-wise merge preserves unmentioned fields and shared references.
             foreach ($item as $prop => $value) {
                 $prev_ref[$prop] = $value;
             }
-            $item = &$prev_ref;
-            # match the (key_field, id) PAIR strictly - different symbols can
-            # share an order id (binance uses per-symbol id sequences), so
-            # matching on id alone would splice the wrong row, see
-            # https://github.com/ccxt/ccxt/issues/26092. The key is length
-            # prefixed rather than plainly concatenated: a bare $key . $id
-            # collides, eg ('BTC/USDT1', '2') and ('BTC/USDT', '12') both
-            # yield "BTC/USDT12", whereas "9:BTC/USDT12" and "8:BTC/USDT12"
-            # are distinct for every possible pair
-            $last_index = count($this->index) - 1;
-            $index = array_search($this->index_key($key, $id), $this->index, true);
-            # a miss must not splice - array_splice() coerces false to 0 and
-            # would silently remove the first row
-            if ($index !== false && $index === $last_index && count($this->deque) === $last_index + 1 && array_is_list($this->deque)) {
-                // Preserve first-match lookup even if public hashmap edits
-                // left duplicate tokens. Pop avoids copying a dense array.
-                array_pop($this->index);
-                array_pop($this->deque);
-                $popped_index = $index;
-            } elseif ($index !== false) {
-                array_splice($this->index, $index, 1);
-                array_splice($this->deque, $index, 1);
+            if (isset($this->index[$key][$id])) {
+                $slot_entry = $this->index[$key][$id];
+                if ($this->deque_mutated || $slot_entry !== $this->tail_slot) {
+                    $new_slot = $this->next_slot++;
+                    if (is_int($slot_entry)) {
+                        $old_slot = $slot_entry;
+                        $this->index[$key][$id] = $new_slot;
+                    } else {
+                        // Preserve first-match removal when duplicate tokens exist.
+                        $old_slot = array_shift($slot_entry);
+                        $slot_entry[] = $new_slot;
+                        $this->index[$key][$id] = $slot_entry;
+                    }
+                    if ($this->deque_mutated) {
+                        $this->move_mutated_deque($old_slot, $new_slot, $prev_ref);
+                    } else {
+                        if (!$this->deque_dirty) {
+                            unset($this->deque);
+                            $this->deque_dirty = true;
+                        }
+                        unset($this->entries[$old_slot]);
+                        $this->entries[$new_slot] = &$prev_ref;
+                        $this->tail_slot = $new_slot;
+                    }
+                }
+            } else {
+                // Index miss appends without splicing an unrelated row.
+                $new_slot = $this->next_slot++;
+                if (!$this->deque_mutated && !$this->deque_dirty) {
+                    unset($this->deque);
+                    $this->deque_dirty = true;
+                }
+                $this->entries[$new_slot] = &$prev_ref;
+                $this->tail_slot = $new_slot;
+                $this->index[$key][$id] = $new_slot;
+                if ($this->deque_mutated) {
+                    $this->deque[] = &$prev_ref;
+                }
             }
         } else {
-            $by_id[$id] = &$item;
-            if ($this->max_size && (count($this->deque) === $this->max_size)) {
-                $delete_item = array_shift($this->deque);
-                array_shift($this->index);
-                $delete_key = $this->as_string($delete_item[$this->key_field]);
-                unset($this->hashmap[$delete_key][$this->as_string($delete_item['id'])]);
-                # drop the outer bucket once its last id is evicted, otherwise the
-                # hashmap grows one empty array per key for the process lifetime
-                if (!count($this->hashmap[$delete_key])) {
+            $this->hashmap[$key][$id] = &$item;
+            if ($this->max_size && (($this->deque_mutated ? count($this->deque) : count($this->entries)) === $this->max_size)) {
+                // Monotonic slot keys ensure $head_slot <= oldest live key.
+                if (isset($this->entries[$this->head_slot])) {
+                    $first_slot = $this->head_slot++;
+                } else {
+                    $first_slot = array_key_first($this->entries);
+                    if ($first_slot !== null) {
+                        $this->head_slot = $first_slot + 1;
+                    }
+                }
+                if ($this->deque_mutated) {
+                    $delete_item = array_shift($this->deque);
+                    if ($first_slot !== null) {
+                        $evicted_entry = $this->entries[$first_slot];
+                        unset($this->entries[$first_slot]);
+                        $evicted_key = $evicted_entry[$this->key_field];
+                        $evicted_id = $evicted_entry['id'];
+                        $this->drop_index_slot(
+                            is_string($evicted_key) ? $evicted_key : $this->as_string($evicted_key),
+                            is_string($evicted_id) ? $evicted_id : $this->as_string($evicted_id),
+                            $first_slot
+                        );
+                    }
+                } else {
+                    if (!$this->deque_dirty) {
+                        unset($this->deque);
+                        $this->deque_dirty = true;
+                    }
+                    $delete_item = $this->entries[$first_slot];
+                    unset($this->entries[$first_slot]);
+                }
+                $raw_del_key = $delete_item[$this->key_field];
+                $delete_key = is_string($raw_del_key) ? $raw_del_key : $this->as_string($raw_del_key);
+                $raw_del_id = $delete_item['id'];
+                $delete_id = is_string($raw_del_id) ? $raw_del_id : $this->as_string($raw_del_id);
+                unset($this->hashmap[$delete_key][$delete_id]);
+                if (empty($this->hashmap[$delete_key])) {
                     unset($this->hashmap[$delete_key]);
                 }
-                # the evicted id also leaves both seen scopes so single-scope pollers
-                # stay bounded - the counts mean distinct ids within the retained window
-                $delete_id = $this->as_string($delete_item['id']);
-                if (array_key_exists($delete_key, $this->seen_updates_by_symbol) && array_key_exists($delete_id, $this->seen_updates_by_symbol[$delete_key])) {
+                if (!$this->deque_mutated && isset($this->index[$delete_key][$delete_id])) {
+                    if ($this->index[$delete_key][$delete_id] === $first_slot) {
+                        unset($this->index[$delete_key][$delete_id]);
+                        if (empty($this->index[$delete_key])) {
+                            unset($this->index[$delete_key]);
+                        }
+                    } else {
+                        $this->drop_index_slot($delete_key, $delete_id, $first_slot);
+                    }
+                }
+                if (isset($this->seen_updates_by_symbol[$delete_key][$delete_id])) {
                     unset($this->seen_updates_by_symbol[$delete_key][$delete_id]);
-                    $this->new_updates_by_symbol[$delete_key] = $this->new_updates_by_symbol[$delete_key] - 1;
-                    if (count($this->seen_updates_by_symbol[$delete_key]) === 0) {
+                    $this->new_updates_by_symbol[$delete_key]--;
+                    if (empty($this->seen_updates_by_symbol[$delete_key])) {
                         unset($this->seen_updates_by_symbol[$delete_key]);
                     }
                 }
-                if (array_key_exists($delete_key, $this->seen_updates_all) && array_key_exists($delete_id, $this->seen_updates_all[$delete_key])) {
+                if (isset($this->seen_updates_all[$delete_key][$delete_id])) {
                     unset($this->seen_updates_all[$delete_key][$delete_id]);
-                    $this->all_new_updates = $this->all_new_updates - 1;
-                    if (count($this->seen_updates_all[$delete_key]) === 0) {
+                    $this->all_new_updates--;
+                    if (empty($this->seen_updates_all[$delete_key])) {
                         unset($this->seen_updates_all[$delete_key]);
                     }
                 }
             }
+            if (!$this->deque_mutated && !$this->deque_dirty) {
+                unset($this->deque);
+                $this->deque_dirty = true;
+            }
+            $new_slot = $this->next_slot++;
+            $this->entries[$new_slot] = &$item;
+            $this->tail_slot = $new_slot;
+            if (isset($this->index[$key][$id])) {
+                $existing = $this->index[$key][$id];
+                if (is_int($existing)) {
+                    $this->index[$key][$id] = array($existing, $new_slot);
+                } else {
+                    $existing[] = $new_slot;
+                    $this->index[$key][$id] = $existing;
+                }
+            } else {
+                $this->index[$key][$id] = $new_slot;
+            }
+            if ($this->deque_mutated) {
+                $this->deque[] = &$item;
+            }
         }
-        # this allows us to effectively pass by reference
-        $this->deque[] = &$item;
-        // Unsetting a higher offset can leave a list with a stale next key.
-        // Match array_splice's renumbering only when the pop exposed a gap.
-        if (isset($popped_index) && array_key_last($this->deque) !== $popped_index) {
-            $this->deque = array_values($this->deque);
-        }
-        $this->index[] = $this->index_key($key, $id);
+        // Track distinct ids per symbol and globally for independent getLimit() scopes.
         if ($this->clear_all_updates) {
             $this->clear_all_updates = false;
-            # the global poll consumes only the global scope: the symbol-scoped
-            # seen sets, counts and pending flags belong to the symbol consumers
-            $this->all_new_updates = 0;
-            $this->seen_updates_all = array();
+            $this->seen_updates_all = array($key => array($id => true));
+            $this->all_new_updates = 1;
+        } elseif (!isset($this->seen_updates_all[$key][$id])) {
+            $this->seen_updates_all[$key][$id] = true;
+            $this->all_new_updates = ($this->all_new_updates ?? 0) + 1;
         }
-        # the DISTINCT ids seen for this key live in their own map - the count
-        # they produce is what $new_updates_by_symbol carries, so getLimit()
-        # only ever reads an integer
-        if (!array_key_exists($key, $this->seen_updates_by_symbol)) {
-            $this->seen_updates_by_symbol[$key] = array();
-        }
-        if ($this->clear_updates_by_symbol[$key] ?? false) {
+        if (!empty($this->clear_updates_by_symbol[$key])) {
             $this->clear_updates_by_symbol[$key] = false;
-            $this->seen_updates_by_symbol[$key] = array();
+            $this->seen_updates_by_symbol[$key] = array($id => true);
+            $this->new_updates_by_symbol[$key] = 1;
+        } elseif (!isset($this->seen_updates_by_symbol[$key][$id])) {
+            $this->seen_updates_by_symbol[$key][$id] = true;
+            $this->new_updates_by_symbol[$key] = count($this->seen_updates_by_symbol[$key]);
         }
-        # in case an exchange updates the same order id twice
-        $this->seen_updates_by_symbol[$key][$id] = true;
-        $this->new_updates_by_symbol[$key] = count($this->seen_updates_by_symbol[$key]);
-        # the global scope keeps its own seen sets: the symbol-scoped poll clears
-        # the symbol set, and deriving the global count from that set double-counts
-        # an entry that updates again after a symbol poll
-        if (!array_key_exists($key, $this->seen_updates_all)) {
-            $this->seen_updates_all[$key] = array();
-        }
-        $before_all_length = count($this->seen_updates_all[$key]);
-        $this->seen_updates_all[$key][$id] = true;
-        $after_all_length = count($this->seen_updates_all[$key]);
-        $this->all_new_updates = ($this->all_new_updates ?? 0) + ($after_all_length - $before_all_length);
     }
 
     public function clear() {
-        # ArrayCache::clear() wipes the deque, the hashmap and the new-updates
-        # bookkeeping, the positional index has to go with them or it desyncs
+        $this->deque_dirty = false;
+        $this->deque_mutated = false;
+        $this->deque = array();
         parent::clear();
         $this->index = array();
+        $this->entries = array();
+        $this->next_slot = 0;
+        $this->head_slot = 0;
+        $this->tail_slot = -1;
     }
 }

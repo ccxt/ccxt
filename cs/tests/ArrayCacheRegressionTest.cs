@@ -54,6 +54,8 @@ public partial class BaseTest
         testArrayCacheBySymbolByIdSharedHashmap();
         testArrayCacheKeyScanPreservesConversions();
         testArrayCacheStringKeyFallbacks();
+        testArrayCacheKeyedTailMiddleOldestAndEviction();
+        testArrayCacheKeyedNonMergeableAndStaleHashmap();
     }
 
     private void testArrayCacheKeyScanPreservesConversions()
@@ -379,6 +381,141 @@ public partial class BaseTest
         var bySide = new ArrayCacheBySymbolBySide();
         bySide.append(new Dictionary<string, object>() { { "symbol", "BTC/USDT" }, { "side", "long" }, { "contracts", 1 } });
         Assert((bySide as ArrayCache).hashmap.ContainsKey("BTC/USDT"), "ArrayCacheBySymbolBySide must populate the base ArrayCache.hashmap too");
+    }
+
+    private void testArrayCacheKeyedTailMiddleOldestAndEviction()
+    {
+        // Capacity 1: repeated tail updates preserve identity, never evict, and keep both getLimit scopes accurate.
+        var single = new ArrayCacheBySymbolById(1);
+        var only = orderRow("BTC/USDT", "1", "amount", 5, "filled", 0);
+        single.append(only);
+        single.append(orderRow("BTC/USDT", "1", "filled", 2));
+        single.append(orderRow("BTC/USDT", "1", "filled", 5));
+        Assert(single.Count == 1 && single.ToArray().Length == 1, "capacity-1 tail updates must keep Count and Published at 1");
+        Assert(object.ReferenceEquals(single[0], only) && object.ReferenceEquals(single.ToArray()[0], only), "capacity-1 tail update must keep stored reference");
+        Assert(Convert.ToInt32(only["amount"]) == 5 && Convert.ToInt32(only["filled"]) == 5, "partial tail update must preserve unmentioned fields");
+        Assert(Convert.ToInt64(single.getLimit("BTC/USDT", 10)) == 1 && Convert.ToInt64(single.getLimit(null, 10)) == 1, "repeated tail updates must count once per scope");
+        single.append(orderRow("BTC/USDT", "1", "filled", 6));
+        Assert(Convert.ToInt64(single.getLimit("BTC/USDT", 10)) == 1 && Convert.ToInt64(single.getLimit(null, 10)) == 1, "tail update after poll must reset and recount");
+
+        // Capacity 4 with shared order id across symbols: tail, middle, oldest updates + wrap-around eviction + clear.
+        var shared = new ArrayCacheBySymbolById(4);
+        var rBtc = orderRow("BTC/USDT", "same", "keep", 1, "v", 1);
+        var rEth = orderRow("ETH/USDT", "same", "keep", 2, "v", 2);
+        var rSol = orderRow("SOL/USDT", "same", "keep", 3, "v", 3);
+        var rXrp = orderRow("XRP/USDT", "same", "keep", 4, "v", 4);
+        shared.append(rBtc);
+        shared.append(rEth);
+        shared.append(rSol);
+        shared.append(rXrp);
+        shared.append(orderRow("XRP/USDT", "same", "v", 40));
+        shared.append(orderRow("XRP/USDT", "same", "v", 41));
+        Assert(shared.Count == 4 && object.ReferenceEquals(shared[3], rXrp), "tail updates at maxSize must not evict or reorder");
+        Assert(Convert.ToInt32(rXrp["keep"]) == 4 && Convert.ToInt32(rXrp["v"]) == 41, "tail partial updates must merge fields");
+
+        var beforeReorder = shared.ToArray();
+        shared.append(orderRow("SOL/USDT", "same", "v", 30));
+        Assert(object.ReferenceEquals(beforeReorder[2], rSol) && object.ReferenceEquals(beforeReorder[3], rXrp), "prior snapshot must stay immutable across reorder");
+        Assert(shared.Count == 4 && object.ReferenceEquals(shared[2], rXrp) && object.ReferenceEquals(shared[3], rSol), "middle update must move row to tail without eviction");
+        Assert(object.ReferenceEquals(shared.ToArray()[3], rSol), "Published must reflect middle-to-tail move");
+
+        shared.append(orderRow("BTC/USDT", "same", "v", 10));
+        Assert(shared.Count == 4 && object.ReferenceEquals(shared[0], rEth) && object.ReferenceEquals(shared[3], rBtc), "oldest update must move row to tail without eviction");
+        Assert(Convert.ToInt64(shared.getLimit("ETH/USDT", 10)) == 1 && Convert.ToInt64(shared.getLimit(null, 10)) == 4, "reorders must preserve per-symbol and global counts");
+
+        shared.append(orderRow("DOGE/USDT", "same", "v", 5));
+        Assert(shared.Count == 4 && !shared.hashmap.ContainsKey("ETH/USDT") && shared.hashmap.Count == 4, "eviction must drop emptied outer bucket");
+        Assert(Convert.ToInt64(shared.getLimit("ETH/USDT", 10)) == 0, "evicted symbol count must drop to 0");
+        shared.append(orderRow("ETH/USDT", "same", "v", 99));
+        var reinserted = shared[3] as Dictionary<string, object>;
+        Assert(reinserted != null && !reinserted.ContainsKey("keep") && Convert.ToInt32(reinserted["v"]) == 99, "re-inserting an evicted key must create a fresh row");
+
+        shared.clear();
+        Assert(shared.Count == 0 && shared.ToArray().Length == 0 && shared.hashmap.Count == 0, "clear must reset rows, Published, and hashmap");
+        Assert(Convert.ToInt64(shared.getLimit(null, 10)) == 0 && Convert.ToInt64(shared.getLimit("BTC/USDT", 10)) == 10, "clear must reset getLimit scopes");
+        shared.append(orderRow("BTC/USDT", "same", "v", 100));
+        Assert(shared.Count == 1 && shared.ToArray().Length == 1 && Convert.ToInt64(shared.getLimit("BTC/USDT", 10)) == 1, "re-insert after clear must publish rows and counts");
+
+        // ArrayCacheByOutcomeById: tail, middle, oldest updates and eviction.
+        var byOutcome = new ArrayCacheByOutcomeById(3);
+        var oYes = new Dictionary<string, object> { { "symbol", "MKT" }, { "outcome", "yes" }, { "id", "o1" }, { "keep", 1 } };
+        var oNo = new Dictionary<string, object> { { "symbol", "MKT" }, { "outcome", "no" }, { "id", "o1" }, { "keep", 2 } };
+        var oMaybe = new Dictionary<string, object> { { "symbol", "MKT" }, { "outcome", "maybe" }, { "id", "o1" }, { "keep", 3 } };
+        byOutcome.append(oYes);
+        byOutcome.append(oNo);
+        byOutcome.append(oMaybe);
+        byOutcome.append(new Dictionary<string, object> { { "symbol", "MKT" }, { "outcome", "maybe" }, { "id", "o1" }, { "v", 30 } });
+        byOutcome.append(new Dictionary<string, object> { { "symbol", "MKT" }, { "outcome", "no" }, { "id", "o1" }, { "v", 20 } });
+        byOutcome.append(new Dictionary<string, object> { { "symbol", "MKT" }, { "outcome", "yes" }, { "id", "o1" }, { "v", 10 } });
+        Assert(byOutcome.Count == 3 && object.ReferenceEquals(byOutcome[0], oMaybe) && object.ReferenceEquals(byOutcome[1], oNo) && object.ReferenceEquals(byOutcome[2], oYes), "outcome cache must move updated rows to tail");
+        Assert(Convert.ToInt32(oYes["keep"]) == 1 && Convert.ToInt32(oYes["v"]) == 10, "outcome partial update must preserve unmentioned fields");
+        byOutcome.append(new Dictionary<string, object> { { "symbol", "MKT" }, { "outcome", "other" }, { "id", "o1" }, { "v", 40 } });
+        Assert(byOutcome.Count == 3 && !byOutcome.hashmap.ContainsKey("maybe") && byOutcome.hashmap.Count == 3, "outcome eviction must drop emptied outer bucket");
+
+        // ArrayCacheBySymbolBySide: tail, middle, oldest updates and snapshot immutability.
+        var bySidePos = new ArrayCacheBySymbolBySide();
+        var p1 = new Dictionary<string, object> { { "symbol", "BTC/USDT" }, { "side", "long" }, { "contracts", 1 }, { "lev", 5 } };
+        var p2 = new Dictionary<string, object> { { "symbol", "BTC/USDT" }, { "side", "short" }, { "contracts", 2 } };
+        var p3 = new Dictionary<string, object> { { "symbol", "ETH/USDT" }, { "side", "long" }, { "contracts", 3 } };
+        var p4 = new Dictionary<string, object> { { "symbol", "ETH/USDT" }, { "side", "short" }, { "contracts", 4 } };
+        bySidePos.append(p1);
+        bySidePos.append(p2);
+        bySidePos.append(p3);
+        bySidePos.append(p4);
+        bySidePos.append(new Dictionary<string, object> { { "symbol", "ETH/USDT" }, { "side", "short" }, { "contracts", 40 } });
+        bySidePos.append(new Dictionary<string, object> { { "symbol", "ETH/USDT" }, { "side", "short" }, { "contracts", 41 } });
+        Assert(bySidePos.Count == 4 && object.ReferenceEquals(bySidePos[3], p4) && Convert.ToInt32(p4["contracts"]) == 41, "bySide tail update must mutate in place");
+        var sideSnap = bySidePos.ToArray();
+        bySidePos.append(new Dictionary<string, object> { { "symbol", "BTC/USDT" }, { "side", "long" }, { "contracts", 10 } });
+        Assert(object.ReferenceEquals(sideSnap[0], p1) && object.ReferenceEquals(bySidePos[0], p2) && object.ReferenceEquals(bySidePos[3], p1), "bySide oldest update must move row and keep prior snapshot intact");
+        Assert(Convert.ToInt32(p1["lev"]) == 5 && Convert.ToInt32(p1["contracts"]) == 10, "bySide partial update must keep unmentioned fields");
+        Assert(Convert.ToInt64(bySidePos.getLimit("BTC/USDT", 10)) == 2 && Convert.ToInt64(bySidePos.getLimit(null, 10)) == 4, "bySide getLimit scopes must stay accurate");
+    }
+
+    private void testArrayCacheKeyedNonMergeableAndStaleHashmap()
+    {
+        // Non-mergeable rows (ReadOnlyDictionary): tail replacement must publish a fresh snapshot.
+        var roCache = new ArrayCacheBySymbolById(3);
+        var ro1 = new System.Collections.ObjectModel.ReadOnlyDictionary<string, object>(orderRow("BTC/USDT", "1", "v", 1));
+        var ro2 = new System.Collections.ObjectModel.ReadOnlyDictionary<string, object>(orderRow("BTC/USDT", "2", "v", 2));
+        var ro3 = new System.Collections.ObjectModel.ReadOnlyDictionary<string, object>(orderRow("BTC/USDT", "3", "v", 3));
+        roCache.append(ro1);
+        roCache.append(ro2);
+        roCache.append(ro3);
+        var snapBeforeTail = roCache.ToArray();
+        var repTail = orderRow("BTC/USDT", "3", "v", 30);
+        roCache.append(repTail);
+        Assert(roCache.Count == 3 && object.ReferenceEquals(roCache[2], repTail), "non-mergeable tail update must replace slot");
+        Assert(object.ReferenceEquals(roCache.ToArray()[2], repTail) && object.ReferenceEquals(snapBeforeTail[2], ro3), "non-mergeable tail replacement must publish a fresh snapshot");
+        var repOldest = orderRow("BTC/USDT", "1", "v", 10);
+        roCache.append(repOldest);
+        Assert(roCache.Count == 3 && object.ReferenceEquals(roCache[0], ro2) && object.ReferenceEquals(roCache[2], repOldest), "non-mergeable oldest update must replace and move to tail");
+
+        // Non-mergeable tail replacement in ArrayCacheBySymbolBySide.
+        var roSide = new ArrayCacheBySymbolBySide();
+        var roPos = new System.Collections.ObjectModel.ReadOnlyDictionary<string, object>(new Dictionary<string, object> { { "symbol", "BTC/USDT" }, { "side", "long" }, { "contracts", 1 } });
+        roSide.append(roPos);
+        var snapSide = roSide.ToArray();
+        var repPos = new Dictionary<string, object> { { "symbol", "BTC/USDT" }, { "side", "long" }, { "contracts", 2 } };
+        roSide.append(repPos);
+        Assert(roSide.Count == 1 && object.ReferenceEquals(roSide.ToArray()[0], repPos) && object.ReferenceEquals(snapSide[0], roPos), "bySide non-mergeable tail replacement must publish a fresh snapshot");
+
+        // Stale hashmap entry (backing row removed directly): bounded cache must still enforce maxSize.
+        var stale = new ArrayCacheBySymbolById(2);
+        stale.append(orderRow("BTC/USDT", "1", "v", 1));
+        stale.append(orderRow("BTC/USDT", "2", "v", 2));
+        stale.RemoveAt(0);
+        stale.append(orderRow("ETH/USDT", "3", "v", 3));
+        stale.append(orderRow("BTC/USDT", "1", "v", 11));
+        Assert(stale.Count == 2 && stale.ToArray().Length == 2, "stale hashmap insert at maxSize must evict oldest and stay bounded");
+        Assert(Convert.ToInt32(cache_get(stale[1], "v")) == 11, "stale hashmap re-append must land at tail");
+
+        // Externally replaced hashmap object: key-scan fallback must still locate and move the row without duplicating.
+        var ethBucket = stale.hashmap["ETH/USDT"] as Dictionary<string, object>;
+        ethBucket["3"] = orderRow("ETH/USDT", "3", "ext", 7);
+        stale.append(orderRow("ETH/USDT", "3", "v", 33));
+        Assert(stale.Count == 2 && stale.ToArray().Length == 2, "key-scan fallback must not duplicate row");
+        Assert(Convert.ToInt32(cache_get(stale[1], "ext")) == 7 && Convert.ToInt32(cache_get(stale[1], "v")) == 33, "key-scan fallback must move updated row to tail");
     }
 
     private static object cache_get(object row, string key)

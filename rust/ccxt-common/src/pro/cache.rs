@@ -28,32 +28,17 @@ pub const KIND_ARRAY_CACHE_BY_SYMBOL_SIDE: &str = "ArrayCacheBySymbolBySide";
 // a distinct tag or the append dispatch merges two outcomes into one row.
 pub const KIND_ARRAY_CACHE_BY_OUTCOME_ID: &str = "ArrayCacheByOutcomeById";
 
-/// Internal constructor: builds the marker `Value::Dict` with default
-/// bookkeeping fields. Per-kind overrides flip specific fields after.
-fn new_marker(kind: &str, max_size: Value) -> Value {
-    // The mutable rolling buffer + hashmap + counters live in the shared cache
-    // registry (keyed by __cache_id) so COW clones of the marker share them —
-    // see value::WsStateStore. The marker Dict keeps only the immutable tags.
-    let mut state: IndexMap<String, Value> = IndexMap::new();
-    state.insert("_data".to_string(),             Value::Array(Vec::new()));
-    state.insert("hashmap".to_string(),           Value::Map(IndexMap::new()));
-    state.insert("_newUpdatesBySymbol".to_string(),   Value::Map(IndexMap::new()));
-    // Two independent distinct-key seen-sets: the symbol-scoped poll and the
-    // global poll each clear only their own scope (see value::cache_seen_*).
-    state.insert("_seenUpdatesBySymbol".to_string(),  Value::Map(IndexMap::new()));
-    state.insert("_seenUpdatesAll".to_string(),       Value::Map(IndexMap::new()));
-    state.insert("_clearUpdatesBySymbol".to_string(), Value::Map(IndexMap::new()));
-    state.insert("_allNewUpdates".to_string(),    Value::Int(0));
-    state.insert("_clearAllUpdates".to_string(),  Value::Bool(false));
-    // Per-timestamp cache fields (default zero/empty; unused by the other kinds).
-    state.insert("_sizeTracker".to_string(),      Value::Map(IndexMap::new()));
-    state.insert("_newUpdates".to_string(),       Value::Int(0));
-    state.insert("_clearUpdates".to_string(),     Value::Bool(false));
-    let id = crate::value::alloc_cache_id(state);
-    let mut m = IndexMap::new();
-    m.insert("__cacheKind".to_string(),       Value::Str(kind.to_string().into()));
-    m.insert("__cache_id".to_string(),        Value::Int(id));
-    m.insert("maxSize".to_string(),           max_size);
+/// Builds the marker `Value::Dict` backed by a typed `CacheCell` in `WsStateStore`.
+fn new_marker(kind: &'static str, max_size: Value) -> Value {
+    let cap = match &max_size {
+        Value::Int(n) if *n > 0 => Some(*n as usize),
+        _ => None,
+    };
+    let id = crate::value::alloc_cache_id(kind, cap);
+    let mut m = IndexMap::with_capacity(3);
+    m.insert("__cacheKind".to_string(), Value::Str(kind.into()));
+    m.insert("__cache_id".to_string(), Value::Int(id));
+    m.insert("maxSize".to_string(), max_size);
     Value::Map(m)
 }
 
@@ -302,5 +287,261 @@ pub struct ArrayCacheByOutcomeById;
 impl ArrayCacheByOutcomeById {
     pub fn new(max_size: impl Into<Value>) -> Cache {
         Cache(new_marker(KIND_ARRAY_CACHE_BY_OUTCOME_ID, max_size.into()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn order(symbol: &str, id: &str, status: &str, extra: Option<i64>) -> Value {
+        let mut m = IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbol));
+        m.insert("id".to_string(), Value::from(id));
+        m.insert("status".to_string(), Value::from(status));
+        if let Some(v) = extra {
+            m.insert("amount".to_string(), Value::Int(v));
+        }
+        Value::Map(m)
+    }
+
+    fn ids(cache: &Cache) -> Vec<String> {
+        let rows = crate::value::cache_entries(&Value::from(cache)).unwrap_or_default();
+        rows.iter()
+            .map(|r| {
+                r.at("id")
+                    .as_text()
+                    .map(std::borrow::Cow::into_owned)
+                    .unwrap_or_default()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn by_symbol_by_id_tail_middle_oldest_and_non_eviction_at_cap() {
+        // maxSize = 1: tail-most update is also oldest and must never evict itself.
+        let mut c1 = ArrayCacheBySymbolById::new(1i64);
+        c1.append(order("BTC/USDT", "a", "open", Some(10)));
+        c1.append(order("BTC/USDT", "a", "closed", None));
+        assert_eq!(c1.size(), 1);
+        assert_eq!(c1.row(0).at("status").as_str(), Some("closed"));
+        assert_eq!(c1.row(0).at("amount").as_i64(), Some(10));
+        assert_eq!(c1.get_limit(Some("BTC/USDT"), None), Some(1));
+        assert_eq!(c1.get_limit(None, None), Some(1));
+
+        // maxSize = 4: newest, middle, and oldest updates preserve order without evicting.
+        let mut c4 = ArrayCacheBySymbolById::new(4i64);
+        for (id, amt) in [("1", 1), ("2", 2), ("3", 3), ("4", 4)] {
+            c4.append(order("BTC/USDT", id, "open", Some(amt)));
+        }
+        // Tail-most update leaves order unchanged and merges fields.
+        c4.append(order("BTC/USDT", "4", "partial", None));
+        assert_eq!(ids(&c4), ["1", "2", "3", "4"]);
+        assert_eq!(c4.row(3).at("status").as_str(), Some("partial"));
+        assert_eq!(c4.row(3).at("amount").as_i64(), Some(4));
+        // Middle update moves only that row to tail.
+        c4.append(order("BTC/USDT", "2", "closed", None));
+        assert_eq!(ids(&c4), ["1", "3", "4", "2"]);
+        assert_eq!(c4.row(3).at("amount").as_i64(), Some(2));
+        // Oldest (index 0) update moves to tail without evicting.
+        c4.append(order("BTC/USDT", "1", "canceled", None));
+        assert_eq!(ids(&c4), ["3", "4", "2", "1"]);
+        assert_eq!(c4.size(), 4);
+        assert_eq!(c4.row(3).at("amount").as_i64(), Some(1));
+        assert_eq!(c4.get_limit(Some("BTC/USDT"), None), Some(4));
+    }
+
+    #[test]
+    fn by_symbol_by_id_eviction_bucket_cleanup_and_two_scopes() {
+        let mut c = ArrayCacheBySymbolById::new(3i64);
+        c.append(order("BTC/USDT", "1", "open", Some(1)));
+        c.append(order("ETH/USDT", "2", "open", Some(2)));
+        c.append(order("ETH/USDT", "3", "open", Some(3)));
+        // Poll only global scope; symbol scopes stay uncleared.
+        assert_eq!(c.get_limit(None, Some(10)), Some(3));
+        // Insert 4th evicts (BTC/USDT, 1): drops emptied BTC/USDT bucket and decrements symbol scope.
+        c.append(order("SOL/USDT", "4", "open", Some(4)));
+        assert_eq!(ids(&c), ["2", "3", "4"]);
+        assert!(!c.hashmap().contains_key("BTC/USDT"));
+        assert_eq!(c.hashmap().len(), 2);
+        assert_eq!(c.get_limit(Some("BTC/USDT"), Some(10)), Some(0));
+        assert_eq!(c.get_limit(None, Some(10)), Some(1));
+        // Evicting one of two ETH/USDT orders keeps ETH/USDT bucket alive and decrements its count.
+        c.append(order("XRP/USDT", "5", "open", Some(5)));
+        assert_eq!(ids(&c), ["3", "4", "5"]);
+        assert!(c.hashmap().contains_key("ETH/USDT"));
+        assert_eq!(c.get_limit(Some("ETH/USDT"), Some(10)), Some(1));
+        // Re-inserting evicted (BTC/USDT, 1) does not inherit stale fields.
+        c.append(order("BTC/USDT", "1", "new", None));
+        assert_eq!(ids(&c), ["4", "5", "1"]);
+        assert_eq!(c.row(2).at("amount"), &Value::Null);
+        assert!(!c.hashmap().contains_key("ETH/USDT"));
+    }
+
+    #[test]
+    fn shared_ids_across_symbols_outcomes_and_numeric_ids() {
+        // Shared order id across symbols stays independent.
+        let mut sym_cache = ArrayCacheBySymbolById::new(3i64);
+        sym_cache.append(order("BTC/USDT", "same", "open", Some(1)));
+        sym_cache.append(order("ETH/USDT", "same", "open", Some(2)));
+        sym_cache.append(order("SOL/USDT", "same", "open", Some(3)));
+        sym_cache.append(order("BTC/USDT", "same", "closed", None));
+        assert_eq!(sym_cache.size(), 3);
+        assert_eq!(sym_cache.row(0).at("symbol").as_str(), Some("ETH/USDT"));
+        assert_eq!(sym_cache.row(1).at("symbol").as_str(), Some("SOL/USDT"));
+        assert_eq!(sym_cache.row(2).at("symbol").as_str(), Some("BTC/USDT"));
+        assert_eq!(sym_cache.row(2).at("amount").as_i64(), Some(1));
+
+        // ArrayCacheByOutcomeById keys outer bucket on outcome even when symbol and id match.
+        let mut out = ArrayCacheByOutcomeById::new(2i64);
+        let mk_out = |outcome: &str, id: &str, i: i64| {
+            Value::Map(IndexMap::from([
+                ("symbol".to_string(), Value::from("MKT")),
+                ("outcome".to_string(), Value::from(outcome)),
+                ("id".to_string(), Value::from(id)),
+                ("i".to_string(), Value::Int(i)),
+            ]))
+        };
+        out.append(mk_out("yes", "o1", 1));
+        out.append(mk_out("no", "o1", 2));
+        out.append(mk_out("yes", "o1", 3));
+        assert_eq!(out.size(), 2);
+        assert_eq!(out.row(0).at("outcome").as_str(), Some("no"));
+        assert_eq!(out.row(1).at("outcome").as_str(), Some("yes"));
+        assert_eq!(out.row(1).at("i").as_i64(), Some(3));
+        out.append(mk_out("maybe", "o1", 4));
+        assert_eq!(out.size(), 2);
+        assert!(!out.hashmap().contains_key("no"));
+        assert_eq!(out.get_limit(Some("yes"), None), Some(1));
+        assert_eq!(out.get_limit(Some("no"), None), Some(0));
+
+        // Numeric Int ids (including negative and i64::MIN) dedupe with their string form.
+        let mut num = ArrayCacheBySymbolById::new(Value::Null);
+        for raw_id in [0i64, 42, -7, i64::MIN] {
+            num.append(Value::Map(IndexMap::from([
+                ("symbol".to_string(), Value::from("BTC/USDT")),
+                ("id".to_string(), Value::Int(raw_id)),
+                ("amount".to_string(), Value::Int(9)),
+            ])));
+            num.append(order("BTC/USDT", &raw_id.to_string(), "closed", None));
+        }
+        assert_eq!(num.size(), 4);
+        assert_eq!(num.row(3).at("amount").as_i64(), Some(9));
+        assert_eq!(num.row(3).at("status").as_str(), Some("closed"));
+    }
+
+    #[test]
+    fn by_symbol_by_side_updates_clear_and_unbounded() {
+        // ArrayCacheBySymbolBySide is unbounded even if a numeric max_size is passed.
+        let mut c = ArrayCacheBySymbolBySide::new(2i64);
+        let mk_pos = |sym: &str, side: &str, contracts: i64| {
+            Value::Map(IndexMap::from([
+                ("symbol".to_string(), Value::from(sym)),
+                ("side".to_string(), Value::from(side)),
+                ("contracts".to_string(), Value::Int(contracts)),
+            ]))
+        };
+        c.append(mk_pos("BTC/USDT", "long", 1));
+        c.append(mk_pos("BTC/USDT", "short", 2));
+        c.append(mk_pos("ETH/USDT", "long", 3));
+        assert_eq!(c.size(), 3);
+        // Update oldest row: moves to tail and merges.
+        c.append(mk_pos("BTC/USDT", "long", 10));
+        assert_eq!(c.size(), 3);
+        assert_eq!(c.row(2).at("symbol").as_str(), Some("BTC/USDT"));
+        assert_eq!(c.row(2).at("contracts").as_i64(), Some(10));
+        assert_eq!(c.get_limit(Some("BTC/USDT"), None), Some(2));
+        assert_eq!(c.get_limit(None, None), Some(3));
+        c.clear();
+        assert_eq!(c.size(), 0);
+        assert!(c.hashmap().is_empty());
+        assert_eq!(c.get_limit(None, Some(10)), Some(0));
+        assert_eq!(c.get_limit(Some("BTC/USDT"), Some(10)), Some(10));
+    }
+
+    #[test]
+    fn snapshot_isolation_clone_sharing_put_hashmap_and_stale_entry() {
+        let mut c = ArrayCacheBySymbolById::new(2i64);
+        let mut shared_handle = c.clone();
+        c.append(order("BTC/USDT", "1", "open", Some(5)));
+        shared_handle.append(order("ETH/USDT", "2", "open", Some(6)));
+        assert_eq!(c.size(), 2);
+
+        // Snapshots captured before an update remain immutable when COW merges run.
+        let entries_before = crate::value::cache_entries(&Value::from(&c)).unwrap();
+        let hm_before = c.hashmap();
+        c.append(order("ETH/USDT", "2", "closed", None));
+        assert_eq!(entries_before[1].at("status").as_str(), Some("open"));
+        assert_eq!(
+            hm_before
+                .get("ETH/USDT")
+                .unwrap()
+                .at("2")
+                .at("status")
+                .as_str(),
+            Some("open"),
+        );
+        assert_eq!(c.row(1).at("status").as_str(), Some("closed"));
+        assert_eq!(c.row(1).at("amount").as_i64(), Some(6));
+
+        // put_hashmap updates existing row in place without moving it to the tail.
+        c.put_hashmap(
+            Some("BTC/USDT"),
+            Some("1"),
+            order("BTC/USDT", "1", "patched", Some(55)),
+        );
+        assert_eq!(ids(&c), ["1", "2"]);
+        assert_eq!(c.row(0).at("status").as_str(), Some("patched"));
+        assert_eq!(c.row(0).at("amount").as_i64(), Some(55));
+
+        // Stale hashmap entry with no matching row merges gracefully and honors maxSize.
+        c.put_hashmap(
+            Some("SOL/USDT"),
+            Some("ghost"),
+            order("SOL/USDT", "ghost", "open", Some(99)),
+        );
+        assert_eq!(c.size(), 2);
+        c.append(order("SOL/USDT", "ghost", "filled", None));
+        assert_eq!(ids(&c), ["2", "ghost"]);
+        assert_eq!(c.row(1).at("status").as_str(), Some("filled"));
+        assert_eq!(c.row(1).at("amount").as_i64(), Some(99));
+    }
+
+    #[test]
+    fn bounded_sequence_gaps_and_repeated_unseen_get_limit() {
+        let mut c = ArrayCacheBySymbolById::new(64i64);
+        // Repeated get_limit on an unseen symbol must keep returning caller limit.
+        assert_eq!(c.get_limit(Some("BTC/USDT"), Some(25)), Some(25));
+        assert_eq!(c.get_limit(Some("BTC/USDT"), Some(25)), Some(25));
+        for i in 0..100i64 {
+            let sym = if i % 2 == 0 { "BTC/USDT" } else { "ETH/USDT" };
+            c.append(order(sym, &i.to_string(), "open", Some(i)));
+        }
+        assert_eq!(c.size(), 64);
+        assert_eq!(c.row(0).at("id").as_str(), Some("36"));
+        assert_eq!(c.row(63).at("id").as_str(), Some("99"));
+        // Update oldest, middle, near-head, near-tail, and newest to introduce sequence gaps.
+        for (sym, id, status) in [
+            ("BTC/USDT", "36", "closed"),
+            ("BTC/USDT", "68", "partial"),
+            ("ETH/USDT", "37", "canceled"),
+            ("ETH/USDT", "97", "partial"),
+            ("ETH/USDT", "97", "closed"),
+        ] {
+            c.append(order(sym, id, status, None));
+        }
+        assert_eq!(c.size(), 64);
+        assert_eq!(c.row(0).at("id").as_str(), Some("38"));
+        assert_eq!(c.row(60).at("id").as_str(), Some("36"));
+        assert_eq!(c.row(61).at("id").as_str(), Some("68"));
+        assert_eq!(c.row(62).at("id").as_str(), Some("37"));
+        assert_eq!(c.row(63).at("id").as_str(), Some("97"));
+        assert_eq!(c.row(63).at("status").as_str(), Some("closed"));
+        assert_eq!(c.row(63).at("amount").as_i64(), Some(97));
+        c.clear();
+        assert_eq!(c.size(), 0);
+        assert_eq!(c.get_limit(Some("BTC/USDT"), Some(25)), Some(25));
+        assert_eq!(c.get_limit(Some("BTC/USDT"), Some(25)), Some(25));
+        assert_eq!(c.get_limit(None, Some(25)), Some(0));
     }
 }

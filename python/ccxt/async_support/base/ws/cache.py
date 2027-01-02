@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from bisect import bisect_left
 import collections
 from itertools import islice
 
@@ -209,149 +210,181 @@ class ArrayCacheByTimestamp(BaseCache):
         self._new_updates = len(self._size_tracker)
 
 
-class ArrayCacheBySymbolById(ArrayCache):
+class _KeyedArrayCache(ArrayCache):
+    _key_field: str = 'symbol'
+    _id_field: str = 'id'
+
     def __init__(self, max_size: int | None = None) -> None:
-        super(ArrayCacheBySymbolById, self).__init__(max_size)
+        super(_KeyedArrayCache, self).__init__(max_size)
         self._nested_new_updates_by_symbol = True
-        self._key_field = 'symbol'  # first nesting level (overridden by ArrayCacheByOutcomeById)
-        self.hashmap = {}
-        self._index = collections.deque([], max_size or None)
+        # Strictly increasing sequence numbers aligned 1:1 with _deque for O(log n) bisect.
+        self._index: collections.deque[int] = collections.deque([], max_size or None)
+        # Per-key bundle: [id_to_seq, symbol_seen_ids, global_seen_ids, global_gen].
+        self._key_meta: dict = {}
+        self._all_gen: int = 0
+        self._next_seq: int = 0
 
     def clear(self) -> None:
-        super(ArrayCacheBySymbolById, self).clear()
+        super(_KeyedArrayCache, self).clear()
         self._index.clear()
+        self._key_meta.clear()
+        self._all_gen = 0
+        self._next_seq = 0
+
+    def getLimit(self, symbol: str | None, limit: int | None) -> int | None:
+        if symbol is None:
+            new_updates_value = self._all_new_updates
+            self._clear_all_updates = True
+        else:
+            meta = self._key_meta.get(symbol)
+            if meta is not None:
+                new_updates_value = len(meta[1])
+            else:
+                new_updates_value = self._new_updates_by_symbol.get(symbol)
+            self._clear_updates_by_symbol[symbol] = True
+
+        if new_updates_value is None:
+            return limit
+        elif limit is not None:
+            return min(new_updates_value, limit)
+        else:
+            return new_updates_value
+
+    def _evict_oldest(self) -> None:
+        delete_item = self._deque.popleft()
+        self._index.popleft()
+        delete_key = delete_item[self._key_field]
+        delete_id = delete_item[self._id_field]
+        delete_by_id = self.hashmap.get(delete_key)
+        if delete_by_id is not None:
+            delete_by_id.pop(delete_id, None)
+            if not delete_by_id:
+                # drop the outer bucket once its last id is evicted
+                del self.hashmap[delete_key]
+        dmeta = self._key_meta.get(delete_key)
+        if dmeta is not None:
+            dseqs = dmeta[0]
+            dseqs.pop(delete_id, None)
+            dseen = dmeta[1]
+            dseen.discard(delete_id)
+            dall = dmeta[2]
+            if dmeta[3] == self._all_gen:
+                if delete_id in dall:
+                    dall.remove(delete_id)
+                    self._all_new_updates -= 1
+            else:
+                dall.clear()
+                dmeta[3] = self._all_gen
+            if not dseqs and not dseen and not dall:
+                self._new_updates_by_symbol[delete_key] = 0
+                del self._key_meta[delete_key]
 
     def append(self, item: dict) -> None:
         key = item[self._key_field]
-        item_id = item['id']
-        by_id = self.hashmap.setdefault(key, {})
-        # index on the (key_field, id) pair kept as a tuple - different symbols can
-        # share an order id (binance uses per-symbol id sequences) and matching on id
-        # alone would remove the wrong row, see https://github.com/ccxt/ccxt/issues/26092.
-        # A tuple rather than a key + id string concatenation, because concatenation
-        # collides across the field boundary (('BTC/USDT1', '2') and ('BTC/USDT', '12')
-        # both yield 'BTC/USDT12') and raises TypeError on non-string ids
-        token = (key, item_id)
-        if item_id in by_id:
+        item_id = item[self._id_field]
+        hashmap = self.hashmap
+        by_id = hashmap.get(key)
+        deque = self._deque
+        seqs = self._index
+        key_meta = self._key_meta
+        meta = key_meta.get(key)
+        if by_id is not None and item_id in by_id:
             reference = by_id[item_id]
             if reference is not item:
                 reference.update(item)
-            item = reference
-            index = self._index.index(token)
-            # move the order to the end of the deque
-            del self._deque[index]
-            del self._index[index]
+            old_seq = None if meta is None else meta[0].get(item_id)
+            n = len(seqs)
+            if old_seq is not None and n > 0:
+                last_seq = seqs[-1]
+                if old_seq != last_seq:
+                    first_seq = seqs[0]
+                    if old_seq == first_seq:
+                        deque.popleft()
+                        seqs.popleft()
+                    elif first_seq < old_seq < last_seq:
+                        # Sequence numbers rise by at least 1 per slot, bounding idx from both ends.
+                        lo = n - 1 - (last_seq - old_seq)
+                        if lo > 0:
+                            idx = bisect_left(seqs, old_seq, lo)
+                        else:
+                            hi = old_seq - first_seq + 1
+                            idx = bisect_left(seqs, old_seq, 0, hi) if hi < n else bisect_left(seqs, old_seq)
+                        if idx < n and seqs[idx] == old_seq:
+                            del deque[idx]
+                            del seqs[idx]
+                        elif len(deque) == deque.maxlen:
+                            self._evict_oldest()
+                            key_meta[key] = meta
+                    elif len(deque) == deque.maxlen:
+                        self._evict_oldest()
+                        key_meta[key] = meta
+                    seq = self._next_seq
+                    self._next_seq = seq + 1
+                    meta[0][item_id] = seq
+                    deque.append(reference)
+                    seqs.append(seq)
+            else:
+                seq = self._next_seq
+                self._next_seq = seq + 1
+                if meta is None:
+                    meta = [{item_id: seq}, set(), set(), self._all_gen]
+                    key_meta[key] = meta
+                else:
+                    meta[0][item_id] = seq
+                if len(deque) == deque.maxlen:
+                    self._evict_oldest()
+                    key_meta[key] = meta
+                deque.append(reference)
+                seqs.append(seq)
         else:
-            by_id[item_id] = item
-        if len(self._deque) == self._deque.maxlen:
-            delete_item = self._deque.popleft()
-            self._index.popleft()
-            delete_key = delete_item[self._key_field]
-            delete_by_id = self.hashmap[delete_key]
-            del delete_by_id[delete_item['id']]
-            if not delete_by_id:
-                # drop the outer bucket once its last id is evicted, otherwise the
-                # hashmap grows one empty dict per symbol for the process lifetime
-                del self.hashmap[delete_key]
-            # the evicted id also leaves both seen scopes so single-scope pollers
-            # stay bounded - the counts mean distinct ids within the retained window
-            symbol_seen = self._seen_updates_by_symbol.get(delete_key)
-            if symbol_seen is not None and delete_item['id'] in symbol_seen:
-                symbol_seen.discard(delete_item['id'])
-                self._new_updates_by_symbol[delete_key] = self._new_updates_by_symbol[delete_key] - 1
-                if not symbol_seen:
-                    del self._seen_updates_by_symbol[delete_key]
-            all_seen = self._seen_updates_all.get(delete_key)
-            if all_seen is not None and delete_item['id'] in all_seen:
-                all_seen.discard(delete_item['id'])
-                self._all_new_updates = self._all_new_updates - 1
-                if not all_seen:
-                    del self._seen_updates_all[delete_key]
-        self._deque.append(item)
-        self._index.append(token)
+            seq = self._next_seq
+            if by_id is None:
+                hashmap[key] = {item_id: item}
+            else:
+                by_id[item_id] = item
+            if meta is None:
+                meta = [{item_id: seq}, set(), set(), self._all_gen]
+                key_meta[key] = meta
+            else:
+                meta[0][item_id] = seq
+            self._next_seq = seq + 1
+            if len(deque) == deque.maxlen:
+                self._evict_oldest()
+            deque.append(item)
+            seqs.append(seq)
         if self._clear_all_updates:
             self._clear_all_updates = False
-            # the global poll consumes only the global scope: the symbol-scoped
-            # seen sets, counts and pending flags belong to the symbol consumers
+            # Global poll clears only the global scope; symbol scopes stay intact.
             self._all_new_updates = 0
-            self._seen_updates_all.clear()
-        if key not in self._seen_updates_by_symbol:
-            self._seen_updates_by_symbol[key] = set()
-        if self._clear_updates_by_symbol.get(key):
-            self._clear_updates_by_symbol[key] = False
-            self._seen_updates_by_symbol[key].clear()
-        # in case an exchange updates the same order id twice
-        id_set = self._seen_updates_by_symbol[key]
+            self._all_gen += 1
+        id_set = meta[1]
+        clear_by_sym = self._clear_updates_by_symbol
+        if clear_by_sym and clear_by_sym.pop(key, False):
+            id_set.clear()
         id_set.add(item_id)
-        self._new_updates_by_symbol[key] = len(id_set)
-        # the global scope keeps its own seen sets: the symbol-scoped poll clears
-        # the symbol set, and deriving the global count from that set double-counts
-        # an id that updates again after a symbol poll
-        if key not in self._seen_updates_all:
-            self._seen_updates_all[key] = set()
-        all_id_set = self._seen_updates_all[key]
+        all_id_set = meta[2]
+        if meta[3] != self._all_gen:
+            all_id_set.clear()
+            meta[3] = self._all_gen
         before_all_length = len(all_id_set)
         all_id_set.add(item_id)
-        self._all_new_updates = (self._all_new_updates or 0) + (len(all_id_set) - before_all_length)
+        if len(all_id_set) != before_all_length:
+            self._all_new_updates += 1
+
+
+class ArrayCacheBySymbolById(_KeyedArrayCache):
+    _key_field = 'symbol'
+    _id_field = 'id'
 
 
 class ArrayCacheByOutcomeById(ArrayCacheBySymbolById):
-    def __init__(self, max_size: int | None = None) -> None:
-        super(ArrayCacheByOutcomeById, self).__init__(max_size)
-        self._key_field = 'outcome'
+    _key_field = 'outcome'
 
 
-class ArrayCacheBySymbolBySide(ArrayCache):
+class ArrayCacheBySymbolBySide(_KeyedArrayCache):
+    _key_field = 'symbol'
+    _id_field = 'side'
+
     def __init__(self, max_size: int | None = None) -> None:
-        # positions are unbounded - the number of (symbol, side) pairs is naturally
-        # capped by the account, so max_size is accepted and ignored the way the
-        # zero-arity constructor in ts/src/base/ws/Cache.ts drops any argument
+        # Positions are unbounded, so any max_size argument is ignored.
         super(ArrayCacheBySymbolBySide, self).__init__()
-        self._nested_new_updates_by_symbol = True
-        self.hashmap = {}
-        self._index = collections.deque()
-
-    def clear(self) -> None:
-        super(ArrayCacheBySymbolBySide, self).clear()
-        self._index.clear()
-
-    def append(self, item: dict) -> None:
-        symbol = item['symbol']
-        side = item['side']
-        by_side = self.hashmap.setdefault(symbol, {})
-        token = (symbol, side)
-        if side in by_side:
-            reference = by_side[side]
-            if reference is not item:
-                reference.update(item)
-            item = reference
-            index = self._index.index(token)
-            # move the position to the end of the deque
-            del self._deque[index]
-            del self._index[index]
-        else:
-            by_side[side] = item
-        self._deque.append(item)
-        self._index.append(token)
-        if self._clear_all_updates:
-            self._clear_all_updates = False
-            # the global poll consumes only the global scope: the symbol-scoped
-            # seen sets, counts and pending flags belong to the symbol consumers
-            self._all_new_updates = 0
-            self._seen_updates_all.clear()
-        if symbol not in self._seen_updates_by_symbol:
-            self._seen_updates_by_symbol[symbol] = set()
-        if self._clear_updates_by_symbol.get(symbol):
-            self._clear_updates_by_symbol[symbol] = False
-            self._seen_updates_by_symbol[symbol].clear()
-        # in case an exchange updates the same position twice
-        side_set = self._seen_updates_by_symbol[symbol]
-        side_set.add(side)
-        self._new_updates_by_symbol[symbol] = len(side_set)
-        # independent global-scope memory, see ArrayCacheBySymbolById.append
-        if symbol not in self._seen_updates_all:
-            self._seen_updates_all[symbol] = set()
-        all_side_set = self._seen_updates_all[symbol]
-        before_all_length = len(all_side_set)
-        all_side_set.add(side)
-        self._all_new_updates = (self._all_new_updates or 0) + (len(all_side_set) - before_all_length)

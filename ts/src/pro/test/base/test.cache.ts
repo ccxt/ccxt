@@ -682,6 +682,427 @@ function testWsCache () {
     cacheEvictSeen.append ({ 'symbol': 'BTC/USDT', 'id': 'd', 'i': 4 }); // evicts id b
     const evictGlobalCount = cacheEvictSeen.getLimit (undefined, 100);
     assert (evictGlobalCount === 2); // ids c and d - the counts track distinct ids within the retained window in both scopes
+    // ----------------------------------------------------------------------------
+    // updating the newest (tail-most) order merges fields in place without reordering or double-counting
+    const cacheTailUpdate = new ArrayCacheBySymbolById (4);
+    cacheTailUpdate.append ({ 'symbol': 'BTC/USDT', 'id': 'o1', 'status': 'open', 'amount': 1, 'fee': 10 });
+    cacheTailUpdate.append ({ 'symbol': 'ETH/USDT', 'id': 'o2', 'status': 'open', 'amount': 2, 'fee': 20 });
+    cacheTailUpdate.append ({ 'symbol': 'BTC/USDT', 'id': 'o3', 'status': 'open', 'amount': 3, 'fee': 30 });
+    cacheTailUpdate.append ({ 'symbol': 'BTC/USDT', 'id': 'o3', 'status': 'partially_filled', 'filled': 1 });
+    const tailLen1 = cacheTailUpdate.length;
+    assert (tailLen1 === 3);
+    assert (equals (cacheTailUpdate, [
+        { 'symbol': 'BTC/USDT', 'id': 'o1', 'status': 'open', 'amount': 1, 'fee': 10 },
+        { 'symbol': 'ETH/USDT', 'id': 'o2', 'status': 'open', 'amount': 2, 'fee': 20 },
+        { 'symbol': 'BTC/USDT', 'id': 'o3', 'status': 'partially_filled', 'amount': 3, 'fee': 30, 'filled': 1 },
+    ]));
+    cacheTailUpdate.append ({ 'symbol': 'BTC/USDT', 'id': 'o3', 'status': 'closed', 'filled': 3 });
+    const tailLen2 = cacheTailUpdate.length;
+    assert (tailLen2 === 3);
+    assert (equals (cacheTailUpdate, [
+        { 'symbol': 'BTC/USDT', 'id': 'o1', 'status': 'open', 'amount': 1, 'fee': 10 },
+        { 'symbol': 'ETH/USDT', 'id': 'o2', 'status': 'open', 'amount': 2, 'fee': 20 },
+        { 'symbol': 'BTC/USDT', 'id': 'o3', 'status': 'closed', 'amount': 3, 'fee': 30, 'filled': 3 },
+    ]));
+    const tailSymLimit1 = cacheTailUpdate.getLimit ('BTC/USDT', undefined);
+    assert (tailSymLimit1 === 2);
+    const tailAllLimit1 = cacheTailUpdate.getLimit (undefined, undefined);
+    assert (tailAllLimit1 === 3);
+    cacheTailUpdate.append ({ 'symbol': 'BTC/USDT', 'id': 'o3', 'note': 'final1' });
+    cacheTailUpdate.append ({ 'symbol': 'BTC/USDT', 'id': 'o3', 'note': 'final2' });
+    const tailLen3 = cacheTailUpdate.length;
+    assert (tailLen3 === 3);
+    assert (equals (cacheTailUpdate, [
+        { 'symbol': 'BTC/USDT', 'id': 'o1', 'status': 'open', 'amount': 1, 'fee': 10 },
+        { 'symbol': 'ETH/USDT', 'id': 'o2', 'status': 'open', 'amount': 2, 'fee': 20 },
+        { 'symbol': 'BTC/USDT', 'id': 'o3', 'status': 'closed', 'amount': 3, 'fee': 30, 'filled': 3, 'note': 'final2' },
+    ]));
+    const tailSymLimit2 = cacheTailUpdate.getLimit ('BTC/USDT', undefined);
+    assert (tailSymLimit2 === 1);
+    const tailAllLimit2 = cacheTailUpdate.getLimit (undefined, undefined);
+    assert (tailAllLimit2 === 1);
+    // tail-most update at maxSize must not evict the oldest row
+    cacheTailUpdate.append ({ 'symbol': 'XRP/USDT', 'id': 'o4', 'status': 'open', 'amount': 4 });
+    cacheTailUpdate.append ({ 'symbol': 'XRP/USDT', 'id': 'o4', 'status': 'closed' });
+    const tailLenAtMax = cacheTailUpdate.length;
+    assert (tailLenAtMax === 4);
+    assert (equals (cacheTailUpdate, [
+        { 'symbol': 'BTC/USDT', 'id': 'o1', 'status': 'open', 'amount': 1, 'fee': 10 },
+        { 'symbol': 'ETH/USDT', 'id': 'o2', 'status': 'open', 'amount': 2, 'fee': 20 },
+        { 'symbol': 'BTC/USDT', 'id': 'o3', 'status': 'closed', 'amount': 3, 'fee': 30, 'filled': 3, 'note': 'final2' },
+        { 'symbol': 'XRP/USDT', 'id': 'o4', 'status': 'closed', 'amount': 4 },
+    ]));
+    // single-slot cache: update is simultaneously oldest and newest at maxSize=1
+    const cacheSizeOne = new ArrayCacheBySymbolById (1);
+    cacheSizeOne.append ({ 'symbol': 'BTC/USDT', 'id': 'solo', 'status': 'open', 'amount': 5 });
+    cacheSizeOne.append ({ 'symbol': 'BTC/USDT', 'id': 'solo', 'status': 'closed' });
+    const sizeOneLen = cacheSizeOne.length;
+    assert (sizeOneLen === 1);
+    assert (equals (cacheSizeOne, [
+        { 'symbol': 'BTC/USDT', 'id': 'solo', 'status': 'closed', 'amount': 5 },
+    ]));
+    const sizeOneSymLimit = cacheSizeOne.getLimit ('BTC/USDT', undefined);
+    assert (sizeOneSymLimit === 1);
+    const sizeOneAllLimit = cacheSizeOne.getLimit (undefined, undefined);
+    assert (sizeOneAllLimit === 1);
+    // ----------------------------------------------------------------------------
+    // updating middle and oldest orders moves only the updated row to the tail (below and at maxSize)
+    const cacheMoveBelowMax = new ArrayCacheBySymbolById (6);
+    cacheMoveBelowMax.append ({ 'symbol': 'BTC/USDT', 'id': '1', 'v': 1, 'keep': 'k1' });
+    cacheMoveBelowMax.append ({ 'symbol': 'BTC/USDT', 'id': '2', 'v': 2, 'keep': 'k2' });
+    cacheMoveBelowMax.append ({ 'symbol': 'ETH/USDT', 'id': '3', 'v': 3, 'keep': 'k3' });
+    cacheMoveBelowMax.append ({ 'symbol': 'BTC/USDT', 'id': '4', 'v': 4, 'keep': 'k4' });
+    cacheMoveBelowMax.append ({ 'symbol': 'BTC/USDT', 'id': '2', 'v': 20 });
+    const belowMaxLen1 = cacheMoveBelowMax.length;
+    assert (belowMaxLen1 === 4);
+    assert (equals (cacheMoveBelowMax, [
+        { 'symbol': 'BTC/USDT', 'id': '1', 'v': 1, 'keep': 'k1' },
+        { 'symbol': 'ETH/USDT', 'id': '3', 'v': 3, 'keep': 'k3' },
+        { 'symbol': 'BTC/USDT', 'id': '4', 'v': 4, 'keep': 'k4' },
+        { 'symbol': 'BTC/USDT', 'id': '2', 'v': 20, 'keep': 'k2' },
+    ]));
+    cacheMoveBelowMax.append ({ 'symbol': 'BTC/USDT', 'id': '1', 'v': 10 });
+    const belowMaxLen2 = cacheMoveBelowMax.length;
+    assert (belowMaxLen2 === 4);
+    assert (equals (cacheMoveBelowMax, [
+        { 'symbol': 'ETH/USDT', 'id': '3', 'v': 3, 'keep': 'k3' },
+        { 'symbol': 'BTC/USDT', 'id': '4', 'v': 4, 'keep': 'k4' },
+        { 'symbol': 'BTC/USDT', 'id': '2', 'v': 20, 'keep': 'k2' },
+        { 'symbol': 'BTC/USDT', 'id': '1', 'v': 10, 'keep': 'k1' },
+    ]));
+    const belowMaxSymLimit = cacheMoveBelowMax.getLimit ('BTC/USDT', undefined);
+    assert (belowMaxSymLimit === 3);
+    const belowMaxAllLimit = cacheMoveBelowMax.getLimit (undefined, undefined);
+    assert (belowMaxAllLimit === 4);
+    // same transitions at maxSize: updates must never evict the oldest row
+    const cacheMoveAtMax = new ArrayCacheBySymbolById (4);
+    cacheMoveAtMax.append ({ 'symbol': 'BTC/USDT', 'id': '1', 'v': 1, 'tag': 't1' });
+    cacheMoveAtMax.append ({ 'symbol': 'ETH/USDT', 'id': '2', 'v': 2, 'tag': 't2' });
+    cacheMoveAtMax.append ({ 'symbol': 'BTC/USDT', 'id': '3', 'v': 3, 'tag': 't3' });
+    cacheMoveAtMax.append ({ 'symbol': 'ETH/USDT', 'id': '4', 'v': 4, 'tag': 't4' });
+    cacheMoveAtMax.append ({ 'symbol': 'ETH/USDT', 'id': '4', 'v': 40 });
+    const atMaxLen1 = cacheMoveAtMax.length;
+    assert (atMaxLen1 === 4);
+    assert (equals (cacheMoveAtMax, [
+        { 'symbol': 'BTC/USDT', 'id': '1', 'v': 1, 'tag': 't1' },
+        { 'symbol': 'ETH/USDT', 'id': '2', 'v': 2, 'tag': 't2' },
+        { 'symbol': 'BTC/USDT', 'id': '3', 'v': 3, 'tag': 't3' },
+        { 'symbol': 'ETH/USDT', 'id': '4', 'v': 40, 'tag': 't4' },
+    ]));
+    cacheMoveAtMax.append ({ 'symbol': 'ETH/USDT', 'id': '2', 'v': 20 });
+    const atMaxLen2 = cacheMoveAtMax.length;
+    assert (atMaxLen2 === 4);
+    assert (equals (cacheMoveAtMax, [
+        { 'symbol': 'BTC/USDT', 'id': '1', 'v': 1, 'tag': 't1' },
+        { 'symbol': 'BTC/USDT', 'id': '3', 'v': 3, 'tag': 't3' },
+        { 'symbol': 'ETH/USDT', 'id': '4', 'v': 40, 'tag': 't4' },
+        { 'symbol': 'ETH/USDT', 'id': '2', 'v': 20, 'tag': 't2' },
+    ]));
+    cacheMoveAtMax.append ({ 'symbol': 'BTC/USDT', 'id': '1', 'v': 10 });
+    const atMaxLen3 = cacheMoveAtMax.length;
+    assert (atMaxLen3 === 4);
+    assert (equals (cacheMoveAtMax, [
+        { 'symbol': 'BTC/USDT', 'id': '3', 'v': 3, 'tag': 't3' },
+        { 'symbol': 'ETH/USDT', 'id': '4', 'v': 40, 'tag': 't4' },
+        { 'symbol': 'ETH/USDT', 'id': '2', 'v': 20, 'tag': 't2' },
+        { 'symbol': 'BTC/USDT', 'id': '1', 'v': 10, 'tag': 't1' },
+    ]));
+    const atMaxBtcLimit = cacheMoveAtMax.getLimit ('BTC/USDT', undefined);
+    assert (atMaxBtcLimit === 2);
+    const atMaxEthLimit = cacheMoveAtMax.getLimit ('ETH/USDT', undefined);
+    assert (atMaxEthLimit === 2);
+    const atMaxAllLimit = cacheMoveAtMax.getLimit (undefined, undefined);
+    assert (atMaxAllLimit === 4);
+    // ----------------------------------------------------------------------------
+    // full bounded lifecycle past maxSize: updates, wrap-around eviction, re-insert, bucket cleanup, scopes
+    const cacheLifecycle = new ArrayCacheBySymbolById (3);
+    cacheLifecycle.append ({ 'symbol': 'BTC/USDT', 'id': 'b1', 'v': 1, 'orig': 'b1' });
+    cacheLifecycle.append ({ 'symbol': 'ETH/USDT', 'id': 'e1', 'v': 2, 'orig': 'e1' });
+    cacheLifecycle.append ({ 'symbol': 'SOL/USDT', 'id': 's1', 'v': 3, 'orig': 's1' });
+    cacheLifecycle.append ({ 'symbol': 'SOL/USDT', 'id': 's1', 'v': 30 });
+    cacheLifecycle.append ({ 'symbol': 'ETH/USDT', 'id': 'e1', 'v': 20 });
+    cacheLifecycle.append ({ 'symbol': 'BTC/USDT', 'id': 'b1', 'v': 10 });
+    assert (equals (cacheLifecycle, [
+        { 'symbol': 'SOL/USDT', 'id': 's1', 'v': 30, 'orig': 's1' },
+        { 'symbol': 'ETH/USDT', 'id': 'e1', 'v': 20, 'orig': 'e1' },
+        { 'symbol': 'BTC/USDT', 'id': 'b1', 'v': 10, 'orig': 'b1' },
+    ]));
+    const lcBtcBeforeEvict = cacheLifecycle.getLimit ('BTC/USDT', undefined);
+    assert (lcBtcBeforeEvict === 1);
+    // inserting a new symbol evicts oldest (SOL/USDT, s1) and drops its emptied outer bucket
+    cacheLifecycle.append ({ 'symbol': 'XRP/USDT', 'id': 'x1', 'v': 4, 'orig': 'x1' });
+    const lcLen1 = cacheLifecycle.length;
+    assert (lcLen1 === 3);
+    assert (equals (cacheLifecycle, [
+        { 'symbol': 'ETH/USDT', 'id': 'e1', 'v': 20, 'orig': 'e1' },
+        { 'symbol': 'BTC/USDT', 'id': 'b1', 'v': 10, 'orig': 'b1' },
+        { 'symbol': 'XRP/USDT', 'id': 'x1', 'v': 4, 'orig': 'x1' },
+    ]));
+    const lcKeys1 = Object.keys (cacheLifecycle.hashmap);
+    const lcBucketCount1 = lcKeys1.length;
+    assert (lcBucketCount1 === 3);
+    const lcSolAfterEvict = cacheLifecycle.getLimit ('SOL/USDT', undefined);
+    assert (lcSolAfterEvict === 0);
+    const lcXrpAfterEvict = cacheLifecycle.getLimit ('XRP/USDT', undefined);
+    assert (lcXrpAfterEvict === 1);
+    const lcAllAfterEvict = cacheLifecycle.getLimit (undefined, undefined);
+    assert (lcAllAfterEvict === 3);
+    const lcEthBeforeReinsert = cacheLifecycle.getLimit ('ETH/USDT', undefined);
+    assert (lcEthBeforeReinsert === 1);
+    // re-inserting previously evicted (SOL/USDT, s1) creates a fresh row without stale fields and evicts ETH/USDT
+    cacheLifecycle.append ({ 'symbol': 'SOL/USDT', 'id': 's1', 'v': 300 });
+    const lcLen2 = cacheLifecycle.length;
+    assert (lcLen2 === 3);
+    assert (equals (cacheLifecycle, [
+        { 'symbol': 'BTC/USDT', 'id': 'b1', 'v': 10, 'orig': 'b1' },
+        { 'symbol': 'XRP/USDT', 'id': 'x1', 'v': 4, 'orig': 'x1' },
+        { 'symbol': 'SOL/USDT', 'id': 's1', 'v': 300 },
+    ]));
+    const lcKeys2 = Object.keys (cacheLifecycle.hashmap);
+    const lcBucketCount2 = lcKeys2.length;
+    assert (lcBucketCount2 === 3);
+    const lcSolReinserted = cacheLifecycle.getLimit ('SOL/USDT', undefined);
+    assert (lcSolReinserted === 1);
+    const lcEthEvicted = cacheLifecycle.getLimit ('ETH/USDT', undefined);
+    assert (lcEthEvicted === 0);
+    const lcAllAfterReinsert = cacheLifecycle.getLimit (undefined, undefined);
+    assert (lcAllAfterReinsert === 1);
+    // updating surviving oldest row after wrap-around eviction moves it to tail without evicting
+    cacheLifecycle.append ({ 'symbol': 'BTC/USDT', 'id': 'b1', 'v': 100 });
+    const lcLen3 = cacheLifecycle.length;
+    assert (lcLen3 === 3);
+    assert (equals (cacheLifecycle, [
+        { 'symbol': 'XRP/USDT', 'id': 'x1', 'v': 4, 'orig': 'x1' },
+        { 'symbol': 'SOL/USDT', 'id': 's1', 'v': 300 },
+        { 'symbol': 'BTC/USDT', 'id': 'b1', 'v': 100, 'orig': 'b1' },
+    ]));
+    const lcBtcFinal = cacheLifecycle.getLimit ('BTC/USDT', undefined);
+    assert (lcBtcFinal === 1);
+    const lcAllFinal = cacheLifecycle.getLimit (undefined, undefined);
+    assert (lcAllFinal === 1);
+    // evicting one of two ids for a symbol keeps the outer bucket and decrements symbol seen count
+    const cachePartialBucket = new ArrayCacheBySymbolById (3);
+    cachePartialBucket.append ({ 'symbol': 'BTC/USDT', 'id': 'b1', 'v': 1 });
+    cachePartialBucket.append ({ 'symbol': 'BTC/USDT', 'id': 'b2', 'v': 2 });
+    cachePartialBucket.append ({ 'symbol': 'ETH/USDT', 'id': 'e1', 'v': 3 });
+    cachePartialBucket.append ({ 'symbol': 'SOL/USDT', 'id': 's1', 'v': 4 });
+    const pbLen1 = cachePartialBucket.length;
+    assert (pbLen1 === 3);
+    const pbKeys1 = Object.keys (cachePartialBucket.hashmap);
+    const pbBucketCount1 = pbKeys1.length;
+    assert (pbBucketCount1 === 3);
+    const pbBtcLimit = cachePartialBucket.getLimit ('BTC/USDT', undefined);
+    assert (pbBtcLimit === 1);
+    const pbAllLimit = cachePartialBucket.getLimit (undefined, undefined);
+    assert (pbAllLimit === 3);
+    cachePartialBucket.append ({ 'symbol': 'BTC/USDT', 'id': 'b2', 'v': 20 });
+    assert (equals (cachePartialBucket, [
+        { 'symbol': 'ETH/USDT', 'id': 'e1', 'v': 3 },
+        { 'symbol': 'SOL/USDT', 'id': 's1', 'v': 4 },
+        { 'symbol': 'BTC/USDT', 'id': 'b2', 'v': 20 },
+    ]));
+    // ----------------------------------------------------------------------------
+    // shared order ids across symbols at newest, middle, and oldest positions
+    const cacheSharedPositions = new ArrayCacheBySymbolById (4);
+    cacheSharedPositions.append ({ 'symbol': 'BTC/USDT', 'id': 'same', 'tag': 'btc', 'v': 1 });
+    cacheSharedPositions.append ({ 'symbol': 'ETH/USDT', 'id': 'same', 'tag': 'eth', 'v': 2 });
+    cacheSharedPositions.append ({ 'symbol': 'SOL/USDT', 'id': 'same', 'tag': 'sol', 'v': 3 });
+    cacheSharedPositions.append ({ 'symbol': 'XRP/USDT', 'id': 'same', 'tag': 'xrp', 'v': 4 });
+    cacheSharedPositions.append ({ 'symbol': 'XRP/USDT', 'id': 'same', 'v': 40 });
+    assert (equals (cacheSharedPositions, [
+        { 'symbol': 'BTC/USDT', 'id': 'same', 'tag': 'btc', 'v': 1 },
+        { 'symbol': 'ETH/USDT', 'id': 'same', 'tag': 'eth', 'v': 2 },
+        { 'symbol': 'SOL/USDT', 'id': 'same', 'tag': 'sol', 'v': 3 },
+        { 'symbol': 'XRP/USDT', 'id': 'same', 'tag': 'xrp', 'v': 40 },
+    ]));
+    cacheSharedPositions.append ({ 'symbol': 'ETH/USDT', 'id': 'same', 'v': 20 });
+    assert (equals (cacheSharedPositions, [
+        { 'symbol': 'BTC/USDT', 'id': 'same', 'tag': 'btc', 'v': 1 },
+        { 'symbol': 'SOL/USDT', 'id': 'same', 'tag': 'sol', 'v': 3 },
+        { 'symbol': 'XRP/USDT', 'id': 'same', 'tag': 'xrp', 'v': 40 },
+        { 'symbol': 'ETH/USDT', 'id': 'same', 'tag': 'eth', 'v': 20 },
+    ]));
+    cacheSharedPositions.append ({ 'symbol': 'BTC/USDT', 'id': 'same', 'v': 10 });
+    const sharedPosLen = cacheSharedPositions.length;
+    assert (sharedPosLen === 4);
+    assert (equals (cacheSharedPositions, [
+        { 'symbol': 'SOL/USDT', 'id': 'same', 'tag': 'sol', 'v': 3 },
+        { 'symbol': 'XRP/USDT', 'id': 'same', 'tag': 'xrp', 'v': 40 },
+        { 'symbol': 'ETH/USDT', 'id': 'same', 'tag': 'eth', 'v': 20 },
+        { 'symbol': 'BTC/USDT', 'id': 'same', 'tag': 'btc', 'v': 10 },
+    ]));
+    const sharedBtcLimit = cacheSharedPositions.getLimit ('BTC/USDT', undefined);
+    assert (sharedBtcLimit === 1);
+    const sharedEthLimit = cacheSharedPositions.getLimit ('ETH/USDT', undefined);
+    assert (sharedEthLimit === 1);
+    const sharedAllLimit = cacheSharedPositions.getLimit (undefined, undefined);
+    assert (sharedAllLimit === 4);
+    // ----------------------------------------------------------------------------
+    // ArrayCacheByOutcomeById: shared order ids across outcomes at newest, middle, and oldest positions
+    const cacheOutcomePositions = new ArrayCacheByOutcomeById (3);
+    cacheOutcomePositions.append ({ 'symbol': 'ELECTION-2028', 'outcome': 'yes', 'id': 'ord1', 'tag': 'y', 'v': 1 });
+    cacheOutcomePositions.append ({ 'symbol': 'ELECTION-2028', 'outcome': 'no', 'id': 'ord1', 'tag': 'n', 'v': 2 });
+    cacheOutcomePositions.append ({ 'symbol': 'ELECTION-2028', 'outcome': 'maybe', 'id': 'ord1', 'tag': 'm', 'v': 3 });
+    cacheOutcomePositions.append ({ 'symbol': 'ELECTION-2028', 'outcome': 'maybe', 'id': 'ord1', 'v': 30 });
+    assert (equals (cacheOutcomePositions, [
+        { 'symbol': 'ELECTION-2028', 'outcome': 'yes', 'id': 'ord1', 'tag': 'y', 'v': 1 },
+        { 'symbol': 'ELECTION-2028', 'outcome': 'no', 'id': 'ord1', 'tag': 'n', 'v': 2 },
+        { 'symbol': 'ELECTION-2028', 'outcome': 'maybe', 'id': 'ord1', 'tag': 'm', 'v': 30 },
+    ]));
+    cacheOutcomePositions.append ({ 'symbol': 'ELECTION-2028', 'outcome': 'no', 'id': 'ord1', 'v': 20 });
+    assert (equals (cacheOutcomePositions, [
+        { 'symbol': 'ELECTION-2028', 'outcome': 'yes', 'id': 'ord1', 'tag': 'y', 'v': 1 },
+        { 'symbol': 'ELECTION-2028', 'outcome': 'maybe', 'id': 'ord1', 'tag': 'm', 'v': 30 },
+        { 'symbol': 'ELECTION-2028', 'outcome': 'no', 'id': 'ord1', 'tag': 'n', 'v': 20 },
+    ]));
+    cacheOutcomePositions.append ({ 'symbol': 'ELECTION-2028', 'outcome': 'yes', 'id': 'ord1', 'v': 10 });
+    const outcomePosLen = cacheOutcomePositions.length;
+    assert (outcomePosLen === 3);
+    assert (equals (cacheOutcomePositions, [
+        { 'symbol': 'ELECTION-2028', 'outcome': 'maybe', 'id': 'ord1', 'tag': 'm', 'v': 30 },
+        { 'symbol': 'ELECTION-2028', 'outcome': 'no', 'id': 'ord1', 'tag': 'n', 'v': 20 },
+        { 'symbol': 'ELECTION-2028', 'outcome': 'yes', 'id': 'ord1', 'tag': 'y', 'v': 10 },
+    ]));
+    const outcomeYesLimit = cacheOutcomePositions.getLimit ('yes', undefined);
+    assert (outcomeYesLimit === 1);
+    const outcomeNoLimit = cacheOutcomePositions.getLimit ('no', undefined);
+    assert (outcomeNoLimit === 1);
+    const outcomeAllLimit = cacheOutcomePositions.getLimit (undefined, undefined);
+    assert (outcomeAllLimit === 3);
+    // bounded eviction and re-insertion on ArrayCacheByOutcomeById
+    cacheOutcomePositions.append ({ 'symbol': 'ELECTION-2028', 'outcome': 'other', 'id': 'ord1', 'tag': 'o', 'v': 4 });
+    const outcomeKeys1 = Object.keys (cacheOutcomePositions.hashmap);
+    const outcomeBucketCount1 = outcomeKeys1.length;
+    assert (outcomeBucketCount1 === 3);
+    cacheOutcomePositions.append ({ 'symbol': 'ELECTION-2028', 'outcome': 'maybe', 'id': 'ord1', 'v': 300 });
+    const outcomeLenFinal = cacheOutcomePositions.length;
+    assert (outcomeLenFinal === 3);
+    assert (equals (cacheOutcomePositions, [
+        { 'symbol': 'ELECTION-2028', 'outcome': 'yes', 'id': 'ord1', 'tag': 'y', 'v': 10 },
+        { 'symbol': 'ELECTION-2028', 'outcome': 'other', 'id': 'ord1', 'tag': 'o', 'v': 4 },
+        { 'symbol': 'ELECTION-2028', 'outcome': 'maybe', 'id': 'ord1', 'v': 300 },
+    ]));
+    // ----------------------------------------------------------------------------
+    // clear () resets all positional, hashmap, and scope state before re-appending seen (symbol, id) pairs
+    const cacheClearReuse = new ArrayCacheBySymbolById (3);
+    cacheClearReuse.append ({ 'symbol': 'BTC/USDT', 'id': '1', 'v': 1, 'old': 'stale1' });
+    cacheClearReuse.append ({ 'symbol': 'ETH/USDT', 'id': '2', 'v': 2, 'old': 'stale2' });
+    cacheClearReuse.append ({ 'symbol': 'BTC/USDT', 'id': '3', 'v': 3, 'old': 'stale3' });
+    cacheClearReuse.append ({ 'symbol': 'SOL/USDT', 'id': '4', 'v': 4, 'old': 'stale4' });
+    cacheClearReuse.getLimit ('BTC/USDT', undefined);
+    cacheClearReuse.getLimit (undefined, undefined);
+    cacheClearReuse.clear ();
+    const clearReuseLen0 = cacheClearReuse.length;
+    assert (clearReuseLen0 === 0);
+    const clearReuseKeys0 = Object.keys (cacheClearReuse.hashmap);
+    const clearReuseBucket0 = clearReuseKeys0.length;
+    assert (clearReuseBucket0 === 0);
+    const clearReuseAll0 = cacheClearReuse.getLimit (undefined, 10);
+    assert (clearReuseAll0 === 0);
+    const clearReuseSym0 = cacheClearReuse.getLimit ('BTC/USDT', 10);
+    assert (clearReuseSym0 === 10);
+    cacheClearReuse.append ({ 'symbol': 'SOL/USDT', 'id': '4', 'v': 40 });
+    cacheClearReuse.append ({ 'symbol': 'BTC/USDT', 'id': '3', 'v': 30 });
+    cacheClearReuse.append ({ 'symbol': 'ETH/USDT', 'id': '2', 'v': 20 });
+    const clearReuseLen1 = cacheClearReuse.length;
+    assert (clearReuseLen1 === 3);
+    assert (equals (cacheClearReuse, [
+        { 'symbol': 'SOL/USDT', 'id': '4', 'v': 40 },
+        { 'symbol': 'BTC/USDT', 'id': '3', 'v': 30 },
+        { 'symbol': 'ETH/USDT', 'id': '2', 'v': 20 },
+    ]));
+    cacheClearReuse.append ({ 'symbol': 'ETH/USDT', 'id': '2', 'v': 200 });
+    cacheClearReuse.append ({ 'symbol': 'BTC/USDT', 'id': '3', 'v': 300 });
+    cacheClearReuse.append ({ 'symbol': 'SOL/USDT', 'id': '4', 'v': 400 });
+    const clearReuseLen2 = cacheClearReuse.length;
+    assert (clearReuseLen2 === 3);
+    assert (equals (cacheClearReuse, [
+        { 'symbol': 'ETH/USDT', 'id': '2', 'v': 200 },
+        { 'symbol': 'BTC/USDT', 'id': '3', 'v': 300 },
+        { 'symbol': 'SOL/USDT', 'id': '4', 'v': 400 },
+    ]));
+    const clearReuseBtcLimit = cacheClearReuse.getLimit ('BTC/USDT', undefined);
+    assert (clearReuseBtcLimit === 1);
+    const clearReuseAllLimit = cacheClearReuse.getLimit (undefined, undefined);
+    assert (clearReuseAllLimit === 3);
+    cacheClearReuse.append ({ 'symbol': 'BTC/USDT', 'id': '1', 'v': 100 });
+    const clearReuseLen3 = cacheClearReuse.length;
+    assert (clearReuseLen3 === 3);
+    assert (equals (cacheClearReuse, [
+        { 'symbol': 'BTC/USDT', 'id': '3', 'v': 300 },
+        { 'symbol': 'SOL/USDT', 'id': '4', 'v': 400 },
+        { 'symbol': 'BTC/USDT', 'id': '1', 'v': 100 },
+    ]));
+    const clearReuseKeys3 = Object.keys (cacheClearReuse.hashmap);
+    const clearReuseBucket3 = clearReuseKeys3.length;
+    assert (clearReuseBucket3 === 2);
+    // ----------------------------------------------------------------------------
+    // ArrayCacheBySymbolBySide: updating newest, middle, and oldest (symbol, side) positions
+    const cacheSidePositions = new ArrayCacheBySymbolBySide ();
+    cacheSidePositions.append ({ 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 1, 'entry': 100 });
+    cacheSidePositions.append ({ 'symbol': 'BTC/USDT', 'side': 'short', 'contracts': 2, 'entry': 200 });
+    cacheSidePositions.append ({ 'symbol': 'ETH/USDT', 'side': 'long', 'contracts': 3, 'entry': 300 });
+    cacheSidePositions.append ({ 'symbol': 'ETH/USDT', 'side': 'short', 'contracts': 4, 'entry': 400 });
+    cacheSidePositions.append ({ 'symbol': 'ETH/USDT', 'side': 'short', 'contracts': 40 });
+    const sidePosLen1 = cacheSidePositions.length;
+    assert (sidePosLen1 === 4);
+    assert (equals (cacheSidePositions, [
+        { 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 1, 'entry': 100 },
+        { 'symbol': 'BTC/USDT', 'side': 'short', 'contracts': 2, 'entry': 200 },
+        { 'symbol': 'ETH/USDT', 'side': 'long', 'contracts': 3, 'entry': 300 },
+        { 'symbol': 'ETH/USDT', 'side': 'short', 'contracts': 40, 'entry': 400 },
+    ]));
+    cacheSidePositions.append ({ 'symbol': 'BTC/USDT', 'side': 'short', 'contracts': 20 });
+    assert (equals (cacheSidePositions, [
+        { 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 1, 'entry': 100 },
+        { 'symbol': 'ETH/USDT', 'side': 'long', 'contracts': 3, 'entry': 300 },
+        { 'symbol': 'ETH/USDT', 'side': 'short', 'contracts': 40, 'entry': 400 },
+        { 'symbol': 'BTC/USDT', 'side': 'short', 'contracts': 20, 'entry': 200 },
+    ]));
+    cacheSidePositions.append ({ 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 10 });
+    const sidePosLen2 = cacheSidePositions.length;
+    assert (sidePosLen2 === 4);
+    assert (equals (cacheSidePositions, [
+        { 'symbol': 'ETH/USDT', 'side': 'long', 'contracts': 3, 'entry': 300 },
+        { 'symbol': 'ETH/USDT', 'side': 'short', 'contracts': 40, 'entry': 400 },
+        { 'symbol': 'BTC/USDT', 'side': 'short', 'contracts': 20, 'entry': 200 },
+        { 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 10, 'entry': 100 },
+    ]));
+    const sidePosBtcLimit = cacheSidePositions.getLimit ('BTC/USDT', undefined);
+    assert (sidePosBtcLimit === 2);
+    const sidePosEthLimit = cacheSidePositions.getLimit ('ETH/USDT', undefined);
+    assert (sidePosEthLimit === 2);
+    const sidePosAllLimit = cacheSidePositions.getLimit (undefined, undefined);
+    assert (sidePosAllLimit === 4);
+    cacheSidePositions.append ({ 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 11 });
+    cacheSidePositions.append ({ 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 12 });
+    const sidePosLen3 = cacheSidePositions.length;
+    assert (sidePosLen3 === 4);
+    assert (equals (cacheSidePositions, [
+        { 'symbol': 'ETH/USDT', 'side': 'long', 'contracts': 3, 'entry': 300 },
+        { 'symbol': 'ETH/USDT', 'side': 'short', 'contracts': 40, 'entry': 400 },
+        { 'symbol': 'BTC/USDT', 'side': 'short', 'contracts': 20, 'entry': 200 },
+        { 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 12, 'entry': 100 },
+    ]));
+    const sidePosBtcLimit2 = cacheSidePositions.getLimit ('BTC/USDT', undefined);
+    assert (sidePosBtcLimit2 === 1);
+    const sidePosAllLimit2 = cacheSidePositions.getLimit (undefined, undefined);
+    assert (sidePosAllLimit2 === 1);
+    cacheSidePositions.clear ();
+    const sidePosClearedLen = cacheSidePositions.length;
+    assert (sidePosClearedLen === 0);
+    const sidePosClearedKeys = Object.keys (cacheSidePositions.hashmap);
+    const sidePosClearedBuckets = sidePosClearedKeys.length;
+    assert (sidePosClearedBuckets === 0);
+    cacheSidePositions.append ({ 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 5 });
+    cacheSidePositions.append ({ 'symbol': 'ETH/USDT', 'side': 'long', 'contracts': 6 });
+    cacheSidePositions.append ({ 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 50 });
+    const sidePosReusedLen = cacheSidePositions.length;
+    assert (sidePosReusedLen === 2);
+    assert (equals (cacheSidePositions, [
+        { 'symbol': 'ETH/USDT', 'side': 'long', 'contracts': 6 },
+        { 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 50 },
+    ]));
 }
 
 export default testWsCache;

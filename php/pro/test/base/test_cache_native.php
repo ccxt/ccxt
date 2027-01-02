@@ -475,7 +475,89 @@ function test_php_duplicate_tokens_preserve_first_match() {
     }
 }
 
+function test_php_ordered_updates_and_lazy_deque() {
+    without_diagnostics(function () {
+        foreach (array(
+            array(new ArrayCacheBySymbolById(5), 'symbol', 'id', true),
+            array(new ArrayCacheByOutcomeById(5), 'outcome', 'id', true),
+            array(new ArrayCacheBySymbolBySide(), 'symbol', 'side', false),
+        ) as $variant) {
+            list($cache, $first, $second, $evicts) = $variant;
+            for ($i = 0; $i < 5; $i++) {
+                $cache->append(array($first => 'A', $second => strval($i), 'v' => $i, 'keep' => 'k' . $i));
+            }
+            // Verify count, isset, string, iterator, json, and by-ref index while deque is lazy.
+            check(count($cache) === 5, 'lazy count matches inserted rows');
+            check(isset($cache[4]) && !isset($cache[5]), 'lazy offsetExists matches count');
+            check(isset($cache->deque), 'isset(deque) stays true while lazy');
+            $ref0 = &$cache[0];
+            // Update oldest, middle, and newest rows in order.
+            $cache->append(array($first => 'A', $second => '0', 'v' => 10));
+            $cache->append(array($first => 'A', $second => '2', 'v' => 20));
+            $cache->append(array($first => 'A', $second => '2', 'v' => 21));
+            check(array_column($cache->deque, $second) === array('1', '3', '4', '0', '2'), 'oldest, middle, and tail updates preserve move-to-end order');
+            check($ref0['v'] === 10 && $ref0['keep'] === 'k0', 'by-ref alias survives move-to-end and lazy rebuild');
+            $ref0['alias'] = 'from-ref';
+            check($cache[3]['alias'] === 'from-ref' && $cache->hashmap['A']['0']['alias'] === 'from-ref', 'reference aliasing holds across deque and hashmap');
+            $cache[3]['alias2'] = 'from-idx';
+            check($ref0['alias2'] === 'from-idx' && $cache->hashmap['A']['0']['alias2'] === 'from-idx', 'index write propagates to ref and hashmap');
+            unset($ref0);
+            // Hashmap bucket write-back (handle_my_trade pattern) updates the cached row.
+            $bucket = $cache->hashmap['A'];
+            $copy = $bucket['2'];
+            $copy['fee'] = array('cost' => 0.5);
+            $bucket['2'] = $copy;
+            check(($cache[4]['fee']['cost'] ?? null) === 0.5, 'hashmap bucket write-back reaches deque row');
+            // Wrap-around eviction after non-tail updates keeps head cursor and buckets exact.
+            for ($i = 5; $i < 9; $i++) {
+                $cache->append(array($first => 'B', $second => strval($i), 'v' => $i));
+            }
+            if ($evicts) {
+                check(count($cache) === 5, 'bounded cache stays at max_size after wrap-around');
+                check(array_column($cache->deque, $second) === array('2', '5', '6', '7', '8'), 'eviction drops oldest rows after prior moves');
+                check(array_keys($cache->hashmap['A']) === array(2), 'evicted ids leave outer hashmap bucket');
+                check(count($cache->hashmap) === 2, 'active buckets survive eviction');
+                $cache->append(array($first => 'B', $second => '9', 'v' => 9));
+                check(!isset($cache->hashmap['A']), 'emptied outer hashmap bucket is dropped on eviction');
+                check(array_column($cache->deque, $second) === array('5', '6', '7', '8', '9'), 'all rows reflect post-eviction window');
+            } else {
+                check(count($cache) === 9, 'BySide keeps all rows without evicting');
+            }
+            // Direct json, iterator, and string views agree while dirty.
+            $cache->append(array($first => 'B', $second => '6', 'v' => 60));
+            check(json_decode(json_encode($cache), true) === $cache->deque, 'json_encode matches deque after dirty update');
+            $cache->append(array($first => 'B', $second => '7', 'v' => 70));
+            check(iterator_to_array($cache) === $cache->deque, 'iterator matches deque after dirty update');
+            $cache->append(array($first => 'B', $second => '8', 'v' => 80));
+            check((string) $cache === print_r($cache->deque, true), '__toString matches deque after dirty update');
+            // Direct $cache->deque mutation falls back to splice semantics cleanly.
+            $cache->clear();
+            for ($i = 0; $i < 3; $i++) {
+                $cache->append(array($first => 'A', $second => strval($i)));
+            }
+            unset($cache->deque[0]);
+            $cache->append(array($first => 'A', $second => '2', 'v' => 1));
+            check(array_keys($cache->deque) === array(0, 1, 2), 'direct deque unset renumbers on update');
+            check(array_column($cache->deque, $second) === array('1', '2', '2'), 'direct deque unset preserves splice semantics');
+        }
+        // Eviction of duplicate tokens left by external hashmap removal stays aligned.
+        $dup = new ArrayCacheBySymbolById(3);
+        $dup->append(array('symbol' => 'A', 'id' => '1', 'g' => 'orig'));
+        $dup->append(array('symbol' => 'A', 'id' => '2'));
+        unset($dup->hashmap['A']['1']);
+        $dup->append(array('symbol' => 'A', 'id' => '1', 'g' => 'repl'));
+        $dup->append(array('symbol' => 'A', 'id' => '3'));
+        check(array_column($dup->deque, 'id') === array('2', '1', '3'), 'evicting orphaned duplicate keeps replacement row');
+        check($dup[1]['g'] === 'repl', 'surviving replacement row stays intact');
+        $dup->append(array('symbol' => 'A', 'id' => '1', 'g' => 'third'));
+        $dup->append(array('symbol' => 'A', 'id' => '1', 'u' => true));
+        check(array_column($dup->deque, 'id') === array('3', '1', '1'), 'subsequent duplicate update removes first remaining slot');
+        check(($dup[2]['g'] ?? null) === 'third' && ($dup[2]['u'] ?? false) === true, 'updated row carries merged fields');
+    }, 'ordered updates and lazy deque must emit no diagnostics');
+}
+
 function test_ws_cache_php() {
+    test_php_ordered_updates_and_lazy_deque();
     test_php_duplicate_tokens_preserve_first_match();
     test_php_repeated_tail_updates();
     test_php_field_wise_merge();
