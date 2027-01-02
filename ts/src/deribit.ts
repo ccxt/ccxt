@@ -1536,7 +1536,8 @@ export default class deribit extends Exchange {
         const until = this.safeInteger (paramsPaginate, 'until');
         const paramsOmitted: Dict = (until !== undefined) ? this.omit (paramsPaginate, 'until') : paramsPaginate;
         if (until !== undefined) {
-            request['end_timestamp'] = until;
+            // the exchange counts back from end_timestamp, so with a limit until only caps the window
+            request['end_timestamp'] = (limit === undefined) ? until : Math.min (request['end_timestamp'], until);
         }
         const response = await this.publicGetGetTradingviewChartData (this.extend (request, paramsOmitted));
         //
