@@ -11,13 +11,39 @@ import (
 	"strings"
 )
 
+// lookupKey is fmt.Sprintf("%v", key), without the formatting for the types keys come in
+func lookupKey(key any) string {
+	switch k := key.(type) {
+	case string:
+		return k
+	case int:
+		return strconv.Itoa(k)
+	case int64:
+		return strconv.FormatInt(k, 10)
+	}
+	return fmt.Sprintf("%v", key)
+}
+
+// lookupIndex is strconv.Atoi(lookupKey(key)): an integer key is the index, any other has to read as one
+func lookupIndex(key any) (int, error) {
+	switch k := key.(type) {
+	case int:
+		return k, nil
+	case int64:
+		if int64(int(k)) == k {
+			return int(k), nil
+		}
+	}
+	return strconv.Atoi(lookupKey(key))
+}
+
 func getValueFromList(list any, keys []any, defVal any) any {
 	// a maybe-undefined element travels as a pointer; unwrap it so callers keep
 	// seeing plain scalars (nil pointer -> untyped nil)
 	switch l := list.(type) {
 	case [][]any:
 		for _, key := range keys {
-			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+			if keyInt, err := lookupIndex(key); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
 					if l[keyInt] == nil {
 						return nil
@@ -28,7 +54,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		}
 	case []map[string]any:
 		for _, key := range keys {
-			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+			if keyInt, err := lookupIndex(key); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
 					if l[keyInt] == nil {
 						return nil
@@ -39,7 +65,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		}
 	case []any:
 		for _, key := range keys {
-			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+			if keyInt, err := lookupIndex(key); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
 					return derefScalar(l[keyInt])
 				}
@@ -47,7 +73,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		}
 	case []string:
 		for _, key := range keys {
-			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+			if keyInt, err := lookupIndex(key); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
 					return l[keyInt]
 				}
@@ -55,7 +81,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		}
 	case []int:
 		for _, key := range keys {
-			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+			if keyInt, err := lookupIndex(key); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
 					return l[keyInt]
 				}
@@ -63,7 +89,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		}
 	case []int32:
 		for _, key := range keys {
-			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+			if keyInt, err := lookupIndex(key); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
 					return l[keyInt]
 				}
@@ -71,7 +97,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		}
 	case []int64:
 		for _, key := range keys {
-			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+			if keyInt, err := lookupIndex(key); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
 					return l[keyInt]
 				}
@@ -79,7 +105,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		}
 	case []float64:
 		for _, key := range keys {
-			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+			if keyInt, err := lookupIndex(key); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
 					return l[keyInt]
 				}
@@ -120,7 +146,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			if value, found := syncDict.Load(fmt.Sprintf("%v", key)); found {
+			if value, found := syncDict.Load(lookupKey(key)); found {
 				value = derefScalar(value)
 				if value != nil && value != "" {
 					return value
@@ -136,7 +162,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			if value, found := safe.loadAny(fmt.Sprintf("%v", key)); found {
+			if value, found := safe.loadAny(lookupKey(key)); found {
 				value = derefScalar(value)
 				if value != nil && value != "" {
 					return value
@@ -152,7 +178,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			keyStr := fmt.Sprintf("%v", key)
+			keyStr := lookupKey(key)
 			if value, found := dict[keyStr]; found {
 				value = derefScalar(value)
 				if value != nil && value != "" {
@@ -166,7 +192,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			if future, found := futures[fmt.Sprintf("%v", key)]; found && future != nil {
+			if future, found := futures[lookupKey(key)]; found && future != nil {
 				return future
 			}
 		}
@@ -177,7 +203,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			if client, found := clients[fmt.Sprintf("%v", key)]; found && client != nil {
+			if client, found := clients[lookupKey(key)]; found && client != nil {
 				return client
 			}
 		}
@@ -188,7 +214,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			keyStr := fmt.Sprintf("%v", key)
+			keyStr := lookupKey(key)
 			if found, present := bookMap[keyStr]; present && found != nil {
 				return found
 			}
@@ -222,7 +248,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			keyStr := fmt.Sprintf("%v", key)
+			keyStr := lookupKey(key)
 			if val, ok := v[keyStr]; ok {
 				return val
 			}
@@ -233,7 +259,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			keyStr := fmt.Sprintf("%v", key)
+			keyStr := lookupKey(key)
 			if val, ok := v[keyStr]; ok {
 				return val
 			}
@@ -244,7 +270,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			keyStr := fmt.Sprintf("%v", key)
+			keyStr := lookupKey(key)
 			if val, ok := v[keyStr]; ok {
 				return val
 			}
@@ -255,7 +281,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			if key == nil {
 				continue
 			}
-			keyStr := fmt.Sprintf("%v", key)
+			keyStr := lookupKey(key)
 			if val, ok := v[keyStr]; ok {
 				return val
 			}
@@ -264,7 +290,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 	// handle cache types
 	case *ArrayCache:
 		if len(keys) > 0 && keys[0] != nil {
-			keyStr := fmt.Sprintf("%v", keys[0])
+			keyStr := lookupKey(keys[0])
 			switch keyStr {
 			case "Hashmap", "hashmap":
 				return v.Hashmap
@@ -275,7 +301,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 		return getValueFromList(v.ToArray(), keys, defVal)
 	case *ArrayCacheByTimestamp:
 		if len(keys) > 0 && keys[0] != nil {
-			keyStr := fmt.Sprintf("%v", keys[0])
+			keyStr := lookupKey(keys[0])
 			switch keyStr {
 			case "Hashmap", "hashmap":
 				return v.Hashmap
@@ -286,7 +312,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 		return getValueFromList(v.ToArray(), keys, defVal)
 	case *ArrayCacheBySymbolById:
 		if len(keys) > 0 && keys[0] != nil {
-			keyStr := fmt.Sprintf("%v", keys[0])
+			keyStr := lookupKey(keys[0])
 			switch keyStr {
 			case "Hashmap", "hashmap":
 				return v.Hashmap
@@ -297,7 +323,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 		return getValueFromList(v.ToArray(), keys, defVal)
 	case *ArrayCacheBySymbolBySide:
 		if len(keys) > 0 && keys[0] != nil {
-			keyStr := fmt.Sprintf("%v", keys[0])
+			keyStr := lookupKey(keys[0])
 			switch keyStr {
 			case "Hashmap", "hashmap":
 				return v.Hashmap
