@@ -7,9 +7,13 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -748,5 +752,342 @@ class ArrayCacheTest {
         }
         assertEquals(500, cache.size(), "maxSize must hold under concurrency");
         assertEquals(500, cache.snapshot().size());
+    }
+
+    // ─── update fast paths, edge cases, and randomized invariants ───
+
+    @Test
+    @DisplayName("ById: tail-most and maxSize=1 updates merge in place, preserve identity, and never evict")
+    void testArrayCacheBySymbolByIdTailUpdatePreservesIdentityAndCounts() {
+        var cache = new ArrayCache.ArrayCacheBySymbolById(3);
+        var row1 = item("symbol", "BTC/USDT", "id", "1", "status", "open", "price", 100.0);
+        var row2 = item("symbol", "BTC/USDT", "id", "2", "status", "open", "price", 200.0);
+        var row3 = item("symbol", "BTC/USDT", "id", "3", "status", "open", "price", 300.0);
+        cache.append(row1);
+        cache.append(row2);
+        cache.append(row3);
+
+        // tail-most partial updates at maxSize keep order, identity, and omitted fields
+        cache.append(item("symbol", "BTC/USDT", "id", "3", "status", "partial", "filled", 1));
+        cache.append(item("symbol", "BTC/USDT", "id", "3", "status", "closed"));
+        assertEquals(3, cache.size());
+        assertEquals(List.of("1", "2", "3"), order(cache, "id"));
+        assertSame(row3, cache.get(2));
+        assertSame(row3, asMap(cache.hashmap.get("BTC/USDT")).get("3"));
+        assertEquals("closed", at(cache, 2, "status"));
+        assertEquals(300.0, at(cache, 2, "price"));
+        assertEquals(1, at(cache, 2, "filled"));
+        assertEquals(3, cache.getLimit("BTC/USDT", null).intValue());
+        assertEquals(3, cache.getLimit(null, null).intValue());
+
+        // re-appending the exact stored reference (stored == item) at tail and head never evicts
+        row3.put("note", "same-tail");
+        cache.append(row3);
+        assertEquals(3, cache.size());
+        assertEquals(List.of("1", "2", "3"), order(cache, "id"));
+        assertSame(row3, cache.get(2));
+        assertEquals(1, cache.getLimit("BTC/USDT", null).intValue());
+        assertEquals(1, cache.getLimit(null, null).intValue());
+
+        row1.put("note", "same-head");
+        cache.append(row1);
+        assertEquals(3, cache.size());
+        assertEquals(List.of("2", "3", "1"), order(cache, "id"));
+        assertSame(row1, cache.get(2));
+
+        // maxSize=1: single row is both oldest and newest
+        var single = new ArrayCache.ArrayCacheBySymbolById(1);
+        var only = item("symbol", "BTC/USDT", "id", "solo", "status", "open", "price", 50.0);
+        single.append(only);
+        single.append(item("symbol", "BTC/USDT", "id", "solo", "status", "closed"));
+        assertEquals(1, single.size());
+        assertSame(only, single.get(0));
+        assertEquals("closed", at(single, 0, "status"));
+        assertEquals(50.0, at(single, 0, "price"));
+        assertEquals(1, single.getLimit("BTC/USDT", null).intValue());
+    }
+
+    @Test
+    @DisplayName("ById: immutable rows replace positionally at tail, middle, and head without eviction")
+    void testArrayCacheBySymbolByIdImmutableRowUpdatesAtTailMiddleAndHead() {
+        var cache = new ArrayCache.ArrayCacheBySymbolById(3);
+        cache.append(Map.of("symbol", "BTC/USDT", "id", "1", "v", 1));
+        cache.append(Map.of("symbol", "BTC/USDT", "id", "2", "v", 2));
+        cache.append(Map.of("symbol", "BTC/USDT", "id", "3", "v", 3));
+
+        // tail replacement (index == last, toStore != stored)
+        Map<String, Object> tailRepl = Map.of("symbol", "BTC/USDT", "id", "3", "v", 30);
+        cache.append(tailRepl);
+        assertEquals(3, cache.size());
+        assertEquals(List.of("1", "2", "3"), order(cache, "id"));
+        assertSame(tailRepl, cache.get(2));
+        assertSame(tailRepl, asMap(cache.hashmap.get("BTC/USDT")).get("3"));
+
+        // middle replacement (0 < index < last)
+        Map<String, Object> midRepl = Map.of("symbol", "BTC/USDT", "id", "2", "v", 20);
+        cache.append(midRepl);
+        assertEquals(3, cache.size());
+        assertEquals(List.of("1", "3", "2"), order(cache, "id"));
+        assertSame(midRepl, cache.get(2));
+        assertSame(midRepl, asMap(cache.hashmap.get("BTC/USDT")).get("2"));
+
+        // head replacement (index == 0)
+        Map<String, Object> headRepl = Map.of("symbol", "BTC/USDT", "id", "1", "v", 10);
+        cache.append(headRepl);
+        assertEquals(3, cache.size());
+        assertEquals(List.of("3", "2", "1"), order(cache, "id"));
+        assertSame(headRepl, cache.get(2));
+        assertSame(headRepl, asMap(cache.hashmap.get("BTC/USDT")).get("1"));
+    }
+
+    @Test
+    @DisplayName("ById: stale hashmap entry absent from list still appends and honours maxSize eviction")
+    void testArrayCacheBySymbolByIdStaleHashmapEntryAppendsAndEvicts() {
+        var cache = new ArrayCache.ArrayCacheBySymbolById(2);
+        cache.append(item("symbol", "BTC/USDT", "id", "1", "v", 1));
+        cache.append(item("symbol", "BTC/USDT", "id", "2", "v", 2));
+        // inject a stale hashmap entry not present in the backing list
+        var orphan = item("symbol", "BTC/USDT", "id", "ghost", "keep", "yes");
+        asMap(cache.hashmap.get("BTC/USDT")).put("ghost", orphan);
+
+        cache.append(item("symbol", "BTC/USDT", "id", "ghost", "v", 9));
+        assertEquals(2, cache.size());
+        assertEquals(List.of("2", "ghost"), order(cache, "id"));
+        assertSame(orphan, cache.get(1));
+        assertEquals("yes", at(cache, 1, "keep"));
+        assertEquals(9, at(cache, 1, "v"));
+        assertNull(asMap(cache.hashmap.get("BTC/USDT")).get("1"));
+    }
+
+    @Test
+    @DisplayName("ById: deferred clear armed on unseen or evicted symbol consumes on the first append")
+    void testArrayCacheBySymbolByIdDeferredClearConsumesOnFirstAppend() {
+        var cache = new ArrayCache.ArrayCacheBySymbolById(2);
+        // arm clear flag on unseen symbol
+        assertEquals(5L, cache.getLimit("BTC/USDT", 5L));
+        cache.append(item("symbol", "BTC/USDT", "id", "1", "v", 1));
+        cache.append(item("symbol", "BTC/USDT", "id", "2", "v", 2));
+        assertEquals(2, cache.getLimit("BTC/USDT", null).intValue(),
+                "second append must not fire a leftover deferred clear");
+
+        // evict all BTC/USDT rows while BTC/USDT clear flag is still armed
+        cache.append(item("symbol", "ETH/USDT", "id", "1", "v", 3));
+        cache.append(item("symbol", "ETH/USDT", "id", "2", "v", 4));
+        assertEquals(0, cache.getLimit("BTC/USDT", null).intValue());
+
+        cache.append(item("symbol", "BTC/USDT", "id", "3", "v", 5));
+        cache.append(item("symbol", "BTC/USDT", "id", "4", "v", 6));
+        assertEquals(2, cache.getLimit("BTC/USDT", null).intValue());
+    }
+
+    @Test
+    @DisplayName("ById: shared order ids across symbols update cleanly at tail, middle, and head")
+    void testArrayCacheBySymbolByIdSharedIdsAtAllPositions() {
+        var cache = new ArrayCache.ArrayCacheBySymbolById(4);
+        cache.append(item("symbol", "BTC/USDT", "id", "same", "v", 1));
+        cache.append(item("symbol", "ETH/USDT", "id", "same", "v", 2));
+        cache.append(item("symbol", "SOL/USDT", "id", "same", "v", 3));
+        cache.append(item("symbol", "XRP/USDT", "id", "same", "v", 4));
+
+        cache.append(item("symbol", "XRP/USDT", "id", "same", "v", 40)); // tail
+        assertEquals(List.of("BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT"), order(cache, "symbol"));
+        assertEquals(40, at(cache, 3, "v"));
+
+        cache.append(item("symbol", "ETH/USDT", "id", "same", "v", 20)); // middle
+        assertEquals(List.of("BTC/USDT", "SOL/USDT", "XRP/USDT", "ETH/USDT"), order(cache, "symbol"));
+        assertEquals(20, at(cache, 3, "v"));
+
+        cache.append(item("symbol", "BTC/USDT", "id", "same", "v", 10)); // head
+        assertEquals(List.of("SOL/USDT", "XRP/USDT", "ETH/USDT", "BTC/USDT"), order(cache, "symbol"));
+        assertEquals(10, at(cache, 3, "v"));
+        assertEquals(1, cache.getLimit("BTC/USDT", null).intValue());
+        assertEquals(4, cache.getLimit(null, null).intValue());
+    }
+
+    @Test
+    @DisplayName("ByOutcomeById: tail/middle/head updates, bounded eviction, and independent getLimit scopes")
+    void testArrayCacheByOutcomeByIdPositionsEvictionAndGetLimit() {
+        var cache = new ArrayCache.ArrayCacheByOutcomeById(3);
+        cache.append(item("symbol", "MKT", "outcome", "yes", "id", "ord1", "v", 1, "keep", "y"));
+        cache.append(item("symbol", "MKT", "outcome", "no", "id", "ord1", "v", 2, "keep", "n"));
+        cache.append(item("symbol", "MKT", "outcome", "maybe", "id", "ord1", "v", 3, "keep", "m"));
+
+        cache.append(item("symbol", "MKT", "outcome", "maybe", "id", "ord1", "v", 30)); // tail
+        assertEquals(List.of("yes", "no", "maybe"), order(cache, "outcome"));
+        assertEquals("m", at(cache, 2, "keep"));
+
+        cache.append(item("symbol", "MKT", "outcome", "no", "id", "ord1", "v", 20)); // middle
+        assertEquals(List.of("yes", "maybe", "no"), order(cache, "outcome"));
+
+        cache.append(item("symbol", "MKT", "outcome", "yes", "id", "ord1", "v", 10)); // head
+        assertEquals(List.of("maybe", "no", "yes"), order(cache, "outcome"));
+        assertEquals(1, cache.getLimit("yes", null).intValue());
+        assertEquals(3, cache.getLimit(null, null).intValue());
+
+        // 4th outcome evicts oldest ('maybe')
+        cache.append(item("symbol", "MKT", "outcome", "other", "id", "ord1", "v", 4));
+        assertEquals(List.of("no", "yes", "other"), order(cache, "outcome"));
+        assertEquals(0, cache.getLimit("maybe", null).intValue());
+        assertEquals(1, cache.getLimit(null, null).intValue());
+
+        // re-inserting evicted 'maybe' creates a fresh row without old 'keep' field
+        cache.append(item("symbol", "MKT", "outcome", "maybe", "id", "ord1", "v", 5));
+        assertEquals(List.of("yes", "other", "maybe"), order(cache, "outcome"));
+        assertNull(at(cache, 2, "keep"));
+    }
+
+    @Test
+    @DisplayName("BySide: tail/middle/head updates, immutable replacement, and two-scope getLimit")
+    void testArrayCacheBySymbolBySidePositionsAndScopes() {
+        var cache = new ArrayCache.ArrayCacheBySymbolBySide();
+        cache.append(item("symbol", "BTC/USDT", "side", "long", "contracts", 1, "entry", 100));
+        cache.append(item("symbol", "BTC/USDT", "side", "short", "contracts", 2, "entry", 200));
+        cache.append(item("symbol", "ETH/USDT", "side", "long", "contracts", 3, "entry", 300));
+        cache.append(Map.of("symbol", "ETH/USDT", "side", "short", "contracts", 4));
+
+        // immutable tail replacement
+        Map<String, Object> repl = Map.of("symbol", "ETH/USDT", "side", "short", "contracts", 40);
+        cache.append(repl);
+        assertSame(repl, cache.get(3));
+        assertEquals(List.of("BTC/USDT", "BTC/USDT", "ETH/USDT", "ETH/USDT"), order(cache, "symbol"));
+
+        // middle and head mutable merges
+        cache.append(item("symbol", "BTC/USDT", "side", "short", "contracts", 20));
+        assertEquals(200, at(cache, 3, "entry"));
+        cache.append(item("symbol", "BTC/USDT", "side", "long", "contracts", 10));
+        assertEquals(100, at(cache, 3, "entry"));
+        assertEquals(List.of("long", "short", "short", "long"), order(cache, "side"));
+
+        assertEquals(2, cache.getLimit("BTC/USDT", null).intValue());
+        cache.append(item("symbol", "BTC/USDT", "side", "long", "contracts", 11));
+        assertEquals(4, cache.getLimit(null, null).intValue());
+        assertEquals(1, cache.getLimit("BTC/USDT", null).intValue());
+    }
+
+    @Test
+    @DisplayName("ById: randomized differential invariants across maxSize 0, 1, 2, 5, 64, 1000")
+    void testArrayCacheBySymbolByIdRandomizedInvariants() {
+        int[] sizes = { 0, 1, 2, 5, 64, 1000 };
+        String[] symbols = { "BTC/USDT", "ETH/USDT", "SOL/USDT", "BTC/USDT1", "XRP/USDT" };
+        for (int maxSize : sizes) {
+            var rng = new Random(20270102L + maxSize);
+            var cache = new ArrayCache.ArrayCacheBySymbolById(maxSize);
+            // minimal reference model tracking exact order, hashmap, and both seen scopes
+            List<Map<String, Object>> refList = new ArrayList<>();
+            Map<String, Map<String, Map<String, Object>>> refHash = new HashMap<>();
+            Map<String, Set<String>> refSymSeen = new HashMap<>();
+            Map<String, Integer> refSymCount = new HashMap<>();
+            Set<String> refSymClear = new HashSet<>();
+            Map<String, Set<String>> refAllSeen = new HashMap<>();
+            int refAllCount = 0;
+            boolean refAllClear = false;
+
+            int steps = maxSize == 1000 ? 1500 : 400;
+            int idRange = maxSize == 0 ? 80 : Math.max(4, maxSize * 2);
+            for (int step = 0; step < steps; step++) {
+                int op = rng.nextInt(100);
+                if (op < 3) {
+                    cache.clear();
+                    refList.clear();
+                    refHash.clear();
+                    refSymSeen.clear();
+                    refSymCount.clear();
+                    refSymClear.clear();
+                    refAllSeen.clear();
+                    refAllCount = 0;
+                    refAllClear = false;
+                } else if (op < 18) {
+                    String sym = rng.nextBoolean() ? null : symbols[rng.nextInt(symbols.length)];
+                    Long cap = rng.nextBoolean() ? null : (long) (1 + rng.nextInt(8));
+                    Long expected;
+                    if (sym == null) {
+                        refAllClear = true;
+                        expected = cap == null ? (long) refAllCount : Math.min((long) refAllCount, cap);
+                    } else {
+                        refSymClear.add(sym);
+                        Integer cur = refSymCount.get(sym);
+                        if (cur == null) {
+                            expected = cap;
+                        } else if (cap == null) {
+                            expected = cur.longValue();
+                        } else {
+                            expected = Math.min(cur.longValue(), cap);
+                        }
+                    }
+                    assertEquals(expected, cache.getLimit(sym, cap), "maxSize=" + maxSize + " step=" + step);
+                } else {
+                    String sym;
+                    String id;
+                    if (op < 65 && !refList.isEmpty()) {
+                        int pick = switch (rng.nextInt(4)) {
+                            case 0 -> refList.size() - 1;
+                            case 1 -> Math.max(0, refList.size() - 1 - rng.nextInt(Math.min(20, refList.size())));
+                            case 2 -> refList.size() / 2;
+                            default -> 0;
+                        };
+                        sym = (String) refList.get(pick).get("symbol");
+                        id = (String) refList.get(pick).get("id");
+                    } else {
+                        sym = symbols[rng.nextInt(symbols.length)];
+                        id = String.valueOf(rng.nextInt(idRange));
+                    }
+                    Map<String, Object> incoming = item("symbol", sym, "id", id, "seq", step);
+                    cache.append(incoming);
+
+                    Map<String, Map<String, Object>> bucket = refHash.computeIfAbsent(sym, k -> new LinkedHashMap<>());
+                    Map<String, Object> stored = bucket.get(id);
+                    if (stored != null) {
+                        stored.putAll(incoming);
+                        refList.remove(stored);
+                        refList.add(stored);
+                    } else {
+                        Map<String, Object> copy = new LinkedHashMap<>(incoming);
+                        bucket.put(id, copy);
+                        if (maxSize > 0 && refList.size() == maxSize) {
+                            Map<String, Object> ev = refList.remove(0);
+                            String ek = (String) ev.get("symbol");
+                            String eid = (String) ev.get("id");
+                            refHash.get(ek).remove(eid);
+                            Set<String> es = refSymSeen.get(ek);
+                            if (es != null && es.remove(eid)) {
+                                refSymCount.put(ek, refSymCount.get(ek) - 1);
+                                if (es.isEmpty()) refSymSeen.remove(ek);
+                            }
+                            Set<String> ea = refAllSeen.get(ek);
+                            if (ea != null && ea.remove(eid)) {
+                                refAllCount--;
+                                if (ea.isEmpty()) refAllSeen.remove(ek);
+                            }
+                        }
+                        refList.add(copy);
+                    }
+                    if (refAllClear) {
+                        refAllClear = false;
+                        refAllCount = 0;
+                        refAllSeen.clear();
+                    }
+                    Set<String> sSet = refSymSeen.computeIfAbsent(sym, k -> new HashSet<>());
+                    if (refSymClear.remove(sym)) {
+                        sSet.clear();
+                    }
+                    sSet.add(id);
+                    refSymCount.put(sym, sSet.size());
+                    Set<String> aSet = refAllSeen.computeIfAbsent(sym, k -> new HashSet<>());
+                    if (aSet.add(id)) {
+                        refAllCount++;
+                    }
+                }
+                if (step % 50 == 0 || step == steps - 1) {
+                    assertEquals(refList, cache.snapshot(), "snapshot maxSize=" + maxSize + " step=" + step);
+                    assertEquals(refHash.keySet(), cache.hashmap.keySet(), "keys maxSize=" + maxSize + " step=" + step);
+                    for (int i = 0; i < refList.size(); i++) {
+                        Object row = cache.get(i);
+                        String s = (String) asMap(row).get("symbol");
+                        String oid = (String) asMap(row).get("id");
+                        assertSame(row, asMap(cache.hashmap.get(s)).get(oid));
+                    }
+                }
+            }
+        }
     }
 }

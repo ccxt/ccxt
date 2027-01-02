@@ -1,6 +1,7 @@
 package io.github.ccxt.ws;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -97,17 +98,22 @@ public class ArrayCache extends ArrayList<Object> {
     }
 
     /**
-     * Locates a stored row by identity. The stored reference is always the very object held in
-     * the list, so identity is equivalent to — and safer than — TS's {@code findIndex} on
-     * {@code id}+{@code keyField}: it cannot be fooled by two rows that merely compare equal.
+     * Locates a stored row by identity, scanning from {@code fromIndex} down to {@code 0}.
+     * Reverse order hits recent updates first; upward induction lets HotSpot eliminate bounds checks.
      */
-    int indexOfIdentity(Object reference) {
-        for (int i = 0, n = this.size(); i < n; i++) {
+    int lastIndexOfIdentity(Object reference, int fromIndex) {
+        int n = Math.min(fromIndex + 1, this.size());
+        for (int k = 1; k <= n; k++) {
+            int i = n - k;
             if (this.get(i) == reference) {
                 return i;
             }
         }
         return -1;
+    }
+
+    int lastIndexOfIdentity(Object reference) {
+        return this.lastIndexOfIdentity(reference, this.size() - 1);
     }
 
     /**
@@ -268,8 +274,8 @@ public class ArrayCache extends ArrayList<Object> {
 
         String key = keyOf(fieldOf(item, "symbol"));
         this.applyDeferredResets();
-        if (Boolean.TRUE.equals(this.clearUpdatesBySymbol.get(key))) {
-            this.clearUpdatesBySymbol.put(key, Boolean.FALSE);
+        if (!this.clearUpdatesBySymbol.isEmpty() && Boolean.TRUE.equals(this.clearUpdatesBySymbol.get(key))) {
+            this.clearUpdatesBySymbol.remove(key);
             this.newUpdatesBySymbol.put(key, 0);
         }
         Integer previous = this.newUpdatesBySymbol.get(key);
@@ -342,7 +348,7 @@ public class ArrayCache extends ArrayList<Object> {
                 // a repeat timestamp is merged into the stored row and keeps its position —
                 // ArrayCacheByTimestamp does NOT move updated rows to the end (Cache.ts:143-150)
                 if (reference != item && !mergeInto(reference, item)) {
-                    int index = this.indexOfIdentity(reference);
+                    int index = this.lastIndexOfIdentity(reference);
                     if (index >= 0) {
                         this.set(index, item);
                     }
@@ -405,83 +411,95 @@ public class ArrayCache extends ArrayList<Object> {
             return true;
         }
 
-        @Override
         @SuppressWarnings("unchecked")
+        private void evictOldest() {
+            Object evicted = this.remove(0);
+            String evictedKey = keyOf(fieldOf(evicted, this.keyField));
+            String evictedSubKey = this.subKeyOf(evicted);
+            Object evictedBucket = this.hashmap.get(evictedKey);
+            if (evictedBucket instanceof Map) {
+                ((Map<String, Object>) evictedBucket).remove(evictedSubKey);
+            }
+            // Drop the evicted id from both seen scopes so counts track the retained window.
+            Set<String> evictedSymbolSeen = this.seenUpdatesBySymbol.get(evictedKey);
+            if (evictedSymbolSeen != null && evictedSymbolSeen.remove(evictedSubKey)) {
+                this.newUpdatesBySymbol.put(evictedKey, evictedSymbolSeen.size());
+                if (evictedSymbolSeen.isEmpty()) {
+                    this.seenUpdatesBySymbol.remove(evictedKey);
+                }
+            }
+            Set<String> evictedAllSeen = this.seenUpdatesAll.get(evictedKey);
+            if (evictedAllSeen != null && evictedAllSeen.remove(evictedSubKey)) {
+                this.allNewUpdates = this.allNewUpdates - 1;
+                if (evictedAllSeen.isEmpty()) {
+                    this.seenUpdatesAll.remove(evictedKey);
+                }
+            }
+        }
+
+        private void recordKeyedUpdate(String key, String subKey) {
+            this.applyDeferredResets();
+            Set<String> idSet = this.seenUpdatesBySymbol.get(key);
+            if (!this.clearUpdatesBySymbol.isEmpty() && Boolean.TRUE.equals(this.clearUpdatesBySymbol.get(key))) {
+                this.clearUpdatesBySymbol.remove(key);
+                idSet = new HashSet<>();
+                this.seenUpdatesBySymbol.put(key, idSet);
+            } else if (idSet == null) {
+                idSet = new HashSet<>();
+                this.seenUpdatesBySymbol.put(key, idSet);
+            }
+            if (idSet.add(subKey)) {
+                this.newUpdatesBySymbol.put(key, idSet.size());
+            }
+            Set<String> allIdSet = this.seenUpdatesAll.get(key);
+            if (allIdSet == null) {
+                allIdSet = new HashSet<>();
+                this.seenUpdatesAll.put(key, allIdSet);
+            }
+            if (allIdSet.add(subKey)) {
+                this.allNewUpdates = this.allNewUpdates + 1;
+            }
+        }
+
+        @Override
         public synchronized void append(Object item) {
             String key = keyOf(fieldOf(item, this.keyField));
             String subKey = this.subKeyOf(item);
             Map<String, Object> byId = this.bucket(key);
 
             Object stored = byId.get(subKey);
-            Object toStore = item;
             if (stored != null) {
+                Object toStore = stored;
                 if (stored != item && !mergeInto(stored, item)) {
                     byId.put(subKey, item);
                     toStore = item;
-                } else {
-                    toStore = stored;
                 }
-                // move the row to the end of the array; the splice happens before the maxSize
-                // check, so updating an existing row never evicts (Cache.ts:196-206)
-                int index = this.indexOfIdentity(stored);
-                if (index >= 0) {
-                    this.remove(index);
+                // Tail-most update stays in place; others move to the end without evicting, checking the head before scanning back.
+                int last = this.size() - 1;
+                if (last >= 0 && this.get(last) == stored) {
+                    if (toStore != stored) {
+                        this.set(last, toStore);
+                    }
+                } else {
+                    int index = (last > 0 && this.get(0) == stored) ? 0 : this.lastIndexOfIdentity(stored, last - 1);
+                    if (index >= 0) {
+                        this.remove(index);
+                        this.add(toStore);
+                    } else {
+                        if (this.evictionEnabled() && this.shouldEvict()) {
+                            this.evictOldest();
+                        }
+                        this.add(toStore);
+                    }
                 }
             } else {
                 byId.put(subKey, item);
-            }
-
-            if (this.evictionEnabled() && this.shouldEvict()) {
-                Object evicted = this.remove(0);
-                String evictedKey = keyOf(fieldOf(evicted, this.keyField));
-                Object evictedBucket = this.hashmap.get(evictedKey);
-                if (evictedBucket instanceof Map) {
-                    ((Map<String, Object>) evictedBucket).remove(this.subKeyOf(evicted));
+                if (this.evictionEnabled() && this.shouldEvict()) {
+                    this.evictOldest();
                 }
-                // the evicted id also leaves both seen scopes so single-scope
-                // pollers stay bounded - the counts mean distinct ids within
-                // the retained window
-                Set<String> evictedSymbolSeen = this.seenUpdatesBySymbol.get(evictedKey);
-                if (evictedSymbolSeen != null && evictedSymbolSeen.remove(this.subKeyOf(evicted))) {
-                    this.newUpdatesBySymbol.put(evictedKey, this.newUpdatesBySymbol.get(evictedKey) - 1);
-                    if (evictedSymbolSeen.isEmpty()) {
-                        this.seenUpdatesBySymbol.remove(evictedKey);
-                    }
-                }
-                Set<String> evictedAllSeen = this.seenUpdatesAll.get(evictedKey);
-                if (evictedAllSeen != null && evictedAllSeen.remove(this.subKeyOf(evicted))) {
-                    this.allNewUpdates = this.allNewUpdates - 1;
-                    if (evictedAllSeen.isEmpty()) {
-                        this.seenUpdatesAll.remove(evictedKey);
-                    }
-                }
+                this.add(item);
             }
-            this.add(toStore);
-
-            this.applyDeferredResets();
-            Set<String> idSet = this.seenUpdatesBySymbol.get(key);
-            if (idSet == null) {
-                idSet = new LinkedHashSet<String>();
-                this.seenUpdatesBySymbol.put(key, idSet);
-            }
-            if (Boolean.TRUE.equals(this.clearUpdatesBySymbol.get(key))) {
-                this.clearUpdatesBySymbol.put(key, Boolean.FALSE);
-                idSet.clear();
-            }
-            // an exchange may update the same id twice — count it once per window
-            idSet.add(subKey);
-            this.newUpdatesBySymbol.put(key, idSet.size());
-            // the global scope keeps its own seen sets: the symbol-scoped poll clears
-            // the symbol set, and deriving the global count from that set double-counts
-            // an id that updates again after a symbol poll
-            Set<String> allIdSet = this.seenUpdatesAll.get(key);
-            if (allIdSet == null) {
-                allIdSet = new LinkedHashSet<String>();
-                this.seenUpdatesAll.put(key, allIdSet);
-            }
-            int beforeAll = allIdSet.size();
-            allIdSet.add(subKey);
-            this.allNewUpdates = this.allNewUpdates + (allIdSet.size() - beforeAll);
+            this.recordKeyedUpdate(key, subKey);
         }
     }
 
