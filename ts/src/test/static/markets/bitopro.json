@@ -557,5 +557,117 @@
             ]
         },
         "uppercaseId": "ETH_USDT"
+    },
+    "BTC/TWD": {
+        "id": "btc_twd",
+        "symbol": "BTC/TWD",
+        "base": "BTC",
+        "quote": "TWD",
+        "baseId": "BTC",
+        "quoteId": "TWD",
+        "active": true,
+        "type": "spot",
+        "spot": true,
+        "swap": false,
+        "future": false,
+        "option": false,
+        "margin": false,
+        "contract": false,
+        "precision": {
+            "price": 1,
+            "amount": 1e-08
+        },
+        "limits": {
+            "amount": {
+                "min": 0.0001,
+                "max": 100000000
+            },
+            "price": {},
+            "cost": {},
+            "leverage": {}
+        },
+        "info": {
+            "pair": "btc_twd",
+            "base": "btc",
+            "quote": "twd",
+            "basePrecision": "8",
+            "quotePrecision": "0",
+            "minLimitBaseAmount": "0.0001",
+            "maxLimitBaseAmount": "100000000",
+            "minMarketBuyQuoteAmount": "190",
+            "orderOpenLimit": "200",
+            "maintain": false,
+            "orderBookQuotePrecision": "0",
+            "orderBookQuoteScaleLevel": "5",
+            "amountPrecision": "4"
+        },
+        "tierBased": true,
+        "percentage": true,
+        "taker": 0.002,
+        "maker": 0.001,
+        "tiers": {
+            "taker": [
+                [
+                    0,
+                    0.002
+                ],
+                [
+                    3000000,
+                    0.00194
+                ],
+                [
+                    5000000,
+                    0.0015
+                ],
+                [
+                    30000000,
+                    0.0014
+                ],
+                [
+                    300000000,
+                    0.0013
+                ],
+                [
+                    550000000,
+                    0.0012
+                ],
+                [
+                    1300000000,
+                    0.0011
+                ]
+            ],
+            "maker": [
+                [
+                    0,
+                    0.001
+                ],
+                [
+                    3000000,
+                    0.00097
+                ],
+                [
+                    5000000,
+                    0.0007
+                ],
+                [
+                    30000000,
+                    0.0006
+                ],
+                [
+                    300000000,
+                    0.0005
+                ],
+                [
+                    550000000,
+                    0.0004
+                ],
+                [
+                    1300000000,
+                    0.0003
+                ]
+            ]
+        },
+        "uppercaseId": "BTC_TWD",
+        "derivative": false
     }
 }

@@ -183,14 +183,16 @@ export default class bitopro extends bitoproRest {
         const symbol: string = this.safeString (market, 'symbol', '');
         const event = this.safeString (message, 'event');
         const rawData = this.safeList (message, 'data', []);
-        const trades = this.parseTrades (rawData, market);
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache (limit);
         }
         const tradesCache = this.trades[symbol];
-        for (let i = 0; i < trades.length; i++) {
-            tradesCache.append (trades[i]);
+        // the exchange sends the newest trade first, with several trades in the same second
+        const rawDataLength = rawData.length;
+        for (let i = 0; i < rawDataLength; i++) {
+            const trade = this.safeDict (rawData, rawDataLength - i - 1, {});
+            tradesCache.append (this.parseTrade (trade, market));
         }
         if (event !== undefined) {
             const messageHash = event + ':' + symbol;
