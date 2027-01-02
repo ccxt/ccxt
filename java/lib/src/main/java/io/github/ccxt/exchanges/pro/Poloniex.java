@@ -1272,8 +1272,6 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex {
             Map<String, Object> subscription = this.safeDict(client.subscriptions, messageHash, new HashMap<String, Object>());
             Long limit = this.safeInteger(subscription, "limit");
             Long timestamp = this.safeInteger(item, "ts");
-            List<Object> asks = this.safeList(item, "asks", new ArrayList<Object>());
-            List<Object> bids = this.safeList(item, "bids", new ArrayList<Object>());
             if (((Boolean.TRUE.equals(snapshot)) || (Boolean.TRUE.equals(update)))) {
                 if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
                     if (!(Boolean.TRUE.equals(snapshot))) {
@@ -1288,11 +1286,11 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex {
                     // replacing it: a consumer awakened earlier keeps a
                     // reference to the old object and would be orphaned
                     // from later updates on a resync/reconnect otherwise
-                    Map<String, Object> _m0 = new HashMap<String, Object>();
-                    _m0.put("symbol", symbol);
-                    ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(_m0);
-                }
-                if (((bids) != null)) {
+                    Map<String, Object> parsedSnapshot = this.parseOrderBook(item, symbol, timestamp, null, null, null, null, null);
+                    ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(parsedSnapshot);
+                } else {
+                    List<Object> asks = this.safeList(item, "asks", new ArrayList<Object>());
+                    List<Object> bids = this.safeList(item, "bids", new ArrayList<Object>());
                     for (int j = 0; j < (int) ((long) (bids).size()); j++) {
                         List<Object> bid = this.safeList(bids, j, null);
                         Double price = this.safeNumber(bid, 0L, null);
@@ -1300,8 +1298,6 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex {
                         io.github.ccxt.ws.OrderBookSide bidsSide = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
                         (bidsSide).store(price, amount);
                     }
-                }
-                if (((asks) != null)) {
                     for (int j2 = 0; j2 < (int) ((long) (asks).size()); j2++) {
                         List<Object> ask = this.safeList(asks, j2, null);
                         Double price2 = this.safeNumber(ask, 0L, null);
@@ -1309,10 +1305,10 @@ public class Poloniex extends io.github.ccxt.exchanges.Poloniex {
                         io.github.ccxt.ws.OrderBookSide asksSide = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks")));
                         (asksSide).store(price2, amount2);
                     }
+                    Map<String, Object> book = orderbook;
+                    (book).put("timestamp", timestamp);
+                    (book).put("datetime", this.iso8601(timestamp));
                 }
-                Map<String, Object> book = orderbook;
-                (book).put("timestamp", timestamp);
-                (book).put("datetime", this.iso8601(timestamp));
                 (client).resolve(orderbook, messageHash);
             }
         }

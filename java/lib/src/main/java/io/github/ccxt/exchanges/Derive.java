@@ -739,7 +739,7 @@ public class Derive extends DeriveApi {
         _m0.put("change", null);
         _m0.put("percentage", this.parseNumber(percentage));
         _m0.put("baseVolume", this.safeNumber(stats, "c", null));
-        _m0.put("quoteVolume", this.safeNumber(stats, "v", null));
+        _m0.put("quoteVolume", this.safeNumber(stats, "pr", null));
         return _m0;
     }
 
@@ -944,7 +944,7 @@ public class Derive extends DeriveApi {
         _m1.put("percentage", percentage);
         _m1.put("average", null);
         _m1.put("baseVolume", this.safeString(stats, "c"));
-        _m1.put("quoteVolume", this.safeString(stats, "v"));
+        _m1.put("quoteVolume", this.safeString(stats, "pr"));
         _m1.put("indexPrice", this.safeString(ticker, "I"));
         _m1.put("markPrice", this.safeString(ticker, "M"));
         _m1.put("info", ticker);

@@ -951,10 +951,16 @@ public class Phemex extends PhemexApi {
         Long timestamp = this.safeIntegerProduct(ticker, "timestamp", 0.000001);
         String last = this.fromEp(this.safeString2(ticker, "lastEp", "closeRp"), marketResolved);
         String quoteVolume = this.fromEr(this.safeString2(ticker, "turnoverEv", "turnoverRv"), marketResolved);
-        String volume = this.safeString(ticker, "volume");
-        String baseVolume = volume;
-        if (((volume) == null)) {
-            baseVolume = this.fromEv(this.safeString2(ticker, "volumeEv", "volumeRq"), marketResolved);
+        // only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+        String baseVolume = this.safeString2(ticker, "volume", "volumeRq");
+        if (((baseVolume) == null)) {
+            baseVolume = this.fromEv(this.safeString(ticker, "volumeEv"), marketResolved);
+        }
+        if (Boolean.TRUE.equals(this.safeBool(marketResolved, "inverse", false))) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            String contracts = baseVolume;
+            baseVolume = quoteVolume;
+            quoteVolume = Precise.stringMul(contracts, this.safeString(marketResolved, "contractSize"));
         }
         String open = this.fromEp(this.safeString(ticker, "openEp"), marketResolved);
         Map<String, Object> _m0 = new HashMap<String, Object>();

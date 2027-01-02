@@ -493,7 +493,7 @@ public class Apex extends ApexApi {
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         String symbol = this.safeSymbol(marketId, marketResolved, null, null);
         String last = this.safeString(ticker, "lastPrice");
-        String percentage = this.safeString(ticker, "price24hPcnt");
+        String percentage = Precise.stringMul(this.safeString(ticker, "price24hPcnt"), "100");
         String quoteVolume = this.safeString(ticker, "turnover24h");
         String baseVolume = this.safeString(ticker, "volume24h");
         String high = this.safeString(ticker, "highPrice24h");

@@ -790,12 +790,48 @@ public class Deribit extends io.github.ccxt.exchanges.Deribit {
         Map<String, Object> storedOrderBook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
         List<Object> asks = this.safeList(data, "asks", new ArrayList<Object>());
         List<Object> bids = this.safeList(data, "bids", new ArrayList<Object>());
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((storedOrderBook) == null ? null : (storedOrderBook).get("asks"))), asks);
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((storedOrderBook) == null ? null : (storedOrderBook).get("bids"))), bids);
-        (storedOrderBook).put("nonce", timestamp);
-        (storedOrderBook).put("timestamp", timestamp);
-        (storedOrderBook).put("datetime", this.iso8601(timestamp));
-        (storedOrderBook).put("symbol", symbol);
+        String frameType = this.safeString(data, "type");
+        if (java.util.Objects.equals(frameType, "snapshot")) {
+            List<Object> bidsSnapshot = new ArrayList<Object>();
+            for (int i = 0; i < (int) ((long) (bids).size()); i++) {
+                List<Object> bid = this.safeList(bids, i, new ArrayList<Object>());
+                String action = this.safeString(bid, 0L);
+                if ((((java.util.Objects.equals(action, "new"))) || ((java.util.Objects.equals(action, "change"))))) {
+                    Double price = this.safeNumber(bid, 1L, null);
+                    Double amount = this.safeNumber(bid, 2L, null);
+                    if ((((((price) != null))) && ((((amount) != null))))) {
+                        (bidsSnapshot).add(new ArrayList<Object>(Arrays.asList(price, amount, 1L)));
+                    }
+                }
+            }
+            List<Object> asksSnapshot = new ArrayList<Object>();
+            for (int i2 = 0; i2 < (int) ((long) (asks).size()); i2++) {
+                List<Object> ask = this.safeList(asks, i2, new ArrayList<Object>());
+                String action2 = this.safeString(ask, 0L);
+                if ((((java.util.Objects.equals(action2, "new"))) || ((java.util.Objects.equals(action2, "change"))))) {
+                    Double price2 = this.safeNumber(ask, 1L, null);
+                    Double amount2 = this.safeNumber(ask, 2L, null);
+                    if ((((((price2) != null))) && ((((amount2) != null))))) {
+                        (asksSnapshot).add(new ArrayList<Object>(Arrays.asList(price2, amount2, 1L)));
+                    }
+                }
+            }
+            Map<String, Object> snapshot = new HashMap<String, Object>();
+            snapshot.put("symbol", symbol);
+            snapshot.put("bids", this.sortBy(bidsSnapshot, 0L, true));
+            snapshot.put("asks", this.sortBy(asksSnapshot, 0L));
+            snapshot.put("timestamp", timestamp);
+            snapshot.put("datetime", this.iso8601(timestamp));
+            snapshot.put("nonce", timestamp);
+            ((io.github.ccxt.ws.WsOrderBook) (storedOrderBook)).reset(snapshot);
+        } else {
+            this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((storedOrderBook) == null ? null : (storedOrderBook).get("asks"))), asks);
+            this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((storedOrderBook) == null ? null : (storedOrderBook).get("bids"))), bids);
+            (storedOrderBook).put("nonce", timestamp);
+            (storedOrderBook).put("timestamp", timestamp);
+            (storedOrderBook).put("datetime", this.iso8601(timestamp));
+            (storedOrderBook).put("symbol", symbol);
+        }
         String messageHash = ((("book|" + symbol) + "|") + descriptor);
         (client).resolve(storedOrderBook, messageHash);
     }

@@ -500,7 +500,7 @@ public class Xt extends io.github.ccxt.exchanges.Xt {
      * @see https://doc.xt.com/docs/futures/WebsocKetV2/LimitedDepth
      * @see https://doc.xt.com/docs/futures/WebsocKetV2/IncrementalDepth
      * @param {int} [limit] not used by xt watchOrderBook
-     * @param {int} [params.levels] 5, 10, 20, or 50
+     * @param {int} [params.levels] 5, 10, 20, or 50, every update is then a full book of that many levels, do not combine it with a subscription without levels for the same symbol
      */
     public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
@@ -518,6 +518,23 @@ public class Xt extends io.github.ccxt.exchanges.Xt {
         String name = ("depth_update@" + marketId);
         if (((levels) != null)) {
             name = ((("depth@" + marketId) + ",") + levels);
+        } else {
+            String tradeType = ((Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) ? ("spot") : ("contract"));
+            String tail = ((Boolean.TRUE.equals(((market) == null ? null : (market).get("spot")))) ? ("public") : ("market"));
+            String url = ((this.safeString(((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null), tradeType, "") + "/") + tail);
+            String messageHash = ((name + "::") + tradeType);
+            String symbolValue = (String) (((market) == null ? null : (market).get("symbol")));
+            Map<String, Object> subscriptions = new HashMap<String, Object>();
+            if (((this.clients) != null && (this.clients).containsKey(url))) {
+                Client client = this.client(url);
+                subscriptions = client.subscriptions;
+            }
+            if ((((((this.orderbooks) != null && (this.orderbooks).containsKey(symbolValue)))) && (!((((subscriptions) != null && (subscriptions).containsKey(messageHash))))))) {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                io.github.ccxt.ws.WsOrderBook stored = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbolValue));
+                (stored).put("nonce", null);
+                (stored).put("cache", new ArrayList<Object>());
+            }
         }
         io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.subscribe(name, "public", "watchOrderBook", market, null, paramsOmitted)).join());
         return new OrderBook((orderbook).limit());
@@ -1202,11 +1219,17 @@ public class Xt extends io.github.ccxt.exchanges.Xt {
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>());
         String marketId = this.safeString(data, "s");
         if (((marketId) != null)) {
+            Boolean isLimitedDepth = java.util.Objects.equals(this.safeString(message, "topic"), "depth");
             String event = this.safeString(message, "event", "");
-            List<String> splitEvent = new ArrayList<String>(Arrays.asList((event).split(java.util.regex.Pattern.quote(","), -1)));
-            event = this.safeString(splitEvent, 0L, "");
+            if (!(Boolean.TRUE.equals(isLimitedDepth))) {
+                // contract updates have a suffix that is not in the subscription: depth_update@btc_usdt,100ms
+                List<String> splitEvent = new ArrayList<String>(Arrays.asList((event).split(java.util.regex.Pattern.quote(","), -1)));
+                event = this.safeString(splitEvent, 0L, "");
+            }
+            String contractUrl = this.safeString(((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null), "contract", "");
             String tradeType = "spot";
-            if ((((((data) != null))) && ((((data) != null && (data).containsKey("fu")))))) {
+            String _s1 = client.url;
+            if ((((long) ((_s1) == null ? -1 : (_s1).indexOf(contractUrl))) >= (0L))) {
                 tradeType = "contract";
             }
             Map<String, Object> market = this.safeMarket(marketId, null, null, tradeType);
@@ -1220,6 +1243,14 @@ public class Xt extends io.github.ccxt.exchanges.Xt {
                 (this.orderbooks).put(symbol, this.orderBook(new HashMap<String, Object>(), limit));
             }
             Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
+            if (Boolean.TRUE.equals(isLimitedDepth)) {
+                // every frame of the limited depth stream is the whole book of the subscribed levels
+                Map<String, Object> snapshot = this.parseOrderBook(data, symbol, this.safeInteger(data, "t"), "b", "a", null, null, null);
+                (snapshot).put("nonce", this.safeIntegerN(data, new ArrayList<String>(Arrays.asList("i", "u", "id"))));
+                ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(snapshot);
+                (client).resolve(orderbook, messageHash);
+                return;
+            }
             Long nonce = this.safeInteger(orderbook, "nonce");
             if (((nonce) == null)) {
                 List<Object> cache = (List<Object>) (Object) (((orderbook) == null ? null : (orderbook).get("cache")));

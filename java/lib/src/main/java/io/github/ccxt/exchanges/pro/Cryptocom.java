@@ -292,15 +292,12 @@ public class Cryptocom extends io.github.ccxt.exchanges.Cryptocom {
         Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
         String channel = this.safeString(message, "channel");
         Long nonce = this.safeInteger2(data, "u", "s");
-        Map<String, Object> books = data;
         if (java.util.Objects.equals(channel, "book")) {
-            ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(new HashMap<String, Object>());
-            (orderbook).put("symbol", symbol);
-            (orderbook).put("timestamp", timestamp);
-            (orderbook).put("datetime", this.iso8601(timestamp));
-            (orderbook).put("nonce", nonce);
+            Map<String, Object> snapshot = this.parseOrderBook(data, symbol, timestamp, null, null, null, null, null);
+            (snapshot).put("nonce", nonce);
+            ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(snapshot);
         } else {
-            books = this.safeDict(data, "update", new HashMap<String, Object>());
+            Map<String, Object> books = this.safeDict(data, "update", new HashMap<String, Object>());
             Long previousNonce = this.safeInteger(data, "pu");
             Long currentNonce = this.safeInteger(orderbook, "nonce");
             if (!java.util.Objects.equals(currentNonce, previousNonce)) {
@@ -309,11 +306,10 @@ public class Cryptocom extends io.github.ccxt.exchanges.Cryptocom {
                     throw new ChecksumError(((this.id + " ") + this.orderbookChecksumMessage(symbol)));
                 }
             }
+            this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), this.safeList(books, "asks", new ArrayList<Object>()));
+            this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), this.safeList(books, "bids", new ArrayList<Object>()));
+            (orderbook).put("nonce", nonce);
         }
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks"))), this.safeList(books, "asks", new ArrayList<Object>()));
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids"))), this.safeList(books, "bids", new ArrayList<Object>()));
-        (orderbook).put("nonce", nonce);
-        (this.orderbooks).put(symbol, (io.github.ccxt.ws.WsOrderBook) (Object) (orderbook));
         String messageHash = ("orderbook:" + symbol);
         (client).resolve(orderbook, messageHash);
     }

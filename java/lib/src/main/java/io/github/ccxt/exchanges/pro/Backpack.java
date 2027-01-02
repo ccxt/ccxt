@@ -1075,6 +1075,12 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
         List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
         List<String> messageHashes = new ArrayList<String>();
         List<String> topics = new ArrayList<String>();
+        String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("public") : null));
+        Map<String, Object> subscriptions = new HashMap<String, Object>();
+        if (((this.clients) != null && (this.clients).containsKey(url))) {
+            Client client = this.client(url);
+            subscriptions = client.subscriptions;
+        }
         for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
             String symbol = ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i));
             (messageHashes).add(("orderbook:" + symbol));
@@ -1083,6 +1089,11 @@ public class Backpack extends io.github.ccxt.exchanges.Backpack {
             (topics).add(("depth." + this.safeString(market, "id", "")));
             if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
                 (this.orderbooks).put(symbol, this.orderBook(new HashMap<String, Object>(), limit));
+            } else if (!((((subscriptions) != null && (subscriptions).containsKey((("orderbook:" + symbol))))))) {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                io.github.ccxt.ws.WsOrderBook stored = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
+                (stored).put("nonce", null);
+                (stored).put("cache", new ArrayList<Object>());
             }
         }
         Map<String, Object> orderbook = (io.github.ccxt.ws.WsOrderBook) ((this.watchPublic(topics, messageHashes, this.omit(query, new ArrayList<String>(Arrays.asList("stock", "source"))), false)).join());

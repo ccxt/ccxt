@@ -996,6 +996,7 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase {
             return;
         }
         String datetime = this.safeString(message, "timestamp");
+        Long timestamp = this.parse8601(datetime);
         for (int i = 0; i < (int) ((long) (events).size()); i++) {
             Map<String, Object> event = this.safeDict(events, i, null);
             List<Object> updates = this.safeList(event, "updates", new ArrayList<Object>());
@@ -1017,13 +1018,42 @@ public class Coinbase extends io.github.ccxt.exchanges.Coinbase {
             }
             Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
             if (java.util.Objects.equals(type, "snapshot")) {
+                List<Object> bids = new ArrayList<Object>();
+                List<Object> asks = new ArrayList<Object>();
+                for (int j = 0; j < (int) ((long) (updates).size()); j++) {
+                    Map<String, Object> trade = this.safeDict(updates, j, null);
+                    String sideId = this.safeString(trade, "side");
+                    String side = this.safeString(((this.options) == null ? null : (this.options).get("sides")), sideId);
+                    Double price = this.safeNumber(trade, "price_level", null);
+                    Double amount = this.safeNumber(trade, "new_quantity", null);
+                    if (java.util.Objects.equals(side, "asks")) {
+                        if ((((((price) != null))) && ((((amount) != null))))) {
+                            (asks).add(new ArrayList<Object>(Arrays.asList(price, amount)));
+                        }
+                    } else if (java.util.Objects.equals(side, "bids")) {
+                        if ((((((price) != null))) && ((((amount) != null))))) {
+                            (bids).add(new ArrayList<Object>(Arrays.asList(price, amount)));
+                        }
+                    } else {
+                        throw new ExchangeError((this.id + " invalid order book side"));
+                    }
+                }
+                Map<String, Object> snapshot = new HashMap<String, Object>();
+                snapshot.put("symbol", symbol);
+                snapshot.put("bids", this.sortBy(bids, 0L, true));
+                snapshot.put("asks", this.sortBy(asks, 0L));
+                snapshot.put("timestamp", timestamp);
+                snapshot.put("datetime", datetime);
+                snapshot.put("nonce", null);
                 // reset in place so consumers holding a reference keep receiving updates after a resync
-                ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(new HashMap<String, Object>());
+                ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(snapshot);
+                (orderbook).put("datetime", datetime);
+            } else {
+                this.handleOrderBookHelper((io.github.ccxt.ws.WsOrderBook) (Object) (orderbook), updates);
+                (orderbook).put("timestamp", timestamp);
+                (orderbook).put("datetime", datetime);
+                (orderbook).put("symbol", symbol);
             }
-            this.handleOrderBookHelper((io.github.ccxt.ws.WsOrderBook) (Object) (orderbook), updates);
-            (orderbook).put("timestamp", this.parse8601(datetime));
-            (orderbook).put("datetime", datetime);
-            (orderbook).put("symbol", symbol);
             (client).resolve(orderbook, messageHash);
             this.tryResolveUsdc(client, messageHash, orderbook);
         }

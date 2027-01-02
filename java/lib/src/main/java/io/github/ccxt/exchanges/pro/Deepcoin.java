@@ -741,14 +741,12 @@ public class Deepcoin extends io.github.ccxt.exchanges.Deepcoin {
         }
         io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (((orderbooks) == null ? null : (orderbooks).get(symbol)));
         String type = this.safeString(message, "t");
-        if (((this.safeInteger(orderbook, "timestamp")) == null)) {
-            if (java.util.Objects.equals(type, "f")) {
-                // snapshot
-                this.handleOrderBookSnapshot(client, message);
-            } else {
-                // cache the updates until the snapshot is received
-                ((List<Object>) (orderbook.cache)).add(message);
-            }
+        if (java.util.Objects.equals(type, "f")) {
+            // a snapshot replaces the book, also the one kept from before a reconnect
+            this.handleOrderBookSnapshot(client, message);
+        } else if (((this.safeInteger(orderbook, "timestamp")) == null)) {
+            // cache the updates until the snapshot is received
+            ((List<Object>) (orderbook.cache)).add(message);
         } else {
             this.handleOrderBookMessage(client, message, orderbook);
             String messageHash = (("orderbook" + "::") + symbol);
