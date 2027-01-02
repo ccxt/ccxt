@@ -1584,6 +1584,24 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "since, limit and until far after the window: end is limit candles after start, not until",
+                "method": "fetchOHLCV",
+                "url": "https://api.bybit.com/v5/market/kline?symbol=BTCUSDT&start=1704067200000&limit=5&end=1704085199999&interval=60&category=spot",
+                "input": [
+                    "BTC/USDT",
+                    "1h",
+                    1704067200000,
+                    5,
+                    {
+                        "until": 1704672000000
+                    }
+                ],
+                "forceCheckKeys": [
+                    "start",
+                    "end"
+                ]
+            },
+            {
                 "description": "basic call",
                 "method": "fetchOHLCV",
                 "url": "https://api.bybit.com/v5/market/kline?symbol=BTCUSDT&limit=200&interval=1&category=spot",
