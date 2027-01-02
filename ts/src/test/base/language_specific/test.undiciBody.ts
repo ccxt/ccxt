@@ -1,5 +1,4 @@
 // NO_AUTO_TRANSPILE
-
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -19,7 +18,6 @@ export default async function testUndiciBody () {
         if (req.url === '/reset') {
             setTimeout (() => res.destroy (), 50);
         }
-        // /stall sends the headers and first bytes, then waits for the client to abort.
     });
     server.listen (0, '127.0.0.1');
     await once (server, 'listening');
@@ -32,15 +30,11 @@ export default async function testUndiciBody () {
         const deadline = new Promise<never> ((resolve, reject) => {
             watchdog = setTimeout (() => reject (new Error ('response body did not settle')), 5000);
         });
-        await assert.rejects (Promise.race ([ exchange.fetch (url + '/reset'), deadline ]), (error) => {
-            return error instanceof NetworkError && !(error instanceof RequestTimeout);
-        });
+        await assert.rejects (Promise.race ([ exchange.fetch (url + '/reset'), deadline ]), (error) => error instanceof NetworkError && !(error instanceof RequestTimeout));
         await assert.rejects (Promise.race ([ exchange.fetch (url + '/stall'), deadline ]), RequestTimeout);
         assert.deepStrictEqual (await exchange.fetch (url + '/complete'), { 'ok': true });
         const parserError = new TypeError ('parser');
-        exchange.handleErrors = () => {
-            throw parserError;
-        };
+        exchange.handleErrors = () => { throw parserError; };
         await assert.rejects (exchange.fetch (url + '/complete'), (error) => error === parserError);
     } finally {
         clearTimeout (watchdog);

@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"strings"
 
@@ -11,32 +10,18 @@ import (
 )
 
 const (
-	// ROOT_DIR = "/../../"
 	ROOT_DIR = "/../"
 	BASE_DIR = "go/tests/types/static/"
 )
 
-var Red = "\033[31m"
-var GreenC = "\033[32m"
-var YellowC = "\033[33m"
-var BlueC = "\033[34m"
-var Reset = "\033[0m"
+func Green(str string) { fmt.Println("\033[32m" + str + "\033[0m") }
+func Blue(str string)  { fmt.Println("\033[34m" + str + "\033[0m") }
 
-func Green(str string) {
-	fmt.Println(GreenC + str + Reset)
-}
-
-func Yellow(str string) {
-	fmt.Println(YellowC + str + Reset)
-}
-
-func Blue(str string) {
-	fmt.Println(BlueC + str + Reset)
-}
-
-func Assert(cond bool) {
-	if !cond {
-		panic("Assertion failed")
+func Assert(conds ...bool) {
+	for _, cond := range conds {
+		if !cond {
+			panic("Assertion failed")
+		}
 	}
 }
 
@@ -48,194 +33,103 @@ func GetRootDir() string {
 	if strings.HasSuffix(dir, "/ccxt") {
 		return dir + "/"
 	}
-	res := dir + ROOT_DIR
-	return res
+	return dir + ROOT_DIR
 }
 
-func IoFileRead(path any, decode ...any) any {
-	var shouldDecode bool
-	if len(decode) > 0 {
-		shouldDecode = decode[0].(bool)
+func readStaticJSON(rel string) any {
+	content, err := os.ReadFile(GetRootDir() + rel)
+	if err != nil {
+		panic(err)
 	}
-
-	switch p := path.(type) {
-	case string:
-		content, err := ioutil.ReadFile(p)
-		if err != nil {
-			panic(err)
-		}
-
-		if shouldDecode {
-			var result any
-			err := json.Unmarshal(content, &result)
-			if err != nil {
-				panic(err)
-			}
-			return result
-		}
-		var result any
-		_ = json.Unmarshal(content, &result)
-		return result
-	default:
-		return nil
+	var result any
+	if err := json.Unmarshal(content, &result); err != nil {
+		panic(err)
 	}
+	return result
 }
 
-func testOrderBook(exchange *ccxt.Binance) {
+func assertOrderBook(ob ccxt.OrderBook) {
+	Assert(*ob.Symbol == "BTC/USDT", len(ob.Asks) > 0, len(ob.Bids) > 0)
+	Assert(ob.Asks[0][0] > 0, ob.Asks[0][1] > 0)
+}
+
+func testOrderBook(ex *ccxt.Binance) {
 	Blue("Testing OrderBook type")
-	obFile := GetRootDir() + BASE_DIR + "orderbook.json"
-	obFileContent := IoFileRead(obFile, true)
-
-	parsedOb := exchange.ParseOrderBook(obFileContent, "BTC/USDT")
-	typedOb := ccxt.NewOrderBook(parsedOb)
-	Assert(*typedOb.Symbol == "BTC/USDT")
-	Assert(len(typedOb.Asks) > 0)
-	Assert(len(typedOb.Bids) > 0)
-	Assert(typedOb.Asks[0][0] > 0)
-	Assert(typedOb.Asks[0][1] > 0)
+	assertOrderBook(ccxt.NewOrderBook(ex.ParseOrderBook(readStaticJSON(BASE_DIR+"orderbook.json"), "BTC/USDT")))
 }
 
-func testOHLCV(exchange *ccxt.Binance) {
+func testOHLCV(ex *ccxt.Binance) {
 	Blue("Testing OHLCV type")
-	ohlcvFile := GetRootDir() + BASE_DIR + "ohlcv.json"
-	ohlcvContent := IoFileRead(ohlcvFile, true)
-
-	parsed := exchange.ParseOHLCVs(exchange.ToArray(ohlcvContent), nil, "1m", nil, nil, false)
-	typedOHLCV := ccxt.NewOHLCVArray(parsed)
-	Assert(len(typedOHLCV) > 0)
-	Assert(typedOHLCV[0].Close > 0)
-	Assert(typedOHLCV[0].High > 0)
-	Assert(typedOHLCV[0].Low > 0)
-	Assert(typedOHLCV[0].Open > 0)
-	Assert(typedOHLCV[0].Volume > 0)
-	Assert(typedOHLCV[0].Timestamp > 0)
+	typed := ccxt.NewOHLCVArray(ex.ParseOHLCVs(ex.ToArray(readStaticJSON(BASE_DIR+"ohlcv.json")), nil, "1m", nil, nil, false))
+	Assert(len(typed) > 0)
+	o := typed[0]
+	Assert(o.Close > 0, o.High > 0, o.Low > 0, o.Open > 0, o.Volume > 0, o.Timestamp > 0)
 }
 
-func testTrade(exchange *ccxt.Binance) {
+func testTrade(ex *ccxt.Binance) {
 	Blue("Testing Trade type")
-	file := GetRootDir() + BASE_DIR + "trades.json"
-	content := IoFileRead(file, true)
-	market := ccxt.SafeMapGet(exchange.Markets, "BTC/USDT")
-	parsed := exchange.ParseTrades(content, market)
-	typed := ccxt.NewTradeArray(parsed)
+	market := ccxt.SafeMapGet(ex.Markets, "BTC/USDT")
+	typed := ccxt.NewTradeArray(ex.ParseTrades(readStaticJSON(BASE_DIR+"trades.json"), market))
 	Assert(len(typed) > 0)
-	Assert(*typed[0].Symbol == "BTC/USDT")
-	Assert(*typed[0].Side != "")
-	Assert(*typed[0].Price > 0)
-	Assert(*typed[0].Amount > 0)
-	Assert(typed[0].Info != nil)
-
+	t := typed[0]
+	Assert(*t.Symbol == "BTC/USDT", *t.Side != "", *t.Price > 0, *t.Amount > 0, t.Info != nil)
 }
 
-func testTicker(exchange *ccxt.Binance) {
+func testTicker(ex *ccxt.Binance) {
 	Blue("Testing Ticker type")
-	file := GetRootDir() + BASE_DIR + "tickers.json"
-	content := IoFileRead(file, true)
-
-	parsed := exchange.ParseTickers(content)
-	typed := ccxt.NewTickers(parsed)
-	ticker := typed.Tickers["BTC/USDT"]
-	Assert(*ticker.Symbol == "BTC/USDT")
-	Assert(*ticker.Datetime != "")
-	Assert(*ticker.Timestamp > 0)
-	Assert(*ticker.Close > 0)
-	Assert(*ticker.Last > 0)
-	Assert(ticker.Info != nil)
+	ticker := ccxt.NewTickers(ex.ParseTickers(readStaticJSON(BASE_DIR + "tickers.json"))).Tickers["BTC/USDT"]
+	Assert(*ticker.Symbol == "BTC/USDT", *ticker.Datetime != "", *ticker.Timestamp > 0, *ticker.Close > 0, *ticker.Last > 0, ticker.Info != nil)
 }
 
-func testOrder(exchange *ccxt.Binance) {
+func testOrder(ex *ccxt.Binance) {
 	Blue("Testing Order type")
-	file := GetRootDir() + BASE_DIR + "orders.json"
-	content := IoFileRead(file, true)
-
-	parsed := exchange.ParseOrders(content)
-	typed := ccxt.NewOrderArray(parsed)
+	typed := ccxt.NewOrderArray(ex.ParseOrders(readStaticJSON(BASE_DIR + "orders.json")))
 	Assert(len(typed) > 0)
-	Assert(*typed[0].Id != "")
-	Assert(*typed[0].Symbol != "")
-	Assert(*typed[0].Side != "")
-	Assert(*typed[0].Status != "")
-	Assert(*typed[0].Price > 0)
-	Assert(*typed[0].Amount > 0)
-	Assert(typed[0].Info != nil)
+	o := typed[0]
+	Assert(*o.Id != "", *o.Symbol != "", *o.Side != "", *o.Status != "", *o.Price > 0, *o.Amount > 0, o.Info != nil)
 }
 
-func testPosition(exchange *ccxt.Binance) {
+func testPosition(ex *ccxt.Binance) {
 	Blue("Testing Position type")
-	file := GetRootDir() + BASE_DIR + "positions.json"
-	content := IoFileRead(file, true).([]any)
-
-	// parsed := exchange.ParsePositions(content) // binance has multiple parsers :/
-	parsedPositions := []any{}
+	content := readStaticJSON(BASE_DIR + "positions.json").([]any)
+	parsedPositions := make([]any, 0, len(content))
 	for _, item := range content {
-		parsed := exchange.ParsePositionRisk(item.(map[string]any))
-		parsedPositions = append(parsedPositions, parsed)
+		parsedPositions = append(parsedPositions, ex.ParsePositionRisk(item.(map[string]any)))
 	}
 	typed := ccxt.NewPositionArray(parsedPositions)
 	Assert(len(typed) > 0)
-	Assert(*typed[1].Symbol != "")
-	Assert(*typed[1].Side != "")
-	Assert(*typed[1].Contracts > 0)
-	Assert(*typed[1].Timestamp > 0)
-	Assert(*typed[1].Datetime != "")
-	Assert(typed[0].Info != nil)
+	p := typed[1]
+	Assert(*p.Symbol != "", *p.Side != "", *p.Contracts > 0, *p.Timestamp > 0, *p.Datetime != "", typed[0].Info != nil)
 }
 
-func testBalance(exchange *ccxt.Binance) {
+func testBalance(ex *ccxt.Binance) {
 	Blue("Testing Balance type")
-	file := GetRootDir() + BASE_DIR + "balance.json"
-	content := IoFileRead(file, true)
-
-	parsed := exchange.ParseBalanceCustom(content.(map[string]any), "linear", nil, false)
-	typed := ccxt.NewBalances(parsed)
-	freeUsdt := typed.Free["USDT"]
-	usedUsdt := typed.Used["USDT"]
-	Assert(*freeUsdt > 0)
-	Assert(*usedUsdt > 0)
-	Assert(*typed.Balances["USDT"].Free > 0)
-	Assert(*typed.Balances["USDT"].Used > 0)
+	content := readStaticJSON(BASE_DIR + "balance.json").(map[string]any)
+	typed := ccxt.NewBalances(ex.ParseBalanceCustom(content, "linear", nil, false))
+	Assert(*typed.Free["USDT"] > 0, *typed.Used["USDT"] > 0, *typed.Balances["USDT"].Free > 0, *typed.Balances["USDT"].Used > 0)
 }
 
-func testWsOrderBook(exchange *ccxt.Binance) {
+func testWsOrderBook(ex *ccxt.Binance) {
 	Blue("Testing WS OrderBook type")
-	obFile := GetRootDir() + BASE_DIR + "orderbook.json"
-	obFileContent := IoFileRead(obFile, true)
-
-	wsOrderBook := exchange.OrderBook()
-	parsedOb := exchange.ParseOrderBook(obFileContent, "BTC/USDT")
-	wsOrderBook.Reset(parsedOb)
-	typedOb := ccxt.NewOrderBookFromWs(wsOrderBook)
-	Assert(wsOrderBook != nil)
-	Assert(wsOrderBook.Symbol == "BTC/USDT")
-	Assert(wsOrderBook.Bids != nil)
-	Assert(wsOrderBook.Asks != nil)
-	Assert(*typedOb.Symbol == "BTC/USDT")
-	Assert(len(typedOb.Asks) > 0)
-	Assert(len(typedOb.Bids) > 0)
-	Assert(typedOb.Asks[0][0] > 0)
-	Assert(typedOb.Asks[0][1] > 0)
+	wsOrderBook := ex.OrderBook()
+	wsOrderBook.Reset(ex.ParseOrderBook(readStaticJSON(BASE_DIR+"orderbook.json"), "BTC/USDT"))
+	Assert(wsOrderBook != nil, wsOrderBook.Symbol == "BTC/USDT", wsOrderBook.Bids != nil, wsOrderBook.Asks != nil)
+	assertOrderBook(ccxt.NewOrderBookFromWs(wsOrderBook))
 }
 
 func initExchangeOffline() *ccxt.Binance {
 	exchange := ccxt.NewBinance(nil)
-	marketsFile := GetRootDir() + "ts/src/test/static/markets/binance.json"
-	marketsContent := IoFileRead(marketsFile, true)
-	ccxt.SafeMapReplace(exchange.Markets, marketsContent.(map[string]any))
+	ccxt.SafeMapReplace(exchange.Markets, readStaticJSON("ts/src/test/static/markets/binance.json").(map[string]any))
 	exchange.LoadMarkets()
 	return exchange
 }
 
 func main() {
 	exchange := initExchangeOffline()
-
-	testOrderBook(exchange)
-	testOHLCV(exchange)
-	testTrade(exchange)
-	testTicker(exchange)
-	testOrder(exchange)
-	testPosition(exchange)
-	testBalance(exchange)
-	testWsOrderBook(exchange)
-
+	for _, fn := range []func(*ccxt.Binance){
+		testOrderBook, testOHLCV, testTrade, testTicker, testOrder, testPosition, testBalance, testWsOrderBook,
+	} {
+		fn(exchange)
+	}
 	Green("All tests passed")
 }

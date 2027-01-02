@@ -1,10 +1,8 @@
 // NO_AUTO_TRANSPILE
 // @ts-nocheck
-
 import assert from 'assert';
 import ccxt from '../../../../ccxt.js';
 
-// Stub for optional *-proxy-agent dependencies.
 class NodeStyleAgent {
     constructor (proxyUrl) {
         this.proxyUrl = proxyUrl;
@@ -28,11 +26,11 @@ async function createExchange (config = {}) {
 
 async function testSharedProxyUrl () {
     const cases = [
-        { 'restKey': 'httpProxy', 'wsKey': 'wsProxy', 'url': 'http://127.0.0.1:8910' },
-        { 'restKey': 'httpsProxy', 'wsKey': 'wssProxy', 'url': 'https://127.0.0.1:8911' },
-        { 'restKey': 'socksProxy', 'wsKey': 'wsSocksProxy', 'url': 'socks5://127.0.0.1:8912' },
+        [ 'httpProxy', 'wsProxy', 'http://127.0.0.1:8910' ],
+        [ 'httpsProxy', 'wssProxy', 'https://127.0.0.1:8911' ],
+        [ 'socksProxy', 'wsSocksProxy', 'socks5://127.0.0.1:8912' ],
     ];
-    for (const { restKey, wsKey, url } of cases) {
+    for (const [ restKey, wsKey, url ] of cases) {
         const exchange = await createExchange ({ [restKey]: url, [wsKey]: url });
         const dispatcher = exchange.getFetchProxyDispatcher (url);
         try {
@@ -63,7 +61,6 @@ async function testIndependentFifoCaps () {
         assert.strictEqual (Object.keys (exchange.proxyDictionaries).length, 1, 'rotating WS proxies must not evict REST dispatchers');
         assert.strictEqual (exchange.getFetchProxyDispatcher (restUrl), dispatcher, 'REST dispatcher must remain cached after WS cache eviction');
         assert.strictEqual (dispatcher.closed, false, 'REST dispatcher must remain open after WS cache eviction');
-
         const keptWsUrl = 'http://127.0.0.1:' + (9000 + maxSize + 3);
         const keptWsAgent = exchange.proxyAgentDictionaries[keptWsUrl];
         for (let i = 1; i <= maxSize; i++) {
@@ -81,9 +78,7 @@ async function testIndependentFifoCaps () {
     }
 }
 
-async function testProxyAgentCache () {
+export default async function testProxyAgentCache () {
     await testSharedProxyUrl ();
     await testIndependentFifoCaps ();
 }
-
-export default testProxyAgentCache;

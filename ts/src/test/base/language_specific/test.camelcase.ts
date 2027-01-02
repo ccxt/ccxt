@@ -25,45 +25,29 @@ function testCamelCasePropertyConversion () {
     }
     const props = index (propNames);
 
-    // eslint-disable-next-line no-restricted-syntax
     for (const k of Array.from (propsSeenBefore)) {
         const propValue = exchange[k];
-        const propIsTruthy = (propValue !== undefined) && (propValue !== null) && (propValue !== false) && (propValue !== 0) && (propValue !== '');
-        if (propIsTruthy && !props.has (k)) {
+        if (propValue !== undefined && propValue !== null && propValue !== false && propValue !== 0 && propValue !== '' && !props.has (k)) {
             throw new Error (`missing prop: ${k}`);
         }
     }
-
-    // for (const k of Array.from (props)) {
-    //     if (!propsSeenBefore.has (k)) {
-    //         log.magenta.noLocate (`+ ${k}`)
-    //     }
-    // }
-
-}
-
-function testCamelCasePropertyConversion2 () {
-    class Derived extends Exchange {}
-    const derived = new Derived ();
-    equal (typeof derived.load_markets, 'function');
 }
 
 function testUnCamelCase () {
-    equal (unCamelCase ('parseOHLCVs'), 'parse_ohlcvs');
-    equal (unCamelCase ('safeString2'), 'safe_string_2');
-    equal (unCamelCase ('safeStringN'), 'safe_string_n');
-    equal (unCamelCase ('convertOHLCVToTradingView'), 'convert_ohlcv_to_trading_view');
-    equal (unCamelCase ('fetchL2OrderBook'), 'fetch_l2_order_book');
-    equal (unCamelCase ('stringToBase64'), 'string_to_base64');
-    equal (unCamelCase ('base64ToString'), 'base64_to_string');
-    equal (unCamelCase ('parseHTTPResponse'), 'parse_http_response');
-    equal (unCamelCase ('hasFetchOHLCV'), 'has_fetch_ohlcv');
+    const cases = [
+        [ 'parseOHLCVs', 'parse_ohlcvs' ], [ 'safeString2', 'safe_string_2' ], [ 'safeStringN', 'safe_string_n' ],
+        [ 'convertOHLCVToTradingView', 'convert_ohlcv_to_trading_view' ], [ 'fetchL2OrderBook', 'fetch_l2_order_book' ],
+        [ 'stringToBase64', 'string_to_base64' ], [ 'base64ToString', 'base64_to_string' ],
+        [ 'parseHTTPResponse', 'parse_http_response' ], [ 'hasFetchOHLCV', 'has_fetch_ohlcv' ],
+    ];
+    for (const [ input, expected ] of cases) {
+        equal (unCamelCase (input), expected);
+    }
 }
 
-function testCamelCase () {
+export default function testCamelCase () {
     testUnCamelCase ();
     testCamelCasePropertyConversion ();
-    testCamelCasePropertyConversion2 ();
+    class Derived extends Exchange {}
+    equal (typeof (new Derived ()).load_markets, 'function');
 }
-
-export default testCamelCase;

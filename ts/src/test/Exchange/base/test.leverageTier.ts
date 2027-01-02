@@ -2,17 +2,9 @@ import { Exchange } from "../../../../ccxt.js";
 import testSharedMethods from './test.sharedMethods.js';
 
 function testLeverageTier (exchange: Exchange, skippedProperties: object, method: string, entry: object) {
-    const format = {
-        'tier': exchange.parseNumber ('1'),
-        'minNotional': exchange.parseNumber ('0'),
-        'maxNotional': exchange.parseNumber ('5000'),
-        'maintenanceMarginRate': exchange.parseNumber ('0.01'),
-        'maxLeverage': exchange.parseNumber ('25'),
-        'info': {},
-    };
-    const emptyAllowedFor = [ 'maintenanceMarginRate' ];
-    testSharedMethods.assertStructure (exchange, skippedProperties, method, entry, format, emptyAllowedFor);
-    //
+    const n = exchange.parseNumber ('1');
+    const format = { 'tier': n, 'minNotional': n, 'maxNotional': n, 'maintenanceMarginRate': n, 'maxLeverage': n, 'info': {} };
+    testSharedMethods.assertStructure (exchange, skippedProperties, method, entry, format, [ 'maintenanceMarginRate' ]);
     testSharedMethods.assertGreaterOrEqual (exchange, skippedProperties, method, entry, 'tier', '0');
     testSharedMethods.assertGreaterOrEqual (exchange, skippedProperties, method, entry, 'minNotional', '0');
     testSharedMethods.assertGreaterOrEqual (exchange, skippedProperties, method, entry, 'maxNotional', '0');

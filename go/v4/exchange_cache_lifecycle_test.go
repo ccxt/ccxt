@@ -6,12 +6,6 @@ import (
 	"time"
 )
 
-// Native lifecycle tests for the Go caches: goroutine ownership and panic
-// propagation have no counterpart in the shared TypeScript cache tests.
-
-// A discarded cache must not leave a goroutine behind. Exchanges drop caches on
-// every unwatch, positions-snapshot reload (e.g. after a reconnect) and Close,
-// so a per-cache goroutine grows without bound in a long-running process.
 func TestArrayCacheDiscardedCachesDoNotLeakGoroutines(t *testing.T) {
 	settle := func() int {
 		for i := 0; i < 3; i++ {
@@ -33,24 +27,13 @@ func TestArrayCacheDiscardedCachesDoNotLeakGoroutines(t *testing.T) {
 	}
 }
 
-// A panic inside a cache operation must reach the caller, where the generated
-// exchange code recovers it into an error, and must not leave the cache locked.
 func TestArrayCacheOperationPanicReachesCallerAndUnlocks(t *testing.T) {
 	cache := NewArrayCache(8)
-	func() {
-		defer func() {
-			if recover() == nil {
-				t.Fatal("panic inside a cache operation was not propagated to the caller")
-			}
-		}()
-		cache.submit(func() { panic("boom") })
-	}()
+	if recoverPanic(func() { cache.submit(func() { panic("boom") }) }) == nil {
+		t.Fatal("panic inside a cache operation was not propagated to the caller")
+	}
 	done := make(chan struct{})
-	go func() {
-		cache.Append(map[string]any{"symbol": "A", "id": "1"})
-		cache.GetLimit(nil, nil)
-		close(done)
-	}()
+	go func() { cache.Append(map[string]any{"symbol": "A", "id": "1"}); cache.GetLimit(nil, nil); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):

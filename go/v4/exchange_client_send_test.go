@@ -13,28 +13,18 @@ func TestWatchThrottlesSubscriptions(t *testing.T) {
 			ex.DerivedExchange = ex
 			ex.initSafeMaps()
 			ex.EnableRateLimit = true
-			watch := ex.Watch
-			var hash any = "ticker"
+			watch, hash := ex.Watch, any("ticker")
 			if name == "WatchMultiple" {
-				watch = ex.WatchMultiple
-				hash = []string{"ticker"}
+				watch, hash = ex.WatchMultiple, []string{"ticker"}
 			}
 			subscribe := func(client *WSClient) error {
 				t.Helper()
-				// Skip dialing but leave the socket absent. The failed write settles
-				// the watch after throttling, without sleeps or network traffic.
 				client.StartedConnecting = true
 				client.Connected.(*Future).Resolve(true)
 				defer client.Reject(errors.New("test complete"))
-				select {
-				case result := <-watch(client.Url, hash, "subscribe"):
-					return result.Err
-				case <-time.After(2 * time.Second):
-					t.Fatal("watch did not settle")
-					return nil
-				}
+				result, _ := receiveWithin(t, watch(client.Url, hash, "subscribe"))
+				return result.Err
 			}
-
 			ex.Options.Store("ws", map[string]any{"cost": 3})
 			client := ex.Client("wss://example.invalid/default")
 			limiter, ok := client.Throttle.(*Throttler)
@@ -49,7 +39,6 @@ func TestWatchThrottlesSubscriptions(t *testing.T) {
 			if state.Tokens != -3 {
 				t.Errorf("tokens after subscription = %v, want -3", state.Tokens)
 			}
-
 			denied := errors.New("throttle denied subscription")
 			ex.Options.Store("ws", map[string]any{"cost": 3, "Throttle": func(cost any) error {
 				if cost != 3 {
@@ -64,18 +53,10 @@ func TestWatchThrottlesSubscriptions(t *testing.T) {
 	}
 }
 
-// Send must not block forever when the client is not connected. The nil
-// Connection branch previously rejected the internal future but never sent on
-// the returned channel, so callers doing `<-client.SendAsync(msg)` (see Exchange.watch)
-// would hang indefinitely after a disconnect.
 func TestClientSendNotConnectedDoesNotBlock(t *testing.T) {
 	client := NewClient("wss://example.invalid", nil, nil, nil, nil)
-	// a freshly constructed client has a nil Connection
-
-	ch := client.SendAsync(map[string]any{"op": "subscribe"})
-
 	select {
-	case received := <-ch:
+	case received := <-client.SendAsync(map[string]any{"op": "subscribe"}):
 		if received.Err == nil {
 			t.Fatalf("expected an error on the channel, got %v", received.Value)
 		}

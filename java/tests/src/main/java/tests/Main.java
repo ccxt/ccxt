@@ -1,40 +1,27 @@
 package tests;
 
+import java.util.Arrays;
 import tests.base.TestInit;
 import tests.exchange.TestMain;
 
 public class Main {
-
     public static String[] args = {};
 
     public static void main(String[] args) {
         Main.args = args;
-        var argsList = java.util.Arrays.asList(args);
-        var isBaseTests = argsList.contains("--baseTests");
-        var runAll = argsList.contains("--all");
-        var isWs = argsList.contains("--ws");
-
-        var argsWithoutFlags = argsList.stream().filter(arg -> !arg.startsWith("--")).toArray(String[]::new);
-        String exchangeId = null;
-        String symbol = null;
-        String methodName = null;
-        if (argsWithoutFlags.length > 0) {
-            exchangeId = argsWithoutFlags[0];
-            symbol = (argsWithoutFlags.length > 1) ? argsWithoutFlags[1] : null;
-            methodName = (argsWithoutFlags.length > 2) ? argsWithoutFlags[2] : null;
-        }
+        var argsList = Arrays.asList(args);
+        var positional = argsList.stream().filter(a -> !a.startsWith("--")).toArray(String[]::new);
         System.out.println("Running tests...");
-
-        if (isBaseTests) {
+        if (argsList.contains("--baseTests")) {
             System.out.println("Running base tests...");
-            var baseTests = new TestInit();
-            baseTests.baseTestsInit().join();
+            new TestInit().baseTestsInit().join();
             return;
         }
-        var testsClass = new TestMain();
-        testsClass.init(exchangeId, symbol, methodName).join();
-        // lingering non-daemon threads (ws clients, executors) must not keep
-        // the jvm alive after the tests are done — the ci step would hang
+        String exchangeId = positional.length > 0 ? positional[0] : null;
+        String symbol = positional.length > 1 ? positional[1] : null;
+        String methodName = positional.length > 2 ? positional[2] : null;
+        new TestMain().init(exchangeId, symbol, methodName).join();
+        // Non-daemon WS/executor threads must not keep the JVM alive after tests finish.
         System.exit(0);
     }
 }

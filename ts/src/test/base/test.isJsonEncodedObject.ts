@@ -1,30 +1,16 @@
-
-
 import assert from 'assert';
 import ccxt from '../../../ccxt.js';
 
 function testIsJsonEncodedObject () {
-    const exchange = new ccxt.Exchange ({
-        'id': 'sampleexchange',
-    });
-    assert (exchange.isJsonEncodedObject ('{"key":"value"}'));
-    assert (exchange.isJsonEncodedObject ('{}'));
-    assert (exchange.isJsonEncodedObject ('[]'));
-    // todo: the belows  are not ideal, but currently valid
-    assert (exchange.isJsonEncodedObject ('{x'));
-    assert (exchange.isJsonEncodedObject ('[x'));
-    assert (exchange.isJsonEncodedObject ('{'));
-    assert (exchange.isJsonEncodedObject ('['));
-    // invalid
-    assert (!exchange.isJsonEncodedObject ('x'));
-    assert (!exchange.isJsonEncodedObject (''));
-    assert (!exchange.isJsonEncodedObject ('}'));
-    assert (!exchange.isJsonEncodedObject (']'));
-    assert (!exchange.isJsonEncodedObject ('null'));
-    assert (!exchange.isJsonEncodedObject ('undefined'));
-    // todo: maybe some updates, if ever
-    // assert (!exchange.isJsonEncodedObject ('{"key":value}'));
-    // assert (!exchange.isJsonEncodedObject ('{key:"value"}'));
+    const exchange = new ccxt.Exchange ({ 'id': 'sampleexchange' });
+    const valid = [ '{"key":"value"}', '{}', '[]', '{x', '[x', '{', '[' ];
+    for (let i = 0; i < valid.length; i++) {
+        assert (exchange.isJsonEncodedObject (valid[i]));
+    }
+    const invalid = [ 'x', '', '}', ']', 'null', 'undefined' ];
+    for (let i = 0; i < invalid.length; i++) {
+        assert (!exchange.isJsonEncodedObject (invalid[i]));
+    }
 }
 
 export default testIsJsonEncodedObject;

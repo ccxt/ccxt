@@ -1,12 +1,6 @@
-
-// ----------------------------------------------------------------------------
 // @ts-nocheck
 import assert from 'assert';
 import ccxt from '../../../ccxt.js';
-
-// ----------------------------------------------------------------------------
-// will try to place a buy order at the minimum price level on minimum amount possible
-// will skip if balance is positive or market limits are not set
 
 export default async (exchange, symbol, balance) => {
     if ((exchange.has['createOrder'] === undefined) || (exchange.has['createOrder'] === false)) {
@@ -25,7 +19,7 @@ export default async (exchange, symbol, balance) => {
         return;
     }
     let minPrice = price.min;
-    let minAmount = amount.min; // will be adjusted co cover minCost if needed
+    let minAmount = amount.min;
     const minCost = cost.min;
     if (minPrice === undefined || minAmount === undefined || minCost === undefined) {
         console.log ('min limits are not set, will not test order creation');
@@ -40,8 +34,7 @@ export default async (exchange, symbol, balance) => {
         console.log ('balance is not set, cannot ensure safety, will not test order creation');
         return;
     }
-    // eslint-disable-next-line
-    const { base, quote } = market;
+    const { quote } = market;
     if (balance[quote] !== undefined && balance[quote].total > 0) {
         console.log ('balance is not empty, will not test order creation');
         return;

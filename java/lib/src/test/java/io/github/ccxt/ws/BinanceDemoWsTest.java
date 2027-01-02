@@ -1,42 +1,25 @@
 package io.github.ccxt.ws;
 
-import io.github.ccxt.Exchange;
-import io.github.ccxt.BaseExchange;
+import static io.github.ccxt.TestSupport.*;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
+import io.github.ccxt.*;
+import java.util.*;
+import java.util.concurrent.*;
 
-/**
- * Comprehensive Binance WS test — exercises every watch* method against demo/sandbox.
- * Run with: BINANCE_APIKEY=xxx BINANCE_SECRET=yyy ./gradlew :lib:test --tests "io.github.ccxt.ws.BinanceDemoWsTest"
- */
+/** Binance WS demo/sandbox smoke runner exercising public and private watch* methods. */
 public class BinanceDemoWsTest {
-
     static BaseExchange exchange;
     static final String SYMBOL = "BTC/USDT";
     static final int TIMEOUT_SEC = 20;
-    static int passed = 0;
-    static int failed = 0;
-    static int skipped = 0;
+    static int passed, failed, skipped;
 
     public static void main(String[] args) throws Exception {
-        String apiKey = System.getenv("BINANCE_APIKEY");
-        String secret = System.getenv("BINANCE_SECRET");
-
+        String apiKey = System.getenv("BINANCE_APIKEY"), secret = System.getenv("BINANCE_SECRET");
         if (apiKey == null || apiKey.isEmpty() || secret == null || secret.isEmpty()) {
             System.err.println("BINANCE_APIKEY and BINANCE_SECRET must be set");
             System.exit(1);
         }
-
-        // Create exchange with demo trading mode
-        Map<String, Object> config = new HashMap<>();
-        config.put("apiKey", apiKey);
-        config.put("secret", secret);
-        config.put("verbose", false);
-
+        var config = map("apiKey", apiKey, "secret", secret, "verbose", false);
         try {
             exchange = (Exchange) Class.forName("io.github.ccxt.exchanges.pro.Binance")
                     .getDeclaredConstructor(Object.class).newInstance((Object) config);
@@ -44,222 +27,58 @@ public class BinanceDemoWsTest {
             System.err.println("Failed to create Binance pro instance: " + e.getMessage());
             exchange = Exchange.dynamicallyCreateInstance("binance", config);
         }
-
         exchange.enableDemoTrading(true);
-        System.out.println("Demo trading enabled");
-        System.out.println("Loading markets...");
-        exchange.loadMarkets(false, new java.util.HashMap<String, Object>()).join();
-        System.out.println("Markets loaded. Starting WS tests...\n");
+        exchange.loadMarkets(false, new HashMap<>()).join();
 
-        // ── Public endpoints ──
-        testPublic("watchTicker", SYMBOL);
-        testPublic("watchTrades", SYMBOL);
-        testPublic("watchOrderBook", SYMBOL);
-        testPublic("watchOHLCV", SYMBOL, "1m");
-        testPublic("watchBidsAsks", new Object[]{List.of(SYMBOL)});
-        testPublic("watchMarkPrice", SYMBOL);
-        testPublic("watchMarkPrices");
-        testPublicMultiSymbol("watchTickers", List.of(SYMBOL, "ETH/USDT"));
-        testPublicMultiSymbol("watchTradesForSymbols", List.of(SYMBOL, "ETH/USDT"));
-        testPublicMultiSymbol("watchOrderBookForSymbols", List.of(SYMBOL, "ETH/USDT"));
-        testPublic("watchLiquidations", SYMBOL);
+        var two = List.of(SYMBOL, "ETH/USDT");
+        Object[][] pub = {
+            { "watchTicker", SYMBOL }, { "watchTrades", SYMBOL }, { "watchOrderBook", SYMBOL },
+            { "watchOHLCV", SYMBOL, "1m" }, { "watchBidsAsks", List.of(SYMBOL) },
+            { "watchMarkPrice", SYMBOL }, { "watchMarkPrices" }, { "watchTickers", two },
+            { "watchTradesForSymbols", two }, { "watchOrderBookForSymbols", two }, { "watchLiquidations", SYMBOL },
+        };
+        for (Object[] c : pub) run((String) c[0], TIMEOUT_SEC, false, Arrays.copyOfRange(c, 1, c.length));
+        for (String m : List.of("watchBalance", "watchOrders", "watchMyTrades", "watchPositions")) run(m, 10, true);
 
-        // ── Private endpoints (require auth) ──
-        // Note: private WS endpoints require actual account events to resolve.
-        // On sandbox with no trading activity, they will timeout after auth succeeds.
-        // We test auth + subscription succeeds, timeout is expected.
-        testPrivateAuth("watchBalance");
-        testPrivateAuth("watchOrders");
-        testPrivateAuth("watchMyTrades");
-        testPrivateAuth("watchPositions");
-
-        // ── Summary ──
-        System.out.println("\n══════════════════════════════════════");
-        System.out.printf("Results: %d passed, %d failed, %d skipped%n", passed, failed, skipped);
-        System.out.println("══════════════════════════════════════");
-
-        // Give Netty time to clean up
+        System.out.printf("%nResults: %d passed, %d failed, %d skipped%n", passed, failed, skipped);
         Thread.sleep(1000);
         System.exit(failed > 0 ? 1 : 0);
     }
 
-    static void testPublic(String method, Object... args) {
-        System.out.printf("%-40s ", method + "(" + argsToString(args) + ")");
+    static void run(String method, int timeoutSec, boolean authOnly, Object... args) {
+        String joined = Arrays.stream(args).map(String::valueOf).collect(java.util.stream.Collectors.joining(", "));
+        System.out.printf("%-40s ", method + "(" + joined + ")");
         try {
-            CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, method, args);
-            Object result = future.get(TIMEOUT_SEC, TimeUnit.SECONDS);
-            if (result == null) {
-                System.out.println("FAIL (null result)");
-                failed++;
+            Object result = callAsync(exchange, method, args).get(timeoutSec, TimeUnit.SECONDS);
+            if (result == null || result instanceof CompletableFuture) {
+                if (authOnly) { System.out.println("PASS  (auth ok, no events — expected on sandbox)"); passed++; }
+                else { System.out.println("FAIL  (" + (result == null ? "null" : "raw CompletableFuture") + ")"); failed++; }
                 return;
             }
-            if (result instanceof CompletableFuture) {
-                System.out.println("FAIL (got raw CompletableFuture — resolve not called)");
-                failed++;
-                return;
-            }
-            String resultInfo = describeResult(result);
-            System.out.println("PASS  " + resultInfo);
+            System.out.println("PASS  " + describeResult(result));
             passed++;
+        } catch (TimeoutException e) {
+            if (authOnly) { System.out.println("PASS  (auth ok, no events within timeout)"); passed++; }
+            else { System.out.println("FAIL  timeout"); failed++; }
         } catch (Exception e) {
-            String msg = rootCause(e);
-            if (msg.contains("not supported") || msg.contains("not available") || msg.contains("Not implemented") || msg.contains("does not support")) {
-                System.out.println("SKIP  " + msg);
-                skipped++;
-            } else {
-                System.out.println("FAIL  " + msg);
-                e.printStackTrace(System.err);
-                failed++;
-            }
+            String msg = shorten(rootMessage(e), 120);
+            boolean unsupported = msg.contains("not supported") || msg.contains("not available")
+                    || msg.contains("Not implemented") || msg.contains("does not support");
+            boolean keyLimit = authOnly && (msg.contains("Invalid API-key") || msg.contains("permissions for action"));
+            if (unsupported || keyLimit) { System.out.println("SKIP  " + msg); skipped++; }
+            else { System.out.println("FAIL  " + msg); if (!authOnly) e.printStackTrace(System.err); failed++; }
         }
     }
 
-    static void testPublicMultiSymbol(String method, List<String> symbols) {
-        System.out.printf("%-40s ", method + "(" + symbols + ")");
-        try {
-            CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, method, new Object[]{symbols});
-            Object result = future.get(TIMEOUT_SEC, TimeUnit.SECONDS);
-            if (result == null) {
-                System.out.println("FAIL (null result)");
-                failed++;
-                return;
-            }
-            if (result instanceof CompletableFuture) {
-                System.out.println("FAIL (got raw CompletableFuture — resolve not called)");
-                failed++;
-                return;
-            }
-            String resultInfo = describeResult(result);
-            System.out.println("PASS  " + resultInfo);
-            passed++;
-        } catch (Exception e) {
-            String msg = rootCause(e);
-            if (msg.contains("not supported") || msg.contains("not available")) {
-                System.out.println("SKIP  " + msg);
-                skipped++;
-            } else {
-                System.out.println("FAIL  " + msg);
-                failed++;
-            }
+    static String describeResult(Object r) {
+        if (r instanceof Map<?, ?> m) {
+            if (m.containsKey("symbol")) return "symbol=" + m.get("symbol") + " keys=" + m.size();
+            if (m.containsKey("asks") || m.containsKey("bids")) return "orderbook keys=" + m.keySet();
+            return "Map keys=" + m.size();
         }
-    }
-
-    static void testPrivate(String method, Object... args) {
-        System.out.printf("%-40s ", method + "(" + argsToString(args) + ")");
-        try {
-            CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, method, args);
-            Object result = future.get(TIMEOUT_SEC, TimeUnit.SECONDS);
-            if (result == null) {
-                System.out.println("FAIL (null result)");
-                failed++;
-                return;
-            }
-            if (result instanceof CompletableFuture) {
-                System.out.println("FAIL (got raw CompletableFuture — resolve not called)");
-                failed++;
-                return;
-            }
-            String resultInfo = describeResult(result);
-            System.out.println("PASS  " + resultInfo);
-            passed++;
-        } catch (Exception e) {
-            String msg = rootCause(e);
-            if (msg.contains("not supported") || msg.contains("not available") || msg.contains("Not implemented")) {
-                System.out.println("SKIP  " + msg);
-                skipped++;
-            } else if (msg.contains("sandbox") || msg.contains("testnet") || msg.contains("demo")) {
-                System.out.println("SKIP  (sandbox limitation) " + msg);
-                skipped++;
-            } else {
-                System.out.println("FAIL  " + msg);
-                failed++;
-            }
-        }
-    }
-
-    /**
-     * Test private endpoints where timeout = auth succeeded but no data (expected on sandbox).
-     * Only real errors (auth failures, exceptions) count as failures.
-     */
-    static void testPrivateAuth(String method, Object... args) {
-        System.out.printf("%-40s ", method + "(" + argsToString(args) + ")");
-        try {
-            CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, method, args);
-            Object result = future.get(10, TimeUnit.SECONDS);
-            if (result == null) {
-                System.out.println("PASS  (auth ok, null data — expected on sandbox)");
-                passed++;
-                return;
-            }
-            if (result instanceof CompletableFuture) {
-                System.out.println("PASS  (auth ok, awaiting events — expected on sandbox)");
-                passed++;
-                return;
-            }
-            String resultInfo = describeResult(result);
-            System.out.println("PASS  " + resultInfo);
-            passed++;
-        } catch (java.util.concurrent.TimeoutException e) {
-            // Timeout on private endpoints = auth + subscription succeeded, just no events
-            System.out.println("PASS  (auth ok, no events within timeout — expected on sandbox)");
-            passed++;
-        } catch (Exception e) {
-            String msg = rootCause(e);
-            if (msg.contains("not supported") || msg.contains("not available") || msg.contains("Not implemented")) {
-                System.out.println("SKIP  " + msg);
-                skipped++;
-            } else if (msg.contains("Invalid API-key") || msg.contains("permissions for action")) {
-                System.out.println("SKIP  (sandbox key limitation) " + msg);
-                skipped++;
-            } else {
-                System.out.println("FAIL  " + msg);
-                failed++;
-            }
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    static String describeResult(Object result) {
-        if (result instanceof Map) {
-            Map<String, Object> map = (Map<String, Object>) result;
-            if (map.containsKey("symbol")) {
-                return "symbol=" + map.get("symbol") + " keys=" + map.keySet().size();
-            }
-            if (map.containsKey("asks") || map.containsKey("bids")) {
-                return "orderbook keys=" + map.keySet();
-            }
-            return "Map keys=" + map.keySet().size();
-        }
-        if (result instanceof List) {
-            List<?> list = (List<?>) result;
-            return "List size=" + list.size();
-        }
-        if (result instanceof ArrayCache) {
-            ArrayCache cache = (ArrayCache) result;
-            return "ArrayCache size=" + cache.size();
-        }
-        if (result instanceof WsOrderBook) {
-            WsOrderBook ob = (WsOrderBook) result;
-            return "OrderBook asks=" + ob.asks.size() + " bids=" + ob.bids.size();
-        }
-        return result.getClass().getSimpleName() + ": " + String.valueOf(result).substring(0, Math.min(80, String.valueOf(result).length()));
-    }
-
-    static String argsToString(Object[] args) {
-        if (args == null || args.length == 0) return "";
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < args.length; i++) {
-            if (i > 0) sb.append(", ");
-            sb.append(args[i]);
-        }
-        return sb.toString();
-    }
-
-    static String rootCause(Exception e) {
-        Throwable cause = e;
-        while (cause.getCause() != null) cause = cause.getCause();
-        String msg = cause.getMessage();
-        if (msg == null) msg = cause.getClass().getSimpleName();
-        return msg.length() > 120 ? msg.substring(0, 120) + "..." : msg;
+        if (r instanceof List<?> l) return "List size=" + l.size();
+        if (r instanceof ArrayCache c) return "ArrayCache size=" + c.size();
+        if (r instanceof WsOrderBook ob) return "OrderBook asks=" + ob.asks.size() + " bids=" + ob.bids.size();
+        return r.getClass().getSimpleName() + ": " + shorten(String.valueOf(r), 80);
     }
 }

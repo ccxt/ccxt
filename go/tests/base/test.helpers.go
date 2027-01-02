@@ -6,6 +6,18 @@ import (
 	ccxt "github.com/ccxt/ccxt/go/v4"
 )
 
+func asInt64(v any) (int64, bool) {
+	switch n := v.(type) {
+	case int:
+		return int64(n), true
+	case int64:
+		return n, true
+	case uint8:
+		return int64(n), true
+	}
+	return 0, false
+}
+
 func IsEqual(a, b interface{}) bool {
 	for _, dst := range []*interface{}{&a, &b} {
 		for *dst != nil {
@@ -30,109 +42,62 @@ func IsEqual(a, b interface{}) bool {
 	if a == nil && b == nil {
 		return true
 	}
-	if (a == true && b == false) || (a == false && b == true) {
-		return false
+	if ab, ok := a.(bool); ok {
+		bb, ok := b.(bool)
+		return ok && ab == bb
 	}
-	if (a == true && b == true) || (a == false && b == false) {
-		return true
+	if as, ok := a.(string); ok {
+		bs, ok := b.(string)
+		return ok && as == bs
 	}
-	switch aVal := a.(type) {
-	case int:
-		switch bVal := b.(type) {
-		case int:
-			return aVal == bVal
-		case int64:
-			return int64(aVal) == bVal
-		case float64:
-			return float64(aVal) == bVal
+	if ai, aok := asInt64(a); aok {
+		if bi, bok := asInt64(b); bok {
+			return ai == bi
 		}
-	case uint8:
-		switch bVal := b.(type) {
-		case uint8:
-			return aVal == bVal
-		case int64:
-			return int64(aVal) == bVal
-		case float64:
-			return float64(aVal) == bVal
+		bf, bok := b.(float64)
+		return bok && float64(ai) == bf
+	}
+	if af, aok := a.(float64); aok {
+		if bi, bok := asInt64(b); bok {
+			return af == float64(bi)
 		}
-	case int64:
-		switch bVal := b.(type) {
-		case int:
-			return aVal == int64(bVal)
-		case int64:
-			return aVal == bVal
-		case float64:
-			return float64(aVal) == bVal
-		}
-	case float64:
-		switch bVal := b.(type) {
-		case int:
-			return aVal == float64(bVal)
-		case int64:
-			return aVal == float64(bVal)
-		case float64:
-			return aVal == bVal
-		}
-	case string:
-		if bVal, ok := b.(string); ok {
-			return aVal == bVal
-		}
+		bf, bok := b.(float64)
+		return bok && af == bf
 	}
 	return false
 }
 
 func ReturnPanicError[T any](ch chan ccxt.AsyncResult[T]) {
-	// recover() only stops a panic when called directly by the deferred function,
-	// so this cannot delegate to ccxt.ReturnPanicError
-	if r := recover(); r != nil {
-		if r != "break" {
-			ch <- ccxt.AsyncResult[T]{Err: ccxt.RecoveredError(r)}
-		}
+	if r := recover(); r != nil && r != "break" {
+		ch <- ccxt.AsyncResult[T]{Err: ccxt.RecoveredError(r)}
 	}
+}
+
+func derefPtr[T any](p *T) any {
+	if p == nil {
+		return nil
+	}
+	return *p
 }
 
 func DerefScalar(v any) any {
 	switch p := v.(type) {
 	case *string:
-		if p == nil {
-			return nil
-		}
-		return *p
+		return derefPtr(p)
 	case *int64:
-		if p == nil {
-			return nil
-		}
-		return *p
+		return derefPtr(p)
 	case *float64:
-		if p == nil {
-			return nil
-		}
-		return *p
+		return derefPtr(p)
 	case *bool:
-		if p == nil {
-			return nil
-		}
-		return *p
+		return derefPtr(p)
 	case *int:
-		if p == nil {
-			return nil
-		}
-		return *p
+		return derefPtr(p)
 	case *[]string:
-		if p == nil {
-			return nil
-		}
-		return *p
+		return derefPtr(p)
 	case *[]any:
-		if p == nil {
-			return nil
-		}
-		return *p
+		return derefPtr(p)
 	case *map[string]any:
-		if p == nil {
-			return nil
-		}
-		return *p
+		return derefPtr(p)
 	case *any:
 		if p == nil {
 			return nil

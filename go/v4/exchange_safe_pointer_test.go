@@ -5,36 +5,26 @@ import (
 	"testing"
 )
 
-// The BaseExchange Safe* accessor methods return typed pointers: a nil pointer means the
-// key was absent, a non-nil pointer means present (so a present zero stays distinct).
-// A typed nil boxed in `any` is NOT `== nil`, which is why every shim routes through
-// derefScalar; the tests below pin both halves.
+func newSafePtrExchange() *BaseExchange { return &BaseExchange{} }
 
-func newSafePtrExchange() *BaseExchange {
-	return &BaseExchange{}
+func assertPtrEq[T comparable](t *testing.T, label string, got *T, want T) {
+	t.Helper()
+	if got == nil || *got != want {
+		t.Errorf("%s: got %v, want %v", label, got, want)
+	}
 }
 
 func TestSafeStringReturnsPointer(t *testing.T) {
 	this := newSafePtrExchange()
 	dict := map[string]any{"symbol": "BTC/USDT"}
-
-	got := this.SafeString(dict, "symbol")
-	if got == nil {
-		t.Fatalf("present key returned nil pointer")
-	}
-	if *got != "BTC/USDT" {
-		t.Errorf("present key: got %q, want %q", *got, "BTC/USDT")
-	}
-
-	absent := this.SafeString(dict, "missing")
-	if absent != nil {
+	assertPtrEq(t, "present key", this.SafeString(dict, "symbol"), "BTC/USDT")
+	if absent := this.SafeString(dict, "missing"); absent != nil {
 		t.Errorf("absent key: got %v, want nil", absent)
 	}
 }
 
 func TestSafeStringTypedNilIsNotUntypedNil(t *testing.T) {
-	this := newSafePtrExchange()
-	absent := this.SafeString(map[string]any{}, "missing")
+	absent := newSafePtrExchange().SafeString(map[string]any{}, "missing")
 	if absent != nil {
 		t.Fatalf("expected nil *string")
 	}
@@ -46,12 +36,8 @@ func TestSafeStringTypedNilIsNotUntypedNil(t *testing.T) {
 	}
 }
 
-// Pinned CURRENT behaviour: SafeValueN treats a present empty string as absent, so
-// SafeString on a present "" yields a nil pointer. This PR must not change that.
 func TestSafeStringPresentEmptyStringMatchesToday(t *testing.T) {
-	this := newSafePtrExchange()
-	got := this.SafeString(map[string]any{"k": ""}, "k")
-	if got != nil {
+	if got := newSafePtrExchange().SafeString(map[string]any{"k": ""}, "k"); got != nil {
 		t.Errorf("present empty string: got %v, want nil (pre-existing quirk)", got)
 	}
 }
@@ -59,15 +45,8 @@ func TestSafeStringPresentEmptyStringMatchesToday(t *testing.T) {
 func TestSafeIntegerReturnsPointer(t *testing.T) {
 	this := newSafePtrExchange()
 	dict := map[string]any{"ts": int64(1700000000000), "zero": int64(0)}
-
-	got := this.SafeInteger(dict, "ts")
-	if got == nil || *got != int64(1700000000000) {
-		t.Errorf("present int: got %v", got)
-	}
-	zero := this.SafeInteger(dict, "zero")
-	if zero == nil || *zero != 0 {
-		t.Errorf("present zero must be a non-nil pointer to 0, got %v", zero)
-	}
+	assertPtrEq(t, "present int", this.SafeInteger(dict, "ts"), int64(1700000000000))
+	assertPtrEq(t, "present zero", this.SafeInteger(dict, "zero"), int64(0))
 	if absent := this.SafeInteger(dict, "missing"); absent != nil {
 		t.Errorf("absent key: got %v, want nil", absent)
 	}
@@ -76,33 +55,18 @@ func TestSafeIntegerReturnsPointer(t *testing.T) {
 func TestSafeFloatReturnsPointer(t *testing.T) {
 	this := newSafePtrExchange()
 	dict := map[string]any{"price": 1.5, "zero": 0.0}
-
-	got := this.SafeFloat(dict, "price")
-	if got == nil || *got != 1.5 {
-		t.Errorf("present float: got %v", got)
-	}
-	zero := this.SafeFloat(dict, "zero")
-	if zero == nil || *zero != 0.0 {
-		t.Errorf("present zero must be a non-nil pointer to 0, got %v", zero)
-	}
+	assertPtrEq(t, "present float", this.SafeFloat(dict, "price"), 1.5)
+	assertPtrEq(t, "present zero", this.SafeFloat(dict, "zero"), 0.0)
 	if absent := this.SafeFloat(dict, "missing"); absent != nil {
 		t.Errorf("absent key: got %v, want nil", absent)
 	}
 }
 
-// SafeBool / SafeDict live in the GENERATED exchange_generated.go and still return `any`,
-// so they are pinned here on the property that matters: present-false and present-dict
-// stay distinguishable from absent.
 func TestSafeBoolReturnsPointer(t *testing.T) {
 	this := newSafePtrExchange()
 	dict := map[string]any{"ok": false}
-
-	got := this.SafeBool(dict, "ok")
-	if derefScalar(got) != false {
+	if got := this.SafeBool(dict, "ok"); derefScalar(got) != false || derefScalar(got) == nil {
 		t.Errorf("present false: got %#v, want false", got)
-	}
-	if derefScalar(got) == nil {
-		t.Errorf("present false must not read as absent")
 	}
 	if absent := this.SafeBool(dict, "missing"); derefScalar(absent) != nil {
 		t.Errorf("absent key: got %#v, want nil", absent)
@@ -113,9 +77,7 @@ func TestSafeDictReturnsPointer(t *testing.T) {
 	this := newSafePtrExchange()
 	inner := map[string]any{"a": int64(1)}
 	dict := map[string]any{"info": inner}
-
-	got := derefScalar(this.SafeDict(dict, "info"))
-	if !reflect.DeepEqual(got, inner) {
+	if got := derefScalar(this.SafeDict(dict, "info")); !reflect.DeepEqual(got, inner) {
 		t.Errorf("present dict: got %#v, want %#v", got, inner)
 	}
 	if absent := this.SafeDict(dict, "missing"); derefScalar(absent) != nil {
@@ -123,59 +85,25 @@ func TestSafeDictReturnsPointer(t *testing.T) {
 	}
 }
 
-// The typed-nil-in-any trap is handled by derefScalar in every caller-facing shim, so an
-// absent pointer result behaves exactly like an untyped nil and a present one exactly
-// like the plain value.
 func TestSafePointerIsNotTruthy(t *testing.T) {
 	this := newSafePtrExchange()
-	empty := map[string]any{}
-	absent := this.SafeString(empty, "missing")
-
-	if derefScalar(absent) != nil {
-		t.Errorf("derefScalar(absent pointer) = %#v, want nil", derefScalar(absent))
+	if got := derefScalar(this.SafeString(map[string]any{}, "missing")); got != nil {
+		t.Errorf("derefScalar(absent pointer) = %#v, want nil", got)
 	}
-
 	present := this.SafeString(map[string]any{"k": "10"}, "k")
-	if present == nil {
-		t.Fatalf("present key returned nil")
-	}
+	assertPtrEq(t, "present", present, "10")
 	if derefScalar(present) != "10" {
 		t.Errorf("derefScalar(&\"10\") = %#v, want \"10\"", derefScalar(present))
 	}
-	if *present != "10" {
-		t.Errorf("*present = %q, want \"10\"", *present)
+	if StringLe(present, "20") != StringLe("10", "20") || StringLe("5", present) != StringLe("5", "10") {
+		t.Errorf("StringLe pointer mismatch")
 	}
-	if StringLe(present, "20") != StringLe("10", "20") {
-		t.Errorf("StringLe(ptr, ...) != StringLe(value, ...)")
-	}
-	if StringLe("5", present) != StringLe("5", "10") {
-		t.Errorf("StringLe(..., ptr) != StringLe(..., value)")
-	}
-
-	presentInt := this.SafeInteger(map[string]any{"k": int64(7)}, "k")
-	if presentInt == nil || *presentInt != 7 {
-		t.Errorf("SafeInteger(&7) = %v, want 7", presentInt)
-	}
+	assertPtrEq(t, "SafeInteger(&7)", this.SafeInteger(map[string]any{"k": int64(7)}, "k"), int64(7))
 }
 
-// A non-string default is coerced with ToString so numeric defaults still surface;
-// SafeString(map{}, "k", 0) returns a pointer to "0".
 func TestSafeStringNumericDefaultStillSurfaces(t *testing.T) {
 	this := newSafePtrExchange()
-	got := this.SafeString(map[string]any{}, "k", 0)
-	if got == nil {
-		t.Fatalf("numeric default returned nil pointer")
-	}
-	if *got != "0" {
-		t.Errorf("numeric default: got %q, want %q", *got, "0")
-	}
-
-	gotInt := this.SafeInteger(map[string]any{}, "k", 5)
-	if gotInt == nil || *gotInt != int64(5) {
-		t.Errorf("int default: got %v, want pointer to 5", gotInt)
-	}
-	gotFloat := this.SafeFloat(map[string]any{}, "k", 2)
-	if gotFloat == nil || *gotFloat != 2.0 {
-		t.Errorf("float default: got %v, want pointer to 2", gotFloat)
-	}
+	assertPtrEq(t, "numeric default", this.SafeString(map[string]any{}, "k", 0), "0")
+	assertPtrEq(t, "int default", this.SafeInteger(map[string]any{}, "k", 5), int64(5))
+	assertPtrEq(t, "float default", this.SafeFloat(map[string]any{}, "k", 2), 2.0)
 }

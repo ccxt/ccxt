@@ -1,10 +1,6 @@
 // NO_AUTO_TRANSPILE
 // @ts-nocheck
 
-// native ts test, intentionally not transpiled - validateServerSsl = false must let both REST and WS
-// connect to a server with a self-signed, expired, hostname-mismatching certificate, while the default
-// (true) must reject it. the shared server lives in ts/src/test/static/ssl-server/server.cjs
-
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
@@ -42,10 +38,9 @@ async function startSslServer () {
 }
 
 async function connectWs (exchange, url) {
-    // a failed handshake is reported through onError (the connected future stays pending)
     const received = new Promise ((resolve, reject) => {
-        exchange.handleMessage = (client, message) => resolve (message);
-        exchange.onError = (client, error) => reject (error);
+        exchange.handleMessage = (_wsClient, msg) => resolve (msg);
+        exchange.onError = (_wsClient, error) => reject (error);
     });
     const client = exchange.client (url);
     client.connect ().catch (() => {});
@@ -54,28 +49,22 @@ async function connectWs (exchange, url) {
     return message;
 }
 
-async function testValidateServerSsl () {
+export default async function testValidateServerSsl () {
     const { child, port } = await startSslServer ();
     const restUrl = 'https://127.0.0.1:' + port + '/ping';
     const wsUrl = 'wss://127.0.0.1:' + port + '/ws';
     try {
-        // default: certificate must be rejected
         const strict = new ccxt.Exchange ({ 'id': 'ssltest', 'timeout': 5000 });
         assert.strictEqual (strict.validateServerSsl, true);
         await assert.rejects (strict.fetch (restUrl), 'REST must fail against an invalid certificate by default');
         await assert.rejects (connectWs (strict, wsUrl), 'WS must fail against an invalid certificate by default');
         await strict.close ();
-        // disabled: both must succeed
         const lax = new ccxt.Exchange ({ 'id': 'ssltest', 'timeout': 5000, 'validateServerSsl': false });
-        const response = await lax.fetch (restUrl);
-        assert.deepStrictEqual (response, { 'ok': true });
-        const message = await connectWs (lax, wsUrl);
-        assert.deepStrictEqual (message, { 'ok': true });
+        assert.deepStrictEqual (await lax.fetch (restUrl), { 'ok': true });
+        assert.deepStrictEqual (await connectWs (lax, wsUrl), { 'ok': true });
         await lax.close ();
     } finally {
         child.stdin.end ();
         child.kill ();
     }
 }
-
-export default testValidateServerSsl;
