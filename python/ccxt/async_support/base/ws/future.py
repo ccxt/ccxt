@@ -95,12 +95,3 @@ class Future(asyncio.Future):
         out.add_done_callback(_out_done)
 
         return out
-
-
-class SharedFuture(Future):
-
-    def __await__(self):
-        # Await directly so cancellation affects only the caller's mirror.
-        # gather, ensure_future, shield and wait_for (Python <= 3.11) bypass
-        # this method when given the shared future instead of a coroutine.
-        return Future.race([self]).__await__()

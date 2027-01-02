@@ -16,7 +16,7 @@ except ImportError:
 
 from asyncio import sleep, ensure_future, wait_for, gather, shield, current_task, TimeoutError, BaseEventLoop, Future as asyncioFuture
 from ccxt import Exchange, ExchangeClosedByUser, NetworkError, RequestTimeout
-from ccxt.async_support.base.ws.future import Future, SharedFuture
+from ccxt.async_support.base.ws.future import Future
 from ccxt.async_support.base.ws.functions import gunzip, inflate, is_json_encoded_object
 from typing import Dict
 
@@ -118,8 +118,6 @@ class Client(object):
     def reusableFuture(self, message_hash):
         # camelCase on purpose: the transpiler emits `client.reusableFuture(...)`
         # verbatim into python/ccxt/pro/*.py, so this is the only reachable spelling
-        if message_hash not in self.futures or self.futures[message_hash].cancelled():
-            self.futures[message_hash] = SharedFuture()
         return self.future(message_hash)
 
     def resolve(self, result, message_hash):

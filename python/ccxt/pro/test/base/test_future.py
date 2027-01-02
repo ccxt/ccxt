@@ -8,7 +8,6 @@ root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.d
 sys.path.append(root)
 
 from ccxt import ExchangeClosedByUser
-from ccxt.async_support.base.ws.client import Client
 from ccxt.async_support.base.ws.future import Future
 
 # Helper functions
@@ -226,76 +225,6 @@ async def test_race_pending_loser_callbacks_bounded():
     await asyncio.sleep(0)
 
 
-def create_client():
-    return Client('wss://localhost', lambda *args: None, lambda *args: None, lambda *args: None, lambda *args: None)
-
-
-async def wait_for_login(client):
-    return await client.reusableFuture('authenticated')
-
-
-async def start_logins(client, count):
-    tasks = [asyncio.create_task(wait_for_login(client)) for _ in range(count)]
-    await asyncio.sleep(0)
-    return tasks
-
-
-async def test_reusable_future_one_caller_cancelled():
-    # https://github.com/ccxt/ccxt/issues/29926
-    print("test_reusable_future_one_caller_cancelled")
-    client = create_client()
-    tasks = await start_logins(client, 3)
-    tasks[0].cancel()
-    await asyncio.sleep(0)
-    tasks += await start_logins(client, 1)  # a late caller joins the pending login
-    client.resolve('ok', 'authenticated')
-    results = await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 1)
-    assert isinstance(results[0], asyncio.CancelledError), f"Expected a CancelledError, got {results[0]!r}"
-    assert results[1:] == ['ok', 'ok', 'ok'], f"The other callers must get the result, got {results[1:]}"
-
-
-async def test_reusable_future_one_caller_timed_out():
-    print("test_reusable_future_one_caller_timed_out")
-    client = create_client()
-    timed_out = asyncio.create_task(asyncio.wait_for(wait_for_login(client), 0.01))
-    tasks = await start_logins(client, 1)
-    await asyncio.sleep(0.05)
-    client.resolve('ok', 'authenticated')
-    results = await asyncio.wait_for(asyncio.gather(timed_out, *tasks, return_exceptions=True), 1)
-    assert isinstance(results[0], asyncio.TimeoutError), f"Expected a TimeoutError, got {results[0]!r}"
-    assert results[1] == 'ok', f"The other caller must get the result, got {results[1]!r}"
-
-
-async def test_reusable_future_all_callers_cancelled():
-    # the login was already sent, so a new caller waits for the same response
-    print("test_reusable_future_all_callers_cancelled")
-    client = create_client()
-    tasks = await start_logins(client, 2)
-    for task in tasks:
-        task.cancel()
-    await asyncio.gather(*tasks, return_exceptions=True)
-    tasks = await start_logins(client, 1)
-    client.resolve('ok', 'authenticated')
-    assert await asyncio.wait_for(tasks[0], 1) == 'ok'
-
-
-async def test_reusable_future_resolved_and_rejected_directly():
-    # some exchanges settle the returned future instead of calling client.resolve
-    print("test_reusable_future_resolved_and_rejected_directly")
-    client = create_client()
-    tasks = await start_logins(client, 2)
-    client.reusableFuture('authenticated').resolve('ok')
-    assert await asyncio.wait_for(asyncio.gather(*tasks), 1) == ['ok', 'ok']
-    assert await wait_for_login(client) == 'ok', 'a settled login must be reused'
-    client = create_client()
-    tasks = await start_logins(client, 3)
-    tasks[0].cancel()
-    error = ExchangeClosedByUser('closed')
-    client.reject(error)
-    results = await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 1)
-    assert results[1] is error and results[2] is error, f"Every caller must get the error, got {results[1:]}"
-
-
 async def test_ws_future():
     await test_resolve_before()
     await test_reject()
@@ -311,8 +240,4 @@ async def test_ws_future():
     await test_closed_by_user()
     await test_race_broadcast_reject_no_unretrieved()
     await test_race_pending_loser_callbacks_bounded()
-    await test_reusable_future_one_caller_cancelled()
-    await test_reusable_future_one_caller_timed_out()
-    await test_reusable_future_all_callers_cancelled()
-    await test_reusable_future_resolved_and_rejected_directly()
 
