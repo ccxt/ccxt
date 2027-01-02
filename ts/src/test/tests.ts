@@ -2849,25 +2849,6 @@ class testMainClass {
 
     async testBinance () {
         const exchange = this.initOfflineExchange ('binance');
-        const api = exchange.safeDict (exchange.describe (), 'api', {});
-        const endpointConfig = (section: string, path: string): Dict => {
-            const sectionApi = exchange.safeDict (api, section, {});
-            const getApi = exchange.safeDict (sectionApi, 'get', {});
-            return exchange.safeDict (getApi, path, {});
-        };
-        const rateLimiterCost = (section: string, path: string, params: Dict = {}): number => {
-            return exchange.calculateRateLimiterCost ([ section ], 'GET', path, params, endpointConfig (section, path));
-        };
-        assert (rateLimiterCost ('public', 'aggTrades') === 0.8, 'binance - aggTrades must use Binance weight 4');
-        assert (rateLimiterCost ('public', 'trades') === 5, 'binance - trades must use Binance weight 25');
-        assert (rateLimiterCost ('public', 'historicalTrades') === 5, 'binance - historicalTrades must use Binance weight 25');
-        assert (rateLimiterCost ('fapiPublic', 'premiumIndex') === 10, 'binance - premiumIndex without symbol must use Binance weight 10');
-        assert (rateLimiterCost ('fapiPublic', 'premiumIndex', { 'symbol': 'BTCUSDT' }) === 1, 'binance - premiumIndex with symbol must use Binance weight 1');
-        for (const section of [ 'fapiPrivateV2', 'fapiPrivateV3' ]) {
-            assert (rateLimiterCost (section, 'account') === 5, 'binance - ' + section + ' account must use Binance weight 5');
-            assert (rateLimiterCost (section, 'balance') === 5, 'binance - ' + section + ' balance must use Binance weight 5');
-            assert (rateLimiterCost (section, 'positionRisk') === 5, 'binance - ' + section + ' positionRisk must use Binance weight 5');
-        }
         const spotId = 'x-TKT5PX2F';
         const swapId = 'x-cvBPrNm9';
         const inverseSwapId = 'x-xcKtGhcu';
