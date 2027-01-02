@@ -202,6 +202,8 @@ public partial class BaseExchange
             var keepAliveValue = this.safeInteger(wsOptions, "keepAlive", 30000) ?? 30000;
             var keepAlive = keepAliveValue;
             var decompressBinary = this.safeBool(this.options, "decompressBinary", true) as bool? ?? true;
+            // permessage-deflate is offered unless options['ws']['compress'] is 0, as in python
+            var compress = this.safeInteger(wsOptions, "compress", this.safeInteger(ws, "compress", 15)) ?? 15;
             // only hand the client a ping delegate when the exchange overrides ping(); a null
             // delegate tells the client to rely on the runtime keepalive instead
             var pingMethod = this.GetType().GetMethod("ping", new Type[] { typeof(WebSocketClient) });
@@ -213,7 +215,7 @@ public partial class BaseExchange
                 (c, error) => onClose(c, error),
                 // Always unregister the errored client even if an onError override throws before base.onError.
                 (c, error) => { try { onError(c, error); } finally { CleanupClients(c, error); } },
-                this.verbose, keepAlive, decompressBinary, this.validateServerSsl);
+                this.verbose, keepAlive, decompressBinary, this.validateServerSsl, compress != 0);
 
             var wsHeaders = this.safeValue(wsOptions, "headers", new Dictionary<string, object>() { });
             // iterate through headers
