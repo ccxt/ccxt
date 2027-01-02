@@ -2309,7 +2309,7 @@ export default class hyperliquid extends Exchange {
                 }
             }
         }
-        return this.safeNumber (config, 'cost', 1);
+        return this.parseToNumeric (this.safeString (config, 'cost', '1'));
     }
 
     /**

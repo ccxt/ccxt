@@ -13811,7 +13811,7 @@ export default class binance extends Exchange {
                 }
             }
         }
-        return this.safeNumber (config, 'cost', 1);
+        return this.parseToNumeric (this.safeString (config, 'cost', '1'));
     }
 
     // The implicit API supplies the response shape for each path; fetch2 itself handles both objects and lists.

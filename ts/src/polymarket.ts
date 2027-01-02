@@ -2834,7 +2834,7 @@ export default class polymarket extends Exchange {
             }
             return 20;
         }
-        return this.safeNumber (config, 'cost', 1);
+        return this.parseToNumeric (this.safeString (config, 'cost', '1'));
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
