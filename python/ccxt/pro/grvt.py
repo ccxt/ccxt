@@ -109,16 +109,23 @@ class grvt(ccxt.async_support.grvt):
             self.handle_order(client, message)
 
     async def subscribe_multiple(self, messageHashes: list[str], request: dict, rawHashes: list[str], publicOrPrivate: bool = True) -> object:
+        requestId = self.request_id()
         payload = {
             'jsonrpc': '2.0',
             'method': 'subscribe',
             'params': request,
-            'id': self.request_id(),
+            'id': requestId,
         }
         apiPart = 'privateTrading'
         if publicOrPrivate:
             apiPart = 'publicMarket'
-        return await self.watch_multiple(self.safe_string(self.urls['api']['ws'], apiPart), messageHashes, payload, rawHashes)
+        # the request id and the message hashes are recorded on the subscription so
+        # handleErrorMessage can route an error frame back to the exact subscription
+        # that caused it and reject the futures the watchers are actually awaiting
+        return await self.watch_multiple(self.safe_string(self.urls['api']['ws'], apiPart), messageHashes, payload, rawHashes, {
+            'id': requestId,
+            'messageHashes': messageHashes,
+        })
 
     def request_id(self) -> int:
         self.lock_id()
@@ -909,8 +916,44 @@ class grvt(ccxt.async_support.grvt):
             body = self.json(response)
             feedback = self.id + ' ' + body
             message = self.safe_string(error, 'message')
-            self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
-            self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
-            self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
-            raise ExchangeError(self.id + ' ' + body)
+            try:
+                self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
+                self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
+                self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
+                # the ws client calls this from its read loop, which has no recover in the
+                # Go port, so an escaping throw (transpiled to panic) kills the process;
+                # reject the pending future instead, as the other ws venues do
+                raise ExchangeError(feedback)
+            except Exception as e:
+                id = self.safe_string(response, 'id')
+                handled = False
+                if id is not None:
+                    # error frames echo the subscribe request id, so reject only the
+                    # subscription that caused it instead of every pending future
+                    subscriptionKeys = list(client.subscriptions.keys())
+                    for i in range(0, len(subscriptionKeys)):
+                        subscriptionHash = subscriptionKeys[i]
+                        subscription = self.safe_dict(client.subscriptions, subscriptionHash)
+                        subscriptionId = self.safe_string(subscription, 'id')
+                        if id == subscriptionId:
+                            if not handled:
+                                # the subscription key is the venue's raw selector, while the
+                                # watchers await the message hashes recorded at subscribe time;
+                                # a multi-symbol subscribe shares one id across its raw hashes,
+                                # so reject the shared message hashes once
+                                messageHashes = self.safe_string_list(subscription, ['messageHashes'])
+                                if messageHashes is not None:
+                                    for j in range(0, len(messageHashes)):
+                                        messageHash = messageHashes[j]
+                                        # Rejecting an already settled or repeated hash would fail the next watch.
+                                        if messageHash in client.futures:
+                                            client.reject(e, messageHash)
+                                handled = True
+                            # the subscription is dead: dropping it lets a retry re-send it
+                            del client.subscriptions[subscriptionHash]
+                if not handled and id is None:
+                    # no request id to route on: fall back to the connection's pending
+                    # futures, as the other ws venues do
+                    client.reject(e)
+            return True
         return False

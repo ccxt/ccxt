@@ -664,6 +664,26 @@ class bitvavo extends \ccxt\async\bitvavo {
         return Async\await($this->un_watch_channels('ohlcv', $channels, $subMessageHashes, $subscriptionArgs, $params));
     }
 
+    public function restart_order_book(string $url, string $messageHash, string $symbol): void {
+        /**
+         * @ignore
+         * makes a stored orderbook wait for a new snapshot when its market is not subscribed on the current connection, because the updates sent while disconnected are lost
+         * @param {string} $url the websocket url
+         * @param {string} $messageHash the message hash of the orderbook subscription
+         * @param {string} $symbol unified market symbol
+         */
+        $subscriptions = array();
+        if (is_array($this->clients) && array_key_exists($url ?? '', $this->clients)) {
+            $client = $this->client($url);
+            $subscriptions = $client->subscriptions;
+        }
+        if ((is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) && !(is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions))) {
+            $stored = $this->orderbooks[$symbol];
+            $stored['nonce'] = null;
+            $stored->cache = array();
+        }
+    }
+
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_order_book(...))($symbol, $limit, $params);
     }
@@ -703,6 +723,7 @@ class bitvavo extends \ccxt\async\bitvavo {
             'params' => $params,
         );
         $message = $this->extend($request, $params);
+        $this->restart_order_book($url, $messageHash, $symbolValue);
         $orderbook = Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
         return $orderbook->limit();
     }
@@ -753,6 +774,9 @@ class bitvavo extends \ccxt\async\bitvavo {
             'params' => $params,
         );
         $message = $this->extend($request, $params);
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $this->restart_order_book($url, $this->safe_string($messageHashes, $i, ''), $symbolsNormalized[$i]);
+        }
         $orderbook = Async\await($this->watch_multiple($url, $messageHashes, $message, $messageHashes, $subscription));
         return $orderbook->limit();
     }

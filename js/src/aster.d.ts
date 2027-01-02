@@ -64,7 +64,7 @@ export default class aster extends Exchange {
     /**
      * @method
      * @name aster#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
+     * @description fetches recent trades or aggregate trades for a historical range
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#recent-trades-list
@@ -73,6 +73,8 @@ export default class aster extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest trade to fetch
+     * @param {int} [params.fromId] inclusive aggregate trade ID to start from
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
@@ -192,7 +194,7 @@ export default class aster extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest funding rate
+     * @param {int} [params.until] inclusive timestamp in ms of the latest funding rate, returns the last rates up to this time when since is omitted
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     fetchFundingRateHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingRateHistory[]>;

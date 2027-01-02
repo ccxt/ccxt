@@ -280,12 +280,18 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit {
                 (asksSnapshot).add(new ArrayList<Object>(Arrays.asList(askPrice, askSize)));
             }
         }
-        Map<String, Object> _m0 = new HashMap<String, Object>();
-        _m0.put("bids", bidsSnapshot);
-        _m0.put("asks", asksSnapshot);
-        Map<String, Object> snapshot = this.parseOrderBook(_m0, symbol, timestamp, null, null, null, null, null);
-        io.github.ccxt.ws.WsOrderBook orderbook = this.orderBook(snapshot, limit);
-        (this.orderbooks).put(symbol, orderbook);
+        Map<String, Object> snapshot = new HashMap<String, Object>();
+        snapshot.put("symbol", symbol);
+        snapshot.put("bids", this.sortBy(bidsSnapshot, 0L, true));
+        snapshot.put("asks", this.sortBy(asksSnapshot, 0L));
+        snapshot.put("timestamp", timestamp);
+        snapshot.put("datetime", this.iso8601(timestamp));
+        snapshot.put("nonce", null);
+        if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
+            (this.orderbooks).put(symbol, this.orderBook(new HashMap<String, Object>(), limit));
+        }
+        Map<String, Object> orderbook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
+        ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(snapshot);
         String messageHash = ("orderbook:" + symbol);
         (client).resolve(orderbook, messageHash);
     }

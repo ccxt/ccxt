@@ -1,0 +1,105 @@
+---
+title: "How to wait for a limit order to fill on Binance in Rust"
+description: "Place a BTC/USDT limit buy on Binance with CCXT in Rust, poll fetch_order until it fills, and cancel it after a timeout."
+author: CCXT Team
+date: 2026-11-06T14:15:00Z
+tags: [tutorials, rust, binance, orders, automation]
+---
+
+A limit order may fill in a second or never. A program that needs the trade has to watch the order and decide when to give up. This program places a limit buy on Binance, checks it every five seconds, and cancels it if it has not filled in time.
+
+It polls `fetch_order` and looks at the `status`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `SIZE` to the BTC amount; it is required. `WAIT_SECONDS` defaults to 60. Without `SUBMIT=yes` the program is a dry run: it uses public data only and prints what it would do. **With `SUBMIT=yes` it places a real order**, and then it also needs `BINANCE_API_KEY` and `BINANCE_SECRET`.
+
+```rust
+use std::env;
+use std::time::Duration;
+
+use ccxt::{Binance, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let amount: f64 = env::var("SIZE").expect("set SIZE").parse()?;
+    let wait_seconds: u64 = env::var("WAIT_SECONDS").unwrap_or("60".into()).parse()?;
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut config = Config::new();
+    if live {
+        config = config
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET"));
+    }
+    let mut exchange = Binance::with_config(config);
+    exchange.load_markets(false, ()).await?;
+
+    let bid = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .bid
+        .ok_or("ticker has no bid")?;
+    let price: f64 = exchange
+        .price_to_precision(Some(symbol), bid)
+        .ok_or("cannot round the price")?
+        .parse()?;
+    println!("Limit buy {amount} {symbol} at the best bid {price}, waiting up to {wait_seconds}s for a fill");
+
+    if !live {
+        println!("Dry run: set SUBMIT=yes to place the order");
+        return Ok(());
+    }
+    let order = exchange.create_limit_buy_order(symbol, amount, price, Params::none()).await?;
+    let id = order.id.ok_or("the exchange returned no order id")?;
+
+    let mut waited = 0;
+    loop {
+        let current = exchange.fetch_order(&id, Some(symbol), Params::none()).await?;
+        let status = current.status.as_deref().unwrap_or("unknown").to_string();
+        println!("after {waited}s: {status}, filled {:?}", current.filled);
+        if status != "open" {
+            break; // closed (filled) or canceled by something else
+        }
+        if waited >= wait_seconds {
+            exchange.cancel_order(&id, Some(symbol), Params::none()).await?;
+            let last = exchange.fetch_order(&id, Some(symbol), Params::none()).await?;
+            println!("timed out: canceled with {:?} filled", last.filled);
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        waited += 5;
+    }
+    Ok(())
+}
+```
+
+```bash
+SIZE=0.001 cargo run
+```
+
+## Check the result
+
+A dry run prints the plan and stops:
+
+```text
+Limit buy 0.001 BTC/USDT at the best bid 50924.38, waiting up to 60s for a fill
+Dry run: set SUBMIT=yes to place the order
+```
+
+With `SUBMIT=yes` each poll prints the status and the filled amount. The loop ends when the status is no longer `open`: `closed` means it filled.
+
+After a timeout the program cancels and then reads the order once more. That last read matters: the order can fill, fully or partly, in the moment before the cancel arrives, and only the final `filled` value tells you what you bought. Polling every five seconds is fine for one order. To follow many orders, use the order stream in `ccxt-pro` instead.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

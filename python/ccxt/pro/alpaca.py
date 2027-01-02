@@ -338,7 +338,6 @@ class alpaca(ccxt.async_support.alpaca):
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trade structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.unifiedMargin]: use unified margin account
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         url = self.urls['api']['ws']['trading']
@@ -362,7 +361,7 @@ class alpaca(ccxt.async_support.alpaca):
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolResolved, limit)
-        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+        return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved, True)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -510,14 +509,13 @@ class alpaca(ccxt.async_support.alpaca):
         event = self.safe_string(data, 'event')
         if event != 'fill' and event != 'partial_fill':
             return
-        rawOrder = self.safe_dict(data, 'order', {})
-        myTrades = self.myTrades
-        if myTrades is None:
-            limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            myTrades = ArrayCacheBySymbolById(limit)
-        trade = self.parse_my_trade(rawOrder)
+        trade = self.parse_my_trade(data)
         if trade is None:
             return
+        if self.myTrades is None:
+            limit = self.safe_integer(self.options, 'tradesLimit', 1000)
+            self.myTrades = ArrayCacheBySymbolById(limit)
+        myTrades = self.myTrades
         myTrades.append(trade)
         tradeSymbol = self.safe_string(trade, 'symbol', '')
         messageHash = 'myTrades:' + tradeSymbol
@@ -527,63 +525,54 @@ class alpaca(ccxt.async_support.alpaca):
 
     def parse_my_trade(self, trade: dict, market: Market = None) -> Optional[Trade]:
         #
+        # the fill event envelope, the order snapshot is nested
+        #
         #    {
-        #        "id": "c2470331-8993-4051-bf5d-428d5bdc9a48",
-        #        "client_order_id": "0f1f3764-107a-4d09-8b9a-d75a11738f5c",
-        #        "created_at": "2022-12-16T02:28:51.673531798-05:00",
-        #        "updated_at": "2022-12-16T02:28:51.678736847-05:00",
-        #        "submitted_at": "2022-12-16T02:28:51.673015558-05:00",
-        #        "filled_at": null,
-        #        "expired_at": null,
-        #        "cancel_requested_at": null,
-        #        "canceled_at": null,
-        #        "failed_at": null,
-        #        "replaced_at": null,
-        #        "replaced_by": null,
-        #        "replaces": null,
-        #        "asset_id": "276e2673-764b-4ab6-a611-caf665ca6340",
-        #        "symbol": "BTC/USD",
-        #        "asset_class": "crypto",
-        #        "notional": null,
-        #        "qty": "0.01",
-        #        "filled_qty": "0",
-        #        "filled_avg_price": null,
-        #        "order_class": '',
-        #        "order_type": "market",
-        #        "type": "market",
-        #        "side": "buy",
-        #        "time_in_force": "gtc",
-        #        "limit_price": null,
-        #        "stop_price": null,
-        #        "status": "new",
-        #        "extended_hours": false,
-        #        "legs": null,
-        #        "trail_percent": null,
-        #        "trail_price": null,
-        #        "hwm": null
+        #        "at": "2026-09-18T13:19:45.035521Z",
+        #        "event_id": "01M2TARJCBBPGJ4TG85D0VRCKF",
+        #        "event": "fill",
+        #        "timestamp": "2026-09-18T13:19:45.018819297Z",
+        #        "price": "0.08518",
+        #        "qty": "130",
+        #        "position_qty": "259.025",
+        #        "execution_id": "f3af83c1-4855-41f7-aa1a-40a7d248637c",
+        #        "swap_rate": "1",
+        #        "settle_date": "2026-09-18",
+        #        "order": {
+        #            "id": "9e09dabb-c49a-4531-b895-54247a336467",
+        #            "symbol": "DOGE/USD",
+        #            "qty": "130",
+        #            "filled_qty": "130",
+        #            "filled_avg_price": "0.08518",
+        #            "filled_at": "2026-09-18T13:19:45.018819297Z",
+        #            "type": "market",
+        #            "side": "sell",
+        #            "status": "filled",
+        #            ...
+        #        }
         #    }
         #
-        marketId = self.safe_string(trade, 'symbol')
-        datetime = self.safe_string(trade, 'filled_at')
-        type = self.safe_string(trade, 'type')
+        order = self.safe_dict(trade, 'order', {})
+        marketId = self.safe_string(order, 'symbol')
+        timestamp = self.parse8601(self.safe_string(trade, 'timestamp'))
+        type = self.safe_string(order, 'type')
         if type is None:
             return None
         if type.find('limit') >= 0:
             # might be limit or stop-limit
             type = 'limit'
-        takerOrMaker = 'taker' if (type == 'market') else 'maker'
         return self.safe_trade({
-            'id': self.safe_string(trade, 'i'),
+            'id': self.safe_string(trade, 'execution_id'),
             'info': trade,
-            'timestamp': self.parse8601(datetime),
-            'datetime': datetime,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
             'symbol': self.safe_symbol(marketId, None, '/'),
-            'order': self.safe_string(trade, 'id'),
+            'order': self.safe_string(order, 'id'),
             'type': type,
-            'side': self.safe_string(trade, 'side'),
-            'takerOrMaker': takerOrMaker,
-            'price': self.safe_string(trade, 'filled_avg_price'),
-            'amount': self.safe_string(trade, 'filled_qty'),
+            'side': self.safe_string(order, 'side'),
+            'takerOrMaker': None,
+            'price': self.safe_string(trade, 'price'),
+            'amount': self.safe_string(trade, 'qty'),
             'cost': None,
             'fee': None,
         }, market)

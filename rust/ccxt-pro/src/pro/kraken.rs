@@ -1013,20 +1013,38 @@ impl Kraken {
             // reset in place so that references held by users keep receiving
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = self.orderbooks.lookup(&(symbol));
-            { (orderbook).reset(Value::Dict(Dict::default())); };
-            let mut snapshotStoredAsks: Side = Side::of((orderbook).book_field("asks"));
-            let mut snapshotStoredBids: Side = Side::of((orderbook).book_field("bids"));
-            let mut snapshotAsks: List = self.safe_list_k_t(&(first), "asks");
-            let snapshotAsksLength: i64 = ((snapshotAsks).len() as i64);
-            if ((snapshotAsksLength) > (0i64)) {
-                self.custom_handle_deltas(snapshotStoredAsks, &(snapshotAsks));
+            let mut snapshotBids: List = List::default();
+            {
+                let mut i: i64 = 0i64;
+                let __end_1: i64 = ((b).len() as i64);
+                let __step_2: i64 = 1i64;
+                let mut __first_3 = true;
+                while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                    let mut bid: Option<Dict> = self.safe_dict_or_o(&(b), &(i), Value::Null);
+                    let price: Option<f64> = self.safe_number_k_f64(&(bid), "price");
+                    let amount: Option<f64> = self.safe_number_k_f64(&(bid), "qty");
+                    if (((price).is_some()) && ((amount).is_some())) {
+                        Arc::make_mut(&mut snapshotBids).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount)])));
+                    }
+                }
             }
-            let mut snapshotBids: List = self.safe_list_k_t(&(first), "bids");
-            let snapshotBidsLength: i64 = ((snapshotBids).len() as i64);
-            if ((snapshotBidsLength) > (0i64)) {
-                self.custom_handle_deltas(snapshotStoredBids, &(snapshotBids));
+            let mut snapshotAsks: List = List::default();
+            {
+                let mut i: i64 = 0i64;
+                let __end_4: i64 = ((a).len() as i64);
+                let __step_5: i64 = 1i64;
+                let mut __first_6 = true;
+                while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
+                    let mut ask: Option<Dict> = self.safe_dict_or_o(&(a), &(i), Value::Null);
+                    let price: Option<f64> = self.safe_number_k_f64(&(ask), "price");
+                    let amount: Option<f64> = self.safe_number_k_f64(&(ask), "qty");
+                    if (((price).is_some()) && ((amount).is_some())) {
+                        Arc::make_mut(&mut snapshotAsks).push(Value::Arr(Arc::new(vec![Value::from(price), Value::from(amount)])));
+                    }
+                }
             }
-            orderbook.set_book_meta("symbol", Value::from((symbol).as_deref()));
+            let mut snapshot: Dict = { let mut __m = IndexMap::with_capacity(6); __m.insert("symbol".to_string(), Value::from((symbol).as_deref())); __m.insert("bids".to_string(), Value::Arr(self.sort_by_t(snapshotBids, Value::from(0i64), &[Value::from(true)]))); __m.insert("asks".to_string(), Value::Arr(self.sort_by_t(snapshotAsks, Value::from(0i64), &[]))); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("nonce".to_string(), Value::Null); Arc::new(__m) };
+            { (orderbook).reset(Value::Dict(snapshot)); };
         }
         let _ = BookSlot::limit(&mut orderbook);
         // checksum temporarily disabled because the exchange checksum was not reliable
@@ -1040,10 +1058,10 @@ impl Kraken {
                 // const checkBids = bids.map ((elem) => [ elem['price'], elem['qty'] ]);
                 {
                     let mut i: i64 = 0i64;
-                    let __end_1: i64 = 10i64;
-                    let __step_2: i64 = 1i64;
-                    let mut __first_3 = true;
-                    while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                    let __end_7: i64 = 10i64;
+                    let __step_8: i64 = 1i64;
+                    let mut __first_9 = true;
+                    while { if !__first_9 { i += __step_8; } __first_9 = false; i < __end_7 } {
                         let mut currentAsk: List = self.safe_list_t(Value::from((checkAsks).clone()), &(i));
                         let currentAskLength: i64 = ((currentAsk).len() as i64);
                         let mut formattedAsk: String = ("").to_string();
@@ -1055,10 +1073,10 @@ impl Kraken {
                 }
                 {
                     let mut i: i64 = 0i64;
-                    let __end_4: i64 = 10i64;
-                    let __step_5: i64 = 1i64;
-                    let mut __first_6 = true;
-                    while { if !__first_6 { i += __step_5; } __first_6 = false; i < __end_4 } {
+                    let __end_10: i64 = 10i64;
+                    let __step_11: i64 = 1i64;
+                    let mut __first_12 = true;
+                    while { if !__first_12 { i += __step_11; } __first_12 = false; i < __end_10 } {
                         let mut currentBid: List = self.safe_list_t(Value::from((checkBids).clone()), &(i));
                         let currentBidLength: i64 = ((currentBid).len() as i64);
                         let mut formattedBid: String = ("").to_string();

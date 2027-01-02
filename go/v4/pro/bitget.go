@@ -1858,7 +1858,8 @@ func (this *Bitget) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 	var args map[string]any = map[string]any{
 		"instType": instType,
 	}
-	messageHash = *this.SafeString(args, "instType", "") + ":positions" + messageHash
+	var instTypeValue *string = this.SafeString(args, "instType", "")
+	messageHash = *instTypeValue + ":positions" + messageHash
 	var ptr4 string = "channel"
 	var topicOrChannel *string = &ptr4
 	if uta {
@@ -1889,13 +1890,18 @@ func (this *Bitget) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	v8, _ := r1.Value.([]any)
-	var newPositions []any = v8
+	// Only the first push in a socket read resolves the future. Read the cache
+	// after waking so we also see later pushes, including replacement snapshots.
+	var positionsCache ccxt.WsArrayCache = this.PositionsByType.Get(instTypeValue)
 	if this.NewUpdates {
-		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(newPositions)}
+		// the update count spans every symbol, so take the new rows before the symbol filter
+		var newRowsCount *int64 = positionsCache.GetLimit(nil, nil)
+		var newRows []any = this.FilterBySinceLimit(positionsCache, nil, newRowsCount, "timestamp", true)
+		var symbolRows []any = this.FilterByArrayList(newRows, "symbol", symbolsNormalized)
+		ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySinceLimit(symbolRows, since, limit, "timestamp", true))}
 		return
 	}
-	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(newPositions, symbolsNormalized, since, limit, true))}
+	ch <- ccxt.AsyncResult[[]ccxt.Position]{Value: ccxt.PositionsFromList(this.FilterBySymbolsSinceLimit(positionsCache, symbolsNormalized, since, limit, true))}
 }
 
 func (this *Bitget) HandlePositions(client ccxt.ClientInterface, message map[string]any) {
@@ -1983,6 +1989,13 @@ func (this *Bitget) HandlePositions(client ccxt.ClientInterface, message map[str
 	}
 	var cache ccxt.WsArrayCache = this.PositionsByType.Get(instType)
 	rawPositions, _ := message["data"].([]any)
+	if rawPositions == nil {
+		rawPositions = []any{}
+	}
+	if ((this.NewUpdates) && (action != nil && *action == "update")) && (this.IsEmpty(rawPositions)) {
+		// Without an append the cache still counts the previous batch. An empty snapshot, in contrast, clears it.
+		return
+	}
 	var newPositions []any = []any{}
 	for i := int64(0); i < int64(len(rawPositions)); i++ {
 		rawPosition, _ := rawPositions[i].(map[string]any)

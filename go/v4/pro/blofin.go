@@ -349,7 +349,7 @@ func (this *Blofin) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	var channelName *string = this.SafeString(arg, "channel")
 	data, _ := message["data"].(map[string]any)
 	var marketId *string = this.SafeString(arg, "instId")
-	var market map[string]any = this.SafeMarket(marketId)
+	var market map[string]any = this.SafeMarket(marketId, nil, nil, "swap")
 	var symbol string = *this.SafeString(market, "symbol", "")
 	if !(this.Orderbooks.Get(symbol) != nil) {
 		this.Orderbooks.Store(symbol, this.OrderBook())
@@ -515,11 +515,14 @@ func (this *Blofin) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 			panic(r.Err)
 		}
 	}
-	var symbolsList []string = this.MarketSymbols(symbols, nil, false, false, false)
+	var symbolsList []string = this.MarketSymbols(symbols, nil, false, true, false)
 	var ptr1 string = symbolsList[0]
 	var firstMarket map[string]any = this.Market(&ptr1)
 	var channel string = "tickers"
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("watchBidsAsks", firstMarket, params)
+	if (marketType == nil || *marketType != "swap") || (*this.SafeBool(firstMarket, "spot", false)) {
+		panic(ccxt.NotSupported(this.Id + " watchBidsAsks() only supports swap markets"))
+	}
 	var typeUrls map[string]any
 	if marketType != nil {
 		typeUrls, _ = this.UrlsApiSections["ws"][*marketType].(map[string]any)
@@ -574,7 +577,7 @@ func (this *Blofin) HandleBidAsk(client ccxt.ClientInterface, message map[string
 func (this *Blofin) ParseWsBidAsk(ticker map[string]any, optionalArgs ...any) map[string]any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	var marketId *string = this.SafeString(ticker, "instId")
-	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-")
+	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-", "swap")
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var timestamp *int64 = this.SafeInteger(ticker, "ts")
 	return ccxt.TickerToMap(this.SafeTicker(map[string]any{
@@ -759,7 +762,7 @@ func (this *Blofin) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	rows1, _ := message["data"].([]any)
 	var data []any = rows1
 	var marketId *string = this.SafeString(arg, "instId")
-	var market map[string]any = this.SafeMarket(marketId)
+	var market map[string]any = this.SafeMarket(marketId, nil, nil, "swap")
 	var symbol *string = this.SafeString(market, "symbol", "")
 	var interval string = strings.Replace(*channelName, "candle", "", 1)
 	var unifiedTimeframe *string = this.FindTimeframe(&interval)
@@ -1175,6 +1178,9 @@ func (this *Blofin) watchFundingRateBody(ch chan ccxt.AsyncResult[ccxt.FundingRa
 	}
 	var market map[string]any = this.Market(&symbol)
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("watchFundingRate", market, params)
+	if (marketType == nil || *marketType != "swap") || (*this.SafeBool(market, "spot", false)) {
+		panic(ccxt.NotSupported(this.Id + " watchFundingRate() only supports swap markets"))
+	}
 	s1, _ := market["symbol"].(string)
 	var messageHash string = "fundingRate:" + s1
 	var requestParams map[string]any = map[string]any{
@@ -1257,6 +1263,7 @@ func (this *Blofin) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], isPu
 	var firstSymbol *string = this.SafeString(symbols, 0)
 	if firstSymbol != nil {
 		firstMarket = this.Market(firstSymbol)
+		this.CheckSpotMarket(firstMarket, *callerMethodNameOption)
 	}
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName)
 	if marketType == nil {
@@ -1355,6 +1362,7 @@ func (this *Blofin) unsubscribeMultipleWrapperBody(ch chan ccxt.AsyncResult[bool
 		symbols = this.MarketSymbols(symbolsArray, nil, false, true, false)
 	}
 	var firstMarket map[string]any = this.Market(this.SafeString(symbols, 0))
+	this.CheckSpotMarket(firstMarket, *callerMethodNameOption)
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName)
 	if marketType == nil || *marketType != "swap" {
 		panic(ccxt.NotSupported(this.Id + " " + *callerMethodNameOption + "() does not support " + *marketType + " markets yet"))
@@ -1407,7 +1415,7 @@ func (this *Blofin) HandleUnsubscription(client ccxt.ClientInterface, message ma
 	arg, _ := message["arg"].(map[string]any)
 	var channel *string = this.SafeString(arg, "channel", "")
 	var marketId *string = this.SafeString(arg, "instId")
-	var market map[string]any = this.SafeMarket(marketId)
+	var market map[string]any = this.SafeMarket(marketId, nil, nil, "swap")
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var subMessageHash string = *channel + ":" + symbol
 	if channel != nil && *channel == "trades" {
@@ -1544,8 +1552,8 @@ func (this *Blofin) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	if authenticated == nil {
 		var milliseconds int64 = this.Milliseconds()
 		var timestamp string = strconv.FormatInt(milliseconds, 10)
-		var nonce string = "n_" + timestamp
-		var auth string = "/users/self/verify" + "GET" + timestamp + "" + nonce
+		var nonce string = this.Uuid()
+		var auth string = "/users/self/verify" + "GET" + timestamp + nonce
 		var signature string = this.StringToBase64(this.Hmac(this.Encode(auth), this.Encode(this.Secret), ccxt.Sha256))
 		var request map[string]any = map[string]any{
 			"op": "login",

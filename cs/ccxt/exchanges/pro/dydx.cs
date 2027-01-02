@@ -221,11 +221,20 @@ public partial class dydx : ccxt.dydx
             orderbook = this.orderBook();
         }
         ccxt.pro.IOrderBook orderbookDict = orderbook;
+        if ((this.safeString(message, "type") == "subscribed"))
+        {
+            // A subscription snapshot replaces any levels kept across a reconnect.
+            ccxt.OrderBook snapshot = this.parseOrderBook(content, symbol, null, "bids", "asks", "price", "size");
+            orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
+        }
+        else
+        {
+            List<object> asks = this.safeList(content, "asks", new List<object>() {});
+            List<object> bids = this.safeList(content, "bids", new List<object>() {});
+            this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbookDict["asks"]), asks);
+            this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbookDict["bids"]), bids);
+        }
         orderbookDict["symbol"] = symbol;
-        List<object> asks = this.safeList(content, "asks", new List<object>() {});
-        List<object> bids = this.safeList(content, "bids", new List<object>() {});
-        this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbookDict["asks"]), asks);
-        this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbookDict["bids"]), bids);
         orderbookDict["nonce"] = this.safeInteger(message, "message_id");
         string messageHash = ("orderbook:" + symbol);
         orderbooks[symbol] = orderbook;

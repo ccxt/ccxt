@@ -65,6 +65,7 @@ impl ExchangeBase for Cex {
         match method {
             "watch_balance" => return Box::pin(async move { IntoRaw::into_raw(self.watch_balance(Params::from_arg(args, 0)).await) }),
             "watch_trades" => return Box::pin(async move { IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(Value::as_i64), args.get(2).and_then(Value::as_i64), Params::from_arg(args, 3)).await) }),
+            "un_watch_trades" => return Box::pin(async move { IntoRaw::into_raw(self.un_watch_trades(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
             "watch_ticker" => return Box::pin(async move { IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
             "watch_tickers" => return Box::pin(async move { IntoRaw::into_raw(self.watch_tickers(args.get(0).and_then(Value::to_opt_str_vec), Params::from_arg(args, 1)).await) }),
             "fetch_ticker_ws" => return Box::pin(async move { IntoRaw::into_raw(self.fetch_ticker_ws(args.get(0).and_then(Value::as_text).as_deref().unwrap_or_default(), Params::from_arg(args, 1)).await) }),
@@ -141,6 +142,7 @@ impl Cex {
             "watch_balance" => enqueue_spawn_refs("watch_balance", args),
             "handle_balance" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_balance(&__da0, arg_dict_borrow_ref(args, 1)); },
             "watch_trades" => enqueue_spawn_refs("watch_trades", args),
+            "un_watch_trades" => enqueue_spawn_refs("un_watch_trades", args),
             "handle_trades_snapshot" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_trades_snapshot(&__da0, arg_dict_borrow_ref(args, 1)); },
             "parse_ws_old_trade" => { let __da1 = (if matches!(arg_ref_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val_ref(args, 1))) }); self.parse_ws_old_trade(arg_ref_ref(args, 0), __da1.as_ref()); },
             "handle_trade" => { let __da0 = ClientHandle::from_value(arg_ref_ref(args, 0)); self.handle_trade(&__da0, arg_dict_borrow_ref(args, 1)); },
@@ -190,7 +192,7 @@ impl Cex {
     }
 
     pub fn describe(&self) -> Dict {
-        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = IndexMap::with_capacity(5); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(19); __m.insert("ws".to_string(), Value::from(true)); __m.insert("watchBalance".to_string(), Value::from(true)); __m.insert("watchTicker".to_string(), Value::from(true)); __m.insert("watchTickers".to_string(), Value::from(true)); __m.insert("watchTrades".to_string(), Value::from(true)); __m.insert("watchTradesForSymbols".to_string(), Value::from(false)); __m.insert("watchMyTrades".to_string(), Value::from(true)); __m.insert("watchOrders".to_string(), Value::from(true)); __m.insert("watchOrderBook".to_string(), Value::from(true)); __m.insert("watchOHLCV".to_string(), Value::from(true)); __m.insert("watchPosition".to_string(), Value::Null); __m.insert("createOrderWs".to_string(), Value::from(true)); __m.insert("editOrderWs".to_string(), Value::from(true)); __m.insert("cancelOrderWs".to_string(), Value::from(true)); __m.insert("cancelOrdersWs".to_string(), Value::from(true)); __m.insert("fetchOrderWs".to_string(), Value::from(true)); __m.insert("fetchOpenOrdersWs".to_string(), Value::from(true)); __m.insert("fetchTickerWs".to_string(), Value::from(true)); __m.insert("fetchBalanceWs".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ws".to_string(), Value::from("wss://ws.cex.io/ws")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("orderbook".to_string(), Value::Dict(Dict::default())); __m.insert("watchTrades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("streaming".to_string(), Value::Dict(Dict::default())); __m.insert("exceptions".to_string(), Value::Dict(Dict::default())); Arc::new(__m) })]);
+        return self.deep_extend_t(self.parent.describe(), &[&({ let mut __m = IndexMap::with_capacity(5); __m.insert("has".to_string(), Value::Dict({ let mut __m = IndexMap::with_capacity(20); __m.insert("ws".to_string(), Value::from(true)); __m.insert("watchBalance".to_string(), Value::from(true)); __m.insert("watchTicker".to_string(), Value::from(true)); __m.insert("watchTickers".to_string(), Value::from(true)); __m.insert("watchTrades".to_string(), Value::from(true)); __m.insert("watchTradesForSymbols".to_string(), Value::from(false)); __m.insert("unWatchTrades".to_string(), Value::from(true)); __m.insert("watchMyTrades".to_string(), Value::from(true)); __m.insert("watchOrders".to_string(), Value::from(true)); __m.insert("watchOrderBook".to_string(), Value::from(true)); __m.insert("watchOHLCV".to_string(), Value::from(true)); __m.insert("watchPosition".to_string(), Value::Null); __m.insert("createOrderWs".to_string(), Value::from(true)); __m.insert("editOrderWs".to_string(), Value::from(true)); __m.insert("cancelOrderWs".to_string(), Value::from(true)); __m.insert("cancelOrdersWs".to_string(), Value::from(true)); __m.insert("fetchOrderWs".to_string(), Value::from(true)); __m.insert("fetchOpenOrdersWs".to_string(), Value::from(true)); __m.insert("fetchTickerWs".to_string(), Value::from(true)); __m.insert("fetchBalanceWs".to_string(), Value::from(true)); Arc::new(__m) })); __m.insert("urls".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("api".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("ws".to_string(), Value::from("wss://ws.cex.io/ws")); Arc::new(__m) })); Arc::new(__m) })); __m.insert("options".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("orderbook".to_string(), Value::Dict(Dict::default())); __m.insert("watchTrades".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::Null); Arc::new(__m) })); Arc::new(__m) })); __m.insert("streaming".to_string(), Value::Dict(Dict::default())); __m.insert("exceptions".to_string(), Value::Dict(Dict::default())); Arc::new(__m) })]);
     }
 
     pub fn request_id(&mut self) -> i64 {
@@ -319,6 +321,54 @@ impl Cex {
         }).await?))
     }
 
+    pub async fn un_watch_trades(&mut self, symbol: &str, params: impl Into<Params> + Send) -> Result<Value> {
+        let mut symbol: String = symbol.to_string();
+        let mut params: Dict = params.into().into_dict();
+        Ok(FromRaw::from_raw(call_typed(async move {
+            if (self.markets).is_none() {
+                let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
+            }
+            let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+            let mut symbolValue: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();
+            let mut url: String = self.safe_string_k_opt(self.urls.get("api").unwrap_or(&NULL), "ws", &[]).unwrap_or_default();
+            let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
+            let mut subscriptionHash: String = format!("{}{}", "old:", symbolValue);
+            if (client).has_subscription(Some((subscriptionHash).as_str())) {
+                // leaves the same room watchTrades joined
+                let mut baseId: String = self.safe_string_k_opt(&(market), "base", &[]).unwrap_or_default();
+                let mut quoteId: String = self.safe_string_k_opt(&(market), "quote", &[]).unwrap_or_default();
+                let mut message: Dict = { let mut __m = IndexMap::new(); __m.insert("e".to_string(), Value::from("unsubscribe")); __m.insert("rooms".to_string(), Value::Arr(Arc::new(vec![Value::from(format!("{}{}{}{}", "pair-", baseId, "-", quoteId))]))); Arc::new(__m) };
+                let __try_1 = FutureExt::catch_unwind(AssertUnwindSafe(async {
+                    // use the same connection and throttle as watchTrades so we cannot overtake a queued subscribe
+                    self.send_ws_message(Some((url).as_str()), self.deep_extend_t(&(message), &[&(params)])).await;
+                    #[allow(unreachable_code)]
+                    None::<Value>
+                })).await;
+                if let Ok(Some(__ret)) = __try_1 {
+                    return __ret;
+                } else if let Err(__payload) = __try_1 {
+                    let e = CaughtError::from_panic(__payload);
+                    panic!("{}", network_error(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " could not unsubscribe ", subscriptionHash)));
+                }
+            }
+            // cex does not acknowledge an unsubscribe, it just stops sending the room's messages,
+            // so the subscription is cleaned up as soon as the request is sent
+            let mut currentSymbol: Option<String> = self.safe_string_k_opt(self.options.get("watchTrades").unwrap_or(&NULL), "symbol", &[]);
+            if (((currentSymbol).as_deref()) == Some((symbol).as_str())) {
+                // one symbol is watched at a time, its trades resolve the shared 'trades' hash
+                let mut watchTradesDict: Dict = self.extend_t(Dict::default(), &[&(self.safe_dict_k_t(&(self.options), "watchTrades"))]);
+                { let __key = ("symbol").to_string(); let __item = Value::Null; Arc::make_mut(&mut watchTradesDict).insert(__key, __item); }
+                { let __key = ("watchTrades").to_string(); let __item = Value::Dict(watchTradesDict); Arc::make_mut(&mut self.options).insert(__key, __item); }
+                { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from("trades"), Value::from("unsubscribe:trades"), &[]) };
+            }
+            let mut subscription: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("topic".to_string(), Value::from("trades")); __m.insert("symbols".to_string(), Value::Arr(Arc::new(vec![Value::from(symbol)]))); __m };
+            self.clean_cache(Value::Map(subscription));
+            let mut unsubHash: String = format!("{}{}", "unsubscribe:", subscriptionHash);
+            { let __ba0 = (client).as_value(); self.clean_unsubscription(&__ba0, Value::from(subscriptionHash), Value::from(unsubHash), &[]) };
+            return Value::from(true);
+        }).await?))
+    }
+
     pub fn handle_trades_snapshot(&mut self, client: &ClientHandle, message: &Dict) {
         //
         //     {
@@ -363,6 +413,12 @@ impl Cex {
         //         ]
         //     }
         //
+        let mut symbol: Option<String> = self.safe_string_k_opt(self.options.get("watchTrades").unwrap_or(&NULL), "symbol", &[]);
+        if (((symbol).is_none()) || (!(self.trades.has(&(symbol))))) {
+            // the room sends its history snapshot first, an update before it is a late frame of
+            // a room left by unWatchTrades, which cex does not acknowledge (trade frames carry no pair)
+            return;
+        }
         self.handle_trades_inner(client, message);
     }
 

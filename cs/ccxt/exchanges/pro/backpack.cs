@@ -1116,6 +1116,13 @@ public partial class backpack : ccxt.backpack
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item20) == true ? _item20 : null)?.TryGetValue("public", out var _item21) == true ? _item21 : null));
+        IDictionary<string, object> subscriptions = new Dictionary<string, object>() {};
+        if ((this.clients != null && url != null && this.clients.ContainsKey(url)))
+        {
+            WebSocketClient client = this.client(url);
+            subscriptions = client.subscriptions;
+        }
         for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
             string symbol = ((string)symbolsNormalized[i]);
@@ -1126,6 +1133,13 @@ public partial class backpack : ccxt.backpack
             if (!(((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
             {
                 this.orderbooks[symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
+            }
+            else if (!(((subscriptions != null && ((("orderbook:" + symbol))) is { } _hk22 && subscriptions.ContainsKey(_hk22)))))
+            {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                ccxt.pro.IOrderBook stored = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
+                stored["nonce"] = null;
+                stored.cache = new List<object>() {};
             }
         }
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic(topics, messageHashes, this.omit(query, new List<object>() { "stock", "source" })));

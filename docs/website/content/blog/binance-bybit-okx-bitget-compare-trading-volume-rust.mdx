@@ -1,0 +1,84 @@
+---
+title: "How to compare trading volume across exchanges in Rust"
+description: "Fetch the BTC/USDT ticker from Binance, Bybit, OKX and Bitget with CCXT in Rust and compute each exchange's share of the 24-hour volume."
+author: CCXT Team
+date: 2026-07-11T15:25:00Z
+tags: [tutorials, rust, binance, bybit, okx, bitget, market-data, analytics]
+---
+
+Volume shows where a market is actually traded. This program reads the 24-hour BTC/USDT volume on four exchanges and prints each one's share of the total.
+
+It uses the ticker's quote volume, in USDT, so the numbers are comparable.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,bybit,okx,bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::{Binance, Bitget, Bybit, ExchangeError, Okx, Params, TypedExchange};
+
+async fn volume<E: TypedExchange>(exchange: &mut E, symbol: &str) -> Result<Option<f64>, ExchangeError> {
+    exchange.load_markets(false, ()).await?;
+    let ticker = exchange.fetch_ticker(symbol, Params::none()).await?;
+    // Prefer the quote volume; otherwise value the base volume at the last price.
+    Ok(ticker.quote_volume.or_else(|| Some(ticker.base_volume? * ticker.last?)))
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut rows = vec![
+        ("binance", volume(&mut Binance::new(None), symbol).await?),
+        ("bybit", volume(&mut Bybit::new(None), symbol).await?),
+        ("okx", volume(&mut Okx::new(None), symbol).await?),
+        ("bitget", volume(&mut Bitget::new(None), symbol).await?),
+    ];
+    rows.sort_by(|a, b| b.1.unwrap_or(0.0).total_cmp(&a.1.unwrap_or(0.0)));
+    let total: f64 = rows.iter().filter_map(|r| r.1).sum();
+
+    println!("{symbol} 24h volume by exchange");
+    for (id, volume) in &rows {
+        match volume {
+            Some(volume) => println!("{id:<8} {:>9.1}M USDT {:>6.2}%", volume / 1e6, volume / total * 100.0),
+            None => println!("{id:<8} no volume published"),
+        }
+    }
+    println!("total {:.1}M USDT across the four", total / 1e6);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+BTC/USDT 24h volume by exchange
+binance     1368.9M USDT  44.25%
+bybit        908.6M USDT  29.37%
+okx          468.3M USDT  15.14%
+bitget       347.4M USDT  11.23%
+total 3093.3M USDT across the four
+```
+
+The share is of these four exchanges only, not of the whole market.
+
+Not every exchange reports a quote volume. When it is missing the program estimates it as the base volume times the last price; the `?` operators inside the closure make that estimate `None` if either part is missing. Reported volume is the exchange's own figure and is not audited, so use it as a rough guide to where liquidity is, not as a precise measurement.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

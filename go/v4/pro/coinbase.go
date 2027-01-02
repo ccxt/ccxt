@@ -1384,6 +1384,7 @@ func (this *Coinbase) HandleOrderBook(client ccxt.ClientInterface, message map[s
 		return
 	}
 	var datetime *string = this.SafeString(message, "timestamp")
+	var timestamp *int64 = this.Parse8601(datetime)
 	for i := int64(0); i < int64(len(events)); i++ {
 		event, _ := events[i].(map[string]any)
 		updates, _ := event["updates"].([]any)
@@ -1412,13 +1413,43 @@ func (this *Coinbase) HandleOrderBook(client ccxt.ClientInterface, message map[s
 		}
 		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 		if typeVar != nil && *typeVar == "snapshot" {
+			var bids []any = []any{}
+			var asks []any = []any{}
+			for j := int64(0); j < int64(len(updates)); j++ {
+				trade, _ := updates[j].(map[string]any)
+				var sideId *string = this.SafeString(trade, "side")
+				var side *string = this.SafeString(ccxt.SafeMapGet(this.Options, "sides"), sideId)
+				var price *float64 = this.SafeNumber(trade, "price_level")
+				var amount *float64 = this.SafeNumber(trade, "new_quantity")
+				if side != nil && *side == "asks" {
+					if (price != nil) && (amount != nil) {
+						asks = append(asks, []any{price, amount})
+					}
+				} else if side != nil && *side == "bids" {
+					if (price != nil) && (amount != nil) {
+						bids = append(bids, []any{price, amount})
+					}
+				} else {
+					panic(ccxt.ExchangeError(this.Id + " invalid order book side"))
+				}
+			}
+			var snapshot map[string]any = map[string]any{
+				"symbol":    symbol,
+				"bids":      this.SortBy(bids, 0, true),
+				"asks":      this.SortBy(asks, 0),
+				"timestamp": timestamp,
+				"datetime":  datetime,
+				"nonce":     nil,
+			}
 			// reset in place so consumers holding a reference keep receiving updates after a resync
-			orderbook.Reset(map[string]any{})
+			orderbook.Reset(snapshot)
+			orderbook.SetDatetime(datetime)
+		} else {
+			this.HandleOrderBookHelper(orderbook, updates)
+			orderbook.SetTimestamp(timestamp)
+			orderbook.SetDatetime(datetime)
+			orderbook.SetSymbol(symbol)
 		}
-		this.HandleOrderBookHelper(orderbook, updates)
-		orderbook.SetTimestamp(this.Parse8601(datetime))
-		orderbook.SetDatetime(datetime)
-		orderbook.SetSymbol(symbol)
 		client.Resolve(orderbook, messageHash)
 		this.TryResolveUsdc(client, messageHash, orderbook)
 	}

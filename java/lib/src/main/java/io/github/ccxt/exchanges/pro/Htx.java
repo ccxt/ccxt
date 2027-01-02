@@ -2155,7 +2155,13 @@ public class Htx extends io.github.ccxt.exchanges.Htx {
         Map<String, Object> subscription = this.safeDict(subscriptionsById, id, null);
         if (((subscription) != null)) {
             if (((subscription) != null && (subscription).containsKey("method"))) {
-                this.handleOrderBookSubscription(client, message, subscription);
+                // handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                String method = (String) (((subscription) == null ? null : (subscription).get("method")));
+                switch (method) {
+                    case "handleOrderBookSnapshot" -> this.handleOrderBookSnapshot(client, message, subscription);
+                    case "handleOrderBookSubscription" -> this.handleOrderBookSubscription(client, message, subscription);
+                    case null, default -> throw new RuntimeException("Method not found: " + method + " with 3 args on " + this.getClass().getName());
+                }
             }
             // clean up
             Map<String, Object> _m0 = client.subscriptions;

@@ -1616,7 +1616,9 @@ class bitstamp extends Exchange {
         //     "pair": "BTC/USD"
         // }
         //
-        $marketId = $this->safe_string($ticker, 'pair');
+        // the pair is BTC/USD or BTC/USD-PERP, the market ids are btcusd and btcusd-perp
+        $pair = $this->safe_string_lower($ticker, 'pair');
+        $marketId = ($pair === null) ? null : str_replace('/', '', $pair);
         $symbol = $this->safe_symbol($marketId, $market);
         $timestamp = $this->safe_timestamp($ticker, 'timestamp');
         $vwap = $this->safe_string($ticker, 'vwap');

@@ -560,6 +560,23 @@ class bitvavo(ccxt.async_support.bitvavo):
         }
         return await self.un_watch_channels('ohlcv', channels, subMessageHashes, subscriptionArgs, params)
 
+    def restart_order_book(self, url: str, messageHash: str, symbol: str):
+        """
+        @ignore
+        makes a stored orderbook wait for a new snapshot when its market is not subscribed on the current connection, because the updates sent while disconnected are lost
+        :param str url: the websocket url
+        :param str messageHash: the message hash of the orderbook subscription
+        :param str symbol: unified market symbol
+        """
+        subscriptions = {}
+        if url in self.clients:
+            client = self.client(url)
+            subscriptions = client.subscriptions
+        if (symbol in self.orderbooks) and not (messageHash in subscriptions):
+            stored = self.orderbooks[symbol]
+            stored['nonce'] = None
+            stored.cache = []
+
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -594,6 +611,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             'params': params,
         }
         message = self.extend(request, params)
+        self.restart_order_book(url, messageHash, symbolValue)
         orderbook = await self.watch(url, messageHash, message, messageHash, subscription)
         return orderbook.limit()
 
@@ -637,6 +655,8 @@ class bitvavo(ccxt.async_support.bitvavo):
             'params': params,
         }
         message = self.extend(request, params)
+        for i in range(0, len(symbolsNormalized)):
+            self.restart_order_book(url, self.safe_string(messageHashes, i, ''), symbolsNormalized[i])
         orderbook = await self.watch_multiple(url, messageHashes, message, messageHashes, subscription)
         return orderbook.limit()
 

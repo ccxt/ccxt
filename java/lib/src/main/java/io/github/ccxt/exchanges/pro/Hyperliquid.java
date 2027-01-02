@@ -52,7 +52,8 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("public") : null));
-        Map<String, Object> ordersRequest = this.createOrdersRequest((List<Object>) (orders), params);
+        Map<String, Object> unsignedRequest = this.ordersActionRequest((List<Object>) (orders), params);
+        Map<String, Object> ordersRequest = (Map<String, Object>) (Object) ((this.signL1Request(unsignedRequest)).join());
         Map<String, Object> wrapped = this.wrapAsPostAction(ordersRequest);
         Map<String, Object> request = this.safeDict(wrapped, "request", new HashMap<String, Object>());
         String requestId = this.safeString(wrapped, "requestId");
@@ -133,7 +134,8 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid {
         Pair<Map<String, Object>, Map<String, Object>> _arr2 = this.parseCreateEditOrderArgs(id, symbol, type, side, (amount), price, params);
         Map<String, Object> order = _arr2.first();
         Map<String, Object> globalParams = _arr2.second();
-        Map<String, Object> postRequest = this.editOrdersRequest(new ArrayList<Object>(Arrays.asList(order)), globalParams);
+        Map<String, Object> unsignedRequest = this.modifyActionRequest(new ArrayList<Object>(Arrays.asList(order)), globalParams);
+        Map<String, Object> postRequest = (Map<String, Object>) (Object) ((this.signL1Request(unsignedRequest)).join());
         Map<String, Object> wrapped = this.wrapAsPostAction(postRequest);
         Map<String, Object> request = this.safeDict(wrapped, "request", new HashMap<String, Object>());
         String requestId = this.safeString(wrapped, "requestId");
@@ -169,7 +171,8 @@ public class Hyperliquid extends io.github.ccxt.exchanges.Hyperliquid {
         if (((this.markets) == null)) {
             (this.loadMarkets(false, new HashMap<String, Object>())).join();
         }
-        Map<String, Object> request = this.cancelOrdersRequest(ids, symbol, params);
+        Map<String, Object> unsignedRequest = this.cancelOrdersRequest(ids, symbol, params, false);
+        Map<String, Object> request = (Map<String, Object>) (Object) ((this.signL1Request(unsignedRequest)).join());
         String url = (String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("public") : null));
         Map<String, Object> wrapped = this.wrapAsPostAction(request);
         Map<String, Object> wsRequest = this.safeDict(wrapped, "request", new HashMap<String, Object>());

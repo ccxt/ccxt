@@ -1,0 +1,96 @@
+---
+title: "How to compare the real cost of buying Bitcoin across exchanges in Rust"
+description: "Walk the BTC/USDT ask side on Binance, Bybit, OKX and Bitget with CCXT in Rust to compare the average price of a market buy of a given size."
+author: CCXT Team
+date: 2026-09-23T16:50:00Z
+tags: [tutorials, rust, binance, bybit, okx, bitget, order-books, orders]
+---
+
+The exchange with the best top-of-book price is not always the cheapest for a real order. A larger buy eats through several levels, and how deep those levels are differs by venue. This program compares what a market buy of a given size would pay on four exchanges.
+
+On each it walks the asks until the size is filled and reports the average price.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchanges this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance,bybit,okx,bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `SIZE` is the BTC amount and defaults to 1. Public market data needs no API key.
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Bitget, Bybit, ExchangeError, Okx, Params, TypedExchange};
+
+// Average price paid to buy `size` by walking the asks; None if the book shown is too thin.
+async fn buy_price<E: TypedExchange>(exchange: &mut E, symbol: &str, size: f64) -> Result<Option<f64>, ExchangeError> {
+    exchange.load_markets(false, ()).await?;
+    let book = exchange.fetch_order_book(symbol, Some(200), Params::none()).await?;
+    let (mut remaining, mut cost) = (size, 0.0);
+    for level in &book.asks {
+        let take = remaining.min(level[1]);
+        cost += take * level[0];
+        remaining -= take;
+        if remaining <= 0.0 {
+            return Ok(Some(cost / size));
+        }
+    }
+    Ok(None)
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let size: f64 = env::var("SIZE").unwrap_or("1".into()).parse()?;
+
+    let quotes = [
+        ("binance", buy_price(&mut Binance::new(None), symbol, size).await?),
+        ("bybit", buy_price(&mut Bybit::new(None), symbol, size).await?),
+        ("okx", buy_price(&mut Okx::new(None), symbol, size).await?),
+        ("bitget", buy_price(&mut Bitget::new(None), symbol, size).await?),
+    ];
+    let best = quotes.iter().filter_map(|q| q.1).fold(f64::INFINITY, f64::min);
+    println!("Average price to buy {size} BTC at market");
+    for (id, price) in &quotes {
+        match price {
+            Some(price) => println!(
+                "{id:<8} {price:>10.2}  total {:>12.2} USDT  {:+.4}% from the best",
+                price * size,
+                (price / best - 1.0) * 100.0
+            ),
+            None => println!("{id:<8} the top 200 levels do not hold {size} BTC"),
+        }
+    }
+    Ok(())
+}
+```
+
+```bash
+SIZE=1 cargo run
+```
+
+## Check the result
+
+```text
+Average price to buy 1 BTC at market
+binance    51083.21  total     51083.21 USDT  +0.0044% from the best
+bybit      51094.13  total     51094.13 USDT  +0.0258% from the best
+okx        51080.98  total     51080.98 USDT  +0.0000% from the best
+bitget     51105.59  total     51105.59 USDT  +0.0482% from the best
+```
+
+For one BTC the venues differ by a few hundredths of a percent. Raise the size and the ranking can change, because depth matters more than the first level: try `SIZE=25`.
+
+If an exchange's top 200 levels cannot fill the size, the program says so instead of quoting a price for part of it. The books are read one after another, and fees are not included. Add each venue's taker fee to compare the true cost.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)
+- [Bybit methods](https://docs.ccxt.com/docs/exchanges/bybit) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bybit/implicit-api)
+- [OKX methods](https://docs.ccxt.com/docs/exchanges/okx) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/okx/implicit-api)
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

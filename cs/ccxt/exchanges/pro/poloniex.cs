@@ -1258,8 +1258,6 @@ public partial class poloniex : ccxt.poloniex
             IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
             Int64? limit = this.safeInteger(subscription, "limit");
             Int64? timestamp = this.safeInteger(item, "ts");
-            List<object> asks = this.safeList(item, "asks", new List<object>() {});
-            List<object> bids = this.safeList(item, "bids", new List<object>() {});
             if ((snapshot || update))
             {
                 if (!(((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
@@ -1278,10 +1276,13 @@ public partial class poloniex : ccxt.poloniex
                     // replacing it: a consumer awakened earlier keeps a
                     // reference to the old object and would be orphaned
                     // from later updates on a resync/reconnect otherwise
-                    orderbook.reset(new Dictionary<string, object>() { { "symbol", symbol } });
+                    ccxt.OrderBook parsedSnapshot = this.parseOrderBook(item, symbol, timestamp);
+                    orderbook.reset(ccxt.BaseExchange.FromOrderBook(parsedSnapshot));
                 }
-                if ((bids != null))
+                else
                 {
+                    List<object> asks = this.safeList(item, "asks", new List<object>() {});
+                    List<object> bids = this.safeList(item, "bids", new List<object>() {});
                     for (int j = 0; j < (bids).Count; j++)
                     {
                         List<object> bid = this.safeList(bids, j);
@@ -1290,9 +1291,6 @@ public partial class poloniex : ccxt.poloniex
                         ccxt.pro.IOrderBookSide bidsSide = ((ccxt.pro.IOrderBookSide)orderbook["bids"]);
                         bidsSide.store(price, amount);
                     }
-                }
-                if ((asks != null))
-                {
                     for (int j = 0; j < (asks).Count; j++)
                     {
                         List<object> ask = this.safeList(asks, j);
@@ -1301,10 +1299,10 @@ public partial class poloniex : ccxt.poloniex
                         ccxt.pro.IOrderBookSide asksSide = ((ccxt.pro.IOrderBookSide)orderbook["asks"]);
                         asksSide.store(price, amount);
                     }
+                    ccxt.pro.IOrderBook book = orderbook;
+                    book["timestamp"] = timestamp;
+                    book["datetime"] = this.iso8601(timestamp);
                 }
-                ccxt.pro.IOrderBook book = orderbook;
-                book["timestamp"] = timestamp;
-                book["datetime"] = this.iso8601(timestamp);
                 client.resolve(orderbook, messageHash);
             }
         }

@@ -1391,7 +1391,7 @@ class derive(Exchange, ImplicitAPI):
             'change': None,
             'percentage': self.parse_number(percentage),
             'baseVolume': self.safe_number(stats, 'c'),
-            'quoteVolume': self.safe_number(stats, 'v'),
+            'quoteVolume': self.safe_number(stats, 'pr'),
         }
 
     async def fetch_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
@@ -1580,7 +1580,7 @@ class derive(Exchange, ImplicitAPI):
             'percentage': percentage,
             'average': None,
             'baseVolume': self.safe_string(stats, 'c'),
-            'quoteVolume': self.safe_string(stats, 'v'),
+            'quoteVolume': self.safe_string(stats, 'pr'),
             'indexPrice': self.safe_string(ticker, 'I'),
             'markPrice': self.safe_string(ticker, 'M'),
             'info': ticker,

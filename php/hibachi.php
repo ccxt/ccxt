@@ -302,6 +302,9 @@ class hibachi extends Exchange {
                 'swap' => array(
                     'linear' => array(
                         'extends' => 'default',
+                        'fetchOHLCV' => array(
+                            'volume' => 'quote',
+                        ),
                     ),
                     'inverse' => null,
                 ),

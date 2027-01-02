@@ -86,7 +86,7 @@ public class Backpack extends BackpackApi {
         Map<String, Object> currencies = new HashMap<String, Object>();
         for (int i = 0; i < (int) ((long) (response).size()); i++) {
             Map<String, Object> currency = this.parseCurrency(this.safeDict(response, i, new HashMap<String, Object>()));
-            if (((!(Boolean.TRUE.equals(stock))) || ((java.util.Objects.equals(this.safeString(currency, "type"), "stock"))))) {
+            if (((!(Boolean.TRUE.equals(stock))) || ((java.util.Objects.equals(this.safeString(currency, "type"), "other"))))) {
                 String currencyCode = this.safeString(currency, "code", "");
                 (currencies).put(currencyCode, currency);
             }
@@ -139,7 +139,7 @@ public class Backpack extends BackpackApi {
             deposit = false;
             withdraw = false;
         }
-        String assetType = (((Boolean.TRUE.equals(stock))) ? ("stock") : ("crypto"));
+        String assetType = (((Boolean.TRUE.equals(stock))) ? ("other") : ("crypto"));
         Map<String, Object> _m4 = new HashMap<String, Object>();
         _m4.put("id", currencyId);
         _m4.put("code", code);
@@ -1224,24 +1224,36 @@ public class Backpack extends BackpackApi {
         Long untilResolved = (((((until) != null))) ? (until) : (now));
         Long defaultStart = Long.valueOf((java.util.Objects.requireNonNullElse(untilResolved, 0L).longValue() - java.util.Objects.requireNonNullElse(windowLength, 0L).longValue()));
         Long startSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(defaultStart, 0L).doubleValue() / 1000.0));
-        if (((since) != null)) {
-            startSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0));
-        }
         Long endSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(untilResolved, 0L).doubleValue() / 1000.0));
-        if ((((((since) != null))) && ((((until) == null))))) {
-            Long windowEnd = this.parseToInt(this.sum(since, windowLength));
-            Long cappedEnd = (((((windowEnd) != null && (now) != null && ((windowEnd).longValue() > (now).longValue())))) ? (now) : (windowEnd));
-            endSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(cappedEnd, 0L).doubleValue() / 1000.0));
+        if (((since) != null)) {
+            Long windowStart = since;
+            // Align intraday and daily windows to the first requested candle.
+            Boolean fixedWindow = ((duration) != null && ((duration).longValue() <= (86400000L)));
+            if (Boolean.TRUE.equals(fixedWindow)) {
+                windowStart = Long.valueOf((java.util.Objects.requireNonNullElse(this.parseToInt((long) Math.ceil((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / java.util.Objects.requireNonNullElse(duration, 0L).doubleValue()))), 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
+            }
+            startSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(windowStart, 0L).doubleValue() / 1000.0));
+            if ((((((until) == null))) || ((((Boolean.TRUE.equals(fixedWindow)) && ((((limit) != null)))))))) {
+                // Cap the exclusive end to the requested number of intervals.
+                Long windowEnd = this.parseToInt(this.sum(windowStart, windowLength));
+                Long windowEndSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(windowEnd, 0L).doubleValue() / 1000.0));
+                if (((windowEndSeconds) != null && (endSeconds) != null && ((windowEndSeconds).longValue() < (endSeconds).longValue()))) {
+                    endSeconds = windowEndSeconds;
+                }
+            }
         }
-        (request).put("startTime", startSeconds);
-        (request).put("endTime", endSeconds);
-        String price = this.safeString(paramsUntil, "price");
-        Map<String, Object> paramsOmitted = (((((price) != null))) ? (this.omit(paramsUntil, "price")) : (paramsUntil));
-        if (((price) != null)) {
-            (request).put("priceType", this.capitalize(price));
+        List<Object> ohlcvs = new ArrayList<Object>();
+        if (((startSeconds) != null && (endSeconds) != null && ((startSeconds).longValue() < (endSeconds).longValue()))) {
+            (request).put("startTime", startSeconds);
+            (request).put("endTime", endSeconds);
+            String price = this.safeString(paramsUntil, "price");
+            Map<String, Object> paramsOmitted = (((((price) != null))) ? (this.omit(paramsUntil, "price")) : (paramsUntil));
+            if (((price) != null)) {
+                (request).put("priceType", this.capitalize(price));
+            }
+            List<Object> response = (this.publicGetApiV1Klines(this.extend(request, paramsOmitted))).join();
+            ohlcvs = this.toArray(response);
         }
-        List<Object> response = (this.publicGetApiV1Klines(this.extend(request, paramsOmitted))).join();
-        List<Object> ohlcvs = this.toArray(response);
         return BaseExchange.toArray(this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved, false), OHLCV.class, OHLCV::new);
     }
 

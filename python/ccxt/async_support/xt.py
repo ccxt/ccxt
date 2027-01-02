@@ -1269,11 +1269,17 @@ class xt(Exchange, ImplicitAPI):
                         'createOrder': {
                             'trailing': True,
                         },
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                     'inverse': {
                         'extends': 'forDerivatives',
                         'createOrder': {
                             'trailing': True,
+                        },
+                        'fetchOHLCV': {
+                            'volume': 'base',
                         },
                     },
                 },

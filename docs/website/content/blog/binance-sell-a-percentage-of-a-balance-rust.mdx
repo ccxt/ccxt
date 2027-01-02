@@ -1,0 +1,98 @@
+---
+title: "How to sell a percentage of your balance on Binance in Rust"
+description: "Sell a chosen percentage of the free BTC balance on Binance at market with CCXT in Rust, rounded down to the amount step."
+author: CCXT Team
+date: 2026-01-05T16:35:00Z
+tags: [tutorials, rust, binance, orders, balances]
+---
+
+Taking partial profit means selling a share of what you hold, not a fixed amount. This program sells a percentage of the free BTC balance on Binance.
+
+It reads the balance, takes the percentage, rounds down to the market's amount step and sells at market.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. `PERCENT` defaults to 50. Set `BINANCE_API_KEY` and `BINANCE_SECRET` in the environment. Without `SUBMIT=yes` the program is a dry run: it reads the account and prints what it would do. **With `SUBMIT=yes` it sends real orders.**
+
+```rust
+use std::env;
+
+use ccxt::{Binance, Config, ExchangeBase, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+    let percent: f64 = env::var("PERCENT").unwrap_or("50".into()).parse()?;
+    if !(0.0..=100.0).contains(&percent) || percent == 0.0 {
+        return Err("PERCENT must be above 0 and at most 100".into());
+    }
+    let live = env::var("SUBMIT").as_deref() == Ok("yes");
+
+    let mut exchange = Binance::with_config(
+        Config::new()
+            .api_key(&env::var("BINANCE_API_KEY").expect("set BINANCE_API_KEY"))
+            .secret(&env::var("BINANCE_SECRET").expect("set BINANCE_SECRET")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let market = exchange.market(symbol)?;
+    let balance = exchange.fetch_balance(()).await?;
+    let free = balance.free.get(&market.base).copied().unwrap_or(0.0);
+    let wanted = free * percent / 100.0;
+    // amount_to_precision panics on an amount smaller than the step, so check first.
+    if wanted < market.precision.amount.unwrap_or(0.0) || wanted <= 0.0 {
+        println!("nothing to sell: {percent}% of {free} {} is below the amount step", market.base);
+        return Ok(());
+    }
+    let amount: f64 = exchange
+        .amount_to_precision(Some(symbol), wanted)
+        .ok_or("cannot round the amount")?
+        .parse()?;
+    let bid = exchange
+        .fetch_ticker(symbol, Params::none())
+        .await?
+        .bid
+        .ok_or("ticker has no bid")?;
+    println!("free {free} {}, selling {percent}% = {amount}, about {:.2} USDT", market.base, amount * bid);
+    if market.limits.cost.min.is_some_and(|min| amount * bid < min) {
+        println!("that is below the minimum order value: nothing sold");
+        return Ok(());
+    }
+    if !live {
+        println!("Dry run: set SUBMIT=yes to sell");
+        return Ok(());
+    }
+    let order = exchange.create_market_sell_order(symbol, amount, Params::none()).await?;
+    println!("order {:?}: filled {:?} at an average of {:?}", order.id, order.filled, order.average);
+    Ok(())
+}
+```
+
+```bash
+PERCENT=50 cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+free 0.02468 BTC, selling 50% = 0.01234, about 630.33 USDT
+Dry run: set SUBMIT=yes to sell
+```
+
+The amount is rounded down, never up, so the order cannot ask for more than is free.
+
+Two cases end without a trade. If the share is smaller than the amount step there is nothing that can be sold, and the program checks that before rounding, because the Rust `amount_to_precision` panics on an amount below the step. If the share is worth less than the minimum order value, the exchange would reject it. Only the free balance counts: coins reserved by open orders are not included.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

@@ -124,4 +124,9 @@ function test_features_inner($exchange, $skipped_properties, $feature_obj) {
         assert_in_array($exchange, $skipped_properties, 'features', $feature_keys, $i, $all_methods);
         assert_structure($exchange, $skipped_properties, 'features', $feature_obj, $format, null, true); // deep structure check
     }
+    $fetch_ohlcv = $exchange->safe_dict($feature_obj, 'fetchOHLCV');
+    if ($fetch_ohlcv !== null) {
+        $allowed_volume_units = array('base', 'quote', 'contracts');
+        assert_in_array($exchange, $skipped_properties, 'features', $fetch_ohlcv, 'volume', $allowed_volume_units);
+    }
 }

@@ -864,6 +864,34 @@ func (this *Bitvavo) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 }
 
 /**
+ * @ignore
+ * @method
+ * @name bitvavo#restartOrderBook
+ * @description makes a stored orderbook wait for a new snapshot when its market is not subscribed on the current connection, because the updates sent while disconnected are lost
+ * @param {string} url the websocket url
+ * @param {string} messageHash the message hash of the orderbook subscription
+ * @param {string} symbol unified market symbol
+ */
+func (this *Bitvavo) RestartOrderBook(url string, messageHash string, symbol string) {
+	var subscriptions map[string]any = map[string]any{}
+	_, ok1 := this.Clients[url]
+	if ok1 {
+		var client ccxt.ClientInterface = this.Client(url)
+		subscriptions = client.SubscriptionsSnapshot()
+	}
+	cond3 := false
+	if this.Orderbooks.Get(symbol) != nil {
+		_, ok2 := subscriptions[messageHash]
+		cond3 = !(ok2)
+	}
+	if cond3 {
+		var stored ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
+		stored.ClearNonce()
+		stored.SetCache([]any{})
+	}
+}
+
+/**
  * @method
  * @name bitvavo#watchOrderBook
  * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -911,6 +939,7 @@ func (this *Bitvavo) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 		"params":      params,
 	}
 	var message map[string]any = this.Extend(request, params)
+	this.RestartOrderBook(url, messageHash, symbolValue)
 	r1 := <-this.Watch(url, messageHash, message, messageHash, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
@@ -974,6 +1003,9 @@ func (this *Bitvavo) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.
 		"params":  params,
 	}
 	var message map[string]any = this.Extend(request, params)
+	for i := int64(0); i < int64(len(symbolsNormalized)); i++ {
+		this.RestartOrderBook(url, *this.SafeString(messageHashes, i, ""), symbolsNormalized[i])
+	}
 	r1 := <-this.WatchMultiple(url, messageHashes, message, messageHashes, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)

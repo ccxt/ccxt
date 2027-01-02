@@ -59,8 +59,16 @@ public partial class phemex : ccxt.phemex
         Int64? timestamp = this.safeIntegerProduct(ticker, "timestamp", 0.000001);
         string lastString = this.fromEp(this.safeString(ticker, "close"), marketValue);
         double? last = this.parseNumber(lastString);
-        double? quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, "turnover"), marketValue));
-        double? baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, "volume"), marketValue));
+        string turnover = this.safeString(ticker, "turnover");
+        string volume = this.safeString(ticker, "volume");
+        double? quoteVolume = this.parseNumber(this.fromEv(turnover, marketValue));
+        double? baseVolume = this.parseNumber(this.fromEv(volume, marketValue));
+        if ((this.safeBool(marketValue, "inverse", false) == true))
+        {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            baseVolume = this.parseNumber(this.fromEr(turnover, marketValue));
+            quoteVolume = this.parseNumber(Precise.stringMul(volume, this.safeString(marketValue, "contractSize")));
+        }
         double? change = null;
         double? percentage = null;
         double? average = null;
@@ -99,8 +107,8 @@ public partial class phemex : ccxt.phemex
         string symbol = this.safeString(marketResolved, "symbol");
         string lastString = this.fromEp(this.safeString(ticker, 4), marketValue);
         double? last = this.parseNumber(lastString);
-        double? quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 6), marketValue));
-        double? baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 5), marketValue));
+        double? quoteVolume = this.safeNumber(ticker, 6);
+        double? baseVolume = this.safeNumber(ticker, 5);
         double? change = null;
         double? percentage = null;
         double? average = null;
@@ -1734,7 +1742,11 @@ public partial class phemex : ccxt.phemex
         string messageHash = "authenticated";
         if ((status == "success"))
         {
-            client.resolve(message, messageHash);
+            if ((client.futures != null && messageHash != null && client.futures.ContainsKey(messageHash)))
+            {
+                ccxt.BaseExchange.Future future = client.getFuture(messageHash);
+                future.resolve(true);
+            }
         }
         else
         {
@@ -1780,36 +1792,25 @@ public partial class phemex : ccxt.phemex
         this.checkRequiredCredentials();
         string url = ((string)(this.urlsApi?.TryGetValue("ws", out var _item8) == true ? _item8 : null));
         WebSocketClient client = this.client(url);
-        Int64 requestId = this.requestId();
         string messageHash = "authenticated";
+        ccxt.BaseExchange.Future future = client.reusableFuture(messageHash);
         IDictionary<string, object> subscriptions = client.subscriptions;
-        if ((subscriptions != null && messageHash != null && subscriptions.ContainsKey(messageHash)))
-        {
-            object existingFuture = (subscriptions != null && messageHash != null && subscriptions.ContainsKey(messageHash) ? subscriptions[messageHash] : null);
-            if ((existingFuture != null))
-            {
-                return existingFuture;
-            }
-        }
-        Int64? expiryDelta = this.safeInteger(this.options, "expires", 120);
-        Int64 expiration = this.sum(this.seconds(), expiryDelta);
-        string payload = (this.apiKey + expiration.ToString());
-        string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((payload) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256);
-        string method = "user.auth";
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "method", method }, { "params", new List<object>() { "API", this.apiKey, signature, expiration } }, { "id", requestId } };
-        string subscriptionHash = requestId.ToString();
-        Dictionary<string, object> message = this.extend(request, parameters);
         if (!(((subscriptions != null && messageHash != null && subscriptions.ContainsKey(messageHash)))))
         {
+            Int64 requestId = this.requestId();
+            Int64? expiryDelta = this.safeInteger(this.options, "expires", 120);
+            Int64 expiration = this.sum(this.seconds(), expiryDelta);
+            string payload = (this.apiKey + expiration.ToString());
+            string signature = this.hmac(System.Text.Encoding.UTF8.GetBytes((payload) ?? ""), System.Text.Encoding.UTF8.GetBytes((this.secret) ?? ""), sha256);
+            string method = "user.auth";
+            Dictionary<string, object> request = new Dictionary<string, object>() { { "method", method }, { "params", new List<object>() { "API", this.apiKey, signature, expiration } }, { "id", requestId } };
+            string subscriptionHash = requestId.ToString();
+            Dictionary<string, object> message = this.extend(request, parameters);
             subscriptions[subscriptionHash] = this.handleAuthenticate;
             IDictionary<string, object> _subs9 = subscriptions;
             if (!Object.ReferenceEquals(client.subscriptions, _subs9)) { client.subscriptions.Clear(); if (_subs9 != null) { foreach (var _kv in _subs9) { client.subscriptions[_kv.Key] = _kv.Value; } } }
+            this.watch<object>(url, messageHash, message, messageHash);
         }
-        object future = await this.watch<object>(url, messageHash, message, messageHash);
-        IDictionary<string, object> updatedSubscriptions = client.subscriptions;
-        updatedSubscriptions[messageHash] = future;
-        IDictionary<string, object> _subs10 = updatedSubscriptions;
-        if (!Object.ReferenceEquals(client.subscriptions, _subs10)) { client.subscriptions.Clear(); if (_subs10 != null) { foreach (var _kv in _subs10) { client.subscriptions[_kv.Key] = _kv.Value; } } }
-        return future;
+        return await future;
     }
 }

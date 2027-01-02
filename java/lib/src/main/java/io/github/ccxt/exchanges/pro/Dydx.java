@@ -244,11 +244,17 @@ public class Dydx extends io.github.ccxt.exchanges.Dydx {
             orderbook = this.orderBook();
         }
         Map<String, Object> orderbookDict = orderbook;
+        if (java.util.Objects.equals(this.safeString(message, "type"), "subscribed")) {
+            // A subscription snapshot replaces any levels kept across a reconnect.
+            Map<String, Object> snapshot = this.parseOrderBook(content, symbol, null, "bids", "asks", "price", "size", null);
+            ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(snapshot);
+        } else {
+            List<Object> asks = this.safeList(content, "asks", new ArrayList<Object>());
+            List<Object> bids = this.safeList(content, "bids", new ArrayList<Object>());
+            this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbookDict) == null ? null : (orderbookDict).get("asks"))), asks);
+            this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbookDict) == null ? null : (orderbookDict).get("bids"))), bids);
+        }
         (orderbookDict).put("symbol", symbol);
-        List<Object> asks = this.safeList(content, "asks", new ArrayList<Object>());
-        List<Object> bids = this.safeList(content, "bids", new ArrayList<Object>());
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbookDict) == null ? null : (orderbookDict).get("asks"))), asks);
-        this.handleDeltas((io.github.ccxt.ws.OrderBookSide) (((orderbookDict) == null ? null : (orderbookDict).get("bids"))), bids);
         (orderbookDict).put("nonce", this.safeInteger(message, "message_id"));
         String messageHash = ("orderbook:" + symbol);
         (orderbooks).put(symbol, orderbook);

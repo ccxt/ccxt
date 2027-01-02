@@ -109,7 +109,12 @@ func (this *Hyperliquid) createOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		}
 	}
 	var url *string = this.UrlsApiSectionStrings["ws"]["public"]
-	var ordersRequest map[string]any = this.CreateOrdersRequest(orders, params)
+	var unsignedRequest map[string]any = this.OrdersActionRequest(ccxt.MapSliceToList(orders), params)
+	r1 := <-this.SignL1RequestAsync(unsignedRequest)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var ordersRequest map[string]any = r1.Value
 	var wrapped map[string]any = this.WrapAsPostAction(ordersRequest)
 	request, _ := wrapped["request"].(map[string]any)
 	if request == nil {
@@ -120,11 +125,11 @@ func (this *Hyperliquid) createOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		panic(ccxt.ExchangeError(this.Id + " missing WebSocket order request ID"))
 	}
 	var postHash string = "post:" + *requestId
-	r1 := <-this.WatchMap(url, postHash, request, postHash)
-	if r1.Err != nil {
-		panic(r1.Err)
+	r2 := <-this.WatchMap(url, postHash, request, postHash)
+	if r2.Err != nil {
+		panic(r2.Err)
 	}
-	var response map[string]any = r1.Value
+	var response map[string]any = r2.Value
 	responseOjb, _ := response["response"].(map[string]any)
 	data, _ := responseOjb["data"].(map[string]any)
 	statuses, _ := data["statuses"].([]any)
@@ -223,7 +228,12 @@ func (this *Hyperliquid) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], i
 	var market map[string]any = this.Market(&symbol)
 	var url *string = this.UrlsApiSectionStrings["ws"]["public"]
 	order, globalParams := this.ParseCreateEditOrderArgs(&id, symbol, typeVar, side, *amount, price, params)
-	var postRequest map[string]any = this.EditOrdersRequest([]map[string]any{order}, globalParams)
+	var unsignedRequest map[string]any = this.ModifyActionRequest([]any{order}, globalParams)
+	r1 := <-this.SignL1RequestAsync(unsignedRequest)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var postRequest map[string]any = r1.Value
 	var wrapped map[string]any = this.WrapAsPostAction(postRequest)
 	request, _ := wrapped["request"].(map[string]any)
 	if request == nil {
@@ -234,11 +244,11 @@ func (this *Hyperliquid) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], i
 		panic(ccxt.ExchangeError(this.Id + " missing WebSocket order request ID"))
 	}
 	var postHash string = "post:" + *requestId
-	r1 := <-this.WatchMap(url, postHash, request, postHash)
-	if r1.Err != nil {
-		panic(r1.Err)
+	r2 := <-this.WatchMap(url, postHash, request, postHash)
+	if r2.Err != nil {
+		panic(r2.Err)
 	}
-	var response map[string]any = r1.Value
+	var response map[string]any = r2.Value
 	// response is the same as in this.editOrder
 	responseObject, _ := response["response"].(map[string]any)
 	dataObject, _ := responseObject["data"].(map[string]any)
@@ -283,7 +293,12 @@ func (this *Hyperliquid) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 			panic(r.Err)
 		}
 	}
-	var request map[string]any = this.CancelOrdersRequest(ids, symbol, params)
+	var unsignedRequest map[string]any = this.CancelOrdersRequest(ids, symbol, params, false)
+	r1 := <-this.SignL1RequestAsync(unsignedRequest)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var request map[string]any = r1.Value
 	var url *string = this.UrlsApiSectionStrings["ws"]["public"]
 	var wrapped map[string]any = this.WrapAsPostAction(request)
 	wsRequest, _ := wrapped["request"].(map[string]any)
@@ -295,11 +310,11 @@ func (this *Hyperliquid) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		panic(ccxt.ExchangeError(this.Id + " missing WebSocket order request ID"))
 	}
 	var postHash string = "post:" + *requestId
-	r1 := <-this.WatchMap(url, postHash, wsRequest, postHash)
-	if r1.Err != nil {
-		panic(r1.Err)
+	r2 := <-this.WatchMap(url, postHash, wsRequest, postHash)
+	if r2.Err != nil {
+		panic(r2.Err)
 	}
-	var response map[string]any = r1.Value
+	var response map[string]any = r2.Value
 	responseObj, _ := response["response"].(map[string]any)
 	data, _ := responseObj["data"].(map[string]any)
 	statuses, _ := data["statuses"].([]any)

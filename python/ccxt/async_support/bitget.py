@@ -6392,8 +6392,16 @@ class bitget(Exchange, ImplicitAPI):
         uta = (utaOption is True) or self.is_coin_futures_market(market)
         if uta is True:
             maxLimitForHistoryEndpoint = 100  # the uta history endpoint rejects a limit above 100
+        key = 'swap'
+        if market['spot']:
+            key = 'spot'
+        ohlcOptions = self.safe_dict(self.options['fetchOHLCV'], key, {})
+        maxLimitPerTimeframe = self.safe_dict(ohlcOptions, 'maxLimitPerTimeframe', {})
+        timeframeLimitValue = self.safe_integer(maxLimitPerTimeframe, timeframe)
         if paginate:
-            limitForPagination = maxLimitForHistoryEndpoint if (useHistoryEndpointForPagination) else maxLimitForRecentEndpoint
+            maxPage = maxLimitForHistoryEndpoint if (useHistoryEndpointForPagination) else maxLimitForRecentEndpoint
+            # a page longer than the endpoint gives for this timeframe (90 daily candles of a contract) would leave a hole behind it
+            limitForPagination = timeframeLimitValue if ((timeframeLimitValue is not None) and (timeframeLimitValue < maxPage)) else maxPage
             paramsWithUta = self.extend(paramsUTA, {
                 'uta': uta,
             })
@@ -6425,12 +6433,6 @@ class bitget(Exchange, ImplicitAPI):
         # retrievable periods listed here:
         # - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         # - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
-        key = 'swap'
-        if market['spot']:
-            key = 'spot'
-        ohlcOptions = self.safe_dict(self.options['fetchOHLCV'], key, {})
-        maxLimitPerTimeframe = self.safe_dict(ohlcOptions, 'maxLimitPerTimeframe', {})
-        timeframeLimitValue = self.safe_integer(maxLimitPerTimeframe, timeframe)
         # the per-timeframe cap only applies to a user-supplied limit
         timeframeLimit = maxLimitForRecentEndpoint if (timeframeLimitValue is None) else timeframeLimitValue
         requestedLimit = defaultLimit if (limit is None) else limit
@@ -6449,7 +6451,7 @@ class bitget(Exchange, ImplicitAPI):
         calculatedEndTime = now
         if since is not None:
             request['startTime'] = since
-            if until is None:
+            if (until is None) or limitDefined:
                 sinceEndTime = (since + recentDuration)
                 calculatedEndTime = sinceEndTime
                 if since > now - recentDuration:
@@ -6459,8 +6461,9 @@ class bitget(Exchange, ImplicitAPI):
                 historicalEndpointNeeded = True
         if until is not None:
             untilEndTime = now if (until > now) else until
-            calculatedEndTime = untilEndTime
-            request['endTime'] = untilEndTime
+            if untilEndTime <= calculatedEndTime:
+                calculatedEndTime = untilEndTime
+                request['endTime'] = untilEndTime
             if since is None:
                 untilStartTime = untilEndTime - recentDuration
                 # we do not need to set "startTime" here

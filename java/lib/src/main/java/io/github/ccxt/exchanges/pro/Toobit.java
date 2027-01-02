@@ -33,7 +33,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
     }
 
     public Map<String, Object> describe() {
-        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", true); put("watchOHLCV", true); put("watchOHLCVForSymbols", true); put("watchOrderBook", true); put("watchOrderBookForSymbols", true); put("watchOrders", true); put("watchPositions", true); put("watchTicker", true); put("watchTickers", true); put("watchTrades", true); put("watchTradesForSymbols", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("common", "wss://stream.toobit.com"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("6h", "6h"); put("8h", "8h"); put("12h", "12h"); put("1d", "1d"); put("1w", "1w"); put("1M", "1M"); }}); put("watchOrderBookForSymbols", new HashMap<String, Object>() {{ put("channel", "depth"); }}); put("listenKeyRefreshRate", 1200000L); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("keepAlive", ((((60L - 1L)) * 5L) * 1000L)); put("ping", "ping"); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>()); }}); }}); }});
+        return this.deepExtend(super.describe(), new HashMap<String, Object>() {{ put("has", new HashMap<String, Object>() {{ put("ws", true); put("watchBalance", true); put("watchMyTrades", true); put("watchOHLCV", true); put("watchOHLCVForSymbols", true); put("watchOrderBook", true); put("watchOrderBookForSymbols", true); put("watchOrders", true); put("watchPositions", true); put("watchTicker", true); put("watchTickers", true); put("watchTrades", true); put("watchTradesForSymbols", true); put("unWatchOHLCV", true); put("unWatchOHLCVForSymbols", true); put("unWatchOrderBook", true); put("unWatchOrderBookForSymbols", true); put("unWatchTicker", true); put("unWatchTickers", true); put("unWatchTrades", true); put("unWatchTradesForSymbols", true); }}); put("urls", new HashMap<String, Object>() {{ put("api", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("common", "wss://stream.toobit.com"); }}); }}); }}); put("options", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("timeframes", new HashMap<String, Object>() {{ put("1m", "1m"); put("3m", "3m"); put("5m", "5m"); put("15m", "15m"); put("30m", "30m"); put("1h", "1h"); put("2h", "2h"); put("4h", "4h"); put("6h", "6h"); put("8h", "8h"); put("12h", "12h"); put("1d", "1d"); put("1w", "1w"); put("1M", "1M"); }}); put("watchOrderBookForSymbols", new HashMap<String, Object>() {{ put("channel", "depth"); }}); put("listenKeyRefreshRate", 1200000L); }}); }}); put("streaming", new HashMap<String, Object>() {{ put("keepAlive", ((((60L - 1L)) * 5L) * 1000L)); put("ping", "ping"); }}); put("exceptions", new HashMap<String, Object>() {{ put("ws", new HashMap<String, Object>() {{ put("exact", new HashMap<String, Object>()); }}); }}); }});
     }
 
     public Object ping(Client client) {
@@ -189,6 +189,120 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
         return BaseExchange.toArray(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true), Trade.class, Trade::new);
     }
 
+    /**
+     * @description unsubscribes from the trades channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    public CompletableFuture<Object> unWatchTrades(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesCore(symbol, params));
+    }
+
+    private Object unWatchTradesCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.unWatchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
+    }
+
+    /**
+     * @description unsubscribes from the trades channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#trade-streams
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    public CompletableFuture<Object> unWatchTradesForSymbols(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTradesForSymbolsCore(symbols, params));
+    }
+
+    private Boolean unWatchTradesForSymbolsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        if (((symbols) == null)) {
+            throw new ArgumentsRequired((this.id + " unWatchTradesForSymbols() requires a symbols argument"));
+        }
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
+        List<String> subHashes = new ArrayList<String>();
+        for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
+            (subHashes).add(("trade::" + ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i))));
+        }
+        List<String> marketIds = this.marketIds(symbolsNormalized);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "trades");
+        subscription.put("symbols", symbolsNormalized);
+        subscription.put("subHashes", subHashes);
+        return (this.unSubscribePublic("trade", String.join(",", marketIds), subscription, params)).join();
+    }
+
+    /**
+     * @description sends a single cancel request for the symbols of a public topic and drops the subscriptions and their cache
+     * @param {string} rawTopic exchange topic name: trade, kline_1m, realtimes, depth or diffDepth
+     * @param {string} symbolValue comma-separated market ids
+     * @param {object} subscription watch hashes and cache keys to clean after sending
+     * @returns {boolean} true
+     */
+    public CompletableFuture<Boolean> unSubscribePublic(String rawTopic, String symbolValue, Map<String, Object> subscription, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unSubscribePublicCore(rawTopic, symbolValue, subscription, params));
+    }
+
+    private Boolean unSubscribePublicCore(String rawTopic, String symbolValue, Map<String, Object> subscription, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        String url = (((String) (((Object) (((Object) (((this.urls) == null ? null : (this.urls).get("api"))) instanceof Map<?, ?> _map0 ? _map0.get("ws") : null)) instanceof Map<?, ?> _map1 ? _map1.get("common") : null))) + "/quote/ws/v1");
+        Client client = this.client(url);
+        List<String> subHashes = this.safeList(subscription, "subHashes", new ArrayList<Object>());
+        Boolean subscribed = false;
+        for (int i = 0; i < (int) ((long) (subHashes).size()); i++) {
+            String subHash = this.safeString(subHashes, i, "");
+            Map<String, Object> _m2 = client.subscriptions;
+            if (((_m2) != null && (_m2).containsKey(subHash))) {
+                subscribed = true;
+                break;
+            }
+        }
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("symbol", symbolValue);
+        request.put("topic", rawTopic);
+        request.put("event", "cancel");
+        Map<String, Object> message = this.extend(request, params);
+        if (Boolean.TRUE.equals(subscribed)) {
+            // Queue behind the subscribe. Toobit sends no acknowledgement, so wait for the write.
+            (this.sendWsMessage(url, message)).join();
+        } else {
+            // A repeated cancel is harmless on an open socket. Do not connect just to cancel.
+            try {
+                ((client).send(message)).join();
+            } catch (Throwable _ex3) {
+                Throwable e = (_ex3 instanceof java.util.concurrent.CompletionException && _ex3.getCause() != null) ? _ex3.getCause() : _ex3;
+                return true;
+            }
+        }
+        for (int i2 = 0; i2 < (int) ((long) (subHashes).size()); i2++) {
+            String subHash2 = this.safeString(subHashes, i2, "");
+            String unsubHash = ("unsubscribe::" + subHash2);
+            this.cleanUnsubscription(client, subHash2, unsubHash, false);
+        }
+        if ((((java.util.Objects.equals(rawTopic, "depth"))) || ((java.util.Objects.equals(rawTopic, "diffDepth"))))) {
+            // Both book channels share the cache for a symbol.
+            String otherChannel = (((java.util.Objects.equals(rawTopic, "depth"))) ? ("diffDepth") : ("depth"));
+            List<String> symbols = this.safeList(subscription, "symbols", new ArrayList<Object>());
+            for (int i3 = 0; i3 < (int) ((long) (symbols).size()); i3++) {
+                String symbol = this.safeString(symbols, i3, "");
+                String otherHash = ((("orderBook::" + symbol) + "::") + otherChannel);
+                Map<String, Object> _m4 = client.subscriptions;
+                if (!((((_m4) != null && (_m4).containsKey(otherHash))))) {
+                    Map<String, Object> _m5 = new HashMap<String, Object>();
+                    _m5.put("topic", "orderbook");
+                    _m5.put("symbols", new ArrayList<String>(Arrays.asList(symbol)));
+                    this.cleanCache(_m5);
+                }
+            }
+        } else {
+            this.cleanCache(subscription);
+        }
+        return true;
+    }
+
     public void handleTrades(Client client, Map<String, Object> message) {
         //
         //     {
@@ -216,6 +330,12 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
         String marketId = this.safeString(message, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
+        String messageHash = ("trade::" + symbol);
+        Map<String, Object> _m0 = client.subscriptions;
+        if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         if (!((((this.trades) != null && (this.trades).containsKey(symbol))))) {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000L);
             (this.trades).put(symbol, new ArrayCache(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
@@ -226,7 +346,6 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
         for (int i = 0; i < (int) ((long) (parsedTrades).size()); i++) {
             (stored).append(((parsedTrades) == null || (i) < 0 || (i) >= (parsedTrades).size() ? null : (parsedTrades).get(i)));
         }
-        String messageHash = ("trade::" + symbol);
         (client).resolve(stored, messageHash);
     }
 
@@ -305,6 +424,71 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
         return this.createOHLCVObject(symbol, timeframe, filtered);
     }
 
+    /**
+     * @description unsubscribes from the candlestick channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    public CompletableFuture<Object> unWatchOHLCV(String symbol, String timeframe, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVCore(symbol, timeframe, params));
+    }
+
+    private Object unWatchOHLCVCore(String symbol, String timeframe, Map<String, Object> params) {
+        if (timeframe == null) { timeframe = "1m"; }
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.unWatchOHLCVForSymbols(new ArrayList<Object>(Arrays.asList(new ArrayList<String>(Arrays.asList(symbol, timeframe)))), params)).join();
+    }
+
+    /**
+     * @description unsubscribes from the candlestick channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#kline-candlestick-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#kline-candlestick-streams
+     * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '1m']], a single timeframe for all symbols
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    public CompletableFuture<Object> unWatchOHLCVForSymbols(List<?> symbolsAndTimeframes, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOHLCVForSymbolsCore(symbolsAndTimeframes, params));
+    }
+
+    private Boolean unWatchOHLCVForSymbolsCore(List<?> symbolsAndTimeframes, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        Map<String, Object> timeframes = this.safeDict(((this.options) == null ? null : (this.options).get("ws")), "timeframes", new HashMap<String, Object>());
+        List<String> symbols = new ArrayList<String>();
+        List<String> subHashes = new ArrayList<String>();
+        List<Object> cleanedPairs = new ArrayList<Object>();
+        String selectedTimeframe = null;
+        for (int i = 0; i < (int) ((long) (symbolsAndTimeframes).size()); i++) {
+            List<Object> data = this.safeList(symbolsAndTimeframes, i, null);
+            String symbolStr = this.safeString(data, 0L, "");
+            Map<String, Object> market = this.market(symbolStr);
+            String symbol = (String) (((market) == null ? null : (market).get("symbol")));
+            String unifiedTimeframe = this.safeString(data, 1L, "1m");
+            String rawTimeframe = this.safeString(timeframes, unifiedTimeframe, unifiedTimeframe);
+            if (((((selectedTimeframe) != null)) && (!java.util.Objects.equals(selectedTimeframe, rawTimeframe)))) {
+                throw new NotSupported((this.id + " unWatchOHLCVForSymbols() only supports a single timeframe for all symbols"));
+            } else {
+                selectedTimeframe = rawTimeframe;
+            }
+            (symbols).add(symbol);
+            (subHashes).add(((("ohlcv::" + symbolStr) + "::") + unifiedTimeframe));
+            (cleanedPairs).add(new ArrayList<String>(Arrays.asList(symbol, unifiedTimeframe)));
+        }
+        if (((selectedTimeframe) == null)) {
+            throw new ArgumentsRequired((this.id + " unWatchOHLCVForSymbols() requires at least one symbol and timeframe"));
+        }
+        List<String> marketIds = this.marketIds(symbols);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "ohlcv");
+        subscription.put("symbolsAndTimeframes", cleanedPairs);
+        subscription.put("subHashes", subHashes);
+        return (this.unSubscribePublic(("kline_" + selectedTimeframe), String.join(",", marketIds), subscription, params)).join();
+    }
+
     public void handleOHLCV(Client client, Map<String, Object> message) {
         //
         //     {
@@ -340,20 +524,25 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
         if (((timeframe) == null)) {
             return;
         }
+        String messageHash = ((("ohlcv::" + symbol) + "::") + timeframe);
+        Map<String, Object> _m0 = client.subscriptions;
+        if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         Map<String, Object> symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, new HashMap<String, Object>());
         if (!((((symbolOhlcvs) != null && (symbolOhlcvs).containsKey(timeframe))))) {
             Long limit = this.safeInteger(((this.options) == null ? null : (this.options).get("ws")), "OHLCVLimit", 1000L);
             (this.ohlcvs).put(symbol, this.safeDict(this.ohlcvs, symbol, new HashMap<String, Object>()));
             (((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol))).put(timeframe, new ArrayCache.ArrayCacheByTimestamp(java.util.Objects.requireNonNullElse(limit, 0L).intValue()));
         }
-        Map<String, Object> _d0 = ((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol));
-        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp stored = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) (((_d0) == null ? null : (_d0).get(timeframe)));
+        Map<String, Object> _d1 = ((this.ohlcvs) == null ? null : (this.ohlcvs).get(symbol));
+        io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp stored = (io.github.ccxt.ws.ArrayCache.ArrayCacheByTimestamp) (((_d1) == null ? null : (_d1).get(timeframe)));
         List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             List<Object> parsed = this.parseWsOHLCV(((data) == null || (i) < 0 || (i) >= (data).size() ? null : (data).get(i)), market);
             (stored).append(parsed);
         }
-        String messageHash = ((("ohlcv::" + symbol) + "::") + timeframe);
         List<Object> resolveData = new ArrayList<Object>(Arrays.asList(symbol, timeframe, stored));
         (client).resolve(resolveData, messageHash);
     }
@@ -433,6 +622,54 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
         return new Tickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized, true));
     }
 
+    /**
+     * @description unsubscribes from the ticker channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickerCore(symbol, params));
+    }
+
+    private Object unWatchTickerCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.unWatchTickers(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
+    }
+
+    /**
+     * @description unsubscribes from the ticker channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#individual-symbol-ticker-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#individual-symbol-ticker-streams
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    public CompletableFuture<Object> unWatchTickers(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchTickersCore(symbols, params));
+    }
+
+    private Boolean unWatchTickersCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        if (((symbols) == null)) {
+            throw new ArgumentsRequired((this.id + " unWatchTickers() requires a symbols argument"));
+        }
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
+        List<String> subHashes = new ArrayList<String>();
+        for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
+            (subHashes).add(("ticker::" + ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i))));
+        }
+        List<String> marketIds = this.marketIds(symbolsNormalized);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "ticker");
+        subscription.put("symbols", symbolsNormalized);
+        subscription.put("subHashes", subHashes);
+        return (this.unSubscribePublic("realtimes", String.join(",", marketIds), subscription, params)).join();
+    }
+
     public void handleTickers(Client client, Map<String, Object> message) {
         //
         //    {
@@ -478,13 +715,19 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
             Map<String, Object> ticker = this.safeDict(data, i, new HashMap<String, Object>());
             Map<String, Object> parsed = this.parseWsTicker(ticker, null);
             String symbol = (String) (((parsed) == null ? null : (parsed).get("symbol")));
+            String messageHash = ("ticker::" + this.safeString(parsed, "symbol", ""));
+            Map<String, Object> _m0 = client.subscriptions;
+            if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+                // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue;
+            }
             if (((symbol) != null)) {
                 (this.tickers).put(symbol, parsed);
             }
             if (((symbol) != null)) {
                 (newTickers).put(symbol, parsed);
             }
-            (client).resolve(parsed, ("ticker::" + this.safeString(parsed, "symbol", "")));
+            (client).resolve(parsed, messageHash);
         }
         (client).resolve(newTickers, "tickers");
     }
@@ -545,6 +788,63 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
         return new OrderBook((orderbook).limit());
     }
 
+    /**
+     * @description unsubscribes from the order book channel
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    public CompletableFuture<Object> unWatchOrderBook(String symbol, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookCore(symbol, params));
+    }
+
+    private Object unWatchOrderBookCore(String symbol, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        return (this.unWatchOrderBookForSymbols(new ArrayList<String>(Arrays.asList(symbol)), params)).join();
+    }
+
+    /**
+     * @description unsubscribes from the order book channel for a list of symbols
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/spot-websocket-market-data.html#diff-depth-stream
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#partial-book-depth-streams
+     * @see https://api-docs.toobit.com/api/usdt-m-websocket-market-data.html#diff-book-depth-streams
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {string} [params.channel] the channel the subscription was opened with, 'depth' or 'diffDepth', default is 'depth'
+     * @returns {boolean} true after sending the cancel request or if there is no connection and nothing to cancel
+     */
+    public CompletableFuture<Object> unWatchOrderBookForSymbols(List<String> symbols, Map<String, Object> params) {
+        return BaseExchange.supplyAsync(() -> this.unWatchOrderBookForSymbolsCore(symbols, params));
+    }
+
+    private Boolean unWatchOrderBookForSymbolsCore(List<String> symbols, Map<String, Object> params) {
+        if (params == null) { params = new HashMap<String, Object>(); }
+        if (((this.markets) == null)) {
+            (this.loadMarkets(false, new HashMap<String, Object>())).join();
+        }
+        if (((symbols) == null)) {
+            throw new ArgumentsRequired((this.id + " unWatchOrderBookForSymbols() requires a symbols argument"));
+        }
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, false, false);
+        Pair<String, Map<String, Object>> _arr0 = this.handleOptionStringAndParams(params, "watchOrderBookForSymbols", "channel", "depth");
+        String channel = _arr0.first();
+        Map<String, Object> paramsChannel = _arr0.second();
+        List<String> subHashes = new ArrayList<String>();
+        for (int i = 0; i < (int) ((long) (symbolsNormalized).size()); i++) {
+            (subHashes).add(((("orderBook::" + ((symbolsNormalized) == null || (i) < 0 || (i) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i))) + "::") + channel));
+        }
+        List<String> marketIds = this.marketIds(symbolsNormalized);
+        Map<String, Object> subscription = new HashMap<String, Object>();
+        subscription.put("topic", "orderbook");
+        subscription.put("symbols", symbolsNormalized);
+        subscription.put("subHashes", subHashes);
+        return (this.unSubscribePublic(channel, String.join(",", marketIds), subscription, paramsChannel)).join();
+    }
+
     public void handleOrderBook(Client client, Map<String, Object> message) {
         //
         //     {
@@ -575,10 +875,15 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
         String marketId = this.safeString(message, "symbol");
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = (String) (((market) == null ? null : (market).get("symbol")));
+        String messageHash = ((("orderBook::" + symbol) + "::") + "diffDepth");
+        Map<String, Object> _m0 = client.subscriptions;
+        if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+            // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+            return;
+        }
         List<Object> data = this.safeList(message, "data", new ArrayList<Object>());
         for (int i = 0; i < (int) ((long) (data).size()); i++) {
             Map<String, Object> entry = this.safeDict(data, i, null);
-            String messageHash = ((("orderBook::" + symbol) + "::") + "diffDepth");
             if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
                 Long limit = this.safeInteger(((this.options) == null ? null : (this.options).get("ws")), "orderBookLimit", 1000L);
                 (this.orderbooks).put(symbol, this.orderBook(new HashMap<String, Object>(), limit));
@@ -637,6 +942,11 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit {
             String marketId = this.safeString(entry, "s");
             String symbol = this.safeSymbol(marketId, null, null, null);
             String messageHash = ((("orderBook::" + symbol) + "::") + channel);
+            Map<String, Object> _m0 = client.subscriptions;
+            if (!((((_m0) != null && (_m0).containsKey(messageHash))))) {
+                // a frame toobit pushed before it processed a cancel request, which it does not acknowledge
+                continue;
+            }
             if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
                 Long limit = this.safeInteger(((this.options) == null ? null : (this.options).get("ws")), "orderBookLimit", 1000L);
                 (this.orderbooks).put(symbol, this.orderBook(new HashMap<String, Object>(), limit));

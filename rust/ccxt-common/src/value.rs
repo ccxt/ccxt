@@ -2316,6 +2316,16 @@ pub(crate) fn try_side_store_array(side: &Value, delta: Value) {
     if side_kind(side).is_some() { side_store_array(side, delta); }
 }
 
+pub(crate) fn side_clear(side: &Value) {
+    let m = match side {
+        Value::Dict(d) => d.as_ref(),
+        _ => return,
+    };
+    if let Some(id) = side_id_of(m) {
+        clear_side_cell(id);
+    }
+}
+
 fn side_limit(side: &Value) {
     let m = match side { Value::Dict(d) => d.as_ref(), _ => return };
     let depth = side_depth(m);

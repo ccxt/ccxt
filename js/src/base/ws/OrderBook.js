@@ -61,19 +61,13 @@ class OrderBook {
         return this.reset(snapshot);
     }
     reset(snapshot = {}) {
-        this.asks.index.fill(Number.MAX_VALUE);
-        this.asks.length = 0;
+        this.asks.clear();
         if (snapshot.asks) {
-            for (let i = 0; i < snapshot.asks.length; i++) {
-                this.asks.storeArray(snapshot.asks[i]);
-            }
+            this.asks.storeArrays(snapshot.asks);
         }
-        this.bids.index.fill(Number.MAX_VALUE);
-        this.bids.length = 0;
+        this.bids.clear();
         if (snapshot.bids) {
-            for (let i = 0; i < snapshot.bids.length; i++) {
-                this.bids.storeArray(snapshot.bids[i]);
-            }
+            this.bids.storeArrays(snapshot.bids);
         }
         this.nonce = snapshot.nonce;
         this.timestamp = snapshot.timestamp;

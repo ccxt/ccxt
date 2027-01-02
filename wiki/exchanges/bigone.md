@@ -56,7 +56,7 @@ retrieves data on all markets for bigone
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;object&gt;</code> - an array of objects representing market data
 
-**See**: https://open.big.one/docs/spot_asset_pair.html  
+**See**: https://open.big.one/docs/spot/rest/get-asset-pairs  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ fetches a price ticker, a statistical calculation with the information calculate
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - a [ticker structure](https://docs.ccxt.com/?id=ticker-structure)
 
-**See**: https://open.big.one/docs/spot_tickers.html  
+**See**: https://open.big.one/docs/spot/rest/get-ticker  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -97,7 +97,7 @@ fetches price tickers for multiple markets, statistical information calculated o
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - a dictionary of [ticker structures](https://docs.ccxt.com/?id=ticker-structure)
 
-**See**: https://open.big.one/docs/spot_tickers.html  
+**See**: https://open.big.one/docs/spot/rest/get-tickers  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -118,7 +118,7 @@ fetches the current integer timestamp in milliseconds from the exchange server
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>int</code> - the current integer timestamp in milliseconds from the exchange server
 
-**See**: https://open.big.one/docs/spot_ping.html  
+**See**: https://open.big.one/docs/spot/rest/ping/get-ping  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -138,7 +138,11 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
-**See**: https://open.big.one/docs/contract_misc.html#get-orderbook-snapshot  
+**See**
+
+- https://open.big.one/docs/spot/rest/get-depth                      // spot
+- https://open.big.one/docs/contract/rest/get-order-book-snapshot    // swap
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -160,7 +164,7 @@ get the list of most recent trades for a particular symbol
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;Trade&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=public-trades)
 
-**See**: https://open.big.one/docs/spot_asset_pair_trade.html  
+**See**: https://open.big.one/docs/spot/rest/get-market-trades  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -183,16 +187,16 @@ fetches historical candlestick data containing the open, high, low, and close pr
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;Array&lt;int&gt;&gt;</code> - A list of candles ordered as timestamp, open, high, low, close, volume
 
-**See**: https://open.big.one/docs/spot_asset_pair_candle.html  
+**See**: https://open.big.one/docs/spot/rest/get-candles  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified symbol of the market to fetch OHLCV data for |
 | timeframe | <code>string</code> | Yes | the length of time each candle represents |
 | since | <code>int</code> | No | timestamp in ms of the earliest candle to fetch |
-| limit | <code>int</code> | No | the maximum amount of candles to fetch |
+| limit | <code>int</code> | No | the maximum number of candles to fetch, capped at 500 |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.until | <code>int</code> | No | timestamp in ms of the earliest candle to fetch |
+| params.until | <code>int</code> | No | inclusive timestamp in ms of the latest candle to fetch |
 
 
 ```javascript
@@ -210,8 +214,8 @@ query for balance and get the amount of funds available for trading or funds loc
 
 **See**
 
-- https://open.big.one/docs/fund_accounts.html
-- https://open.big.one/docs/spot_accounts.html
+- https://open.big.one/docs/wallet/rest/get-funding-accounts
+- https://open.big.one/docs/spot/rest/get-accounts
 
 
 | Param | Type | Required | Description |
@@ -232,7 +236,7 @@ create a market buy order by providing the symbol and cost
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://open.big.one/docs/spot_orders.html#create-order  
+**See**: https://open.big.one/docs/spot/rest/create-order  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -254,7 +258,7 @@ create a trade order
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://open.big.one/docs/spot_orders.html#create-order  
+**See**: https://open.big.one/docs/spot/rest/create-order  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -285,7 +289,7 @@ cancels an open order
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - An [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://open.big.one/docs/spot_orders.html#cancel-order  
+**See**: https://open.big.one/docs/spot/rest/cancel-order-by-id-path  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -307,7 +311,7 @@ cancel all open orders
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://open.big.one/docs/spot_orders.html#cancel-all-orders  
+**See**: https://open.big.one/docs/spot/rest/cancel-all-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -328,7 +332,7 @@ fetches information on an order made by the user
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - An [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://open.big.one/docs/spot_orders.html#get-one-order  
+**See**: https://open.big.one/docs/spot/rest/get-order-by-id  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -350,7 +354,7 @@ fetches information on multiple orders made by the user
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair  
+**See**: https://open.big.one/docs/spot/rest/get-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -373,7 +377,7 @@ fetch all trades made by the user
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;Trade&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=trade-structure)
 
-**See**: https://open.big.one/docs/spot_trade.html#trades-of-user  
+**See**: https://open.big.one/docs/spot/rest/get-user-trades  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -396,7 +400,7 @@ fetch all unfilled currently open orders
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair  
+**See**: https://open.big.one/docs/spot/rest/get-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -419,7 +423,7 @@ fetches information on multiple closed orders made by the user
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://open.big.one/docs/spot_orders.html#get-user-orders-in-one-asset-pair  
+**See**: https://open.big.one/docs/spot/rest/get-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -442,7 +446,7 @@ fetch the deposit address for a currency associated with this account
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - an [address structure](https://docs.ccxt.com/?id=address-structure)
 
-**See**: https://open.big.one/docs/spot_deposit.html#get-deposite-address-of-one-asset-of-user  
+**See**: https://open.big.one/docs/wallet/rest/get-deposit-address  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -463,7 +467,7 @@ fetch all deposits made to an account
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;object&gt;</code> - a list of [transaction structures](https://docs.ccxt.com/?id=transaction-structure)
 
-**See**: https://open.big.one/docs/spot_deposit.html#deposit-of-user  
+**See**: https://open.big.one/docs/wallet/rest/get-deposits  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -486,7 +490,7 @@ fetch all withdrawals made from an account
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>Array&lt;object&gt;</code> - a list of [transaction structures](https://docs.ccxt.com/?id=transaction-structure)
 
-**See**: https://open.big.one/docs/spot_withdrawal.html#get-withdrawals-of-user  
+**See**: https://open.big.one/docs/wallet/rest/get-withdrawal  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -509,7 +513,7 @@ transfer currency internally between wallets on the same account
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - a [transfer structure](https://docs.ccxt.com/?id=transfer-structure)
 
-**See**: https://open.big.one/docs/spot_transfer.html#transfer-of-user  
+**See**: https://open.big.one/docs/wallet/rest/create-transfer  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -533,7 +537,7 @@ make a withdrawal
 **Kind**: instance method of [<code>bigone</code>](#bigone)  
 **Returns**: <code>object</code> - a [transaction structure](https://docs.ccxt.com/?id=transaction-structure)
 
-**See**: https://open.big.one/docs/spot_withdrawal.html#create-withdrawal-of-user  
+**See**: https://open.big.one/docs/wallet/rest/create-withdrawal  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |

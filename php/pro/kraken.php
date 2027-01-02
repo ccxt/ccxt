@@ -1176,20 +1176,33 @@ class kraken extends \ccxt\async\kraken {
             // reset in place so that references held by users keep receiving
             // updates after a reconnect snapshot (a new object would orphan them)
             $orderbook = $this->orderbooks[$symbol];
-            $orderbook->reset(array());
-            $snapshotStoredAsks = $orderbook['asks'];
-            $snapshotStoredBids = $orderbook['bids'];
-            $snapshotAsks = $this->safe_list($first, 'asks', array());
-            $snapshotAsksLength = count($snapshotAsks);
-            if ($snapshotAsksLength > 0) {
-                $this->custom_handle_deltas($snapshotStoredAsks, $snapshotAsks);
+            $snapshotBids = array();
+            for ($i = 0; $i < count($b); $i++) {
+                $bid = $this->safe_dict($b, $i);
+                $price = $this->safe_number($bid, 'price');
+                $amount = $this->safe_number($bid, 'qty');
+                if (($price !== null) && ($amount !== null)) {
+                    $snapshotBids[] = array($price, $amount);
+                }
             }
-            $snapshotBids = $this->safe_list($first, 'bids', array());
-            $snapshotBidsLength = count($snapshotBids);
-            if ($snapshotBidsLength > 0) {
-                $this->custom_handle_deltas($snapshotStoredBids, $snapshotBids);
+            $snapshotAsks = array();
+            for ($i = 0; $i < count($a); $i++) {
+                $ask = $this->safe_dict($a, $i);
+                $price = $this->safe_number($ask, 'price');
+                $amount = $this->safe_number($ask, 'qty');
+                if (($price !== null) && ($amount !== null)) {
+                    $snapshotAsks[] = array($price, $amount);
+                }
             }
-            $orderbook['symbol'] = $symbol;
+            $snapshot = array(
+                'symbol' => $symbol,
+                'bids' => $this->sort_by($snapshotBids, 0, true),
+                'asks' => $this->sort_by($snapshotAsks, 0),
+                'timestamp' => null,
+                'datetime' => null,
+                'nonce' => null,
+            );
+            $orderbook->reset($snapshot);
         }
         $orderbook->limit();
         // checksum temporarily disabled because the exchange checksum was not reliable

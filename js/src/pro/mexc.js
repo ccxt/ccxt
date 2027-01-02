@@ -453,7 +453,10 @@ export default class mexc extends mexcRest {
             'method': 'SUBSCRIPTION',
             'params': topics,
         };
-        const ticker = await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
+        const subscription = {
+            'topics': topics,
+        };
+        const ticker = await this.watchMultiple(url, messageHashes, this.extend(request, paramsMarketType), messageHashes, subscription);
         if (this.newUpdates) {
             const tickers = {};
             const tickerSymbol = this.safeString(ticker, 'symbol');
@@ -1795,8 +1798,18 @@ export default class mexc extends mexcRest {
         const market = this.market(symbol);
         const messageHash = 'unsubscribe:ticker:' + market['symbol'];
         if (market['spot']) {
-            const channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString(market, 'id', '');
-            await this.sendSpotUnsubscription([channel], [messageHash], params);
+            const url = this.urls['api']['ws']['spot'];
+            const client = this.client(url);
+            const bidsAsksHash = 'bidask:' + market['symbol'];
+            const bidsAsksSubscription = this.safeDict(client.subscriptions, bidsAsksHash);
+            if (bidsAsksSubscription === undefined) {
+                const channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString(market, 'id', '');
+                await this.sendSpotUnsubscription([channel], [messageHash], params);
+            }
+            else {
+                // watchBidsAsks still needs the shared bookTicker channel
+                this.handleUnsubscriptions(client, [messageHash]);
+            }
         }
         else {
             const request = {
@@ -1864,12 +1877,26 @@ export default class mexc extends mexcRest {
         }
         const messageHashes = [];
         const topics = [];
+        const url = this.urls['api']['ws']['spot'];
+        const client = this.client(url);
         for (let i = 0; i < symbolsNormalized.length; i++) {
-            const market = this.market(symbolsNormalized[i]);
-            topics.push('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString(market, 'id', ''));
-            messageHashes.push('unsubscribe:bidask:' + symbolsNormalized[i]);
+            const messageHash = 'unsubscribe:bidask:' + symbolsNormalized[i];
+            const tickerHash = 'ticker:' + symbolsNormalized[i];
+            const tickerSubscription = this.safeDict(client.subscriptions, tickerHash);
+            if (tickerSubscription === undefined) {
+                const market = this.market(symbolsNormalized[i]);
+                topics.push('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString(market, 'id', ''));
+                messageHashes.push(messageHash);
+            }
+            else {
+                // watchTicker still needs the shared bookTicker channel
+                this.handleUnsubscriptions(client, [messageHash]);
+            }
         }
-        await this.sendSpotUnsubscription(topics, messageHashes, paramsMarketType);
+        const topicsLength = topics.length;
+        if (topicsLength > 0) {
+            await this.sendSpotUnsubscription(topics, messageHashes, paramsMarketType);
+        }
         return undefined;
     }
     /**

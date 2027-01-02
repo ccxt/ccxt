@@ -1,0 +1,64 @@
+---
+title: "How to call any Binance API endpoint with CCXT in Rust"
+description: "Call the Binance book ticker endpoint through CCXT's implicit API in Rust and read the raw exchange response."
+author: CCXT Team
+date: 2026-02-17T07:06:00Z
+tags: [tutorials, rust, binance, rest-api, market-data]
+---
+
+CCXT's unified methods cover the common operations on every exchange. For anything else, every endpoint of an exchange's API is also available as a method. This is called the implicit API. This program calls Binance's book ticker endpoint that way.
+
+The method name is built from the endpoint: `GET /api/v3/ticker/bookTicker` on the public API is `public_get_ticker_book_ticker`.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features binance
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Public market data needs no API key.
+
+```rust
+use ccxt::runtime::json_stringify;
+use ccxt::{Binance, Params, TypedExchange, Value};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut exchange = Binance::new(None);
+
+    // GET /api/v3/ticker/bookTicker, called by its implicit name. The symbol is
+    // Binance's own id ("BTCUSDT"), because a raw endpoint knows nothing of unified symbols.
+    let params: Value = Params::new().with_str("symbol", "BTCUSDT").into();
+    let raw: Value = exchange.call("public_get_ticker_book_ticker", vec![params]).await?;
+
+    println!("raw response: {}", json_stringify(&raw));
+    // Raw responses keep the exchange's own field names, and numbers arrive as strings.
+    let bid: f64 = raw.at("bidPrice").as_str().ok_or("no bidPrice")?.parse()?;
+    let ask: f64 = raw.at("askPrice").as_str().ok_or("no askPrice")?.parse()?;
+    println!("bid {bid} ask {ask} spread {:.2}", ask - bid);
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+```text
+raw response: {"symbol":"BTCUSDT","bidPrice":"51080.54000000","bidQty":"4.53675000","askPrice":"51080.55000000","askQty":"3.93987000"}
+bid 51080.54 ask 51080.55 spread 0.01
+```
+
+In Rust an implicit method is called by name with `call`, which comes from the `TypedExchange` trait. It takes one argument, the request parameters, and returns the exchange's reply as a `Value`.
+
+Everything unified is gone at this level. The symbol is Binance's own id, `BTCUSDT`. The field names are Binance's, and prices are strings, so the program parses them. You still get CCXT's rate limiting and, on private endpoints, request signing. Reach for the implicit API only when no unified method does the job.
+
+## Exchange reference
+
+- [Binance methods](https://docs.ccxt.com/docs/exchanges/binance) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/binance/implicit-api)

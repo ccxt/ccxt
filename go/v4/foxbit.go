@@ -1254,18 +1254,94 @@ func (this *Foxbit) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status
 }
 
 /**
+ * @ignore
  * @method
- * @name foxbit#createOrder
- * @description Create an order with the specified characteristics
- * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+ * @name foxbit#createOrderRequest
+ * @description helper function to build the request of an order
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much you want to trade in units of the base currency
  * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} request to be sent to the exchange
+ */
+func (this *Foxbit) CreateOrderRequest(symbol *string, typeVar *string, side *string, amount *float64, optionalArgs ...any) map[string]any {
+	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	if typeVar == nil {
+		panic(ArgumentsRequired(this.Id + " createOrder() requires a type argument"))
+	}
+	if side == nil {
+		panic(ArgumentsRequired(this.Id + " createOrder() requires a side argument"))
+	}
+	var market map[string]any = this.Market(symbol)
+	var timeInForce *string = this.SafeStringUpper(params, "timeInForce")
+	var postOnly *bool = this.SafeBool(params, "postOnly", false)
+	var triggerPrice *float64 = this.SafeNumber2(params, "triggerPrice", "stopPrice")
+	var uppercaseType string = strings.ToUpper(*typeVar)
+	if ((((uppercaseType != "LIMIT") && (uppercaseType != "MARKET")) && (uppercaseType != "STOP_MARKET")) && (uppercaseType != "STOP_LIMIT")) && (uppercaseType != "INSTANT") {
+		panic(InvalidOrder(this.Id + " createOrder() does not support " + *typeVar + " orders, the type must be one of limit, market, stop_market, stop_limit, instant"))
+	}
+	if triggerPrice != nil {
+		if uppercaseType == "INSTANT" {
+			panic(InvalidOrder(this.Id + " createOrder() does not support a triggerPrice parameter for " + *typeVar + " orders"))
+		}
+		if uppercaseType == "LIMIT" {
+			uppercaseType = "STOP_LIMIT"
+		} else if uppercaseType == "MARKET" {
+			uppercaseType = "STOP_MARKET"
+		}
+	} else if (uppercaseType == "STOP_MARKET") || (uppercaseType == "STOP_LIMIT") {
+		panic(InvalidOrder(this.Id + " createOrder() requires a triggerPrice parameter for " + *typeVar + " orders"))
+	}
+	var request map[string]any = map[string]any{
+		"market_symbol": market["id"],
+		"side":          strings.ToUpper(*side),
+		"type":          uppercaseType,
+	}
+	if timeInForce != nil {
+		if timeInForce != nil && *timeInForce == "PO" {
+			request["post_only"] = true
+		} else {
+			request["time_in_force"] = *timeInForce
+		}
+	}
+	if postOnly != nil && *postOnly {
+		request["post_only"] = true
+	}
+	if triggerPrice != nil {
+		request["stop_price"] = this.PriceToPrecision(symbol, triggerPrice)
+	}
+	if uppercaseType == "INSTANT" {
+		request["amount"] = this.PriceToPrecision(symbol, amount)
+	} else {
+		request["quantity"] = this.AmountToPrecision(symbol, amount)
+	}
+	if (uppercaseType == "LIMIT") || (uppercaseType == "STOP_LIMIT") {
+		request["price"] = this.PriceToPrecision(symbol, price)
+	}
+	var clientOrderId *string = this.SafeString(params, "clientOrderId")
+	if clientOrderId != nil {
+		request["client_order_id"] = *clientOrderId
+	}
+	var paramsOmitted map[string]any = this.OmitDict(params, []string{"timeInForce", "postOnly", "triggerPrice", "stopPrice", "clientOrderId"})
+	return this.Extend(request, paramsOmitted)
+}
+
+/**
+ * @method
+ * @name foxbit#createOrder
+ * @description Create an order with the specified characteristics
+ * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+ * @param {string} symbol unified symbol of the market to create an order in
+ * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant', a 'market' or 'limit' order with params.triggerPrice is sent as a stop order
+ * @param {string} side 'buy' or 'sell'
+ * @param {float} amount how much you want to trade in units of the base currency
+ * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
- * @param {float} [params.triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
+ * @param {float} [params.triggerPrice] the price at which a stop order is triggered, required for 'stop_market' and 'stop_limit', not supported for 'instant'
  * @param {bool} [params.postOnly] true or false whether the order is post-only
  * @param {string} [params.clientOrderId] a unique identifier for the order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
@@ -1287,51 +1363,8 @@ func (this *Foxbit) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var typeValue string = strings.ToUpper(typeVar)
-	if ((((typeValue != "LIMIT") && (typeValue != "MARKET")) && (typeValue != "STOP_MARKET")) && (typeValue != "STOP_LIMIT")) && (typeValue != "INSTANT") {
-		panic(InvalidOrder("Invalid order type: " + typeValue + ". Must be one of: limit, market, stop_market, stop_limit, instant."))
-	}
-	var timeInForce *string = this.SafeStringUpper(params, "timeInForce")
-	var postOnly *bool = this.SafeBool(params, "postOnly", false)
-	var triggerPrice *float64 = this.SafeNumber(params, "triggerPrice")
-	this.CheckRequiredArgument("createOrder", &side, "side")
-	var request map[string]any = map[string]any{
-		"market_symbol": market["id"],
-		"side":          strings.ToUpper(side),
-		"type":          typeValue,
-	}
-	if (typeValue == "STOP_MARKET") || (typeValue == "STOP_LIMIT") {
-		if triggerPrice == nil {
-			panic(InvalidOrder("Invalid order type: " + typeValue + ". Must have triggerPrice."))
-		}
-	}
-	if timeInForce != nil {
-		if timeInForce != nil && *timeInForce == "PO" {
-			request["post_only"] = true
-		} else {
-			request["time_in_force"] = *timeInForce
-		}
-	}
-	if postOnly != nil && *postOnly {
-		request["post_only"] = true
-	}
-	if triggerPrice != nil {
-		request["stop_price"] = this.PriceToPrecision(&symbol, triggerPrice)
-	}
-	if typeValue == "INSTANT" {
-		request["amount"] = this.PriceToPrecision(&symbol, amount)
-	} else {
-		request["quantity"] = this.AmountToPrecision(&symbol, amount)
-	}
-	if (typeValue == "LIMIT") || (typeValue == "STOP_LIMIT") {
-		request["price"] = this.PriceToPrecision(&symbol, price)
-	}
-	var clientOrderId *string = this.SafeString(params, "clientOrderId")
-	if clientOrderId != nil {
-		request["client_order_id"] = *clientOrderId
-	}
-	var paramsOmitted map[string]any = this.OmitDict(params, []string{"timeInForce", "postOnly", "triggerPrice", "clientOrderId"})
-	r1 := <-this.V3PrivatePostOrders(this.Extend(request, paramsOmitted))
+	var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, params)
+	r1 := <-this.V3PrivatePostOrders(request)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1372,54 +1405,16 @@ func (this *Foxbit) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[
 	for i := int64(0); i < int64(len(orders)); i++ {
 		order := orders[i]
 		var symbol *string = this.SafeString(order, "symbol")
-		var market map[string]any = this.Market(symbol)
-		var typeVar *string = this.SafeStringUpper(order, "type", "")
-		dict1, _ := order["params"].(map[string]any)
-		if dict1 == nil {
-			dict1 = map[string]any{}
+		var typeVar *string = this.SafeString(order, "type")
+		var side *string = this.SafeString(order, "side")
+		var amount *float64 = this.SafeNumber(order, "amount")
+		var price *float64 = this.SafeNumber(order, "price")
+		orderParams, _ := order["params"].(map[string]any)
+		if orderParams == nil {
+			orderParams = map[string]any{}
 		}
-		var orderParams map[string]any = dict1
-		if ((((typeVar == nil || *typeVar != "LIMIT") && (typeVar == nil || *typeVar != "MARKET")) && (typeVar == nil || *typeVar != "STOP_MARKET")) && (typeVar == nil || *typeVar != "STOP_LIMIT")) && (typeVar == nil || *typeVar != "INSTANT") {
-			panic(InvalidOrder("Invalid order type: " + *typeVar + ". Must be one of: limit, market, stop_market, stop_limit, instant."))
-		}
-		var timeInForce *string = this.SafeStringUpper(orderParams, "timeInForce")
-		var postOnly *bool = this.SafeBool(orderParams, "postOnly", false)
-		var triggerPrice *float64 = this.SafeNumber(orderParams, "triggerPrice")
-		var request map[string]any = map[string]any{
-			"market_symbol": market["id"],
-			"side":          this.SafeStringUpper(order, "side"),
-			"type":          typeVar,
-		}
-		if (typeVar != nil && *typeVar == "STOP_MARKET") || (typeVar != nil && *typeVar == "STOP_LIMIT") {
-			if triggerPrice == nil {
-				panic(InvalidOrder("Invalid order type: " + *typeVar + ". Must have triggerPrice."))
-			}
-		}
-		if timeInForce != nil {
-			if timeInForce != nil && *timeInForce == "PO" {
-				request["post_only"] = true
-			} else {
-				request["time_in_force"] = *timeInForce
-			}
-			orderParams = this.OmitDict(orderParams, "timeInForce")
-		}
-		if postOnly != nil && *postOnly {
-			request["post_only"] = true
-			orderParams = this.OmitDict(orderParams, "postOnly")
-		}
-		if triggerPrice != nil {
-			request["stop_price"] = this.PriceToPrecision(symbol, triggerPrice)
-			orderParams = this.OmitDict(orderParams, "triggerPrice")
-		}
-		if typeVar != nil && *typeVar == "INSTANT" {
-			request["amount"] = this.PriceToPrecision(symbol, this.SafeString(order, "amount"))
-		} else {
-			request["quantity"] = this.AmountToPrecision(symbol, this.SafeString(order, "amount"))
-		}
-		if (typeVar != nil && *typeVar == "LIMIT") || (typeVar != nil && *typeVar == "STOP_LIMIT") {
-			request["price"] = this.PriceToPrecision(symbol, this.SafeString(order, "price"))
-		}
-		ordersRequests = append(ordersRequests, this.Extend(request, orderParams))
+		var orderRequest map[string]any = this.CreateOrderRequest(symbol, typeVar, side, amount, price, orderParams)
+		ordersRequests = append(ordersRequests, orderRequest)
 	}
 	var createOrdersRequest map[string]any = map[string]any{
 		"data": ordersRequests,
@@ -2449,6 +2444,22 @@ func (this *Foxbit) ParseOrderStatus(status *string) *string {
 	return this.SafeString(statuses, status, status)
 }
 
+func (this *Foxbit) ParseOrderType(orderType *string) *string {
+	if orderType == nil {
+		return nil
+	}
+	var lowercaseType string = strings.ToLower(*orderType)
+	var types map[string]any = map[string]any{
+		"instant":              "market",
+		"stop_limit":           "limit",
+		"stop_market":          "market",
+		"trailing_stop_limit":  "limit",
+		"trailing_stop_market": "market",
+		"oco":                  "limit",
+	}
+	return this.SafeString(types, lowercaseType, lowercaseType)
+}
+
 func (this *Foxbit) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	var symbol *string = this.SafeString(order, "market_symbol")
@@ -2487,7 +2498,7 @@ func (this *Foxbit) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 		"lastTradeTimestamp": nil,
 		"status":             this.ParseOrderStatus(this.SafeString(order, "state")),
 		"symbol":             this.SafeString(marketResolved, "symbol"),
-		"type":               this.SafeStringLower(order, "type"),
+		"type":               this.ParseOrderType(this.SafeString(order, "type")),
 		"timeInForce":        this.SafeString(order, "time_in_force"),
 		"postOnly":           this.SafeBool(order, "post_only"),
 		"reduceOnly":         nil,
@@ -3090,13 +3101,13 @@ func (this *Foxbit) FetchOrdersByStatus(status string, options ...FetchOrdersByS
  * @description Create an order with the specified characteristics
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
  * @param {string} symbol unified symbol of the market to create an order in
- * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
+ * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant', a 'market' or 'limit' order with params.triggerPrice is sent as a stop order
  * @param {string} side 'buy' or 'sell'
  * @param {float} amount how much you want to trade in units of the base currency
  * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
- * @param {float} [params.triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
+ * @param {float} [params.triggerPrice] the price at which a stop order is triggered, required for 'stop_market' and 'stop_limit', not supported for 'instant'
  * @param {bool} [params.postOnly] true or false whether the order is post-only
  * @param {string} [params.clientOrderId] a unique identifier for the order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}

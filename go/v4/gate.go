@@ -2053,6 +2053,9 @@ func (this *Gate) Describe() map[string]any {
 			"swap": map[string]any{
 				"linear": map[string]any{
 					"extends": "forDerivatives",
+					"fetchOHLCV": map[string]any{
+						"volume": "contracts",
+					},
 				},
 				"inverse": map[string]any{
 					"extends": "forDerivatives",

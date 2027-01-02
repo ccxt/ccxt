@@ -634,8 +634,7 @@ class pacifica extends \ccxt\async\pacifica {
         }
         $messageHash = 'orderbook:' . $symbol;
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
-            $ob = $this->order_book($snapshot);
-            $this->orderbooks[$symbol] = $ob;
+            $this->orderbooks[$symbol] = $this->order_book(array());
         }
         $orderbook = $this->orderbooks[$symbol];
         $orderbook->reset($snapshot);

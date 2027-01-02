@@ -1683,8 +1683,17 @@ class kucoin extends kucoin$1["default"] {
                 this.orderbooks[symbol] = this.orderBook();
             }
             const storedBook = this.orderbooks[symbol];
-            storedBook.reset();
-            storedBook['symbol'] = this.safeSymbol(marketId, undefined, '-');
+            let timestamp = this.safeIntegerProduct(data, 'M', 0.000001);
+            if (timestamp === undefined) {
+                timestamp = this.safeInteger2(data, 'time', 'timestamp');
+            }
+            const changes = this.safeDict(data, 'changes');
+            const bookData = (changes !== undefined) ? changes : data;
+            const snapshot = this.parseOrderBook(bookData, symbol, timestamp);
+            snapshot['nonce'] = this.safeIntegerN(data, ['sequenceEnd', 'sequence', 'C'], timestamp);
+            storedBook.reset(snapshot);
+            client.resolve(storedBook, messageHash);
+            return;
         }
         else {
             if (!(symbol in this.orderbooks)) {

@@ -1588,7 +1588,9 @@ class bitstamp(Exchange, ImplicitAPI):
         #     "pair": "BTC/USD"
         # }
         #
-        marketId = self.safe_string(ticker, 'pair')
+        # the pair is BTC/USD or BTC/USD-PERP, the market ids are btcusd and btcusd-perp
+        pair = self.safe_string_lower(ticker, 'pair')
+        marketId = None if (pair is None) else pair.replace('/', '')
         symbol = self.safe_symbol(marketId, market)
         timestamp = self.safe_timestamp(ticker, 'timestamp')
         vwap = self.safe_string(ticker, 'vwap')

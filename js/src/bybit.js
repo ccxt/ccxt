@@ -1415,6 +1415,9 @@ export default class bybit extends Exchange {
                 'swap': {
                     'linear': {
                         'extends': 'default',
+                        'fetchOHLCV': {
+                            'volume': 'base',
+                        },
                     },
                     'inverse': {
                         'extends': 'default',
@@ -2554,8 +2557,10 @@ export default class bybit extends Exchange {
         const open = this.safeString(ticker, 'prevPrice24h');
         let percentage = this.safeString(ticker, 'price24hPcnt');
         percentage = Precise.stringMul(percentage, '100');
-        const quoteVolume = this.safeString(ticker, 'turnover24h');
-        const baseVolume = this.safeString(ticker, 'volume24h');
+        // inverse contracts report volume24h in the quote currency and turnover24h in the base currency
+        const isInverse = this.safeBool(marketResolved, 'inverse', false);
+        const baseVolume = isInverse ? this.safeString(ticker, 'turnover24h') : this.safeString(ticker, 'volume24h');
+        const quoteVolume = isInverse ? this.safeString(ticker, 'volume24h') : this.safeString(ticker, 'turnover24h');
         const bid = this.safeString(ticker, 'bid1Price');
         const ask = this.safeString(ticker, 'ask1Price');
         const high = this.safeString(ticker, 'highPrice24h');
@@ -7068,7 +7073,12 @@ export default class bybit extends Exchange {
             notional = this.safeString2(position, 'positionValue', 'cumExitValue');
         }
         const unrealisedPnl = this.omitZero(this.safeString(position, 'unrealisedPnl'));
-        let initialMarginString = this.safeString2(position, 'positionIM', 'cumEntryValue');
+        let initialMarginString = this.safeString(position, 'positionIM');
+        if ((initialMarginString === undefined) && isHistory) {
+            // cumEntryValue is the entry notional (qty * avgEntryPrice), not the
+            // margin locked up, so the margin is that value over the leverage
+            initialMarginString = Precise.stringDiv(this.safeString(position, 'cumEntryValue'), this.safeString(position, 'leverage'));
+        }
         let maintenanceMarginString = this.safeString(position, 'positionMM');
         const timestamp = this.safeInteger2(position, 'createdTime', 'createdAt');
         let lastUpdateTimestamp = this.parse8601(this.safeString(position, 'updated_at'));

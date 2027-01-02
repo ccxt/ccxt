@@ -383,12 +383,19 @@ func (this *Upbit) HandleOrderBook(client ccxt.ClientInterface, message map[stri
 			asksSnapshot = append(asksSnapshot, []any{askPrice, askSize})
 		}
 	}
-	var snapshot map[string]any = this.ParseOrderBook(map[string]any{
-		"bids": bidsSnapshot,
-		"asks": asksSnapshot,
-	}, symbol, timestamp)
-	var orderbook ccxt.OrderBookInterface = this.OrderBook(snapshot, limit)
-	this.Orderbooks.Store(symbol, orderbook)
+	var snapshot map[string]any = map[string]any{
+		"symbol":    symbol,
+		"bids":      this.SortBy(bidsSnapshot, 0, true),
+		"asks":      this.SortBy(asksSnapshot, 0),
+		"timestamp": timestamp,
+		"datetime":  this.Iso8601(timestamp),
+		"nonce":     nil,
+	}
+	if !(this.Orderbooks.Get(symbol) != nil) {
+		this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}, limit))
+	}
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
+	orderbook.Reset(snapshot)
 	var messageHash string = "orderbook:" + *symbol
 	client.Resolve(orderbook, messageHash)
 }

@@ -1070,7 +1070,7 @@ public class Foxbit extends io.github.ccxt.exchanges.Foxbit {
         _m0.put("lastUpdateTimestamp", this.safeInteger(order, "updated_at"));
         _m0.put("status", status);
         _m0.put("symbol", ((orderMarket) == null ? null : (orderMarket).get("symbol")));
-        _m0.put("type", this.safeStringLower(order, "type"));
+        _m0.put("type", this.parseOrderType(this.safeString(order, "type")));
         _m0.put("timeInForce", null);
         _m0.put("postOnly", null);
         _m0.put("reduceOnly", null);

@@ -1145,7 +1145,7 @@ class bitvavo extends bitvavo$1["default"] {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @param {int} [params.until] latest time in ms. With pagination, only candles ending at or before this time are requested
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -1156,9 +1156,32 @@ class bitvavo extends bitvavo$1["default"] {
         const market = this.market(symbol);
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1440);
+            const pageParams = this.extend(paramsPaginate, { 'isPaginated': true });
+            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, pageParams, 1440);
         }
-        const request = this.fetchOHLCVRequest(symbol, timeframe, since, limit, paramsPaginate);
+        const [isPaginated, paramsOmitted] = this.handleOptionBoolAndParams(paramsPaginate, 'fetchOHLCV', 'isPaginated', false);
+        const request = this.fetchOHLCVRequest(symbol, timeframe, since, limit, paramsOmitted);
+        if (isPaginated && (since !== undefined)) {
+            // The paginator overlaps pages by 1 ms. Bitvavo requires candle boundaries.
+            const duration = this.parseTimeframe(timeframe) * 1000;
+            const pageStart = this.parseToInt(Math.ceil(since / duration)) * duration;
+            // Bitvavo returns the newest candles in a range. Use until as a ceiling for each page.
+            const pageLimit = this.safeInteger(request, 'limit', 1440);
+            const pageEnd = this.sum(pageStart, pageLimit * duration);
+            const until = this.safeInteger2(paramsOmitted, 'until', 'till', pageEnd);
+            // Intersect each page with any narrower Bitvavo bounds before sending it.
+            const startTime = this.safeInteger(paramsOmitted, 'start', pageStart);
+            const endTime = Math.min(until, this.safeInteger(paramsOmitted, 'end', until));
+            const alignedStart = this.parseToInt(Math.ceil(startTime / duration)) * duration;
+            const alignedEnd = this.parseToInt(Math.floor(endTime / duration)) * duration;
+            const requestStart = Math.max(pageStart, alignedStart);
+            const requestEnd = Math.min(pageEnd, alignedEnd);
+            if (requestStart >= requestEnd) {
+                return [];
+            }
+            request['start'] = requestStart;
+            request['end'] = requestEnd;
+        }
         const response = await this.publicGetMarketCandles(request);
         //
         //     [

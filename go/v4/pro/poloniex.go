@@ -1822,14 +1822,6 @@ func (this *Poloniex) HandleOrderBook(client ccxt.ClientInterface, message map[s
 		var subscription map[string]any = sub1
 		var limit *int64 = this.SafeInteger(subscription, "limit")
 		var timestamp *int64 = this.SafeInteger(item, "ts")
-		asks, _ := item["asks"].([]any)
-		if asks == nil {
-			asks = []any{}
-		}
-		bids, _ := item["bids"].([]any)
-		if bids == nil {
-			bids = []any{}
-		}
 		if (snapshot) || (update) {
 			if !(this.Orderbooks.Get(symbol) != nil) {
 				if !(snapshot) {
@@ -1844,11 +1836,11 @@ func (this *Poloniex) HandleOrderBook(client ccxt.ClientInterface, message map[s
 				// replacing it: a consumer awakened earlier keeps a
 				// reference to the old object and would be orphaned
 				// from later updates on a resync/reconnect otherwise
-				orderbook.Reset(map[string]any{
-					"symbol": symbol,
-				})
-			}
-			if bids != nil {
+				var parsedSnapshot map[string]any = this.ParseOrderBook(item, symbol, timestamp)
+				orderbook.Reset(parsedSnapshot)
+			} else {
+				asks, _ := item["asks"].([]any)
+				bids, _ := item["bids"].([]any)
 				for j := int64(0); j < int64(len(bids)); j++ {
 					bid, _ := bids[j].([]any)
 					var price *float64 = this.SafeNumber(bid, 0)
@@ -1856,8 +1848,6 @@ func (this *Poloniex) HandleOrderBook(client ccxt.ClientInterface, message map[s
 					var bidsSide ccxt.IOrderBookSide = orderbook.GetBids()
 					bidsSide.Store(price, amount)
 				}
-			}
-			if asks != nil {
 				for j := int64(0); j < int64(len(asks)); j++ {
 					ask, _ := asks[j].([]any)
 					var price *float64 = this.SafeNumber(ask, 0)
@@ -1865,10 +1855,10 @@ func (this *Poloniex) HandleOrderBook(client ccxt.ClientInterface, message map[s
 					var asksSide ccxt.IOrderBookSide = orderbook.GetAsks()
 					asksSide.Store(price, amount)
 				}
+				var book ccxt.OrderBookInterface = orderbook
+				book.SetTimestamp(timestamp)
+				book.SetDatetime(this.Iso8601(timestamp))
 			}
-			var book ccxt.OrderBookInterface = orderbook
-			book.SetTimestamp(timestamp)
-			book.SetDatetime(this.Iso8601(timestamp))
 			client.Resolve(orderbook, messageHash)
 		}
 	}

@@ -1,0 +1,152 @@
+{
+    "exchange": "dydx",
+    "skipKeys": [],
+    "options": {},
+    "methods": {
+        "watchOrderBook": [
+            {
+                "description": "the subscription reply replaces the book, an update changes it",
+                "url": "wss://indexer.dydx.trade/v4/ws",
+                "input": [
+                    "BTC/USDC:USDC"
+                ],
+                "messages": [
+                    {
+                        "type": "subscribed",
+                        "connection_id": "6c7ef371",
+                        "message_id": 1,
+                        "channel": "v4_orderbook",
+                        "id": "BTC-USD",
+                        "contents": {
+                            "bids": [
+                                {
+                                    "price": "48365",
+                                    "size": "0.3"
+                                },
+                                {
+                                    "price": "48364",
+                                    "size": "0.2"
+                                }
+                            ],
+                            "asks": [
+                                {
+                                    "price": "48366",
+                                    "size": "0.1"
+                                },
+                                {
+                                    "price": "48367",
+                                    "size": "0.4"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "type": "channel_data",
+                        "connection_id": "6c7ef371",
+                        "message_id": 2,
+                        "id": "BTC-USD",
+                        "channel": "v4_orderbook",
+                        "version": "1.0.0",
+                        "contents": {
+                            "bids": [
+                                [
+                                    "48364",
+                                    "0"
+                                ]
+                            ]
+                        }
+                    },
+                    {
+                        "type": "subscribed",
+                        "connection_id": "6c7ef371",
+                        "message_id": 3,
+                        "channel": "v4_orderbook",
+                        "id": "BTC-USD",
+                        "contents": {
+                            "bids": [
+                                {
+                                    "price": "48300",
+                                    "size": "0.5"
+                                }
+                            ],
+                            "asks": [
+                                {
+                                    "price": "48301",
+                                    "size": "0.6"
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "bids": [
+                            [
+                                48365,
+                                0.3
+                            ],
+                            [
+                                48364,
+                                0.2
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                48366,
+                                0.1
+                            ],
+                            [
+                                48367,
+                                0.4
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 1,
+                        "symbol": "BTC/USDC:USDC"
+                    },
+                    {
+                        "bids": [
+                            [
+                                48365,
+                                0.3
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                48366,
+                                0.1
+                            ],
+                            [
+                                48367,
+                                0.4
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 2,
+                        "symbol": "BTC/USDC:USDC"
+                    },
+                    {
+                        "bids": [
+                            [
+                                48300,
+                                0.5
+                            ]
+                        ],
+                        "asks": [
+                            [
+                                48301,
+                                0.6
+                            ]
+                        ],
+                        "timestamp": null,
+                        "datetime": null,
+                        "nonce": 3,
+                        "symbol": "BTC/USDC:USDC"
+                    }
+                ]
+            }
+        ]
+    }
+}

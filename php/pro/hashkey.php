@@ -6,6 +6,7 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\NetworkError;
 use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
 use React\Async;
@@ -29,6 +30,10 @@ class hashkey extends \ccxt\async\hashkey {
                 'watchTrades' => true,
                 'watchTradesForSymbols' => false,
                 'watchPositions' => false,
+                'unWatchOHLCV' => true,
+                'unWatchOrderBook' => true,
+                'unWatchTicker' => true,
+                'unWatchTrades' => true,
             ),
             'urls' => array(
                 'api' => array(
@@ -70,6 +75,53 @@ class hashkey extends \ccxt\async\hashkey {
         );
         $url = $this->urls['api']['ws']['public'];
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $messageHash));
+    }
+
+    public function un_subscribe_public(array $market, string $topic, string $subHash, array $subscription, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_subscribe_public(...))($market, $topic, $subHash, $subscription, $params);
+    }
+
+    private function do_un_subscribe_public(array $market, string $topic, string $subHash, array $subscription, $params = array()) {
+        /**
+         * @ignore
+         * sends a cancel request for a public topic and drops the subscription and its cache
+         * @param {array} $market the market to unsubscribe from
+         * @param {string} $topic exchange topic name the subscription was opened with
+         * @param {string} $subHash the messageHash the watch method subscribed with
+         * @param {array} $subscription the cache to clean, see cleanCache
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true
+         */
+        $url = $this->urls['api']['ws']['public'];
+        $client = $this->client($url);
+        $isSubscribed = (is_array($client->subscriptions) && array_key_exists($subHash ?? '', $client->subscriptions));
+        $request = array(
+            'symbol' => $market['id'],
+            'topic' => $topic,
+            'event' => 'cancel',
+        );
+        $message = $this->deep_extend($request, $params);
+        try {
+            if ($isSubscribed) {
+                // Queue behind any subscribe still waiting for the connection or throttle.
+                Async\await($this->send_ws_message($url, $message));
+            } else {
+                // Best effort only: do not open a new connection just to cancel.
+                Async\await($client->send($message));
+            }
+        } catch (Exception $e) {
+            if ($isSubscribed) {
+                throw new NetworkError($this->id . ' could not unsubscribe ' . $subHash);
+            }
+        }
+        // HashKey does not acknowledge cancels. Clean up after the write, but do not
+        // remove a new watch started during a best-effort cancel.
+        if ($isSubscribed || !(is_array($client->subscriptions) && array_key_exists($subHash ?? '', $client->subscriptions))) {
+            $this->clean_cache($subscription);
+            $unsubHash = 'unsubscribe:' . $subHash;
+            $this->clean_unsubscription($client, $subHash, $unsubHash);
+        }
+        return true;
     }
 
     public function watch_private(string $messageHash): PromiseInterface {
@@ -124,6 +176,38 @@ class hashkey extends \ccxt\async\hashkey {
         return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
+    public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
+    }
+
+    private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
+        /**
+         * stops watching candlesticks for a market and timeframe
+         *
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+         *
+         * @param {string} $symbol unified symbol of the market to unwatch OHLCV data for
+         * @param {string} $timeframe the length of time each candle represents
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $symbolValue = $market['symbol'];
+        $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
+        $topic = 'kline_' . $interval;
+        $subHash = 'ohlcv:' . $symbolValue . ':' . $timeframe;
+        $subscription = array(
+            'topic' => 'ohlcv',
+            'symbolsAndTimeframes' => array(
+                array($symbolValue, $timeframe),
+            ),
+        );
+        return Async\await($this->un_subscribe_public($market, $topic, $subHash, $subscription, $params));
+    }
+
     public function handle_ohlcv(Client $client, array $message): void {
         //
         //     {
@@ -160,6 +244,11 @@ class hashkey extends \ccxt\async\hashkey {
         if ($timeframe === null) {
             return;
         }
+        $messageHash = 'ohlcv:' . $symbol . ':' . $timeframe;
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+            // Ignore candles still in flight after cancellation.
+            return;
+        }
         $ohlcvsBySymbol = $this->ohlcvs;
         $symbolOhlcvs = $this->safe_dict($ohlcvsBySymbol, $symbol, array());
         if (!(is_array($symbolOhlcvs) && array_key_exists($timeframe ?? '', $symbolOhlcvs))) {
@@ -175,7 +264,6 @@ class hashkey extends \ccxt\async\hashkey {
             $parsed = $this->parse_ws_ohlcv($candle, $market);
             $stored->append($parsed);
         }
-        $messageHash = 'ohlcv:' . $symbol . ':' . $timeframe;
         $client->resolve($stored, $messageHash);
     }
 
@@ -227,6 +315,33 @@ class hashkey extends \ccxt\async\hashkey {
         return Async\await($this->wath_public($market, $topic, $messageHash, $params));
     }
 
+    public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ticker(...))($symbol, $params);
+    }
+
+    private function do_un_watch_ticker(string $symbol, $params = array()) {
+        /**
+         * stops watching the ticker for a market
+         *
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+         *
+         * @param {string} $symbol unified symbol of the market to unwatch the ticker for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $symbolValue = $market['symbol'];
+        $subHash = 'ticker:' . $symbolValue;
+        $subscription = array(
+            'topic' => 'ticker',
+            'symbols' => array($symbolValue),
+        );
+        return Async\await($this->un_subscribe_public($market, 'realtimes', $subHash, $subscription, $params));
+    }
+
     public function handle_ticker(Client $client, array $message): void {
         //
         //     {
@@ -260,6 +375,10 @@ class hashkey extends \ccxt\async\hashkey {
         $ticker = $this->parse_ticker($this->safe_dict($data, 0, array()));
         $symbol = $this->safe_string($ticker, 'symbol', '');
         $messageHash = 'ticker:' . $symbol;
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+            // a ticker hashkey pushed before it processed an unWatchTicker, which it does not acknowledge
+            return;
+        }
         $this->tickers[($symbol)] = $ticker;
         $client->resolve($ticker, $messageHash);
     }
@@ -296,6 +415,33 @@ class hashkey extends \ccxt\async\hashkey {
         return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
+    public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
+        /**
+         * stops watching trades for a market
+         *
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+         *
+         * @param {string} $symbol unified market symbol of the market trades were made in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $symbolValue = $market['symbol'];
+        $subHash = 'trades:' . $symbolValue;
+        $subscription = array(
+            'topic' => 'trades',
+            'symbols' => array($symbolValue),
+        );
+        return Async\await($this->un_subscribe_public($market, 'trade', $subHash, $subscription, $params));
+    }
+
     public function handle_trades(Client $client, array $message): void {
         //
         //     {
@@ -324,6 +470,11 @@ class hashkey extends \ccxt\async\hashkey {
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
+        $messageHash = 'trades:' . $symbol;
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+            // Ignore trades still in flight after cancellation.
+            return;
+        }
         $tradesBySymbol = $this->trades;
         if (!(is_array($tradesBySymbol) && array_key_exists($symbol ?? '', $tradesBySymbol))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -340,7 +491,6 @@ class hashkey extends \ccxt\async\hashkey {
                 $stored->append($parsed);
             }
         }
-        $messageHash = 'trades' . ':' . $symbol;
         $client->resolve($stored, $messageHash);
     }
 
@@ -368,6 +518,33 @@ class hashkey extends \ccxt\async\hashkey {
         $messageHash = 'orderbook:' . $symbolValue;
         $orderbook = Async\await($this->wath_public($market, $topic, $messageHash, $params));
         return $orderbook->limit();
+    }
+
+    public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_order_book(...))($symbol, $params);
+    }
+
+    private function do_un_watch_order_book(string $symbol, $params = array()) {
+        /**
+         * stops watching the order book for a market
+         *
+         * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+         *
+         * @param {string} $symbol unified symbol of the market to unwatch the order book for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {boolean} true
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $symbolValue = $market['symbol'];
+        $subHash = 'orderbook:' . $symbolValue;
+        $subscription = array(
+            'topic' => 'orderbook',
+            'symbols' => array($symbolValue),
+        );
+        return Async\await($this->un_subscribe_public($market, 'depth', $subHash, $subscription, $params));
     }
 
     public function handle_order_book(Client $client, array $message): void {
@@ -403,6 +580,10 @@ class hashkey extends \ccxt\async\hashkey {
         $marketId = $this->safe_string($message, 'symbol');
         $symbol = $this->safe_symbol($marketId);
         $messageHash = 'orderbook:' . $symbol;
+        if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
+            // Ignore snapshots still in flight after cancellation.
+            return;
+        }
         $orderbooks = $this->orderbooks;
         if (!(is_array($orderbooks) && array_key_exists($symbol ?? '', $orderbooks))) {
             $orderbooks[$symbol] = $this->order_book(array());

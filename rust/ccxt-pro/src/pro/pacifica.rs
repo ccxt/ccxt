@@ -608,8 +608,7 @@ impl Pacifica {
         }
         let mut messageHash: String = format!("{}{}", "orderbook:", symbol);
         if !(self.orderbooks.has(&(symbol))) {
-            let mut ob: Book = self.order_book(&[Value::from(&(snapshot))]);
-            { let __key = &(symbol); let __book = ob; CacheStore::put(&mut self.orderbooks, __key, __book); }
+            { let __key = &(symbol); let __book = self.order_book(&[Value::Dict(Dict::default())]); CacheStore::put(&mut self.orderbooks, __key, __book); }
         }
         let mut orderbook: Option<Book> = self.orderbooks.lookup(&(symbol));
         { (orderbook).reset(Value::Dict(snapshot)); };

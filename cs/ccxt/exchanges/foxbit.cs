@@ -625,47 +625,58 @@ public partial class foxbit : Exchange
     }
 
     /**
+    * @ignore
     * @method
-    * @name foxbit#createOrder
-    * @description Create an order with the specified characteristics
-    * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+    * @name foxbit#createOrderRequest
+    * @description helper function to build the request of an order
     * @param {string} symbol unified symbol of the market to create an order in
     * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
     * @param {string} side 'buy' or 'sell'
     * @param {float} amount how much you want to trade in units of the base currency
     * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
     * @param {object} [params] extra parameters specific to the exchange API endpoint
-    * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
-    * @param {float} [params.triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
-    * @param {bool} [params.postOnly] true or false whether the order is post-only
-    * @param {string} [params.clientOrderId] a unique identifier for the order
-    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    * @returns {object} request to be sent to the exchange
     */
-    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> createOrderRequest(string symbol, string type, string side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        if ((this.markets == null))
+        if ((type == null))
         {
-            await this.loadMarkets();
+            throw new ArgumentsRequired((this.id + " createOrder() requires a type argument"));
+        }
+        if ((side == null))
+        {
+            throw new ArgumentsRequired((this.id + " createOrder() requires a side argument"));
         }
         Dictionary<string, object> market = this.market(symbol);
-        string typeValue = (type).ToUpper();
-        if ((((((typeValue != "LIMIT") && (typeValue != "MARKET")) && (typeValue != "STOP_MARKET")) && (typeValue != "STOP_LIMIT")) && (typeValue != "INSTANT")))
-        {
-            throw new InvalidOrder((("Invalid order type: " + typeValue) + ". Must be one of: limit, market, stop_market, stop_limit, instant."));
-        }
         string timeInForce = this.safeStringUpper(parameters, "timeInForce");
         bool? postOnly = this.safeBool(parameters, "postOnly", false);
-        double? triggerPrice = this.safeNumber(parameters, "triggerPrice");
-        this.checkRequiredArgument("createOrder", side, "side");
-        Dictionary<string, object> request = new Dictionary<string, object>() { { "market_symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", (side).ToUpper() }, { "type", typeValue } };
-        if (((typeValue == "STOP_MARKET") || (typeValue == "STOP_LIMIT")))
+        double? triggerPrice = this.safeNumber2(parameters, "triggerPrice", "stopPrice");
+        string uppercaseType = (type).ToUpper();
+        if ((((((uppercaseType != "LIMIT") && (uppercaseType != "MARKET")) && (uppercaseType != "STOP_MARKET")) && (uppercaseType != "STOP_LIMIT")) && (uppercaseType != "INSTANT")))
         {
-            if ((triggerPrice == null))
+            throw new InvalidOrder((((this.id + " createOrder() does not support ") + type) + " orders, the type must be one of limit, market, stop_market, stop_limit, instant"));
+        }
+        if ((triggerPrice != null))
+        {
+            if ((uppercaseType == "INSTANT"))
             {
-                throw new InvalidOrder((("Invalid order type: " + typeValue) + ". Must have triggerPrice."));
+                throw new InvalidOrder((((this.id + " createOrder() does not support a triggerPrice parameter for ") + type) + " orders"));
+            }
+            if ((uppercaseType == "LIMIT"))
+            {
+                uppercaseType = "STOP_LIMIT";
+            }
+            else if ((uppercaseType == "MARKET"))
+            {
+                uppercaseType = "STOP_MARKET";
             }
         }
+        else if (((uppercaseType == "STOP_MARKET") || (uppercaseType == "STOP_LIMIT")))
+        {
+            throw new InvalidOrder((((this.id + " createOrder() requires a triggerPrice parameter for ") + type) + " orders"));
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() { { "market_symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", (side).ToUpper() }, { "type", uppercaseType } };
         if ((timeInForce != null))
         {
             if ((timeInForce == "PO"))
@@ -685,7 +696,7 @@ public partial class foxbit : Exchange
         {
             request["stop_price"] = this.priceToPrecision(symbol, triggerPrice);
         }
-        if ((typeValue == "INSTANT"))
+        if ((uppercaseType == "INSTANT"))
         {
             request["amount"] = this.priceToPrecision(symbol, amount);
         }
@@ -693,7 +704,7 @@ public partial class foxbit : Exchange
         {
             request["quantity"] = this.amountToPrecision(symbol, amount);
         }
-        if (((typeValue == "LIMIT") || (typeValue == "STOP_LIMIT")))
+        if (((uppercaseType == "LIMIT") || (uppercaseType == "STOP_LIMIT")))
         {
             request["price"] = this.priceToPrecision(symbol, price);
         }
@@ -702,8 +713,37 @@ public partial class foxbit : Exchange
         {
             request["client_order_id"] = clientOrderId;
         }
-        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "timeInForce", "postOnly", "triggerPrice", "clientOrderId" });
-        Dictionary<string, object> response = await this.v3PrivatePostOrders(this.extend(request, paramsOmitted));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() { "timeInForce", "postOnly", "triggerPrice", "stopPrice", "clientOrderId" });
+        return this.extend(request, paramsOmitted);
+    }
+
+    /**
+    * @method
+    * @name foxbit#createOrder
+    * @description Create an order with the specified characteristics
+    * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+    * @param {string} symbol unified symbol of the market to create an order in
+    * @param {string} type 'market', 'limit', 'stop_market', 'stop_limit', 'instant', a 'market' or 'limit' order with params.triggerPrice is sent as a stop order
+    * @param {string} side 'buy' or 'sell'
+    * @param {float} amount how much you want to trade in units of the base currency
+    * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @param {string} [params.timeInForce] "GTC", "FOK", "IOC", "PO"
+    * @param {float} [params.triggerPrice] the price at which a stop order is triggered, required for 'stop_market' and 'stop_limit', not supported for 'instant'
+    * @param {bool} [params.postOnly] true or false whether the order is post-only
+    * @param {string} [params.clientOrderId] a unique identifier for the order
+    * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+    */
+    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        Dictionary<string, object> request = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+        Dictionary<string, object> response = await this.v3PrivatePostOrders(request);
         // {
         //     "id": 1234567890,
         //     "sn": "OKMAKSDHRVVREK",
@@ -733,59 +773,13 @@ public partial class foxbit : Exchange
         {
             IDictionary<string, object> order = this.safeDict(orders, i);
             string symbol = this.safeString(order, "symbol");
-            Dictionary<string, object> market = this.market(symbol);
-            string type = this.safeStringUpper(order, "type", "");
+            string type = this.safeString(order, "type");
+            string side = this.safeString(order, "side");
+            double? amount = this.safeNumber(order, "amount");
+            double? price = this.safeNumber(order, "price");
             IDictionary<string, object> orderParams = this.safeDict(order, "params", new Dictionary<string, object>() {});
-            if ((((((type != "LIMIT") && (type != "MARKET")) && (type != "STOP_MARKET")) && (type != "STOP_LIMIT")) && (type != "INSTANT")))
-            {
-                throw new InvalidOrder((("Invalid order type: " + type) + ". Must be one of: limit, market, stop_market, stop_limit, instant."));
-            }
-            string timeInForce = this.safeStringUpper(orderParams, "timeInForce");
-            bool? postOnly = this.safeBool(orderParams, "postOnly", false);
-            double? triggerPrice = this.safeNumber(orderParams, "triggerPrice");
-            Dictionary<string, object> request = new Dictionary<string, object>() { { "market_symbol", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "side", this.safeStringUpper(order, "side") }, { "type", type } };
-            if (((type == "STOP_MARKET") || (type == "STOP_LIMIT")))
-            {
-                if ((triggerPrice == null))
-                {
-                    throw new InvalidOrder((("Invalid order type: " + type) + ". Must have triggerPrice."));
-                }
-            }
-            if ((timeInForce != null))
-            {
-                if ((timeInForce == "PO"))
-                {
-                    request["post_only"] = true;
-                }
-                else
-                {
-                    request["time_in_force"] = timeInForce;
-                }
-                orderParams = this.omit(orderParams, "timeInForce");
-            }
-            if ((postOnly == true))
-            {
-                request["post_only"] = true;
-                orderParams = this.omit(orderParams, "postOnly");
-            }
-            if ((triggerPrice != null))
-            {
-                request["stop_price"] = this.priceToPrecision(symbol, triggerPrice);
-                orderParams = this.omit(orderParams, "triggerPrice");
-            }
-            if ((type == "INSTANT"))
-            {
-                request["amount"] = this.priceToPrecision(symbol, this.safeString(order, "amount"));
-            }
-            else
-            {
-                request["quantity"] = this.amountToPrecision(symbol, this.safeString(order, "amount"));
-            }
-            if (((type == "LIMIT") || (type == "STOP_LIMIT")))
-            {
-                request["price"] = this.priceToPrecision(symbol, this.safeString(order, "price"));
-            }
-            ordersRequests.Add(this.extend(request, orderParams));
+            Dictionary<string, object> orderRequest = this.createOrderRequest(symbol, type, side, amount, price, orderParams);
+            ordersRequests.Add(orderRequest);
         }
         Dictionary<string, object> createOrdersRequest = new Dictionary<string, object>() { { "data", ordersRequests } };
         Dictionary<string, object> response = await this.v3PrivatePostOrdersBatch(this.extend(createOrdersRequest, parameters));
@@ -1493,6 +1487,17 @@ public partial class foxbit : Exchange
         return this.safeString(statuses, status, status);
     }
 
+    public virtual string parseOrderType(string orderType)
+    {
+        if ((orderType == null))
+        {
+            return null;
+        }
+        string lowercaseType = (orderType).ToLower();
+        Dictionary<string, object> types = new Dictionary<string, object>() { { "instant", "market" }, { "stop_limit", "limit" }, { "stop_market", "market" }, { "trailing_stop_limit", "limit" }, { "trailing_stop_market", "market" }, { "oco", "limit" } };
+        return this.safeString(types, lowercaseType, lowercaseType);
+    }
+
     public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         string symbol = this.safeString(order, "market_symbol");
@@ -1523,7 +1528,7 @@ public partial class foxbit : Exchange
         {
             feeCurrency = this.safeStringUpper(marketResolved, "baseId");
         }
-        return this.safeOrder(new Dictionary<string, object>() { { "id", this.safeString(order, "id") }, { "info", order }, { "clientOrderId", this.safeString(order, "client_order_id") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastTradeTimestamp", null }, { "status", this.parseOrderStatus(this.safeString(order, "state")) }, { "symbol", this.safeString(marketResolved, "symbol") }, { "type", this.safeStringLower(order, "type") }, { "timeInForce", this.safeString(order, "time_in_force") }, { "postOnly", this.safeBool(order, "post_only") }, { "reduceOnly", null }, { "side", side }, { "price", this.parseNumber(price) }, { "triggerPrice", this.safeNumber(order, "stop_price") }, { "takeProfitPrice", null }, { "stopLossPrice", null }, { "cost", this.parseNumber(cost) }, { "average", this.safeNumber(order, "price_avg") }, { "amount", this.parseNumber(amount) }, { "filled", this.parseNumber(filled) }, { "remaining", this.parseNumber(remaining) }, { "trades", null }, { "fee", new Dictionary<string, object>() { { "currency", feeCurrency }, { "cost", this.safeNumber(order, "fee_paid") } } } });
+        return this.safeOrder(new Dictionary<string, object>() { { "id", this.safeString(order, "id") }, { "info", order }, { "clientOrderId", this.safeString(order, "client_order_id") }, { "timestamp", timestamp }, { "datetime", this.iso8601(timestamp) }, { "lastTradeTimestamp", null }, { "status", this.parseOrderStatus(this.safeString(order, "state")) }, { "symbol", this.safeString(marketResolved, "symbol") }, { "type", this.parseOrderType(this.safeString(order, "type")) }, { "timeInForce", this.safeString(order, "time_in_force") }, { "postOnly", this.safeBool(order, "post_only") }, { "reduceOnly", null }, { "side", side }, { "price", this.parseNumber(price) }, { "triggerPrice", this.safeNumber(order, "stop_price") }, { "takeProfitPrice", null }, { "stopLossPrice", null }, { "cost", this.parseNumber(cost) }, { "average", this.safeNumber(order, "price_avg") }, { "amount", this.parseNumber(amount) }, { "filled", this.parseNumber(filled) }, { "remaining", this.parseNumber(remaining) }, { "trades", null }, { "fee", new Dictionary<string, object>() { { "currency", feeCurrency }, { "cost", this.safeNumber(order, "fee_paid") } } } });
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)

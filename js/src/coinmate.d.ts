@@ -173,8 +173,10 @@ export default class coinmate extends Exchange {
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, for market buy orders it is only used to calculate the cost (amount * price)
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.cost] *market buy only* the amount of quote currency to spend, used instead of amount * price
+     * @param {boolean} [params.createMarketBuyOrderRequiresPrice] *market buy only* default is true, set to false to pass the cost to spend in the amount argument
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;

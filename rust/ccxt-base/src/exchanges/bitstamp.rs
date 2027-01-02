@@ -449,7 +449,9 @@ impl Bitstamp {
         //     "pair": "BTC/USD"
         // }
         //
-        let mut marketId: Option<String> = self.safe_string_k_opt(ticker, "pair", &[]);
+        // the pair is BTC/USD or BTC/USD-PERP, the market ids are btcusd and btcusd-perp
+        let mut pair: Option<String> = self.safe_string_lower_k_opt(ticker, "pair", &[]);
+        let mut marketId: Option<String> = (if (pair).is_none() { None } else { Some(((pair).as_deref().unwrap_or("")).replacen("/", "", 1)) });
         let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), market, &[]).as_text().map(Cow::into_owned);
         let timestamp: Option<i64> = self.safe_timestamp_k_i64(ticker, "timestamp");
         let mut vwap: Option<String> = self.safe_string_k_opt(ticker, "vwap", &[]);

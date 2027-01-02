@@ -1022,7 +1022,7 @@ class foxbit(ccxt.async_support.foxbit):
             'lastUpdateTimestamp': self.safe_integer(order, 'updated_at'),
             'status': status,
             'symbol': orderMarket['symbol'],
-            'type': self.safe_string_lower(order, 'type'),
+            'type': self.parse_order_type(self.safe_string(order, 'type')),
             'timeInForce': None,
             'postOnly': None,
             'reduceOnly': None,

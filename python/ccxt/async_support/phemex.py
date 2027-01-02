@@ -695,6 +695,9 @@ class phemex(Exchange, ImplicitAPI):
                     },
                     'inverse': {
                         'extends': 'forDerivatives',
+                        'fetchOHLCV': {
+                            'volume': 'contracts',
+                        },
                     },
                 },
                 'future': {
@@ -1638,10 +1641,10 @@ class phemex(Exchange, ImplicitAPI):
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
-        :param int [since]: *only used for USDT settled contracts, otherwise is emulated and not supported by the exchange* timestamp in ms of the earliest candle to fetch
+        :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.until]: *USDT settled/ linear swaps only* end time in ms
+        :param int [params.until]: end time in ms (or params.to); explicit since/until ranges must not exceed 2000 candles
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1653,41 +1656,37 @@ class phemex(Exchange, ImplicitAPI):
             'resolution': self.safe_string(self.timeframes, timeframe, timeframe),
         }
         until = self.safe_integer_2(params, 'until', 'to')
-        paramsOmitted = self.omit(params, ['until'])
+        paramsOmitted = self.omit(params, ['until', 'to'])
         marketSettle = self.safe_string(market, 'settle')
         isStableSettled = (marketSettle == 'USDT') or (marketSettle == 'USDC')
-        usesSpecialFromToEndpoint = (((self.safe_bool(market, 'linear', False)) or isStableSettled)) and ((since is not None) or (until is not None))
+        usesFromToEndpoint = (since is not None) or (until is not None)
         maxLimit = 1000
-        if usesSpecialFromToEndpoint:
+        if usesFromToEndpoint:
             maxLimit = 2000
         limitResolved = maxLimit if (limit is None) else min(limit, maxLimit)
         request['limit'] = limitResolved
-        sinceSeconds = None
+        if usesFromToEndpoint:
+            candleDuration = self.parse_timeframe(timeframe)
+            if since is not None:
+                fromSeconds = self.parse_to_int(int(round(since / 1000)))
+                request['from'] = fromSeconds
+                if until is not None:
+                    request['to'] = int(round(until / 1000))
+                else:
+                    # when since is defined 'to' is mandatory
+                    now = self.seconds()
+                    to = self.parse_to_int((fromSeconds + (maxLimit * candleDuration)))
+                    request['to'] = now if (to > now) else to
+            elif until is not None:
+                # when 'to' is defined 'from' is mandatory
+                untilSeconds = self.parse_to_int(int(round(until / 1000)))
+                request['from'] = untilSeconds - (maxLimit * candleDuration)
+                request['to'] = untilSeconds
+            listResponse = await self.publicGetMdV2KlineList(self.extend(request, paramsOmitted))
+            listData = self.safe_dict(listResponse, 'data', {})
+            listRows = self.safe_list(listData, 'rows', [])
+            return self.parse_ohlcvs(listRows, market, timeframe, since, userLimit)
         if (market['linear']) or isStableSettled:
-            if (until is not None) or (since is not None):
-                candleDuration = self.parse_timeframe(timeframe)
-                if since is not None:
-                    fromSeconds = self.parse_to_int(int(round(since / 1000)))
-                    sinceSeconds = fromSeconds
-                    request['from'] = fromSeconds
-                    if until is not None:
-                        request['to'] = int(round(until / 1000))
-                    else:
-                        # when since is defined 'to' is mandatory
-                        now = self.seconds()
-                        to = self.parse_to_int(self.parse_to_int(fromSeconds) + (maxLimit * candleDuration))
-                        request['to'] = now if (to > now) else to
-                elif until is not None:
-                    # when 'to' is defined since is mandatory
-                    untilSeconds = self.parse_to_int(int(round(until / 1000)))
-                    sinceSeconds = untilSeconds - (maxLimit * candleDuration)
-                    request['from'] = sinceSeconds
-                    request['to'] = untilSeconds
-                listResponse = await self.publicGetMdV2KlineList(self.extend(request, paramsOmitted))
-                listData = self.safe_dict(listResponse, 'data', {})
-                listRows = self.safe_list(listData, 'rows', [])
-                # the from/to endpoint works in seconds and the parser receives that value
-                return self.parse_ohlcvs(listRows, market, timeframe, sinceSeconds, userLimit)
             lastResponse = await self.publicGetMdV2KlineLast(self.extend(request, paramsOmitted))
             lastData = self.safe_dict(lastResponse, 'data', {})
             lastRows = self.safe_list(lastData, 'rows', [])
@@ -1771,10 +1770,15 @@ class phemex(Exchange, ImplicitAPI):
         timestamp = self.safe_integer_product(ticker, 'timestamp', 0.000001)
         last = self.from_ep(self.safe_string_2(ticker, 'lastEp', 'closeRp'), marketResolved)
         quoteVolume = self.from_er(self.safe_string_2(ticker, 'turnoverEv', 'turnoverRv'), marketResolved)
-        volume = self.safe_string(ticker, 'volume')
-        baseVolume = volume
-        if volume is None:
-            baseVolume = self.from_ev(self.safe_string_2(ticker, 'volumeEv', 'volumeRq'), marketResolved)
+        # only the spot volume is scaled, the `volumeRq` of USDT and USDC contracts is the real amount
+        baseVolume = self.safe_string_2(ticker, 'volume', 'volumeRq')
+        if baseVolume is None:
+            baseVolume = self.from_ev(self.safe_string(ticker, 'volumeEv'), marketResolved)
+        if self.safe_bool(marketResolved, 'inverse', False):
+            # inverse contracts have the volume in contracts and the turnover in the base currency
+            contracts = baseVolume
+            baseVolume = quoteVolume
+            quoteVolume = Precise.string_mul(contracts, self.safe_string(marketResolved, 'contractSize'))
         open = self.from_ep(self.safe_string(ticker, 'openEp'), marketResolved)
         return self.safe_ticker({
             'symbol': symbol,

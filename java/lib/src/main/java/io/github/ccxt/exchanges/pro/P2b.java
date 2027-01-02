@@ -402,9 +402,7 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
         //
         List<Object> params = this.safeList(message, "params", new ArrayList<Object>());
         Boolean isFullUpdate = this.safeBool(params, 0L, false);
-        Map<String, Object> data = this.safeDict(params, 1L, null);
-        List<Object> asks = this.safeList(data, "asks", null);
-        List<Object> bids = this.safeList(data, "bids", null);
+        Map<String, Object> data = this.safeDict(params, 1L, new HashMap<String, Object>());
         String marketId = this.safeString(params, 2L);
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String symbol = this.safeString(market, "symbol", "");
@@ -422,26 +420,28 @@ public class P2b extends io.github.ccxt.exchanges.P2b {
             // records or only the changed ones, a full set replaces the book,
             // otherwise stale levels that left the depth window would linger
             // and cross the book, see https://github.com/ccxt/ccxt/issues/24944
-            Map<String, Object> _m1 = new HashMap<String, Object>();
-            _m1.put("symbol", symbol);
-            ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(_m1);
-        }
-        if (((bids) != null)) {
-            for (int i = 0; i < (int) ((long) (bids).size()); i++) {
-                List<Object> bid = this.safeList(bids, i, null);
-                Double price = this.safeNumber(bid, 0L, null);
-                Double amount = this.safeNumber(bid, 1L, null);
-                io.github.ccxt.ws.OrderBookSide bookSide = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
-                (bookSide).store(price, amount);
+            Map<String, Object> snapshot = this.parseOrderBook(data, symbol, null, null, null, null, null, null);
+            ((io.github.ccxt.ws.WsOrderBook) (orderbook)).reset(snapshot);
+        } else {
+            List<Object> asks = this.safeList(data, "asks", null);
+            List<Object> bids = this.safeList(data, "bids", null);
+            if (((bids) != null)) {
+                for (int i = 0; i < (int) ((long) (bids).size()); i++) {
+                    List<Object> bid = this.safeList(bids, i, null);
+                    Double price = this.safeNumber(bid, 0L, null);
+                    Double amount = this.safeNumber(bid, 1L, null);
+                    io.github.ccxt.ws.OrderBookSide bookSide = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("bids")));
+                    (bookSide).store(price, amount);
+                }
             }
-        }
-        if (((asks) != null)) {
-            for (int i2 = 0; i2 < (int) ((long) (asks).size()); i2++) {
-                List<Object> ask = this.safeList(asks, i2, null);
-                Double price2 = this.safeNumber(ask, 0L, null);
-                Double amount2 = this.safeNumber(ask, 1L, null);
-                io.github.ccxt.ws.OrderBookSide bookside = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks")));
-                (bookside).store(price2, amount2);
+            if (((asks) != null)) {
+                for (int i2 = 0; i2 < (int) ((long) (asks).size()); i2++) {
+                    List<Object> ask = this.safeList(asks, i2, null);
+                    Double price2 = this.safeNumber(ask, 0L, null);
+                    Double amount2 = this.safeNumber(ask, 1L, null);
+                    io.github.ccxt.ws.OrderBookSide bookside = (io.github.ccxt.ws.OrderBookSide) (((orderbook) == null ? null : (orderbook).get("asks")));
+                    (bookside).store(price2, amount2);
+                }
             }
         }
         (client).resolve(orderbook, messageHash);

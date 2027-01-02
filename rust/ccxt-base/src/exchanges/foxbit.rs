@@ -136,12 +136,14 @@ impl ExchangeBase for Foxbit {
         Box::pin(async move {
             match method {
                 "parse_currency" => (self.parse_currency(arg_dict_borrow(args, 0))).raw,
+                "create_order_request" => { let __da0 = arg_ref(args, 0).as_text(); let __da1 = arg_ref(args, 1).as_text(); let __da2 = arg_ref(args, 2).as_text(); Value::Dict(self.create_order_request(__da0.as_deref(), __da1.as_deref(), __da2.as_deref(), arg_ref(args, 3).as_f64(), arg_ref(args, 4).as_f64(), arg_dict_borrow(args, 5))) },
                 "parse_market" => (if let Some(__m) = self.parse_market(arg_dict_borrow(args, 0)) { __m.raw } else { Value::Null }),
                 "parse_trading_fee" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_trading_fee(arg_dict_borrow(args, 0), __da1.as_ref())) },
                 "parse_ticker" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_ticker(arg_dict_borrow(args, 0), __da1.as_ref())) },
                 "parse_ohlcv" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Arr(self.parse_ohlcv(arg_list_borrow(args, 0), __da1.as_ref())) },
                 "parse_trade" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_trade(arg_dict_borrow(args, 0), __da1.as_ref())) },
                 "parse_order_status" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_order_status(__da0.as_deref())) },
+                "parse_order_type" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_order_type(__da0.as_deref())) },
                 "parse_order" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Market::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_order(arg_dict_borrow(args, 0), __da1.as_ref())) },
                 "parse_deposit_address" => { let __da1 = (if matches!(arg_ref(args, 1), Value::Null) { None } else { Some(Currency::from_value(arg_val(args, 1))) }); Value::Dict(self.parse_deposit_address(arg_dict_borrow(args, 0), __da1.as_ref())) },
                 "parse_transaction_status" => { let __da0 = arg_ref(args, 0).as_text(); Value::from(self.parse_transaction_status(__da0.as_deref())) },
@@ -698,6 +700,63 @@ impl Foxbit {
         return self.parse_orders(Value::Arr(data), None::<&Market>, &[]);
     }
 
+    pub fn create_order_request(&mut self, symbol: Option<&str>, type_var: Option<&str>, side: Option<&str>, mut amount: Option<f64>, mut price: Option<f64>, params: &Dict) -> Dict {
+        if (type_var).is_none() {
+            panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() requires a type argument")));
+        }
+        if (side).is_none() {
+            panic!("{}", arguments_required(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() requires a side argument")));
+        }
+        let mut market: Market = match self.market((symbol).unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
+        let mut timeInForce: Option<String> = self.safe_string_upper_k_opt(params, "timeInForce", &[]);
+        let postOnly: bool = self.safe_bool_k_opt(params, "postOnly", &[]).unwrap_or(false);
+        let triggerPrice: Option<f64> = self.safe_number2_f64(params, Value::from("triggerPrice"), Value::from("stopPrice"));
+        let mut uppercaseType: String = ((type_var).unwrap_or("")).to_uppercase();
+        if (((((((((((uppercaseType).as_str()) != ("LIMIT"))) && ((((uppercaseType).as_str()) != ("MARKET"))))) && ((((uppercaseType).as_str()) != ("STOP_MARKET"))))) && ((((uppercaseType).as_str()) != ("STOP_LIMIT"))))) && ((((uppercaseType).as_str()) != ("INSTANT")))) {
+            panic!("{}", invalid_order(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() does not support ", (type_var).unwrap_or(""), " orders, the type must be one of limit, market, stop_market, stop_limit, instant")));
+        }
+        if (triggerPrice).is_some() {
+            if (((uppercaseType).as_str()) == ("INSTANT")) {
+                panic!("{}", invalid_order(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() does not support a triggerPrice parameter for ", (type_var).unwrap_or(""), " orders")));
+            }
+            if (((uppercaseType).as_str()) == ("LIMIT")) {
+                uppercaseType = ("STOP_LIMIT").to_string();
+            } else if (((uppercaseType).as_str()) == ("MARKET")) {
+                uppercaseType = ("STOP_MARKET").to_string();
+            }
+        } else if (((((uppercaseType).as_str()) == ("STOP_MARKET"))) || ((((uppercaseType).as_str()) == ("STOP_LIMIT")))) {
+            panic!("{}", invalid_order(format!("{}{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " createOrder() requires a triggerPrice parameter for ", (type_var).unwrap_or(""), " orders")));
+        }
+        let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("market_symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("side".to_string(), Value::from(((side).unwrap_or("")).to_uppercase())); __m.insert("type".to_string(), Value::from((uppercaseType).as_str())); __m };
+        if (timeInForce).is_some() {
+            if (((timeInForce).as_deref()) == Some("PO")) {
+                { let __key = ("post_only").to_string(); let __item = Value::from(true); request.insert(__key, __item); }
+            } else {
+                { let __key = ("time_in_force").to_string(); let __item = Value::from(timeInForce); request.insert(__key, __item); }
+            }
+        }
+        if postOnly {
+            { let __key = ("post_only").to_string(); let __item = Value::from(true); request.insert(__key, __item); }
+        }
+        if (triggerPrice).is_some() {
+            { let __key = ("stop_price").to_string(); let __item = Value::from(self.price_to_precision(symbol, &(triggerPrice))); request.insert(__key, __item); }
+        }
+        if (((uppercaseType).as_str()) == ("INSTANT")) {
+            { let __key = ("amount").to_string(); let __item = Value::from(self.price_to_precision(symbol, &(amount))); request.insert(__key, __item); }
+        } else {
+            { let __key = ("quantity").to_string(); let __item = Value::from(self.amount_to_precision(symbol, &(amount))); request.insert(__key, __item); }
+        }
+        if (((((uppercaseType).as_str()) == ("LIMIT"))) || ((((uppercaseType).as_str()) == ("STOP_LIMIT")))) {
+            { let __key = ("price").to_string(); let __item = Value::from(self.price_to_precision(symbol, &(price))); request.insert(__key, __item); }
+        }
+        let mut clientOrderId: Option<String> = self.safe_string_k_opt(params, "clientOrderId", &[]);
+        if (clientOrderId).is_some() {
+            { let __key = ("client_order_id").to_string(); let __item = Value::from(clientOrderId); request.insert(__key, __item); }
+        }
+        let mut paramsOmitted: Dict = self.omit_t(params, &["timeInForce", "postOnly", "triggerPrice", "stopPrice", "clientOrderId"], &[]);
+        return self.extend_t(Value::Map(request), &[&(paramsOmitted)]);
+    }
+
     pub async fn create_order(&mut self, symbol: &str, type_var: &str, side: &str, amount: f64, price: Option<f64>, params: impl Into<Params> + Send) -> Result<Order> {
         let mut symbol: String = symbol.to_string();
         let mut type_var: String = type_var.to_string();
@@ -710,47 +769,8 @@ impl Foxbit {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-            let mut typeValue: String = ((type_var).as_str()).to_uppercase();
-            if (((((((((((typeValue).as_str()) != ("LIMIT"))) && ((((typeValue).as_str()) != ("MARKET"))))) && ((((typeValue).as_str()) != ("STOP_MARKET"))))) && ((((typeValue).as_str()) != ("STOP_LIMIT"))))) && ((((typeValue).as_str()) != ("INSTANT")))) {
-                panic!("{}", invalid_order(format!("{}{}{}", "Invalid order type: ", typeValue, ". Must be one of: limit, market, stop_market, stop_limit, instant.")));
-            }
-            let mut timeInForce: Option<String> = self.safe_string_upper_k_opt(&(params), "timeInForce", &[]);
-            let postOnly: bool = self.safe_bool_k_opt(&(params), "postOnly", &[]).unwrap_or(false);
-            let triggerPrice: Option<f64> = self.safe_number_k_f64(&(params), "triggerPrice");
-            { let __ba1 = Value::from((side).as_str()); self.check_required_argument(Value::from("createOrder"), &__ba1, Value::from("side"), &[]) };
-            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("market_symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("side".to_string(), Value::from(((side).as_str()).to_uppercase())); __m.insert("type".to_string(), Value::from((typeValue).as_str())); __m };
-            if (((((typeValue).as_str()) == ("STOP_MARKET"))) || ((((typeValue).as_str()) == ("STOP_LIMIT")))) {
-                if (triggerPrice).is_none() {
-                    panic!("{}", invalid_order(format!("{}{}{}", "Invalid order type: ", typeValue, ". Must have triggerPrice.")));
-                }
-            }
-            if (timeInForce).is_some() {
-                if (((timeInForce).as_deref()) == Some("PO")) {
-                    { let __key = ("post_only").to_string(); let __item = Value::from(true); request.insert(__key, __item); }
-                } else {
-                    { let __key = ("time_in_force").to_string(); let __item = Value::from(timeInForce); request.insert(__key, __item); }
-                }
-            }
-            if postOnly {
-                { let __key = ("post_only").to_string(); let __item = Value::from(true); request.insert(__key, __item); }
-            }
-            if (triggerPrice).is_some() {
-                { let __key = ("stop_price").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(triggerPrice))); request.insert(__key, __item); }
-            }
-            if (((typeValue).as_str()) == ("INSTANT")) {
-                { let __key = ("amount").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(amount))); request.insert(__key, __item); }
-            } else {
-                { let __key = ("quantity").to_string(); let __item = Value::from(self.amount_to_precision(Some((symbol).as_str()), &(amount))); request.insert(__key, __item); }
-            }
-            if (((((typeValue).as_str()) == ("LIMIT"))) || ((((typeValue).as_str()) == ("STOP_LIMIT")))) {
-                { let __key = ("price").to_string(); let __item = Value::from(self.price_to_precision(Some((symbol).as_str()), &(price))); request.insert(__key, __item); }
-            }
-            let mut clientOrderId: Option<String> = self.safe_string_k_opt(&(params), "clientOrderId", &[]);
-            if (clientOrderId).is_some() {
-                { let __key = ("client_order_id").to_string(); let __item = Value::from(clientOrderId); request.insert(__key, __item); }
-            }
-            let mut paramsOmitted: Dict = self.omit_t(params, &["timeInForce", "postOnly", "triggerPrice", "clientOrderId"], &[]);
-            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(paramsOmitted)])); self.call_method_owned_as::<crate::value::Dict>("v3_private_post_orders", __a0).await }).unwrap_or_default();
+            let mut request: Dict = self.create_order_request(Some((symbol).as_str()), Some((type_var).as_str()), Some((side).as_str()), Some(amount), price, &(params));
+            let mut response: Dict = ({ let __a0 = Value::Dict(request); self.call_method_owned_as::<crate::value::Dict>("v3_private_post_orders", __a0).await }).unwrap_or_default();
             // {
             //     "id": 1234567890,
             //     "sn": "OKMAKSDHRVVREK",
@@ -776,46 +796,13 @@ impl Foxbit {
                 while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
                     let mut order: Option<Dict> = self.safe_dict_or_o(&(orders), &(i), Value::Null);
                     let mut symbol: Option<String> = self.safe_string_k_opt(&(order), "symbol", &[]);
-                    let mut market: Market = match self.market((symbol).as_deref().unwrap_or("")) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-                    let mut type_var: String = self.safe_string_upper_k_opt(&(order), "type", &[Value::from("")]).unwrap_or_default();
+                    let mut type_var: Option<String> = self.safe_string_k_opt(&(order), "type", &[]);
+                    let mut side: Option<String> = self.safe_string_k_opt(&(order), "side", &[]);
+                    let amount: Option<f64> = self.safe_number_k_f64(&(order), "amount");
+                    let price: Option<f64> = self.safe_number_k_f64(&(order), "price");
                     let mut orderParams: Dict = self.safe_dict_k_t(&(order), "params");
-                    if (((((((((((type_var).as_str()) != ("LIMIT"))) && ((((type_var).as_str()) != ("MARKET"))))) && ((((type_var).as_str()) != ("STOP_MARKET"))))) && ((((type_var).as_str()) != ("STOP_LIMIT"))))) && ((((type_var).as_str()) != ("INSTANT")))) {
-                        panic!("{}", invalid_order(format!("{}{}{}", "Invalid order type: ", type_var, ". Must be one of: limit, market, stop_market, stop_limit, instant.")));
-                    }
-                    let mut timeInForce: Option<String> = self.safe_string_upper_k_opt(&(orderParams), "timeInForce", &[]);
-                    let postOnly: bool = self.safe_bool_k_opt(&(orderParams), "postOnly", &[]).unwrap_or(false);
-                    let triggerPrice: Option<f64> = self.safe_number_k_f64(&(orderParams), "triggerPrice");
-                    let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("market_symbol".to_string(), Value::from(((market).id).as_deref())); __m.insert("side".to_string(), Value::from(self.safe_string_upper_k_opt(&(order), "side", &[]))); __m.insert("type".to_string(), Value::from((type_var).as_str())); __m };
-                    if (((((type_var).as_str()) == ("STOP_MARKET"))) || ((((type_var).as_str()) == ("STOP_LIMIT")))) {
-                        if (triggerPrice).is_none() {
-                            panic!("{}", invalid_order(format!("{}{}{}", "Invalid order type: ", type_var, ". Must have triggerPrice.")));
-                        }
-                    }
-                    if (timeInForce).is_some() {
-                        if (((timeInForce).as_deref()) == Some("PO")) {
-                            { let __key = ("post_only").to_string(); let __item = Value::from(true); request.insert(__key, __item); }
-                        } else {
-                            { let __key = ("time_in_force").to_string(); let __item = Value::from(timeInForce); request.insert(__key, __item); }
-                        }
-                        orderParams = self.omit_t(orderParams, &["timeInForce"], &[]);
-                    }
-                    if postOnly {
-                        { let __key = ("post_only").to_string(); let __item = Value::from(true); request.insert(__key, __item); }
-                        orderParams = self.omit_t(orderParams, &["postOnly"], &[]);
-                    }
-                    if (triggerPrice).is_some() {
-                        { let __key = ("stop_price").to_string(); let __item = Value::from(self.price_to_precision((symbol).as_deref(), &(triggerPrice))); request.insert(__key, __item); }
-                        orderParams = self.omit_t(orderParams, &["triggerPrice"], &[]);
-                    }
-                    if (((type_var).as_str()) == ("INSTANT")) {
-                        { let __key = ("amount").to_string(); let __item = Value::from(self.price_to_precision((symbol).as_deref(), &(self.safe_string_k_opt(&(order), "amount", &[])))); request.insert(__key, __item); }
-                    } else {
-                        { let __key = ("quantity").to_string(); let __item = Value::from(self.amount_to_precision((symbol).as_deref(), &(self.safe_string_k_opt(&(order), "amount", &[])))); request.insert(__key, __item); }
-                    }
-                    if (((((type_var).as_str()) == ("LIMIT"))) || ((((type_var).as_str()) == ("STOP_LIMIT")))) {
-                        { let __key = ("price").to_string(); let __item = Value::from(self.price_to_precision((symbol).as_deref(), &(self.safe_string_k_opt(&(order), "price", &[])))); request.insert(__key, __item); }
-                    }
-                    ordersRequests.push(Value::Dict(self.extend_t(Value::Map(request), &[&(orderParams)])));
+                    let mut orderRequest: Dict = self.create_order_request((symbol).as_deref(), (type_var).as_deref(), (side).as_deref(), amount, price, &(orderParams));
+                    ordersRequests.push(Value::Dict(orderRequest));
                 }
             }
             let mut createOrdersRequest: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("data".to_string(), Value::Array(ordersRequests)); __m };
@@ -1406,6 +1393,15 @@ impl Foxbit {
         return { let __d: Option<&str> = status; self.safe_string_opt(&(statuses), status, &[&__d]) };
     }
 
+    pub fn parse_order_type(&self, orderType: Option<&str>) -> Option<String> {
+        if (orderType).is_none() {
+            return (Value::Null).as_text().map(Cow::into_owned);
+        }
+        let mut lowercaseType: String = ((orderType).unwrap_or("")).to_lowercase();
+        let mut types: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(6); __m.insert("instant".to_string(), Value::from("market")); __m.insert("stop_limit".to_string(), Value::from("limit")); __m.insert("stop_market".to_string(), Value::from("market")); __m.insert("trailing_stop_limit".to_string(), Value::from("limit")); __m.insert("trailing_stop_market".to_string(), Value::from("market")); __m.insert("oco".to_string(), Value::from("limit")); __m };
+        return Some({ self.safe_string_opt(&(types), &(lowercaseType), &[&(lowercaseType)]).unwrap_or_default() });
+    }
+
     #[inline]
     fn __slot_parse_order(&self, order: Option<&Dict>, market: Option<&Market>) -> Option<Dict> {
         let mut symbol: Option<String> = self.safe_string_k_opt(order, "market_symbol", &[]);
@@ -1431,7 +1427,7 @@ impl Foxbit {
         if (((side).as_deref()) == Some("buy")) {
             feeCurrency = self.safe_string_upper_k_opt(&(marketResolved), "baseId", &[]);
         }
-        return Some(self.safe_order({ let mut __m = IndexMap::with_capacity(24); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(order, "id", &[]))); __m.insert("info".to_string(), Value::from(order)); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_k_opt(order, "client_order_id", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("status".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(order, "state", &[]); self.parse_order_status(__ca0.as_deref()) })); __m.insert("symbol".to_string(), Value::from(self.safe_string_k_opt(&(marketResolved), "symbol", &[]))); __m.insert("type".to_string(), Value::from(self.safe_string_lower_k_opt(order, "type", &[]))); __m.insert("timeInForce".to_string(), Value::from(self.safe_string_k_opt(order, "time_in_force", &[]))); __m.insert("postOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(order, "post_only", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("reduceOnly".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(self.parse_number_f64(&(price)))); __m.insert("triggerPrice".to_string(), Value::from(self.safe_number_k_f64(order, "stop_price"))); __m.insert("takeProfitPrice".to_string(), Value::Null); __m.insert("stopLossPrice".to_string(), Value::Null); __m.insert("cost".to_string(), Value::from(self.parse_number_f64(&(cost)))); __m.insert("average".to_string(), Value::from(self.safe_number_k_f64(order, "price_avg"))); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(amount)))); __m.insert("filled".to_string(), Value::from(self.parse_number_f64(&(filled)))); __m.insert("remaining".to_string(), Value::from(self.parse_number_f64(&(remaining)))); __m.insert("trades".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(feeCurrency)); __m.insert("cost".to_string(), Value::from(self.safe_number_k_f64(order, "fee_paid"))); Arc::new(__m) })); Arc::new(__m) }, None::<&Market>));
+        return Some(self.safe_order({ let mut __m = IndexMap::with_capacity(24); __m.insert("id".to_string(), Value::from(self.safe_string_k_opt(order, "id", &[]))); __m.insert("info".to_string(), Value::from(order)); __m.insert("clientOrderId".to_string(), Value::from(self.safe_string_k_opt(order, "client_order_id", &[]))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("status".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(order, "state", &[]); self.parse_order_status(__ca0.as_deref()) })); __m.insert("symbol".to_string(), Value::from(self.safe_string_k_opt(&(marketResolved), "symbol", &[]))); __m.insert("type".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(order, "type", &[]); self.parse_order_type(__ca0.as_deref()) })); __m.insert("timeInForce".to_string(), Value::from(self.safe_string_k_opt(order, "time_in_force", &[]))); __m.insert("postOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(order, "post_only", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("reduceOnly".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(self.parse_number_f64(&(price)))); __m.insert("triggerPrice".to_string(), Value::from(self.safe_number_k_f64(order, "stop_price"))); __m.insert("takeProfitPrice".to_string(), Value::Null); __m.insert("stopLossPrice".to_string(), Value::Null); __m.insert("cost".to_string(), Value::from(self.parse_number_f64(&(cost)))); __m.insert("average".to_string(), Value::from(self.safe_number_k_f64(order, "price_avg"))); __m.insert("amount".to_string(), Value::from(self.parse_number_f64(&(amount)))); __m.insert("filled".to_string(), Value::from(self.parse_number_f64(&(filled)))); __m.insert("remaining".to_string(), Value::from(self.parse_number_f64(&(remaining)))); __m.insert("trades".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("currency".to_string(), Value::from(feeCurrency)); __m.insert("cost".to_string(), Value::from(self.safe_number_k_f64(order, "fee_paid"))); Arc::new(__m) })); Arc::new(__m) }, None::<&Market>));
     }
 
     pub fn parse_order(&self, order: &Dict, market: Option<&Market>) -> Dict {

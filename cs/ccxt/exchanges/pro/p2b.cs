@@ -397,9 +397,7 @@ public partial class p2b : ccxt.p2b
         //
         List<object> parameters = this.safeList(message, "params", new List<object>() {});
         bool? isFullUpdate = this.safeBool(parameters, 0, false);
-        IDictionary<string, object> data = this.safeDict(parameters, 1);
-        List<object> asks = this.safeList(data, "asks");
-        List<object> bids = this.safeList(data, "bids");
+        IDictionary<string, object> data = this.safeDict(parameters, 1, new Dictionary<string, object>() {});
         string marketId = this.safeString(parameters, 2);
         Dictionary<string, object> market = this.safeMarket(marketId);
         string symbol = this.safeString(market, "symbol", "");
@@ -417,28 +415,34 @@ public partial class p2b : ccxt.p2b
             // records or only the changed ones, a full set replaces the book,
             // otherwise stale levels that left the depth window would linger
             // and cross the book, see https://github.com/ccxt/ccxt/issues/24944
-            orderbook.reset(new Dictionary<string, object>() { { "symbol", symbol } });
+            ccxt.OrderBook snapshot = this.parseOrderBook(data, symbol);
+            orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
         }
-        if ((bids != null))
+        else
         {
-            for (int i = 0; i < ((bids)?.Count ?? 0); i++)
+            List<object> asks = this.safeList(data, "asks");
+            List<object> bids = this.safeList(data, "bids");
+            if ((bids != null))
             {
-                List<object> bid = this.safeList(bids, i);
-                double? price = this.safeNumber(bid, 0);
-                double? amount = this.safeNumber(bid, 1);
-                ccxt.pro.IOrderBookSide bookSide = ((ccxt.pro.IOrderBookSide)orderbook["bids"]);
-                bookSide.store(price, amount);
+                for (int i = 0; i < ((bids)?.Count ?? 0); i++)
+                {
+                    List<object> bid = this.safeList(bids, i);
+                    double? price = this.safeNumber(bid, 0);
+                    double? amount = this.safeNumber(bid, 1);
+                    ccxt.pro.IOrderBookSide bookSide = ((ccxt.pro.IOrderBookSide)orderbook["bids"]);
+                    bookSide.store(price, amount);
+                }
             }
-        }
-        if ((asks != null))
-        {
-            for (int i = 0; i < ((asks)?.Count ?? 0); i++)
+            if ((asks != null))
             {
-                List<object> ask = this.safeList(asks, i);
-                double? price = this.safeNumber(ask, 0);
-                double? amount = this.safeNumber(ask, 1);
-                ccxt.pro.IOrderBookSide bookside = ((ccxt.pro.IOrderBookSide)orderbook["asks"]);
-                bookside.store(price, amount);
+                for (int i = 0; i < ((asks)?.Count ?? 0); i++)
+                {
+                    List<object> ask = this.safeList(asks, i);
+                    double? price = this.safeNumber(ask, 0);
+                    double? amount = this.safeNumber(ask, 1);
+                    ccxt.pro.IOrderBookSide bookside = ((ccxt.pro.IOrderBookSide)orderbook["asks"]);
+                    bookside.store(price, amount);
+                }
             }
         }
         client.resolve(orderbook, messageHash);

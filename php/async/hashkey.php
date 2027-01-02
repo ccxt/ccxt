@@ -601,6 +601,9 @@ class hashkey extends Exchange {
                 'swap' => array(
                     'linear' => array(
                         'extends' => 'forDerivatives',
+                        'fetchOHLCV' => array(
+                            'volume' => 'contracts',
+                        ),
                     ),
                     'inverse' => null,
                 ),

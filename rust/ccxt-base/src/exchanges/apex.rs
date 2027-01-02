@@ -543,7 +543,7 @@ impl Apex {
         let mut marketResolved: Market = self.safe_market((marketId).as_deref(), market, None, None);
         let mut symbol: Option<String> = self.safe_symbol((marketId).as_deref(), Some(&(marketResolved)), &[]).as_text().map(Cow::into_owned);
         let mut last: Option<String> = self.safe_string_k_opt(ticker, "lastPrice", &[]);
-        let mut percentage: Option<String> = self.safe_string_k_opt(ticker, "price24hPcnt", &[]);
+        let mut percentage: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&(self.safe_string_k_opt(ticker, "price24hPcnt", &[])), "100") { Some(__s.into_owned()) } else { None });
         let mut quoteVolume: Option<String> = self.safe_string_k_opt(ticker, "turnover24h", &[]);
         let mut baseVolume: Option<String> = self.safe_string_k_opt(ticker, "volume24h", &[]);
         let mut high: Option<String> = self.safe_string_k_opt(ticker, "highPrice24h", &[]);
@@ -596,19 +596,64 @@ impl Apex {
             }
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("interval".to_string(), Value::from({ self.safe_string_opt(&(self.timeframes), &(timeframe), &[&(timeframe)]).unwrap_or_default() })); __m.insert("symbol".to_string(), Value::from(self.safe_string_k_opt(&(market), "id2", &[]))); __m };
-            // default is 200 when requested with `since`, max 200
-            let limitResolved: Option<i64> = (if (((limit).is_none()) || (matches!((limit, Some(200i64)), (Some(__a), Some(__b)) if __a > __b))) { Some(200i64) } else { limit });
+            let pageSize: i64 = 200i64;
+            let limitResolved: i64 = ((if (((limit).is_none()) || (matches!((limit, Some(pageSize)), (Some(__a), Some(__b)) if __a > __b))) { Some(pageSize) } else { limit })).unwrap_or(0);
+            if ((limitResolved) <= (0i64)) {
+                return Value::Arr(List::default());
+            }
             { let __key = ("limit").to_string(); let __item = Value::from(limitResolved); request.insert(__key, __item); }
             let (__d0_1, __d1_2) = self.handle_until_option(Value::from("end"), Arc::new(request), params, &[Value::from(0.001f64)]);
             let mut requestUntil: Dict = __d0_1;
             let mut paramsUntil: Dict = __d1_2;
-            if (since).is_some() {
-                { let __key = ("start").to_string(); let __item = Value::from(((((((since).unwrap_or(0) as f64)) / (((1000i64) as f64)))).floor() as i64)); Arc::make_mut(&mut requestUntil).insert(__key, __item); }
+            let (__d0_3, __d1_4) = self.handle_option_integer_and_params(paramsUntil, Value::from("fetchOHLCV"), Value::from("paginationCalls"), &[Value::from(10i64)]);
+            let mut paginationCalls: Option<i64> = __d0_3;
+            let mut paramsPagination: Dict = __d1_4;
+            let maxCalls: Option<i64> = self.parse_to_int(&(paginationCalls));
+            let mut query: Dict = self.extend_t(requestUntil, &[&(paramsPagination)]);
+            let mut marketId: Option<String> = self.safe_string_k_opt(&(market), "id2", &[]);
+            if (since).is_none() {
+                let mut response: Dict = ({ let __a0 = Value::Dict(query); self.call_method_owned_as::<crate::value::Dict>("public_get_v3_klines", __a0).await }).unwrap_or_default();
+                let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                let mut rows: List = self.safe_list_t(&(data), &(marketId));
+                return Value::Arr(self.parse_ohlc_vs(Value::Arr(rows), Some(&(market)), &[Value::from(timeframe), Value::from(since), Value::from(limitResolved)]));
             }
-            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(requestUntil, &[&(paramsUntil)])); self.call_method_owned_as::<crate::value::Dict>("public_get_v3_klines", __a0).await }).unwrap_or_default();
-            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
-            let mut OHLCVs: List = self.safe_list_t(&(data), &(self.safe_string_k_opt(&(market), "id2", &[])));
-            return Value::Arr(self.parse_ohlc_vs(Value::Arr(OHLCVs), Some(&(market)), &[Value::from(timeframe), Value::from(since), Value::from(limitResolved)]));
+            let start: i64 = (self.parse_to_int(&(((((((since).unwrap_or(0) as f64)) / (((1000i64) as f64)))).ceil() as i64)))).unwrap_or(0);
+            let end: i64 = self.safe_integer_k_i64(&(query), "end").unwrap_or(self.seconds());
+            // Use the shortest calendar month to keep each window within the server limit.
+            let duration: i64 = (if (((timeframe).as_str()) == ("1M")) { 2419200i64 } else { self.parse_timeframe(&(timeframe)) });
+            if ((duration) <= (0i64)) {
+                panic!("{}", bad_request(format!("{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " fetchOHLCV() requires a positive timeframe")));
+            }
+            let window: i64 = ((duration) * (pageSize));
+            let mut candles: List = List::default();
+            { let __key = ("limit").to_string(); let __item = Value::from(pageSize); Arc::make_mut(&mut query).insert(__key, __item); }
+            let mut cursor: i64 = start;
+            {
+                let mut i: i64 = 0i64;
+                let __end_5: i64 = (maxCalls).unwrap_or(0);
+                let __step_6: i64 = 1i64;
+                let mut __first_7 = true;
+                while { if !__first_7 { i += __step_6; } __first_7 = false; i < __end_5 } {
+                    if ((cursor) > (end)) {
+                        break;
+                    }
+                    let nextStart: i64 = (self.parse_to_int(&(((cursor) + (window))))).unwrap_or(0);
+                    let windowEnd: i64 = ((nextStart) - (1i64));
+                    { let __key = ("start").to_string(); let __item = Value::from(cursor); Arc::make_mut(&mut query).insert(__key, __item); }
+                    { let __key = ("end").to_string(); let __item = Value::from((if ((windowEnd) < (end)) { windowEnd } else { end })); Arc::make_mut(&mut query).insert(__key, __item); }
+                    let mut response: Dict = ({ let __a0 = Value::from(&(query)); self.call_method_owned_as::<crate::value::Dict>("public_get_v3_klines", __a0).await }).unwrap_or_default();
+                    let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                    let mut rows: List = self.safe_list_t(&(data), &(marketId));
+                    let mut parsed: List = self.parse_ohlc_vs(Value::Arr(rows), Some(&(market)), &[Value::from((timeframe).as_str()), Value::from(since)]);
+                    candles = self.array_concat_t(&(candles), Value::Arr(parsed));
+                    let candleCount: i64 = ((candles).len() as i64);
+                    if ((candleCount) >= (limitResolved)) {
+                        break;
+                    }
+                    cursor = nextStart;
+                }
+            }
+            return Value::Arr(self.filter_by_since_limit(candles, since, Some(limitResolved), &[Value::from(0i64)]));
         }).await?))
     }
 
@@ -695,9 +740,11 @@ impl Apex {
             }
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
             let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(self.safe_string_k_opt(&(market), "id2", &[]))); __m };
-            let limitResolved: Option<i64> = (if (limit).is_none() { Some(500i64) } else { limit });
-            { let __key = ("limit").to_string(); let __item = Value::from(limitResolved); request.insert(__key, __item); }
-            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("public_get_v3_trades", __a0).await }).unwrap_or_default();
+            let until: Option<i64> = self.safe_integer_k_i64(&(params), "until");
+            let limitResolved: Option<i64> = (if (((limit).is_none()) || (matches!((limit, Some(500i64)), (Some(__a), Some(__b)) if __a > __b))) { Some(500i64) } else { limit });
+            { let __key = ("limit").to_string(); let __item = Value::from((if (((since).is_none()) && ((until).is_none())) { limitResolved } else { Some(500i64) })); request.insert(__key, __item); }
+            let mut query: Dict = self.extend_t(Value::Map(request), &[&(self.omit_t(params, &["until", "paginate"], &[]))]);
+            let mut response: Dict = ({ let __a0 = Value::Dict(query); self.call_method_owned_as::<crate::value::Dict>("public_get_v3_trades", __a0).await }).unwrap_or_default();
             //
             // [
             //  {
@@ -719,7 +766,24 @@ impl Apex {
             //  ]
             //
             let mut trades: List = self.safe_list_k_t(&(response), "data");
-            return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limitResolved); self.parse_trades(Value::Arr(trades), Some(&(market)), &[&__br0, &__br1]) });
+            if (until).is_none() {
+                return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limitResolved); self.parse_trades(Value::Arr(trades), Some(&(market)), &[&__br0, &__br1]) });
+            }
+            let mut filtered: Vec<Value> = Vec::new();
+            {
+                let mut i: i64 = 0i64;
+                let __end_1: i64 = ((trades).len() as i64);
+                let __step_2: i64 = 1i64;
+                let mut __first_3 = true;
+                while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
+                    let trade: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (trades).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
+                    let timestamp: Option<i64> = self.safe_integer_k_i64(trade, "T");
+                    if (((timestamp).is_some()) && (matches!((timestamp, until), (Some(__a), Some(__b)) if __a <= __b))) {
+                        filtered.push(Value::from(trade));
+                    }
+                }
+            }
+            return Value::Arr({ let __br0 = Value::from(since); let __br1 = Value::from(limitResolved); self.parse_trades(filtered, Some(&(market)), &[&__br0, &__br1]) });
         }).await?))
     }
 
@@ -747,7 +811,8 @@ impl Apex {
         let mut side: Option<String> = self.safe_string_lower2_opt(&(trade), Value::from("S"), Value::from("side"), &[]);
         let mut type_var: Option<String> = self.safe_string_k_opt(&(trade), "type", &[]);
         let mut fee: Option<String> = self.safe_string_k_opt(&(trade), "fee", &[]);
-        return Some(self.safe_trade({ let mut __m = IndexMap::with_capacity(14); __m.insert("info".to_string(), Value::Dict(trade)); __m.insert("id".to_string(), Value::from(id)); __m.insert("order".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("takerOrMaker".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(priceString)); __m.insert("amount".to_string(), Value::from(amountString)); __m.insert("cost".to_string(), Value::Null); __m.insert("fee".to_string(), Value::from(fee)); Arc::new(__m) }, Some(&(marketResolved))));
+        let mut parsed: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(13); __m.insert("info".to_string(), Value::Dict(trade)); __m.insert("id".to_string(), Value::from(id)); __m.insert("order".to_string(), Value::Null); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("symbol".to_string(), Value::from(((marketResolved).symbol).as_str())); __m.insert("type".to_string(), Value::from(type_var)); __m.insert("takerOrMaker".to_string(), Value::Null); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(priceString)); __m.insert("amount".to_string(), Value::from(amountString)); __m.insert("cost".to_string(), Value::Null); __m.insert("fee".to_string(), Value::from(fee)); __m };
+        return Some(self.safe_trade(Arc::new(parsed), Some(&(marketResolved))));
     }
 
     pub fn parse_trade(&self, trade: &Dict, market: Option<&Market>) -> Dict {
@@ -901,46 +966,74 @@ impl Apex {
             if (since).is_some() {
                 { let __key = ("beginTimeInclusive").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
             }
-            if (limit).is_some() {
-                { let __key = ("limit").to_string(); let __item = Value::from(limit); request.insert(__key, __item); }
-            }
             let page: Option<i64> = self.safe_integer_k_i64(&(params), "page");
-            if (page).is_some() {
-                { let __key = ("page").to_string(); let __item = Value::from(page); request.insert(__key, __item); }
+            let (__d0_1, __d1_2) = self.handle_option_bool_and_params(&(params), Value::from("fetchFundingRateHistory"), Value::from("paginate"), &[Value::from(false)]);
+            let mut paginate: Option<bool> = __d0_1;
+            let mut paramsPaginate: Dict = __d1_2;
+            let (__d0_3, __d1_4) = self.handle_option_integer_and_params(paramsPaginate, Value::from("fetchFundingRateHistory"), Value::from("paginationCalls"), &[Value::from(10i64)]);
+            let mut paginationCalls: Option<i64> = __d0_3;
+            let mut paramsCalls: Dict = __d1_4;
+            let (__d0_5, __d1_6) = self.handle_option_integer_and_params(paramsCalls, Value::from("fetchFundingRateHistory"), Value::from("maxEntriesPerRequest"), &[Value::from(100i64)]);
+            let mut requestedPageSize: Option<i64> = __d0_5;
+            let mut paramsPageSize: Dict = __d1_6;
+            let mut pageSize: i64 = (self.parse_to_int(&(requestedPageSize))).unwrap_or(0);
+            if ((pageSize) <= (0i64)) {
+                pageSize = 100i64;
             }
             let endTimeExclusive: Option<i64> = self.safe_integer_n_i64(&(params), ["endTime", "endTimeExclusive", "until"]);
+            let mut query: Dict = self.extend_t(Value::Map(request), &[&(self.omit_t(paramsPageSize, &["endTime", "endTimeExclusive", "until", "page"], &[]))]);
+            let multiplePages: bool = { let __l = paginate; if ((__l) == Some(true)) { (__l).unwrap_or(false) } else { ((((since).is_some()) && ((page).is_none()))) } };
             if (endTimeExclusive).is_some() {
-                { let __key = ("endTimeExclusive").to_string(); let __item = Value::from(endTimeExclusive); request.insert(__key, __item); }
+                { let __key = ("endTimeExclusive").to_string(); let __item = Value::from(endTimeExclusive); Arc::make_mut(&mut query).insert(__key, __item); }
+            } else if multiplePages {
+                { let __key = ("endTimeExclusive").to_string(); let __item = Value::from(self.milliseconds()); Arc::make_mut(&mut query).insert(__key, __item); }
             }
-            let mut response: Dict = ({ let __a0 = Value::Dict(self.extend_t(Value::Map(request), &[&(params)])); self.call_method_owned_as::<crate::value::Dict>("public_get_v3_history_funding", __a0).await }).unwrap_or_default();
-            //
-            // {
-            //     "historyFunds": [
-            //     {
-            //         "symbol": "BTC-USD",
-            //         "rate": "0.0000125000",
-            //         "price": "31297.5000008009374142",
-            //         "fundingTime": 12315555,
-            //         "fundingTimestamp": 12315555
-            //     }
-            // ],
-            //     "totalSize": 11
-            // }
-            //
+            if multiplePages {
+                { let __key = ("limit").to_string(); let __item = Value::from(pageSize); Arc::make_mut(&mut query).insert(__key, __item); }
+            } else if (limit).is_some() {
+                { let __key = ("limit").to_string(); let __item = Value::from(limit); Arc::make_mut(&mut query).insert(__key, __item); }
+            }
+            if (((page).is_some()) || (multiplePages)) {
+                { let __key = ("page").to_string(); let __item = Value::from((if (page).is_none() { Some(0i64) } else { page })); Arc::make_mut(&mut query).insert(__key, __item); }
+            }
             let mut rates: List = List::default();
-            let mut data: Dict = self.safe_dict_k_t(&(response), "data");
-            let mut resultList: List = self.safe_list_k_t(&(data), "historyFunds");
-            {
-                let mut i: i64 = 0i64;
-                let __end_1: i64 = ((resultList).len() as i64);
-                let __step_2: i64 = 1i64;
-                let mut __first_3 = true;
-                while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                    let entry: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (resultList).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
-                    let timestamp: Option<i64> = self.safe_integer_k_i64(entry, "fundingTimestamp");
-                    let mut marketId: Option<String> = self.safe_string_k_opt(entry, "symbol", &[]);
-                    Arc::make_mut(&mut rates).push(Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("info".to_string(), Value::from(entry)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), Some(&(market)), &[]).as_text().map(Cow::into_owned))); __m.insert("fundingRate".to_string(), Value::from(self.safe_number_k_f64(entry, "rate"))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); Arc::new(__m) }));
+            let mut calls: i64 = 0i64;
+            let maxCalls: i64 = (self.parse_to_int(&(paginationCalls))).unwrap_or(0);
+            let lowerBound: i64 = ((if (since).is_none() { Some(-(1i64)) } else { since })).unwrap_or(0);
+            let mut upperBound: i64 = (self.parse_to_int(&(self.safe_integer_k_i64(&(query), "endTimeExclusive").unwrap_or(8640000000000000i64)))).unwrap_or(0);
+            loop {
+                let mut response: Dict = ({ let __a0 = Value::from(&(query)); self.call_method_owned_as::<crate::value::Dict>("public_get_v3_history_funding", __a0).await }).unwrap_or_default();
+                let mut data: Dict = self.safe_dict_k_t(&(response), "data");
+                let mut resultList: List = self.safe_list_k_t(&(data), "historyFunds");
+                let pageUpperBound: i64 = (self.parse_to_int(&(upperBound))).unwrap_or(0);
+                let mut oldest: i64 = pageUpperBound;
+                {
+                    let mut i: i64 = 0i64;
+                    let __end_7: i64 = ((resultList).len() as i64);
+                    let __step_8: i64 = 1i64;
+                    let mut __first_9 = true;
+                    while { if !__first_9 { i += __step_8; } __first_9 = false; i < __end_7 } {
+                        let entry: &Dict = (if let Value::Dict(__d) = { let __i = i; if __i >= 0 { (resultList).get(__i as usize).unwrap_or(&NULL) } else { &NULL } } { __d } else { empty_dict() });
+                        let timestamp: i64 = (self.parse_to_int(&(self.safe_integer_k_i64(entry, "fundingTimestamp").unwrap_or(-(1i64))))).unwrap_or(0);
+                        if ((((timestamp) < (0i64))) || (((timestamp) >= (pageUpperBound)))) {
+                            continue;
+                        }
+                        let oldestSoFar: i64 = (self.parse_to_int(&(oldest))).unwrap_or(0);
+                        if ((timestamp) < (oldestSoFar)) {
+                            oldest = timestamp;
+                        }
+                        let mut marketId: Option<String> = self.safe_string_k_opt(entry, "symbol", &[]);
+                        Arc::make_mut(&mut rates).push(Value::Dict({ let mut __m = IndexMap::with_capacity(5); __m.insert("info".to_string(), Value::from(entry)); __m.insert("symbol".to_string(), Value::from(self.safe_symbol((marketId).as_deref(), Some(&(market)), &[]).as_text().map(Cow::into_owned))); __m.insert("fundingRate".to_string(), Value::from(self.safe_number_k_f64(entry, "rate"))); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); Arc::new(__m) }));
+                    }
                 }
+                calls = ((calls) + (1i64));
+                let rowsCount: i64 = ((resultList).len() as i64);
+                let oldestTimestamp: i64 = (self.parse_to_int(&(oldest))).unwrap_or(0);
+                if ((((((((!(multiplePages)) || (((rowsCount) < (pageSize))))) || (((oldestTimestamp) == (pageUpperBound))))) || (((oldestTimestamp) <= (lowerBound))))) || (((((paginate) == Some(true))) && (((calls) >= (maxCalls)))))) {
+                    break;
+                }
+                upperBound = oldestTimestamp;
+                { let __key = ("page").to_string(); let __item = Value::from(((self.safe_integer_k_i64(&(query), "page").unwrap_or(0i64)) + (1i64))); Arc::make_mut(&mut query).insert(__key, __item); }
             }
             let mut sorted: List = self.sort_by_t(rates, Value::from("timestamp"), &[]);
             return Value::Arr(self.filter_by_symbol_since_limit(sorted, (symbol).as_deref(), since, limit, &[]));
@@ -1031,7 +1124,8 @@ impl Apex {
         // const average = this.omitZero (this.safeString (order, 'avg_fill_price'));
         let mut remaining: Option<String> = self.omit_zero(Value::from(self.safe_string_k_opt(order, "remainingSize", &[])));
         let lastUpdateTimestamp: Option<i64> = self.safe_integer_k_i64(order, "updatedTime");
-        return Some(self.safe_order({ let mut __m = IndexMap::with_capacity(25); __m.insert("id".to_string(), Value::from(orderId)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp)); __m.insert("status".to_string(), Value::from(self.parse_order_status((status).as_deref()))); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::from(self.parse_order_type((orderType).as_deref()))); __m.insert("timeInForce".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(order, "timeInForce", &[]); self.parse_time_in_force(__ca0.as_deref()) })); __m.insert("postOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(order, "postOnly", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("reduceOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(order, "reduceOnly", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(price)); __m.insert("triggerPrice".to_string(), Value::from(self.safe_string_k_opt(order, "triggerPrice", &[]))); __m.insert("takeProfitPrice".to_string(), Value::Null); __m.insert("stopLossPrice".to_string(), Value::Null); __m.insert("average".to_string(), Value::Null); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("filled".to_string(), Value::Null); __m.insert("remaining".to_string(), Value::from(remaining)); __m.insert("cost".to_string(), Value::Null); __m.insert("trades".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(self.safe_string_k_opt(order, "fee", &[]))); __m.insert("currency".to_string(), Value::from(((marketResolved).settle_id).as_deref())); Arc::new(__m) })); __m.insert("info".to_string(), Value::from(order)); Arc::new(__m) }, Some(&(marketResolved))));
+        let mut parsed: IndexMap<String, Value> = { let mut __m = IndexMap::with_capacity(25); __m.insert("id".to_string(), Value::from(orderId)); __m.insert("clientOrderId".to_string(), Value::from(clientOrderId)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("lastTradeTimestamp".to_string(), Value::Null); __m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp)); __m.insert("status".to_string(), Value::from(self.parse_order_status((status).as_deref()))); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("type".to_string(), Value::from(self.parse_order_type((orderType).as_deref()))); __m.insert("timeInForce".to_string(), Value::from({ let __ca0 = self.safe_string_k_opt(order, "timeInForce", &[]); self.parse_time_in_force(__ca0.as_deref()) })); __m.insert("postOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(order, "postOnly", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("reduceOnly".to_string(), (if let Some(__b) = self.safe_bool_k_opt(order, "reduceOnly", &[]) { Value::Bool(__b) } else { Value::Null })); __m.insert("side".to_string(), Value::from(side)); __m.insert("price".to_string(), Value::from(price)); __m.insert("triggerPrice".to_string(), Value::from(self.safe_string_k_opt(order, "triggerPrice", &[]))); __m.insert("takeProfitPrice".to_string(), Value::Null); __m.insert("stopLossPrice".to_string(), Value::Null); __m.insert("average".to_string(), Value::Null); __m.insert("amount".to_string(), Value::from(amount)); __m.insert("filled".to_string(), Value::Null); __m.insert("remaining".to_string(), Value::from(remaining)); __m.insert("cost".to_string(), Value::Null); __m.insert("trades".to_string(), Value::Null); __m.insert("fee".to_string(), Value::Dict({ let mut __m = IndexMap::new(); __m.insert("cost".to_string(), Value::from(self.safe_string_k_opt(order, "fee", &[]))); __m.insert("currency".to_string(), Value::from(((marketResolved).settle_id).as_deref())); Arc::new(__m) })); __m.insert("info".to_string(), Value::from(order)); __m };
+        return Some(self.safe_order(Value::Map(parsed), Some(&(marketResolved))));
     }
 
     pub fn parse_order(&self, order: &Dict, market: Option<&Market>) -> Dict {
@@ -1059,27 +1153,18 @@ impl Apex {
     pub fn safe_market(&self, marketId: Option<&str>, market: Option<&Market>, delimiter: Option<&str>, marketType: Option<&str>) -> Market {
         let mut marketResolved: Option<Market> = (if let Some(__m) = market { Some(__m.clone()) } else { None });
         if (((market).is_none()) && ((marketId).is_some())) {
-            if (((self.markets).is_some()) && (matches!(self.markets.as_ref(), Some(__d) if __d.contains_key((marketId).unwrap_or(""))))) {
-                marketResolved = { let __v = (if let Some(__d) = self.safe_dict_or_o(&(self.markets), marketId, Value::Null) { Value::Dict(__d) } else { Value::Null }); if matches!(&__v, Value::Null) { None } else { Some(Market::from_value(__v)) } };
-            } else if (((self.markets_by_id).is_some()) && (matches!(self.markets_by_id.as_ref(), Some(__d) if __d.contains_key((marketId).unwrap_or(""))))) {
-                marketResolved = { let __v = (if let Some(__d) = self.safe_dict_or_o(&(self.safe_list_o(&(self.markets_by_id), marketId)), &(0i64), Value::Null) { Value::Dict(__d) } else { Value::Null }); if matches!(&__v, Value::Null) { None } else { Some(Market::from_value(__v)) } };
+            let mut directMarket: Option<Dict> = self.safe_dict_or_o(&(self.markets), marketId, Value::Null);
+            let mut marketsById: Option<List> = self.safe_list_o(&(self.markets_by_id), marketId);
+            if (directMarket).is_some() {
+                marketResolved = { let __v = (if let Some(__d) = directMarket { Value::Dict(__d) } else { Value::Null }); if matches!(&__v, Value::Null) { None } else { Some(Market::from_value(__v)) } };
+            } else if (marketsById).is_some() {
+                marketResolved = { let __v = (if let Some(__d) = self.safe_dict_or_o(&(marketsById), &(0i64), Value::Null) { Value::Dict(__d) } else { Value::Null }); if matches!(&__v, Value::Null) { None } else { Some(Market::from_value(__v)) } };
             } else {
-                let mut newMarketId: String = self.add_hyphen_before_usdt((marketId).unwrap_or(""));
-                if (((self.markets_by_id).is_some()) && (matches!(self.markets_by_id.as_ref(), Some(__d) if __d.contains_key((newMarketId).as_str())))) {
-                    let mut markets: List = self.safe_list_t(&(self.markets_by_id), &(newMarketId));
-                    let numMarkets: i64 = ((markets).len() as i64);
-                    {
-                        let mut i: i64 = 0i64;
-                        let __end_1: i64 = numMarkets;
-                        let __step_2: i64 = 1i64;
-                        let mut __first_3 = true;
-                        while { if !__first_3 { i += __step_2; } __first_3 = false; i < __end_1 } {
-                            let mut secondId: Option<String> = self.safe_string_k_opt({ let __i = i; if __i >= 0 { (markets).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }, "id2", &[]);
-                            if ((((i) == (0i64))) && (((marketId) == ((secondId).as_deref())))) {
-                                marketResolved = { let __v = ({ let __i = i; if __i >= 0 { (markets).get(__i as usize).unwrap_or(&NULL) } else { &NULL } }).clone(); if matches!(&__v, Value::Null) { None } else { Some(Market::from_value(__v)) } };
-                            }
-                        }
-                    }
+                let mut alternateId: String = self.add_hyphen_before_usdt((marketId).unwrap_or(""));
+                let mut alternateMarkets: Option<List> = self.safe_list_o(&(self.markets_by_id), &(alternateId));
+                let mut alternateMarket: Option<Dict> = self.safe_dict_or_o(&(alternateMarkets), &(0i64), Value::Null);
+                if (((self.safe_string_k_opt(&(alternateMarket), "id2", &[])).as_deref()) == (marketId)) {
+                    marketResolved = { let __v = (if let Some(__d) = alternateMarket { Value::Dict(__d) } else { Value::Null }); if matches!(&__v, Value::Null) { None } else { Some(Market::from_value(__v)) } };
                 }
             }
         }
@@ -1144,7 +1229,8 @@ impl Apex {
             let mut fees: Dict = (if let Value::Dict(__d) = self.fees.get("swap").unwrap_or(&NULL) { Arc::clone(__d) } else { Dict::default() });
             let mut taker: String = { let __d: &str = "0.0005"; self.safe_string_k_opt(&(fees), "taker", &[&__d]).unwrap_or_default() };
             let mut maker: String = { let __d: &str = "0.0002"; self.safe_string_k_opt(&(fees), "maker", &[&__d]).unwrap_or_default() };
-            let pricePrecision: Option<f64> = self.safe_number_k_f64(&(KeyRead::key_read(&(&(market)), "precision")), "price");
+            let mut precision: Option<Dict> = self.safe_dict_k_o(&(market), "precision");
+            let pricePrecision: Option<f64> = self.safe_number_k_f64(&(precision), "price");
             let mut limitFee: String = { let __v = &(self.decimal_to_precision(&((if let Value::Str(__s) = Precise::stringAdd(&((if let Value::Str(__s) = Precise::stringMul(&((if let Value::Str(__s) = Precise::stringMul(&(orderPrice), &(orderSize)) { Some(__s.into_owned()) } else { None })), &(taker)) { Some(__s.into_owned()) } else { None })), &(self.number_to_string(&(pricePrecision)))) { Some(__s.into_owned()) } else { None })), &(TRUNCATE), &(pricePrecision), &[&(self.precisionMode), &(self.paddingMode)])); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
             let timeNow: i64 = self.milliseconds();
             let mut triggerPrice: Option<String> = self.safe_string_k_opt(&(params), "triggerPrice", &[]);

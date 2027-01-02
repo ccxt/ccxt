@@ -7,7 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.poloniex import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFees, FundingRate, Int, Leverage, MarginModification, Market, Num, OpenInterest, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositWithdrawFees, FundingRate, FundingRateHistory, Int, Leverage, MarginModification, Market, Num, OpenInterest, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, TransferEntry
 from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import RequestTimeout
@@ -77,7 +77,7 @@ class poloniex(Exchange, ImplicitAPI):
                 'fetchFundingInterval': False,
                 'fetchFundingIntervals': False,
                 'fetchFundingRate': True,
-                'fetchFundingRateHistory': False,
+                'fetchFundingRateHistory': True,
                 'fetchFundingRates': None,
                 'fetchGreeks': False,
                 'fetchLedger': None,
@@ -3037,6 +3037,70 @@ class poloniex(Exchange, ImplicitAPI):
             'previousFundingTimestamp': previousFundingTimestamp,
             'previousFundingDatetime': self.iso8601(previousFundingTimestamp),
             'interval': self.parse_funding_interval(intervalMilliseconds),
+        }
+
+    def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
+        """
+        fetches historical funding rate prices. The exchange chooses which rows it returns: the row limit defaults to 100, its ordering and boundaries are not documented, and its Chinese docs say the start time defaults to the start of the current day (timezone not stated, not independently verified), so pass since to ask for older data. since and until are sent as milliseconds although the English docs say seconds. The result is not guaranteed to be complete or to start at since
+
+        https://api-docs.poloniex.com/v3/futures/api/market/get-the-historical-funding-rates
+
+        :param str symbol: unified symbol of the swap market to fetch the funding rate history for (required)
+        :param int [since]: timestamp in ms of the earliest funding rate to fetch
+        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch, max 1000, the exchange default is 100
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: timestamp in ms of the latest funding rate to fetch
+        :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
+        """
+        if symbol is None:
+            raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
+        self.load_markets()
+        market = self.market(symbol)
+        if not market['swap']:
+            raise BadSymbol(self.id + ' fetchFundingRateHistory() supports swap contracts only')
+        request = {
+            'symbol': market['id'],
+        }
+        if since is not None:
+            request['sT'] = since
+        if limit is not None:
+            request['limit'] = limit
+        until = self.safe_integer_2(params, 'until', 'till')
+        if until is not None:
+            request['eT'] = until
+        response = self.swapPublicGetV3MarketFundingRateHistory(self.extend(request, self.omit(params, ['until', 'till'])))
+        #
+        #    {
+        #        "code": 200,
+        #        "data": [
+        #            {
+        #                "fR": "0.000004",
+        #                "fT": "1719964800000",
+        #                "s": "BTC_USDT_PERP"
+        #            }
+        #        ],
+        #        "msg": "Success"
+        #    }
+        #
+        data = self.safe_list(response, 'data', [])
+        return self.parse_funding_rate_histories(data, market, since, limit)
+
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
+        #
+        #    {
+        #        "fR": "0.000004",
+        #        "fT": "1719964800000",
+        #        "s": "BTC_USDT_PERP"
+        #    }
+        #
+        marketId = self.safe_string(contract, 's')
+        timestamp = self.safe_integer(contract, 'fT')
+        return {
+            'info': contract,
+            'symbol': self.safe_symbol(marketId, market),
+            'fundingRate': self.safe_number(contract, 'fR'),
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
         }
 
     def parse_funding_interval(self, interval: Str) -> Str:

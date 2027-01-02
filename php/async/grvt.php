@@ -1466,10 +1466,12 @@ class grvt extends Exchange {
         $fee = null;
         $feeString = $this->safe_string($trade, 'fee');
         if ($feeString !== null) {
+            // fee_rate is a percentage (e.g. "0.045" for the 0.045% taker fee), unified rate is a fraction
+            $feeRateString = $this->safe_string($trade, 'fee_rate');
             $fee = array(
                 'cost' => $this->parse_number($feeString),
                 'currency' => $marketResolved['quote'],
-                'rate' => $this->safe_number($trade, 'fee_rate'),
+                'rate' => $this->parse_number(Precise::string_div($feeRateString, '100')),
             );
         }
         return $this->safe_trade(array(
@@ -1528,12 +1530,23 @@ class grvt extends Exchange {
         $selectedPriceType = $this->safe_string($paramsPaginate, 'priceType', 'last');
         $request['type'] = $this->safe_string($priceTypeMap, $selectedPriceType);
         if ($limit !== null) {
-            $request['limit'] = min($limit, 1000);
+            $request['limit'] = min($limit, $maxLimit);
         }
+        $paramsRange = $paramsPaginate;
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
+            // the exchange returns the latest candles of the range, so the range has to end after limit candles
+            $unifiedTimeframe = (is_array($this->timeframes) && array_key_exists($timeframe ?? '', $this->timeframes)) ? $timeframe : $this->find_timeframe($timeframe);
+            $duration = $this->parse_timeframe($unifiedTimeframe) * 1000;
+            $requestLimit = $this->safe_integer($request, 'limit', $maxLimit);
+            $request['limit'] = $requestLimit;
+            $endByLimit = ($since + ($duration * $requestLimit - 1));
+            $until = $this->safe_integer_2($paramsPaginate, 'until', 'till', $endByLimit);
+            $paramsRange = $this->extend($paramsPaginate, array(
+                'until' => min($until, $endByLimit),
+            ));
         }
-        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $paramsPaginate, 1000000);
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $paramsRange, 1000000);
         $response = Async\await($this->publicMarketPostFullV1Kline($this->extend($requestUntilOptionString, $paramsUntilOptionString)));
         //
         //    {
@@ -3759,7 +3772,7 @@ class grvt extends Exchange {
     public function handle_until_option_string(string $key, array $request, $params = array(), int $multiplier = 1): array {
         $until = $this->safe_integer_2($params, 'until', 'till');
         if ($until !== null) {
-            $request[$key] = $this->number_to_string($this->parse_to_int($until * $multiplier));
+            $request[$key] = Precise::string_mul($this->number_to_string($until), $this->number_to_string($multiplier)); // exact, nanoseconds do not fit into a float
             return array($request, $this->omit($params, array('until', 'till')));
         }
         return array($request, $params);

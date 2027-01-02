@@ -1,0 +1,89 @@
+---
+title: "How to calculate the trading fees you paid on Bitget in Rust"
+description: "Fetch your last 100 BTC/USDT fills on Bitget with fetch_my_trades in Rust and total the fees paid, grouped by fee currency."
+author: CCXT Team
+date: 2026-03-11T08:49:00Z
+tags: [tutorials, rust, bitget, trades, orders]
+---
+
+Fees are easy to lose track of because they are taken a little at a time. This program reads your last 100 BTC/USDT fills on Bitget and totals the fees.
+
+`fetch_my_trades` returns your own executions. Each one may carry a `fee` with a currency and a cost.
+
+## Run the example
+
+Create a project and add the crates. The `--features` flag compiles only the exchange this example uses, which keeps the build short.
+
+```bash
+cargo new example && cd example
+cargo add ccxt --no-default-features --features bitget
+cargo add tokio --features full
+```
+
+Replace `src/main.rs` with the code below. Set `BITGET_API_KEY`, `BITGET_SECRET` and `BITGET_PASSPHRASE` in the environment. A read-only key is enough.
+
+```rust
+use std::collections::BTreeMap;
+use std::env;
+
+use ccxt::{Bitget, Config, ExchangeRuntime, Params};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let symbol = "BTC/USDT";
+
+    let mut exchange = Bitget::with_config(
+        Config::new()
+            .api_key(&env::var("BITGET_API_KEY").expect("set BITGET_API_KEY"))
+            .secret(&env::var("BITGET_SECRET").expect("set BITGET_SECRET"))
+            .password(&env::var("BITGET_PASSPHRASE").expect("set BITGET_PASSPHRASE")),
+    );
+    exchange.load_markets(false, ()).await?;
+
+    let trades = exchange
+        .fetch_my_trades(Some(symbol), None, Some(100), Params::none())
+        .await?;
+
+    // Fees can be charged in different currencies, so total them per currency.
+    let mut fees: BTreeMap<String, f64> = BTreeMap::new();
+    let mut traded = 0.0;
+    for t in &trades {
+        traded += t.cost.unwrap_or(0.0);
+        if let Some(fee) = &t.fee {
+            if let (Some(currency), Some(cost)) = (&fee.currency, fee.cost) {
+                *fees.entry(currency.clone()).or_insert(0.0) += cost;
+            }
+        }
+    }
+    println!("{} fills on {symbol}, {traded:.2} USDT traded", trades.len());
+    for (currency, total) in &fees {
+        println!("fees paid: {total} {currency}");
+    }
+    if fees.is_empty() {
+        println!("no fee information on these fills");
+    }
+    Ok(())
+}
+```
+
+```bash
+cargo run
+```
+
+## Check the result
+
+The output has this shape (the values are illustrative):
+
+```text
+37 fills on BTC/USDT, 1840.25 USDT traded
+fees paid: 0.0000124 BTC
+fees paid: 0.9201 USDT
+```
+
+Fees are not all in one currency. A buy is usually charged in the coin received and a sell in the quote currency, and a fee discount token adds a third. Adding them into one number would be wrong, so the program keeps a total per currency in a `BTreeMap`, which also prints them in a stable order.
+
+`fee` is an `Option`, and so are the currency and cost inside it, so a fill without fee data is skipped instead of counted as zero. To value everything in USDT, multiply each total by the current price of its currency.
+
+## Exchange reference
+
+- [Bitget methods](https://docs.ccxt.com/docs/exchanges/bitget) · [REST endpoints and implicit methods](https://docs.ccxt.com/docs/exchanges/bitget/implicit-api)

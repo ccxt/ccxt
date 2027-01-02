@@ -1670,8 +1670,18 @@ public partial class kucoin : ccxt.kucoin
                 this.orderbooks[symbol] = this.orderBook();
             }
             ccxt.pro.IOrderBook storedBook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
-            storedBook.reset();
-            storedBook["symbol"] = this.safeSymbol(marketId, null, "-");
+            Int64? timestamp = this.safeIntegerProduct(data, "M", 0.000001);
+            if ((timestamp == null))
+            {
+                timestamp = this.safeInteger2(data, "time", "timestamp");
+            }
+            IDictionary<string, object> changes = this.safeDict(data, "changes");
+            IDictionary<string, object> bookData = ((((changes != null))) ? changes : data);
+            ccxt.OrderBook snapshot = this.parseOrderBook(bookData, symbol, timestamp);
+            snapshot.nonce = this.safeIntegerN(data, new List<object>() { "sequenceEnd", "sequence", "C" }, timestamp);
+            storedBook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
+            client.resolve(storedBook, messageHash);
+            return;
         }
         else
         {

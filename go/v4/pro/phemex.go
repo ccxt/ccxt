@@ -107,8 +107,15 @@ func (this *Phemex) ParseSwapTicker(ticker map[string]any, optionalArgs ...any) 
 	var timestamp *int64 = this.SafeIntegerProduct(ticker, "timestamp", 0.000001)
 	var lastString *string = this.FromEp(this.SafeString(ticker, "close"), marketValue)
 	var last *float64 = this.ParseNumber(lastString)
-	var quoteVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, "turnover"), marketValue))
-	var baseVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, "volume"), marketValue))
+	var turnover *string = this.SafeString(ticker, "turnover")
+	var volume *string = this.SafeString(ticker, "volume")
+	var quoteVolume *float64 = this.ParseNumber(this.FromEv(turnover, marketValue))
+	var baseVolume *float64 = this.ParseNumber(this.FromEv(volume, marketValue))
+	if *this.SafeBool(marketValue, "inverse", false) {
+		// inverse contracts have the volume in contracts and the turnover in the base currency
+		baseVolume = this.ParseNumber(this.FromEr(turnover, marketValue))
+		quoteVolume = this.ParseNumber(ccxt.Precise.StringMul(volume, this.SafeString(marketValue, "contractSize")))
+	}
 	var change *float64 = nil
 	var percentage *float64 = nil
 	var average *float64 = nil
@@ -169,8 +176,8 @@ func (this *Phemex) ParsePerpetualTicker(ticker []any, optionalArgs ...any) map[
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var lastString *string = this.FromEp(this.SafeString(ticker, 4), marketValue)
 	var last *float64 = this.ParseNumber(lastString)
-	var quoteVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, 6), marketValue))
-	var baseVolume *float64 = this.ParseNumber(this.FromEv(this.SafeString(ticker, 5), marketValue))
+	var quoteVolume *float64 = this.SafeNumber(ticker, 6)
+	var baseVolume *float64 = this.SafeNumber(ticker, 5)
 	var change *float64 = nil
 	var percentage *float64 = nil
 	var average *float64 = nil
@@ -2140,7 +2147,11 @@ func (this *Phemex) HandleAuthenticate(client ccxt.ClientInterface, message map[
 	var status *string = this.SafeString(result, "status")
 	var messageHash string = "authenticated"
 	if status != nil && *status == "success" {
-		client.Resolve(message, messageHash)
+		_, ok1 := client.GetFutures()[messageHash]
+		if ok1 {
+			var future *ccxt.Future = client.GetFutures()[messageHash]
+			future.Resolve(true)
+		}
 	} else {
 		var errorVar error = ccxt.AuthenticationError(this.Id + " " + this.Json(message))
 		client.Reject(errorVar, messageHash)
@@ -2208,37 +2219,30 @@ func (this *Phemex) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	v1, _ := this.UrlsApi["ws"].(string)
 	var url string = v1
 	var client ccxt.ClientInterface = this.Client(url)
-	var requestId int64 = this.RequestId()
 	var messageHash string = "authenticated"
-	if client.SubscriptionHas(messageHash) {
-		var existingFuture any = client.SubscriptionGet(messageHash)
-		if existingFuture != nil {
-			ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](existingFuture)}
-			return
-		}
-	}
-	var expiryDelta int64 = *this.SafeInteger(this.Options, "expires", 120)
-	var expiration int64 = (this.Seconds() + expiryDelta)
-	var payload string = this.ApiKey + strconv.FormatInt(expiration, 10)
-	var signature string = this.Hmac(this.Encode(payload), this.Encode(this.Secret), ccxt.Sha256)
-	var method string = "user.auth"
-	var request map[string]any = map[string]any{
-		"method": method,
-		"params": []any{"API", this.ApiKey, signature, expiration},
-		"id":     requestId,
-	}
-	var subscriptionHash string = strconv.FormatInt(requestId, 10)
-	var message map[string]any = this.Extend(request, params)
+	var future *ccxt.Future = client.ReusableFuture(messageHash)
 	if !(client.SubscriptionHas(messageHash)) {
+		var requestId int64 = this.RequestId()
+		var expiryDelta int64 = *this.SafeInteger(this.Options, "expires", 120)
+		var expiration int64 = (this.Seconds() + expiryDelta)
+		var payload string = this.ApiKey + strconv.FormatInt(expiration, 10)
+		var signature string = this.Hmac(this.Encode(payload), this.Encode(this.Secret), ccxt.Sha256)
+		var method string = "user.auth"
+		var request map[string]any = map[string]any{
+			"method": method,
+			"params": []any{"API", this.ApiKey, signature, expiration},
+			"id":     requestId,
+		}
+		var subscriptionHash string = strconv.FormatInt(requestId, 10)
+		var message map[string]any = this.Extend(request, params)
 		client.SubscriptionSet(subscriptionHash, this.HandleAuthenticate)
+		this.Watch(url, messageHash, message, messageHash)
 	}
-	r := <-this.Watch(url, messageHash, message, messageHash)
+	r := <-future.Await()
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var future any = r.Value
-	client.SubscriptionSet(messageHash, future)
-	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](future)}
+	ch <- ccxt.AsyncResult[*string]{Value: ccxt.WatchResolved[*string](r.Value)}
 }
 
 func NewPhemex(userConfig map[string]any) *Phemex {

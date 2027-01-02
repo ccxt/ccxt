@@ -555,6 +555,31 @@ public partial class bitvavo : ccxt.bitvavo
     }
 
     /**
+    * @ignore
+    * @method
+    * @name bitvavo#restartOrderBook
+    * @description makes a stored orderbook wait for a new snapshot when its market is not subscribed on the current connection, because the updates sent while disconnected are lost
+    * @param {string} url the websocket url
+    * @param {string} messageHash the message hash of the orderbook subscription
+    * @param {string} symbol unified market symbol
+    */
+    public virtual void restartOrderBook(string url, string messageHash, string symbol)
+    {
+        IDictionary<string, object> subscriptions = new Dictionary<string, object>() {};
+        if ((this.clients != null && url != null && this.clients.ContainsKey(url)))
+        {
+            WebSocketClient client = this.client(url);
+            subscriptions = client.subscriptions;
+        }
+        if ((((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))) && !(((subscriptions != null && messageHash != null && subscriptions.ContainsKey(messageHash))))))
+        {
+            ccxt.pro.IOrderBook stored = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
+            stored["nonce"] = null;
+            stored.cache = new List<object>() {};
+        }
+    }
+
+    /**
     * @method
     * @name bitvavo#watchOrderBook
     * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
@@ -578,6 +603,7 @@ public partial class bitvavo : ccxt.bitvavo
         Dictionary<string, object> request = new Dictionary<string, object>() { { "action", "subscribe" }, { "channels", new List<object>() { new Dictionary<string, object>() { { "name", name }, { "markets", new List<object>() { (market != null && market.ContainsKey("id") ? market["id"] : null) } } } } } };
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "messageHash", messageHash }, { "name", name }, { "symbol", symbolValue }, { "marketId", (market != null && market.ContainsKey("id") ? market["id"] : null) }, { "method", this.handleOrderBookSubscription }, { "limit", limit }, { "params", parameters } };
         Dictionary<string, object> message = this.extend(request, parameters);
+        this.restartOrderBook(url, messageHash, symbolValue);
         ccxt.pro.IOrderBook orderbook = await this.watch<ccxt.pro.IOrderBook>(url, messageHash, message, messageHash, subscription);
         return orderbook.limit().Copy();
     }
@@ -615,6 +641,10 @@ public partial class bitvavo : ccxt.bitvavo
         // delta messages, so the shared subscription only carries the common fields
         Dictionary<string, object> subscription = new Dictionary<string, object>() { { "name", name }, { "symbols", symbolsNormalized }, { "limit", limit }, { "params", parameters } };
         Dictionary<string, object> message = this.extend(request, parameters);
+        for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
+        {
+            this.restartOrderBook(url, this.safeString(messageHashes, i, ""), ((string)symbolsNormalized[i]));
+        }
         ccxt.pro.IOrderBook orderbook = await this.watchMultiple<ccxt.pro.IOrderBook>(url, messageHashes, message, messageHashes, subscription);
         return orderbook.limit().Copy();
     }

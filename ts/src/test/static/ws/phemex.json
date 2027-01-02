@@ -3,6 +3,190 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "watchTicker": [
+            {
+                "description": "inverse swap ticker, the volume is in contracts and the turnover in the base currency",
+                "input": [
+                    "BTC/USD:BTC"
+                ],
+                "url": "wss://ws.phemex.com",
+                "messages": [
+                    {
+                        "error": null,
+                        "id": 1,
+                        "result": {
+                            "status": "success"
+                        }
+                    },
+                    {
+                        "market24h": {
+                            "close": 483036000,
+                            "fundingRate": -1843,
+                            "high": 503688000,
+                            "indexPrice": 483350442,
+                            "low": 476330000,
+                            "markPrice": 483062476,
+                            "open": 496434000,
+                            "openInterest": 935110157,
+                            "predFundingRate": -1843,
+                            "symbol": "BTCUSD",
+                            "turnover": 132702919398,
+                            "volume": 65109303
+                        },
+                        "timestamp": 1798451689741289700
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "market24h.subscribe",
+                        "id": 1,
+                        "params": []
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "symbol": "BTC/USD:BTC",
+                        "timestamp": 1798451689741,
+                        "datetime": "2026-12-28T09:54:49.741Z",
+                        "high": 50368.8,
+                        "low": 47633,
+                        "bid": null,
+                        "bidVolume": null,
+                        "ask": null,
+                        "askVolume": null,
+                        "vwap": 49063.95676550676,
+                        "open": 49643.4,
+                        "close": 48303.6,
+                        "last": 48303.6,
+                        "previousClose": null,
+                        "change": -1339.8,
+                        "percentage": -2.698848185257255,
+                        "average": 48973.5,
+                        "baseVolume": 1327.02919398,
+                        "quoteVolume": 65109303,
+                        "markPrice": 48306.2476,
+                        "indexPrice": 48335.0442,
+                        "info": {
+                            "close": 483036000,
+                            "fundingRate": -1843,
+                            "high": 503688000,
+                            "indexPrice": 483350442,
+                            "low": 476330000,
+                            "markPrice": 483062476,
+                            "open": 496434000,
+                            "openInterest": 935110157,
+                            "predFundingRate": -1843,
+                            "symbol": "BTCUSD",
+                            "turnover": 132702919398,
+                            "volume": 65109303
+                        }
+                    }
+                ]
+            },
+            {
+                "description": "usdt swap ticker",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "url": "wss://ws.phemex.com",
+                "messages": [
+                    {
+                        "error": null,
+                        "id": 1,
+                        "result": {
+                            "status": "success"
+                        }
+                    },
+                    {
+                        "data": [
+                            [
+                                "BTCUSDT",
+                                "49686.8",
+                                "50399.9",
+                                "47672.4",
+                                "48357.9",
+                                "1729.765",
+                                "84924870.0357",
+                                "2734.115999",
+                                "48383.27757412",
+                                "48359",
+                                "-0.00004912",
+                                "-0.00004912",
+                                "48359.9",
+                                "48360"
+                            ]
+                        ],
+                        "fields": [
+                            "symbol",
+                            "openRp",
+                            "highRp",
+                            "lowRp",
+                            "lastRp",
+                            "volumeRq",
+                            "turnoverRv",
+                            "openInterestRv",
+                            "indexRp",
+                            "markRp",
+                            "fundingRateRr",
+                            "predFundingRateRr",
+                            "bidRp",
+                            "askRp"
+                        ],
+                        "method": "perp_market24h_pack_p.update",
+                        "timestamp": "1798451689994240870",
+                        "type": "snapshot"
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "method": "perp_market24h_pack_p.subscribe",
+                        "id": 1,
+                        "params": []
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1798451689994,
+                        "datetime": "2026-12-28T09:54:49.994Z",
+                        "high": 50399.9,
+                        "low": 47672.4,
+                        "bid": null,
+                        "bidVolume": null,
+                        "ask": null,
+                        "askVolume": null,
+                        "vwap": 49096.18938740234,
+                        "open": 49686.8,
+                        "close": 48357.9,
+                        "last": 48357.9,
+                        "previousClose": null,
+                        "change": -1328.9,
+                        "percentage": -2.6745534025133435,
+                        "average": 49022.35,
+                        "baseVolume": 1729.765,
+                        "quoteVolume": 84924870.0357,
+                        "info": [
+                            "BTCUSDT",
+                            "49686.8",
+                            "50399.9",
+                            "47672.4",
+                            "48357.9",
+                            "1729.765",
+                            "84924870.0357",
+                            "2734.115999",
+                            "48383.27757412",
+                            "48359",
+                            "-0.00004912",
+                            "-0.00004912",
+                            "48359.9",
+                            "48360"
+                        ],
+                        "indexPrice": null,
+                        "markPrice": null
+                    }
+                ]
+            }
+        ],
         "watchTrades": [
             {
                 "description": "spot trades",

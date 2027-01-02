@@ -1200,7 +1200,7 @@ class foxbit extends \ccxt\async\foxbit {
             'lastUpdateTimestamp' => $this->safe_integer($order, 'updated_at'),
             'status' => $status,
             'symbol' => $orderMarket['symbol'],
-            'type' => $this->safe_string_lower($order, 'type'),
+            'type' => $this->parse_order_type($this->safe_string($order, 'type')),
             'timeInForce' => null,
             'postOnly' => null,
             'reduceOnly' => null,

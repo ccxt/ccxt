@@ -1604,13 +1604,26 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
         Boolean fetchPositionsSnapshot = (Boolean) (this.handleOption("watchPositions", "fetchPositionsSnapshot", true));
         Boolean awaitPositionsSnapshot = (Boolean) (this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
         if ((((((java.util.Objects.equals(fetchPositionsSnapshot, true))) && ((java.util.Objects.equals(awaitPositionsSnapshot, true))))) && (!((((this.positionsByType) != null && (this.positionsByType).containsKey(type))))))) {
-            return BaseExchange.toArray(((client).future((type + ":fetchPositionsSnapshot"))).getFuture().join(), Position.class, Position::new);
+            List<Object> snapshot = (List<Object>) (Object) (((client).future((type + ":fetchPositionsSnapshot"))).getFuture().join());
+            return BaseExchange.toArray(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true), Position.class, Position::new);
         }
-        Object positions = (this.subscribePrivate(url, messageHash, (List<Object>) (Object) (payload), channel, query, true)).join();
-        if (this.newUpdates) {
-            return BaseExchange.toArray((List<Object>) (positions), Position.class, Position::new);
-        }
+        Object newPositions = (this.subscribePrivate(url, messageHash, (List<Object>) (Object) (payload), channel, query, true)).join();
+        // One socket read can carry several pushes, but only the first resolves the future.
         io.github.ccxt.ws.ArrayCache cache = (((((this.positionsByType) != null && (this.positionsByType).containsKey(type)))) ? (((this.positionsByType) == null ? null : (this.positionsByType).get(type))) : (null));
+        if (this.newUpdates) {
+            if ((((((cache) == null))) || (this.isEmpty(newPositions)))) {
+                // An empty push leaves the previous update count in the cache.
+                return BaseExchange.toArray((List<Object>) (newPositions), Position.class, Position::new);
+            }
+            // The update count spans every symbol, so take the new rows before the symbol filter.
+            Long newRowsCount = io.github.ccxt.ws.ArrayCache.getLimitOf(cache, null, null);
+            List<Object> newRows = this.filterBySinceLimit(cache, null, newRowsCount, "timestamp", true);
+            if (this.isEmpty(symbolsNormalized)) {
+                return BaseExchange.toArray(this.filterBySinceLimit(newRows, since, limit, "timestamp", true), Position.class, Position::new);
+            }
+            List<Object> symbolRows = (List<Object>) (this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return BaseExchange.toArray(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true), Position.class, Position::new);
+        }
         return BaseExchange.toArray(this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true), Position.class, Position::new);
     }
 
@@ -1647,6 +1660,10 @@ public class Gate extends io.github.ccxt.exchanges.Gate {
             if ((((((contracts) != null))) && ((((contracts) != null && ((contracts).doubleValue() > (double) (0L))))))) {
                 (cache).append(position);
             }
+        }
+        if (this.newUpdates) {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            io.github.ccxt.ws.ArrayCache.getLimitOf(cache, null, null);
         }
         // don't remove the future from the .futures cache
         Map<String, io.github.ccxt.ws.Future> _m1 = client.futures;

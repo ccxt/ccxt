@@ -387,9 +387,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
     private void ResetCore(object snapshot = null)
     {
         var askSide = this.asks as OrderBookSide;
-        askSide._index.Clear();
-        askSide.Clear();
-        askSide._dirty = true;
+        askSide.ClearOwned();
 
         var snapshotAsks = Exchange.SafeValue(snapshot as dict, "asks") as List<object>;
         if (snapshotAsks != null)
@@ -401,9 +399,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
         }
 
         var bidSide = this.bids as OrderBookSide;
-        bidSide._index.Clear();
-        bidSide.Clear();
-        bidSide._dirty = true;
+        bidSide.ClearOwned();
         var snapshotBids = Exchange.SafeValue(snapshot as dict, "bids") as List<object>;
         if (snapshotBids != null)
         {
@@ -440,9 +436,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
     private void ResetCore(ccxt.PredictionOrderBook snapshot)
     {
         var askSide = this.asks as OrderBookSide;
-        askSide._index.Clear();
-        askSide.Clear();
-        askSide._dirty = true;
+        askSide.ClearOwned();
         if (snapshot.asks != null)
         {
             for (var i = 0; i < snapshot.asks.Count; i++)
@@ -458,9 +452,7 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
             }
         }
         var bidSide = this.bids as OrderBookSide;
-        bidSide._index.Clear();
-        bidSide.Clear();
-        bidSide._dirty = true;
+        bidSide.ClearOwned();
         if (snapshot.bids != null)
         {
             for (var i = 0; i < snapshot.bids.Count; i++)

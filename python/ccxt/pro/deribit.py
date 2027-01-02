@@ -23,14 +23,25 @@ class deribit(ccxt.async_support.deribit):
                 'watchTicker': True,
                 'watchTickers': True,
                 'watchBidsAsks': True,
+                'unWatchTicker': True,
+                'unWatchTickers': True,
+                'unWatchBidsAsks': True,
                 'watchTrades': True,
                 'watchTradesForSymbols': True,
+                'unWatchTrades': True,
+                'unWatchTradesForSymbols': True,
                 'watchMyTrades': True,
+                'unWatchMyTrades': True,
                 'watchOrders': True,
+                'unWatchOrders': True,
                 'watchOrderBook': True,
                 'watchOrderBookForSymbols': True,
+                'unWatchOrderBook': True,
+                'unWatchOrderBookForSymbols': True,
                 'watchOHLCV': True,
                 'watchOHLCVForSymbols': True,
+                'unWatchOHLCV': True,
+                'unWatchOHLCVForSymbols': True,
             },
             'urls': {
                 'test': {
@@ -235,6 +246,34 @@ class deribit(ccxt.async_support.deribit):
             return tickers
         return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unsubscribes from the ticker channel
+
+        https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.interval]: the interval the subscription was opened with. Possible values: 100ms, raw
+        :returns boolean: status of the unwatch request
+        """
+        return await self.un_watch_tickers([symbol], params)
+
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> bool:
+        """
+        unsubscribes from the ticker channel for a list of symbols
+
+        https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+
+        :param str[] symbols: unified symbols of the markets to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.interval]: the interval the subscription was opened with. Possible values: 100ms, raw
+        :returns boolean: status of the unwatch request
+        """
+        interval = self.safe_string(params, 'interval', '100ms')
+        paramsOmitted = self.omit(params, 'interval')
+        return await self.unsubscribe_multiple_wrapper('ticker', 'ticker', interval, symbols, paramsOmitted)
+
     def handle_ticker(self, client: Client, message: dict):
         #
         #     {
@@ -308,6 +347,18 @@ class deribit(ccxt.async_support.deribit):
                 tickers[newTickersSymbol] = newTickers
             return tickers
         return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized)
+
+    async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> bool:
+        """
+        unsubscribes from the best bid & ask channel for a list of symbols
+
+        https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+
+        :param str[] symbols: unified symbols of the markets to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: status of the unwatch request
+        """
+        return await self.unsubscribe_multiple_wrapper('bidsasks', 'quote', None, symbols, params)
 
     def handle_bid_ask(self, client: Client, message: dict):
         #
@@ -430,6 +481,33 @@ class deribit(ccxt.async_support.deribit):
         messageHash = 'trades|' + symbol + '|' + interval
         client.resolve(stored, messageHash)
 
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unsubscribes from the trades channel
+
+        https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.interval]: the interval the subscription was opened with. Possible values: 100ms, raw
+        :returns boolean: status of the unwatch request
+        """
+        return await self.un_watch_trades_for_symbols([symbol], params)
+
+    async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> bool:
+        """
+        unsubscribes from the trades channel for a list of symbols
+
+        https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+
+        :param str[] symbols: unified symbols of the markets to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.interval]: the interval the subscription was opened with. Possible values: 100ms, raw
+        :returns boolean: status of the unwatch request
+        """
+        interval, paramsInterval = self.handle_option_string_and_params(params, 'watchTradesForSymbols', 'interval', '100ms')
+        return await self.unsubscribe_multiple_wrapper('trades', 'trades', interval, symbols, paramsInterval)
+
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of trades associated with the user
@@ -462,6 +540,22 @@ class deribit(ccxt.async_support.deribit):
         request = self.deep_extend(message, paramsOmitted)
         trades = await self.watch(url, channel, request, channel, request)
         return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limit, True)
+
+    async def un_watch_my_trades(self, symbol: Str = None, params: dict = {}) -> bool:
+        """
+        unsubscribes from the user trades channel
+
+        https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+
+        :param str [symbol]: not used by deribit.unWatchMyTrades, the channel covers all markets
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.interval]: the interval the subscription was opened with. Possible values: raw, 100ms
+        :returns boolean: status of the unwatch request
+        """
+        interval = self.safe_string(params, 'interval', 'raw')
+        paramsOmitted = self.omit(params, 'interval')
+        channel = 'user.trades.any.any.' + interval
+        return await self.unsubscribe_private_channel('myTrades', channel, paramsOmitted)
 
     def handle_my_trades(self, client: Client, message: dict):
         #
@@ -551,6 +645,48 @@ class deribit(ccxt.async_support.deribit):
         orderbook = await self.watch_multiple_wrapper('book', interval, symbols, paramsUseDepthEndpoint)
         return orderbook.limit()
 
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> bool:
+        """
+        unsubscribes from the orderbook channel
+
+        https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.interval]: the interval the subscription was opened with. Possible values: 100ms, raw
+        :param boolean [params.useDepthEndpoint]: True if the subscription was opened on the book.group.depth.interval channel
+        :param str [params.depth]: the depth the subscription was opened with, used with useDepthEndpoint
+        :param str [params.group]: the group the subscription was opened with, used with useDepthEndpoint
+        :returns boolean: status of the unwatch request
+        """
+        return await self.un_watch_order_book_for_symbols([symbol], params)
+
+    async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> bool:
+        """
+        unsubscribes from the orderbook channel for a list of symbols
+
+        https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+
+        :param str[] symbols: unified symbols of the markets to unsubscribe from
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.interval]: the interval the subscription was opened with. Possible values: 100ms, raw
+        :param boolean [params.useDepthEndpoint]: True if the subscription was opened on the book.group.depth.interval channel
+        :param str [params.depth]: the depth the subscription was opened with, used with useDepthEndpoint
+        :param str [params.group]: the group the subscription was opened with, used with useDepthEndpoint
+        :returns boolean: status of the unwatch request
+        """
+        interval, paramsInterval = self.handle_option_string_and_params(params, 'watchOrderBookForSymbols', 'interval', '100ms')
+        useDepthEndpoint, paramsUseDepthEndpoint = self.handle_option_bool_and_params(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', False)
+        depth, paramsDepth = self.handle_option_string_and_params(paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20')
+        group, paramsGroup = self.handle_option_string_and_params(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none')
+        descriptor = interval
+        if useDepthEndpoint:
+            descriptor = group + '.' + depth + '.' + interval
+        paramsResolved = paramsUseDepthEndpoint
+        if useDepthEndpoint:
+            paramsResolved = paramsGroup
+        return await self.unsubscribe_multiple_wrapper('orderbook', 'book', descriptor, symbols, paramsResolved)
+
     def handle_order_book(self, client: Client, message: dict):
         #
         #  snapshot
@@ -617,12 +753,42 @@ class deribit(ccxt.async_support.deribit):
         storedOrderBook = self.orderbooks[symbol]
         asks = self.safe_list(data, 'asks', [])
         bids = self.safe_list(data, 'bids', [])
-        self.handle_deltas(storedOrderBook['asks'], asks)
-        self.handle_deltas(storedOrderBook['bids'], bids)
-        storedOrderBook['nonce'] = timestamp
-        storedOrderBook['timestamp'] = timestamp
-        storedOrderBook['datetime'] = self.iso8601(timestamp)
-        storedOrderBook['symbol'] = symbol
+        frameType = self.safe_string(data, 'type')
+        if frameType == 'snapshot':
+            bidsSnapshot = []
+            for i in range(0, len(bids)):
+                bid = self.safe_list(bids, i, [])
+                action = self.safe_string(bid, 0)
+                if (action == 'new') or (action == 'change'):
+                    price = self.safe_number(bid, 1)
+                    amount = self.safe_number(bid, 2)
+                    if (price is not None) and (amount is not None):
+                        bidsSnapshot.append([price, amount, 1])
+            asksSnapshot = []
+            for i in range(0, len(asks)):
+                ask = self.safe_list(asks, i, [])
+                action = self.safe_string(ask, 0)
+                if (action == 'new') or (action == 'change'):
+                    price = self.safe_number(ask, 1)
+                    amount = self.safe_number(ask, 2)
+                    if (price is not None) and (amount is not None):
+                        asksSnapshot.append([price, amount, 1])
+            snapshot = {
+                'symbol': symbol,
+                'bids': self.sort_by(bidsSnapshot, 0, True),
+                'asks': self.sort_by(asksSnapshot, 0),
+                'timestamp': timestamp,
+                'datetime': self.iso8601(timestamp),
+                'nonce': timestamp,
+            }
+            storedOrderBook.reset(snapshot)
+        else:
+            self.handle_deltas(storedOrderBook['asks'], asks)
+            self.handle_deltas(storedOrderBook['bids'], bids)
+            storedOrderBook['nonce'] = timestamp
+            storedOrderBook['timestamp'] = timestamp
+            storedOrderBook['datetime'] = self.iso8601(timestamp)
+            storedOrderBook['symbol'] = symbol
         messageHash = 'book|' + symbol + '|' + descriptor
         client.resolve(storedOrderBook, messageHash)
 
@@ -689,6 +855,26 @@ class deribit(ccxt.async_support.deribit):
         if self.newUpdates:
             limitResolved = orders.getLimit(symbolResolved, limit)
         return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
+
+    async def un_watch_orders(self, symbol: Str = None, params: dict = {}) -> bool:
+        """
+        unsubscribes from the user orders channel
+
+        https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
+
+        :param str [symbol]: not used by deribit.unWatchOrders, the channel covers all markets
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.interval]: the interval the subscription was opened with. Possible values: raw, 100ms
+        :param str [params.currency]: the currency the subscription was opened with, default is any
+        :param str [params.kind]: the instrument kind the subscription was opened with, default is any
+        :returns boolean: status of the unwatch request
+        """
+        currency = self.safe_string(params, 'currency', 'any')
+        interval = self.safe_string(params, 'interval', 'raw')
+        kind = self.safe_string(params, 'kind', 'any')
+        paramsOmitted = self.omit(params, 'interval', 'currency', 'kind')
+        channel = 'user.orders.' + kind + '.' + currency + '.' + interval
+        return await self.unsubscribe_private_channel('orders', channel, paramsOmitted)
 
     def handle_orders(self, client: Client, message: dict):
         # Does not return a snapshot of current orders
@@ -785,6 +971,36 @@ class deribit(ccxt.async_support.deribit):
             limitResolved = candles.getLimit(symbol, limit)
         filtered = self.filter_by_since_limit(candles, since, limitResolved, 0, True)
         return self.create_ohlcv_object(symbol, timeframe, filtered)
+
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> bool:
+        """
+        unsubscribes from the candlestick channel
+
+        https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+
+        :param str symbol: unified symbol of the market to unsubscribe from
+        :param str timeframe: the length of time each candle represents
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: status of the unwatch request
+        """
+        return await self.un_watch_ohlcv_for_symbols([
+            [symbol, timeframe],
+        ], params)
+
+    async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], params: dict = {}) -> bool:
+        """
+        unsubscribes from the candlestick channel for a list of symbols and timeframes
+
+        https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
+
+        :param str[][] symbolsAndTimeframes: array of arrays containing unified symbols and timeframes to unsubscribe from, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: status of the unwatch request
+        """
+        symbolsLength = len(symbolsAndTimeframes)
+        if symbolsLength == 0 or not isinstance(symbolsAndTimeframes[0], list):
+            raise ArgumentsRequired(self.id + ' unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [[\'BTC/USDT\', \'1m\'], [\'LTC/USDT\', \'5m\']]')
+        return await self.unsubscribe_multiple_wrapper('ohlcv', 'chart.trades', None, symbolsAndTimeframes, params)
 
     def handle_ohlcv(self, client: Client, message: dict):
         #
@@ -892,6 +1108,154 @@ class deribit(ccxt.async_support.deribit):
             raise ExchangeError(self.id + ' requested subscription length over limit, try to reduce symbols amount')
         return await self.watch_multiple(url, messageHashes, extendedRequest, rawSubscriptions)
 
+    async def unsubscribe_multiple_wrapper(self, topic: str, channelName: str, channelDescriptor: Str, symbolsArray: list, params: dict = {}) -> bool:
+        """
+        @ignore
+        sends a public/unsubscribe request for a list of symbols and registers the pending unsubscription under the request id
+        :param str topic: unified cache topic: trades, orderbook, ticker, bidsasks, ohlcv
+        :param str channelName: exchange channel name
+        :param str channelDescriptor: exchange channel suffix, the interval the subscription was opened with, not used for bidsasks and ohlcv
+        :param str[]|str[][] symbolsArray: unified symbols of the markets to unsubscribe from, for ohlcv an array of [symbol, timeframe] pairs
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: status of the unwatch request
+        """
+        if self.markets is None:
+            await self.load_markets()
+        if symbolsArray is None:
+            raise ArgumentsRequired(self.id + ' unsubscribeMultipleWrapper() requires a symbols argument')
+        url = self.urls['api']['ws']
+        isOHLCV = (topic == 'ohlcv')
+        # ticker and quote futures are keyed by the raw channel name, the other ones by channel|symbol|descriptor
+        hashIsChannel = (topic == 'ticker') or (topic == 'bidsasks')
+        symbols = self.get_list_from_array_index(symbolsArray, 0) if isOHLCV else symbolsArray
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        entries = symbolsArray if isOHLCV else symbolsNormalized
+        entriesLength = len(entries)
+        wsOptions = self.safe_dict(self.options, 'ws', {})
+        wsTimeframes = self.safe_dict(wsOptions, 'timeframes', {})
+        symbolsAndTimeframes = []
+        rawSubscriptions = []
+        subMessageHashes = []
+        messageHashes = []
+        for i in range(0, entriesLength):
+            market = None
+            currentDescriptor = channelDescriptor
+            if isOHLCV:
+                currentPair = self.safe_list(entries, i, [])
+                market = self.market(self.safe_string(currentPair, 0))
+                unifiedTimeframe = self.safe_string(currentPair, 1)
+                currentDescriptor = self.safe_string(self.timeframes, unifiedTimeframe, unifiedTimeframe)
+                # the candles are cached under the timeframe the message handler resolves from the raw resolution
+                cacheTimeframe = self.find_timeframe(currentDescriptor, wsTimeframes)
+                if cacheTimeframe is None:
+                    cacheTimeframe = unifiedTimeframe
+                symbolsAndTimeframes.append([self.safe_string(market, 'symbol', ''), cacheTimeframe])
+            else:
+                market = self.market(self.safe_string(entries, i))
+            marketId = self.safe_string(market, 'id', '')
+            symbol = self.safe_string(market, 'symbol', '')
+            rawSubscription = channelName + '.' + marketId
+            subMessageHash = channelName + '|' + symbol
+            if currentDescriptor is not None:
+                rawSubscription = rawSubscription + '.' + currentDescriptor
+                subMessageHash = subMessageHash + '|' + currentDescriptor
+            if hashIsChannel:
+                subMessageHash = rawSubscription
+            rawSubscriptions.append(rawSubscription)
+            subMessageHashes.append(subMessageHash)
+            messageHashes.append('unsubscribe:' + subMessageHash)
+        requestId = self.request_id()
+        requestIdString = str(requestId)
+        channels = {
+            'channels': rawSubscriptions,
+        }
+        request = {
+            'jsonrpc': '2.0',
+            'method': 'public/unsubscribe',
+            'params': channels,
+            'id': requestId,
+        }
+        # the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+        subscription = {
+            'unsubscribe': True,
+            'id': requestIdString,
+            'topic': topic,
+            'symbols': symbolsNormalized,
+            'symbolsAndTimeframes': symbolsAndTimeframes,
+            'messageHashes': messageHashes,
+            'subMessageHashes': subMessageHashes,
+            'subscribeHashes': rawSubscriptions,
+        }
+        extendedRequest = self.deep_extend(request, params)
+        return await self.watch_multiple(url, messageHashes, extendedRequest, [requestIdString], subscription)
+
+    async def unsubscribe_private_channel(self, topic: str, channel: str, params: dict = {}) -> bool:
+        """
+        @ignore
+        sends a private/unsubscribe request for a single user channel and registers the pending unsubscription under the request id
+        :param str topic: unified cache topic: orders, myTrades
+        :param str channel: exchange channel name, also the message hash of the subscription
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns boolean: status of the unwatch request
+        """
+        await self.authenticate()
+        url = self.urls['api']['ws']
+        unsubHash = 'unsubscribe:' + channel
+        requestId = self.request_id()
+        requestIdString = str(requestId)
+        channelsList = [channel]
+        channels = {
+            'channels': channelsList,
+        }
+        request = {
+            'jsonrpc': '2.0',
+            'method': 'private/unsubscribe',
+            'params': channels,
+            'id': requestId,
+        }
+        messageHashes = [unsubHash]
+        symbols = []
+        # the acknowledgement carries only the request id, so the pending unsubscription is stored under it
+        subscription = {
+            'unsubscribe': True,
+            'id': requestIdString,
+            'topic': topic,
+            'symbols': symbols,
+            'messageHashes': messageHashes,
+            'subMessageHashes': channelsList,
+            'subscribeHashes': channelsList,
+        }
+        extendedRequest = self.deep_extend(request, params)
+        return await self.watch(url, unsubHash, extendedRequest, requestIdString, subscription)
+
+    def handle_un_subscription(self, client: Client, subscription: dict):
+        #
+        #     {
+        #         "jsonrpc": "2.0",
+        #         "id": 3,
+        #         "result": ["trades.BTC_USDC-PERPETUAL.100ms"],
+        #         "usIn": "1655393625889396",
+        #         "usOut": "1655393625889518",
+        #         "usDiff": 122,
+        #         "testnet": false
+        #     }
+        #
+        messageHashes = self.safe_list(subscription, 'messageHashes', [])
+        subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
+        subscribeHashes = self.safe_list(subscription, 'subscribeHashes', [])
+        for i in range(0, len(messageHashes)):
+            unsubHash = self.safe_string(messageHashes, i)
+            subHash = self.safe_string(subMessageHashes, i)
+            subscribeHash = self.safe_string(subscribeHashes, i, '')
+            # subscriptions are keyed by the raw channel name, which differs from the message hash
+            if subscribeHash in client.subscriptions:
+                del client.subscriptions[subscribeHash]
+            self.clean_unsubscription(client, subHash, unsubHash)
+        self.clean_cache(subscription)
+        requestId = self.safe_string(subscription, 'id', '')
+        if requestId in client.subscriptions:
+            del client.subscriptions[requestId]
+
     def handle_message(self, client: Client, message: dict):
         #
         # error
@@ -954,7 +1318,18 @@ class deribit(ccxt.async_support.deribit):
         #
         error = self.safe_dict(message, 'error')
         if error is not None:
-            raise ExchangeError(self.id + ' ' + self.json(error))
+            exception = ExchangeError(self.id + ' ' + self.json(error))
+            # an error reply to an unsubscribe request rejects the pending unWatch call
+            errorId = self.safe_string(message, 'id', '')
+            pending = self.safe_dict(client.subscriptions, errorId)
+            if (pending is not None) and self.safe_bool(pending, 'unsubscribe', False):
+                pendingHashes = self.safe_list(pending, 'messageHashes', [])
+                for i in range(0, len(pendingHashes)):
+                    pendingHash = self.safe_string(pendingHashes, i, '')
+                    client.reject(exception, pendingHash)
+                del client.subscriptions[errorId]
+                return
+            raise exception
         params = self.safe_dict(message, 'params')
         channel = self.safe_string(params, 'channel')
         if channel is not None:
@@ -980,6 +1355,12 @@ class deribit(ccxt.async_support.deribit):
             else:
                 raise NotSupported(self.id + ' no handler found for this message ' + self.json(message))
             return
+        messageId = self.safe_string(message, 'id')
+        if (messageId is not None) and (messageId in client.subscriptions):
+            subscription = self.safe_dict(client.subscriptions, messageId)
+            if (subscription is not None) and self.safe_bool(subscription, 'unsubscribe', False):
+                self.handle_un_subscription(client, subscription)
+                return
         result = self.safe_dict(message, 'result', {})
         accessToken = self.safe_string(result, 'access_token')
         if accessToken is not None:

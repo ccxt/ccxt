@@ -3931,6 +3931,7 @@ class htx extends Exchange {
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {boolean} [$params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+         * @param {int} [$params.until] timestamp in ms of the latest candle to fetch on endpoints that support a time range
          * @param {string} [$params.useHistoricalEndpointForSpot] true/false - whether use the historical candles endpoint for spot markets or default klines endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
@@ -3953,29 +3954,36 @@ class htx extends Exchange {
         if ($until !== null) {
             $untilSeconds = $this->parse_to_int($until / 1000);
         }
-        $isContract = ($market['contract'] === true);
-        $contractLimit = ($limit !== null) ? $limit : 2000; // only used for from/to calculation
         $rangeLimit = $limit;
-        if ($isContract) {
+        if ($market['contract']) {
+            // HTX refuses ranges wider than 2000 candles
+            $contractLimit = ($limit !== null) ? min($limit, 2000) : 2000;
             $rangeLimit = $contractLimit;
-        }
-        if ($isContract) {
-            if ($limit !== null) {
-                $request['size'] = min($limit, 2000); // when using limit: from & to are ignored
-            }
             if ($priceType === null) {
+                // from & to set the range alone: with size as well, the exchange ignores them and returns the latest candles
+                // https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
                 $duration = $this->parse_timeframe($timeframe);
-                $calcualtedEnd = null;
+                $span = $duration * ($contractLimit - 1);
                 if ($since === null) {
-                    $now = $this->seconds();
-                    $request['from'] = $now - $duration * ($contractLimit - 1);
-                    $calcualtedEnd = $now;
+                    $rangeEnd = ($untilSeconds !== null) ? $untilSeconds : $this->seconds();
+                    $request['from'] = $rangeEnd - $span;
+                    $request['to'] = $rangeEnd;
                 } else {
                     $start = $this->parse_to_int($since / 1000);
+                    // HTX rounds from down, losing one candle to the since filter. Daily and longer candles use calendar boundaries in UTC+8.
+                    if ($duration < 86400) {
+                        $start = $this->parse_to_int(((int) ceil($since / ($duration * 1000)))) * $duration;
+                    }
+                    if (($untilSeconds !== null) && ($start > $untilSeconds)) {
+                        return array();
+                    }
+                    // Pagination passes the same until to every page, so it can shorten but not extend this page.
+                    $endByLimit = ($start + $span);
                     $request['from'] = $start;
-                    $calcualtedEnd = ($start + ($duration * ($contractLimit - 1)));
+                    $request['to'] = ($untilSeconds !== null) ? min($endByLimit, $untilSeconds) : $endByLimit;
                 }
-                $request['to'] = ($untilSeconds !== null) ? $untilSeconds : $calcualtedEnd;
+            } elseif ($limit !== null) {
+                $request['size'] = $contractLimit;
             }
         }
         $response = Async\await($this->fetch_ohlcv_response($market, $request, $priceType, $since, $untilSeconds, $limit, $paramsUntil));

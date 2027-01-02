@@ -825,6 +825,9 @@ async fn connect_via_proxy(
     let mut stream = tokio::net::TcpStream::connect((p_host, p_port))
         .await
         .map_err(|e| format!("[NetworkError] ws proxy connect {proxy}: {e}"))?;
+    // Nagle's algorithm off, as on the direct path. Not fatal: a socket that refuses the
+    // option is slower but usable, and a dead one fails in the write below.
+    let _ = stream.set_nodelay(true);
     let connect = format!(
         "CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\nProxy-Connection: Keep-Alive\r\n\r\n"
     );
@@ -856,6 +859,46 @@ async fn connect_via_proxy(
         .await
         .map_err(|e| format!("[NetworkError] ws connect {url} via {proxy}: {e}"))?;
     Ok(ws)
+}
+
+/// Maximum ready frames coalesced into tungstenite's write buffer per flush.
+const WS_MAX_WRITE_BATCH: usize = 256;
+
+/// Drain ready outgoing frames into tungstenite's write buffer before one flush,
+/// so queued bursts coalesce into full segments while TCP_NODELAY stays on.
+async fn drive_writer<S, E>(mut write: S, mut rx: mpsc::UnboundedReceiver<Outgoing>)
+where
+    S: futures::Sink<Message, Error = E> + Unpin,
+{
+    let mut acks: Vec<oneshot::Sender<()>> = Vec::new();
+    while let Some((msg, written)) = rx.recv().await {
+        if write.feed(msg).await.is_err() {
+            break;
+        }
+        if let Some(tx) = written {
+            acks.push(tx);
+        }
+        let mut failed = false;
+        for _ in 1..WS_MAX_WRITE_BATCH {
+            let Ok((next, written)) = rx.try_recv() else {
+                break;
+            };
+            if write.feed(next).await.is_err() {
+                failed = true;
+                break;
+            }
+            if let Some(tx) = written {
+                acks.push(tx);
+            }
+        }
+        if failed || write.flush().await.is_err() {
+            break;
+        }
+        for tx in acks.drain(..) {
+            let _ = tx.send(());
+        }
+    }
+    let _ = write.close().await;
 }
 
 pub async fn ensure_client(url: &str, proxy: Option<String>, decompress_binary: bool) -> Result<Arc<ClientState>, String> {
@@ -910,7 +953,7 @@ pub async fn ensure_client_with_options(
         Ok(connector) => match proxy.as_deref().filter(|p| !p.is_empty()) {
             Some(p) => connect_via_proxy(url, headers, p, connector).await,
             None => match upgrade_request(url, headers) {
-                Ok(req) => tokio_tungstenite::connect_async_tls_with_config(req, None, false, connector)
+                Ok(req) => tokio_tungstenite::connect_async_tls_with_config(req, None, true, connector)
                     .await
                     .map(|(ws, _resp)| ws)
                     .map_err(|e| format!("[NetworkError] ws connect {url}: {e}")),
@@ -926,9 +969,9 @@ pub async fn ensure_client_with_options(
             return Err(e);
         }
     };
-    let (mut write, mut read) = ws.split();
+    let (write, mut read) = ws.split();
     let maybe_rx = state.with(|c| c.pending_rx.take());
-    let mut rx = match maybe_rx {
+    let rx = match maybe_rx {
         Some(rx) => rx,
         None => {
             let e = format!("[NetworkError] ws {url} slot has no writer channel");
@@ -938,16 +981,9 @@ pub async fn ensure_client_with_options(
     };
     state.with_mut(|c| c.last_pong_ms = now_ms());
 
-    // Writer task: drain the outgoing queue to the socket.
-    tokio::spawn(async move {
-        while let Some((msg, written)) = rx.recv().await {
-            if write.send(msg).await.is_err() {
-                break;
-            }
-            if let Some(tx) = written { let _ = tx.send(()); }
-        }
-        let _ = write.close().await;
-    });
+    // Writer task: drain ready queued frames into tungstenite's write buffer
+    // before one flush, coalescing bursts while TCP_NODELAY stays on.
+    tokio::spawn(drive_writer(write, rx));
 
     // Reader task: decode frames → incoming queue.
     let st = state.clone();
@@ -2159,5 +2195,196 @@ mod tests {
         assert_eq!(parse_raw_binary(&frame), crate::exchange_stubs::bytes_to_value(&frame));
         // json over the binary opcode is still parsed
         assert!(matches!(parse_raw_binary(b"{\"x\":true}"), Value::Dict(_)));
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    enum MockSinkEvent {
+        Feed(String),
+        Flush,
+        Close,
+    }
+
+    struct MockSink {
+        events: std::sync::Arc<std::sync::Mutex<Vec<MockSinkEvent>>>,
+        fail_feed_at: Option<usize>,
+        fail_flush_at: Option<usize>,
+        feeds: usize,
+        flushes: usize,
+    }
+
+    impl MockSink {
+        fn new(
+            fail_feed_at: Option<usize>,
+            fail_flush_at: Option<usize>,
+        ) -> (Self, std::sync::Arc<std::sync::Mutex<Vec<MockSinkEvent>>>) {
+            let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            (Self { events: events.clone(), fail_feed_at, fail_flush_at, feeds: 0, flushes: 0 }, events)
+        }
+    }
+
+    impl futures::Sink<Message> for MockSink {
+        type Error = &'static str;
+
+        fn poll_ready(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<(), Self::Error>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+
+        fn start_send(mut self: std::pin::Pin<&mut Self>, item: Message) -> Result<(), Self::Error> {
+            self.feeds += 1;
+            if self.fail_feed_at == Some(self.feeds) {
+                return Err("feed failed");
+            }
+            let label = match item {
+                Message::Text(t) => t,
+                Message::Ping(_) => "<ping>".to_string(),
+                _ => "<other>".to_string(),
+            };
+            self.events.lock().unwrap().push(MockSinkEvent::Feed(label));
+            Ok(())
+        }
+
+        fn poll_flush(
+            mut self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<(), Self::Error>> {
+            self.flushes += 1;
+            if self.fail_flush_at == Some(self.flushes) {
+                return std::task::Poll::Ready(Err("flush failed"));
+            }
+            self.events.lock().unwrap().push(MockSinkEvent::Flush);
+            std::task::Poll::Ready(Ok(()))
+        }
+
+        fn poll_close(
+            self: std::pin::Pin<&mut Self>,
+            _cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<(), Self::Error>> {
+            self.events.lock().unwrap().push(MockSinkEvent::Close);
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn drive_writer_coalesces_ready_burst_and_preserves_order_and_acks() {
+        // Single message flushes immediately in one batch.
+        let (sink, events) = MockSink::new(None, None);
+        let (tx, rx) = mpsc::unbounded_channel();
+        let handle = tokio::spawn(drive_writer(sink, rx));
+        let (ack_tx, ack_rx) = oneshot::channel();
+        tx.send((Message::Text("solo".into()), Some(ack_tx))).unwrap();
+        ack_rx.await.unwrap();
+        assert_eq!(*events.lock().unwrap(), vec![MockSinkEvent::Feed("solo".into()), MockSinkEvent::Flush]);
+        drop(tx);
+        handle.await.unwrap();
+        assert_eq!(events.lock().unwrap().last(), Some(&MockSinkEvent::Close));
+
+        // Pre-queued burst of 300 mixed frames (> WS_MAX_WRITE_BATCH) flushes in 2 batches in FIFO order.
+        let (sink, events) = MockSink::new(None, None);
+        let (tx, rx) = mpsc::unbounded_channel();
+        let mut acks = Vec::new();
+        for i in 0..300usize {
+            let ack = if i == 0 || i == WS_MAX_WRITE_BATCH - 1 || i == 299 {
+                let (atx, arx) = oneshot::channel();
+                acks.push(arx);
+                Some(atx)
+            } else {
+                None
+            };
+            let msg = if i == 100 { Message::Ping(Vec::new()) } else { Message::Text(i.to_string()) };
+            tx.send((msg, ack)).unwrap();
+        }
+        drop(tx);
+        drive_writer(sink, rx).await;
+        for mut arx in acks {
+            assert!(arx.try_recv().is_ok());
+        }
+        let log = events.lock().unwrap();
+        assert_eq!(log.len(), 300 + 2 + 1);
+        assert_eq!(log[WS_MAX_WRITE_BATCH], MockSinkEvent::Flush);
+        assert_eq!(log[301], MockSinkEvent::Flush);
+        assert_eq!(log[302], MockSinkEvent::Close);
+        let fed: Vec<&str> = log.iter().filter_map(|e| match e {
+            MockSinkEvent::Feed(s) => Some(s.as_str()),
+            _ => None,
+        }).collect();
+        assert_eq!(fed.len(), 300);
+        assert_eq!(fed[0], "0");
+        assert_eq!(fed[100], "<ping>");
+        assert_eq!(fed[299], "299");
+    }
+
+    #[tokio::test]
+    async fn drive_writer_drops_unflushed_acks_on_feed_or_flush_error() {
+        // Error mid-batch during feed drops every ack in the batch without flushing.
+        let (sink, events) = MockSink::new(Some(3), None);
+        let (tx, rx) = mpsc::unbounded_channel();
+        let mut acks = Vec::new();
+        for i in 0..5 {
+            let (atx, arx) = oneshot::channel();
+            acks.push(arx);
+            tx.send((Message::Text(i.to_string()), Some(atx))).unwrap();
+        }
+        drop(tx);
+        drive_writer(sink, rx).await;
+        for arx in acks {
+            assert!(arx.await.is_err());
+        }
+        let log = events.lock().unwrap();
+        assert!(!log.contains(&MockSinkEvent::Flush));
+        assert_eq!(log.last(), Some(&MockSinkEvent::Close));
+
+        // Error on flush drops every ack fed into that batch.
+        let (sink, events) = MockSink::new(None, Some(1));
+        let (tx, rx) = mpsc::unbounded_channel();
+        let mut acks = Vec::new();
+        for i in 0..5 {
+            let (atx, arx) = oneshot::channel();
+            acks.push(arx);
+            tx.send((Message::Text(i.to_string()), Some(atx))).unwrap();
+        }
+        drop(tx);
+        drive_writer(sink, rx).await;
+        for arx in acks {
+            assert!(arx.await.is_err());
+        }
+        let log = events.lock().unwrap();
+        assert!(!log.contains(&MockSinkEvent::Flush));
+        assert_eq!(log.last(), Some(&MockSinkEvent::Close));
+    }
+
+    #[tokio::test]
+    async fn send_burst_over_loopback_delivers_all_frames_in_order() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (done_tx, done_rx) = oneshot::channel::<Vec<String>>();
+        tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let _ = stream.set_nodelay(true);
+            let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            let mut seen = Vec::with_capacity(301);
+            while seen.len() < 301 {
+                if let Some(Ok(WsMessage::Text(t))) = ws.next().await {
+                    seen.push(t);
+                } else {
+                    break;
+                }
+            }
+            let _ = done_tx.send(seen);
+        });
+        let url = format!("ws://{addr}");
+        let client = ensure_client(&url, None, false).await.unwrap();
+        for i in 0..300 {
+            assert!(client.send_text(format!("msg-{i}")));
+        }
+        assert!(client.send_text_and_wait("msg-300".to_string()).await);
+        let seen = done_rx.await.unwrap();
+        assert_eq!(seen.len(), 301);
+        for (i, got) in seen.iter().enumerate() {
+            assert_eq!(got, &format!("msg-{i}"));
+        }
+        drop_client(&url);
     }
 }

@@ -468,7 +468,7 @@ class xt(ccxt.async_support.xt):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: not used by xt watchOrderBook
         :param dict params: extra parameters specific to the exchange API endpoint
-        :param int [params.levels]: 5, 10, 20, or 50
+        :param int [params.levels]: 5, 10, 20, or 50, every update is then a full book of that many levels, do not combine it with a subscription without levels for the same symbol
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -480,6 +480,21 @@ class xt(ccxt.async_support.xt):
         name = 'depth_update@' + marketId
         if levels is not None:
             name = 'depth@' + marketId + ',' + levels
+        else:
+            tradeType = 'spot' if market['spot'] else 'contract'
+            tail = 'public' if market['spot'] else 'market'
+            url = self.safe_string(self.urls['api']['ws'], tradeType, '') + '/' + tail
+            messageHash = name + '::' + tradeType
+            symbolValue = market['symbol']
+            subscriptions = {}
+            if url in self.clients:
+                client = self.client(url)
+                subscriptions = client.subscriptions
+            if (symbolValue in self.orderbooks) and not (messageHash in subscriptions):
+                # the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                stored = self.orderbooks[symbolValue]
+                stored['nonce'] = None
+                stored.cache = []
         orderbook = await self.subscribe(name, 'public', 'watchOrderBook', market, None, paramsOmitted)
         return orderbook.limit()
 
@@ -1094,11 +1109,15 @@ class xt(ccxt.async_support.xt):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 's')
         if marketId is not None:
+            isLimitedDepth = self.safe_string(message, 'topic') == 'depth'
             event = self.safe_string(message, 'event', '')
-            splitEvent = event.split(',')
-            event = self.safe_string(splitEvent, 0, '')
+            if not isLimitedDepth:
+                # contract updates have a suffix that is not in the subscription: depth_update@btc_usdt,100ms
+                splitEvent = event.split(',')
+                event = self.safe_string(splitEvent, 0, '')
+            contractUrl = self.safe_string(self.urls['api']['ws'], 'contract', '')
             tradeType = 'spot'
-            if (data is not None) and ('fu' in data):
+            if client.url.find(contractUrl) >= 0:
                 tradeType = 'contract'
             market = self.safe_market(marketId, None, None, tradeType)
             symbol = self.safe_string(market, 'symbol', '')
@@ -1110,6 +1129,13 @@ class xt(ccxt.async_support.xt):
                 limit = self.safe_integer(subscription, 'limit')
                 self.orderbooks[symbol] = self.order_book({}, limit)
             orderbook = self.orderbooks[symbol]
+            if isLimitedDepth:
+                # every frame of the limited depth stream is the whole book of the subscribed levels
+                snapshot = self.parse_order_book(data, symbol, self.safe_integer(data, 't'), 'b', 'a')
+                snapshot['nonce'] = self.safe_integer_n(data, ['i', 'u', 'id'])
+                orderbook.reset(snapshot)
+                client.resolve(orderbook, messageHash)
+                return
             nonce = self.safe_integer(orderbook, 'nonce')
             if nonce is None:
                 cache = orderbook.cache

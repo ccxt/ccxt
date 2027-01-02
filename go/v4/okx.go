@@ -2251,7 +2251,7 @@ func (this *Okx) Describe() map[string]any {
 			"fetchPositions": map[string]any{
 				"method": "privateGetAccountPositions",
 			},
-			"createOrder":                       "privatePostTradeBatchOrders",
+			"createOrder":                       "privatePostTradeOrder",
 			"createMarketBuyOrderRequiresPrice": false,
 			"fetchMarkets": map[string]any{
 				"types": []any{"spot", "future", "swap", "option"},
@@ -2268,9 +2268,6 @@ func (this *Okx) Describe() map[string]any {
 			// 6: Funding account, 18: Trading account
 			"fetchOrder": map[string]any{
 				"method": "privateGetTradeOrder",
-			},
-			"fetchOpenOrders": map[string]any{
-				"method": "privateGetTradeOrdersPending",
 			},
 			"cancelOrders": map[string]any{
 				"method": "privatePostTradeCancelBatchOrders",
@@ -5244,7 +5241,6 @@ func (this *Okx) CreateOrderRequest(symbol *string, typeVar *string, side *strin
  * @name okx#createOrder
  * @description create a trade order
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
- * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit', or 'rpi' for a retail price improvement maker order
@@ -5270,6 +5266,7 @@ func (this *Okx) CreateOrderRequest(symbol *string, typeVar *string, side *strin
  * @param {bool} [params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
  * @param {bool} [params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
  * @param {string} [params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -5290,7 +5287,7 @@ func (this *Okx) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 	}
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, params)
-	var method string = *this.SafeString(this.Options, "createOrder", "privatePostTradeBatchOrders")
+	var method string = *this.SafeString(this.Options, "createOrder", "privatePostTradeOrder")
 	var requestOrdType *string = this.SafeString(request, "ordType")
 	if (((((((requestOrdType != nil && *requestOrdType == "trigger") || (requestOrdType != nil && *requestOrdType == "conditional")) || (requestOrdType != nil && *requestOrdType == "move_order_stop")) || (requestOrdType != nil && *requestOrdType == "oco")) || (typeVar == "move_order_stop")) || (typeVar == "oco")) || (typeVar == "iceberg")) || (typeVar == "twap") {
 		method = "privatePostTradeOrderAlgo"
@@ -5339,7 +5336,6 @@ func (this *Okx) createOrderByMethodBody(ch chan AsyncResult[map[string]any], me
 		return
 	}
 	if method == "privatePostTradeBatchOrders" {
-		// Submit a single order in an array to the batch endpoint for the lower rate limit.
 		r2 := <-this.PrivatePostTradeBatchOrders([]any{request})
 		if r2.Err != nil {
 			panic(r2.Err)
@@ -5357,6 +5353,7 @@ func (this *Okx) createOrderByMethodBody(ch chan AsyncResult[map[string]any], me
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) CreateOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -5652,6 +5649,7 @@ func (this *Okx) EditOrderRequest(id *string, symbol *string, typeVar string, si
  * @param {float} [params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
  * @param {string} [params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
  * @param {string} [params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) EditOrderAsync(id string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[Order] {
@@ -5731,6 +5729,7 @@ func (this *Okx) editOrderBody(ch chan AsyncResult[Order], id string, symbol str
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
  * @param {Array} orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) EditOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
@@ -6495,7 +6494,43 @@ func (this *Okx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var filled *string = this.SafeString(order, "accFillSz")
 	var price *string = this.SafeString2(order, "px", "ordPx")
 	var average *string = this.SafeString(order, "avgPx")
-	var status *string = this.ParseOrderStatus(this.SafeString(order, "state"))
+	var rawState *string = this.SafeString(order, "state")
+	var status *string = this.ParseOrderStatus(rawState)
+	// Algo orders carry a nonempty algoId and omit accFillSz. "effective" only
+	// closes the algo lifecycle, so safeOrder must not treat that as a child fill.
+	// ordPx "-1" is the market-child placeholder. actualSz, actualPx and child ids
+	// are not fills. A live, canceled or order_failed trigger is zero-filled only
+	// when actualSz is 0 and no child order was created.
+	var algoId *string = this.SafeString(order, "algoId")
+	var isAlgoOrder bool = (algoId != nil)
+	if (isAlgoOrder) && (price != nil && *price == "-1") {
+		price = nil
+	}
+	var statusForSafeOrder *string = status
+	var restoreAlgoStatus bool = false
+	if (isAlgoOrder) && (filled == nil) {
+		if rawState != nil && *rawState == "effective" {
+			statusForSafeOrder = nil
+			restoreAlgoStatus = true
+		}
+		if (typeVar != nil && *typeVar == "trigger") && (((rawState != nil && *rawState == "live") || (rawState != nil && *rawState == "canceled")) || (rawState != nil && *rawState == "order_failed")) {
+			var actualSz *string = this.SafeString(order, "actualSz")
+			var childOrderId *string = this.SafeString(order, "ordId")
+			ordIdList, _ := order["ordIdList"].([]any)
+			// Assign length on its own so it transpiles as an array count.
+			// A missing ordIdList stays unknown.
+			var ordIdListLength *int64 = nil
+			if ordIdList != nil {
+				var ptr9 int64 = int64(len(ordIdList))
+				ordIdListLength = &ptr9
+			}
+			var noChildOrders bool = (childOrderId == nil) && (ordIdListLength != nil && *ordIdListLength == 0)
+			if ((noChildOrders) && (actualSz != nil)) && (Precise.StringEquals(actualSz, "0")) {
+				var ptr10 string = "0"
+				filled = &ptr10
+			}
+		}
+	}
 	var feeCostString *string = this.SafeString(order, "fee")
 	var amount *string = nil
 	var cost *string = nil
@@ -6542,7 +6577,7 @@ func (this *Okx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	if reduceOnlyRaw != nil {
 		reduceOnly = (reduceOnlyRaw != nil && *reduceOnlyRaw == "true")
 	}
-	return this.SafeOrder(map[string]any{
+	var parsed map[string]any = OrderToMap(this.SafeOrder(map[string]any{
 		"info":                order,
 		"id":                  id,
 		"clientOrderId":       clientOrderId,
@@ -6564,11 +6599,19 @@ func (this *Okx) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		"amount":              amount,
 		"filled":              filled,
 		"remaining":           nil,
-		"status":              status,
+		"status":              statusForSafeOrder,
 		"fee":                 fee,
 		"trades":              nil,
 		"reduceOnly":          reduceOnly,
-	}, marketResolved)
+	}, marketResolved))
+	if restoreAlgoStatus {
+		if status != nil {
+			parsed["status"] = *status
+		} else {
+			parsed["status"] = nil
+		}
+	}
+	return OrderFromMap(parsed)
 }
 
 /**
@@ -6802,28 +6845,25 @@ func (this *Okx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 	if limit != nil {
 		request["limit"] = min(*limit, maxLimit) // default 100, max 100
 	}
-	v1, _ := SafeMapGet(this.Options, "fetchOpenOrders").(map[string]any)
-	var options map[string]any = v1
-	v2, _ := SafeMapGet(this.Options, "algoOrderTypes").(map[string]any)
-	var algoOrderTypes map[string]any = v2
-	var defaultMethod *string = this.SafeString(options, "method", "privateGetTradeOrdersPending")
-	var method string = *this.SafeString(paramsPaginate, "method", defaultMethod)
+	v1, _ := SafeMapGet(this.Options, "algoOrderTypes").(map[string]any)
+	var algoOrderTypes map[string]any = v1
 	var ordType *string = this.SafeString(paramsPaginate, "ordType")
 	var trigger *bool = this.SafeBool2(paramsPaginate, "stop", "trigger")
 	var trailing *bool = this.SafeBool(paramsPaginate, "trailing", false)
 	var isTrigger bool = (trigger != nil && *trigger)
-	b3 := (trailing)
-	cond6 := (b3 != nil && *b3) || (isTrigger)
-	if !cond6 {
-		cond5 := false
-		if ordType != nil {
-			_, ok4 := algoOrderTypes[*ordType]
-			cond5 = ok4
-		}
-		cond6 = (cond5)
+	var isCombinedStop bool = (ordType != nil && *ordType == "conditional,oco") || (ordType != nil && *ordType == "oco,conditional")
+	cond3 := false
+	if ordType != nil {
+		_, ok2 := algoOrderTypes[*ordType]
+		cond3 = (((ok2) || (ordType != nil && *ordType == "chase")) || (ordType != nil && *ordType == "smart_iceberg")) || (isCombinedStop)
 	}
-	if cond6 {
-		method = "privateGetTradeOrdersAlgoPending"
+	var isAlgoType bool = cond3
+	var isAlgoEndpoint bool = ((trailing != nil && *trailing) || (isTrigger)) || (isAlgoType)
+	dict4, _ := SafeMapGet(this.Options, "fetchOpenOrders").(map[string]any)
+	var legacyMethod *string = this.SafeString(paramsPaginate, "method", this.SafeString(dict4, "method"))
+	var matchesAlgo bool = (isAlgoEndpoint) && (legacyMethod != nil && *legacyMethod == "privateGetTradeOrdersAlgoPending")
+	if ((legacyMethod != nil) && (*legacyMethod != "privateGetTradeOrdersPending")) && (!(matchesAlgo)) {
+		panic(BadRequest(this.Id + " fetchOpenOrders no longer uses the \"method\" parameter, for trigger orders use unified approach by setting params[\"trigger\"] = true"))
 	}
 	if trailing != nil && *trailing {
 		request["ordType"] = "move_order_stop"
@@ -6832,21 +6872,21 @@ func (this *Okx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 	}
 	var query map[string]any = this.OmitDict(paramsPaginate, []string{"method", "stop", "trigger", "trailing"})
 	var payload map[string]any = this.Extend(request, query)
-	var tern7 map[string]any
-	if method == "privateGetTradeOrdersAlgoPending" {
+	var tern5 map[string]any
+	if isAlgoEndpoint {
 		r2 := <-this.PrivateGetTradeOrdersAlgoPending(payload)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		tern7 = r2.Value
+		tern5 = r2.Value
 	} else {
 		r3 := <-this.PrivateGetTradeOrdersPending(payload)
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
-		tern7 = r3.Value
+		tern5 = r3.Value
 	}
-	var response map[string]any = tern7
+	var response map[string]any = tern5
 	//
 	//     {
 	//         "code": "0",
@@ -6942,11 +6982,11 @@ func (this *Okx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *strin
 	//         "msg": ""
 	//     }
 	//
-	rows8, _ := response["data"].([]any)
-	if rows8 == nil {
-		rows8 = []any{}
+	rows6, _ := response["data"].([]any)
+	if rows6 == nil {
+		rows6 = []any{}
 	}
-	var data []any = rows8
+	var data []any = rows6
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
 }
 
@@ -7173,7 +7213,7 @@ func (this *Okx) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalA
  * @param {string} [params.algoId] Algo ID "'433845797218942976'"
  * @param {int} [params.until] timestamp in ms to fetch orders for
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
- * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
+ * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory'
  * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
@@ -7217,29 +7257,30 @@ func (this *Okx) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 	if limit != nil {
 		request["limit"] = min(*limit, maxLimit) // default 100, max 100
 	}
-	v1, _ := SafeMapGet(this.Options, "fetchClosedOrders").(map[string]any)
-	var options map[string]any = v1
-	v2, _ := SafeMapGet(this.Options, "algoOrderTypes").(map[string]any)
-	var algoOrderTypes map[string]any = v2
-	var defaultMethod *string = this.SafeString(options, "method", "privateGetTradeOrdersHistory")
-	var method string = *this.SafeString(paramsPaginate, "method", defaultMethod)
+	v1, _ := SafeMapGet(this.Options, "algoOrderTypes").(map[string]any)
+	var algoOrderTypes map[string]any = v1
+	var methodString *string = this.SafeString(paramsPaginate, "method", this.SafeString(SafeMapGet(this.Options, "fetchClosedOrders"), "method"))
 	var ordType *string = this.SafeString(paramsPaginate, "ordType")
 	var trigger *bool = this.SafeBool2(paramsPaginate, "stop", "trigger")
 	var trailing *bool = this.SafeBool(paramsPaginate, "trailing", false)
-	b3 := (trailing)
-	cond6 := (b3 != nil && *b3) || (trigger != nil && *trigger)
-	if !cond6 {
-		cond5 := false
-		if ordType != nil {
-			_, ok4 := algoOrderTypes[*ordType]
-			cond5 = ok4
-		}
-		cond6 = (cond5)
+	cond3 := false
+	if ordType != nil {
+		_, ok2 := algoOrderTypes[*ordType]
+		cond3 = ok2
 	}
-	if cond6 {
-		method = "privateGetTradeOrdersAlgoHistory"
-		request["state"] = "effective"
+	var isAlgoType bool = ((cond3) || (ordType != nil && *ordType == "chase")) || (ordType != nil && *ordType == "smart_iceberg")
+	var isCombinedType bool = (ordType != nil && *ordType == "conditional,oco") || (ordType != nil && *ordType == "oco,conditional")
+	var isAlgoEndpoint bool = (((trailing != nil && *trailing) || (trigger != nil && *trigger)) || (isAlgoType)) || (isCombinedType)
+	if (!(isAlgoEndpoint)) && (methodString != nil && *methodString == "privateGetTradeOrdersAlgoHistory") {
+		panic(BadRequest(this.Id + " fetchClosedOrders() no longer uses the \"method\" parameter for algo order, you can use the unified approach by setting params[\"trigger\"] = true"))
 	}
+	var tern4 string
+	if isAlgoEndpoint {
+		tern4 = "effective"
+	} else {
+		tern4 = "filled"
+	}
+	request["state"] = tern4
 	if trailing != nil && *trailing {
 		request["ordType"] = "move_order_stop"
 	} else if trigger != nil && *trigger {
@@ -7255,14 +7296,31 @@ func (this *Okx) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 			request["end"] = *until
 			query = this.OmitDict(query, []string{"until"})
 		}
-		request["state"] = "filled"
 	}
 	var send map[string]any = this.OmitDict(query, []string{"method", "stop", "trigger", "trailing"})
-	r2 := <-this.FetchOrderHistoryByMethodAsync(method, this.Extend(request, send), true)
-	if r2.Err != nil {
-		panic(r2.Err)
+	var responseData map[string]any = map[string]any{}
+	if isAlgoEndpoint {
+		r2 := <-this.PrivateGetTradeOrdersAlgoHistory(this.Extend(request, send))
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var response map[string]any = r2.Value
+		responseData = response
+	} else if methodString != nil && *methodString == "privateGetTradeOrdersHistoryArchive" {
+		r3 := <-this.PrivateGetTradeOrdersHistoryArchive(this.Extend(request, send))
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		var response map[string]any = r3.Value
+		responseData = response
+	} else {
+		r4 := <-this.PrivateGetTradeOrdersHistory(this.Extend(request, send))
+		if r4.Err != nil {
+			panic(r4.Err)
+		}
+		var response map[string]any = r4.Value
+		responseData = response
 	}
-	var response map[string]any = r2.Value
 	//
 	//     {
 	//         "code": "0",
@@ -7358,11 +7416,11 @@ func (this *Okx) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 	//         "msg": ""
 	//     }
 	//
-	rows7, _ := response["data"].([]any)
-	if rows7 == nil {
-		rows7 = []any{}
+	rows5, _ := responseData["data"].([]any)
+	if rows5 == nil {
+		rows5 = []any{}
 	}
-	var data []any = rows7
+	var data []any = rows5
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
 }
 
@@ -9563,7 +9621,6 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	var privateHeaders map[string]any = nil
 	var hasJsonBody bool = false
 	var jsonBody string = ""
-	var batchBody string = ""
 	// const type = this.getPathAuthenticationType (path);
 	if apiName == "public" {
 		if !(this.IsEmpty(query)) {
@@ -9571,50 +9628,74 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 	} else if apiName == "private" {
 		this.CheckRequiredCredentials(true)
-		// inject id in implicit api call
-		if (method == "POST") && (((path == "trade/batch-orders") || (path == "trade/order-algo")) || (path == "trade/order")) {
+		// expTime is a request header, not a body field, for non-algo order placement and amendment
+		// https://www.okx.com/docs-v5/en/#overview-transaction-timeouts-rest-api
+		var expTime *string = nil
+		var isPlacement bool = ((path == "trade/order") || (path == "trade/batch-orders")) || (path == "trade/order-algo")
+		var isAmendment bool = (path == "trade/amend-order") || (path == "trade/amend-batch-orders")
+		hasJsonBody = (method != "GET") && ((isArray) || (!(this.IsEmpty(query))))
+		if (method == "POST") && ((isPlacement) || (isAmendment)) {
+			var supportsExpTime bool = path != "trade/order-algo"
 			var brokerId *string = this.SafeString(this.Options, "brokerId", "6b9ad766b55dBCDE")
 			rows2, _ := (params).([]any)
 			if rows2 != nil {
-				var taggedOrders []any = []any{}
+				var orders []any = []any{}
 				for i := int64(0); i < int64(len(rows2)); i++ {
-					var entry map[string]any
-					entry, _ = rows2[i].(map[string]any)
-					var clientOrderId *string = this.SafeString(entry, "clOrdId")
-					if clientOrderId == nil {
-						var taggedEntry map[string]any = this.Extend(map[string]any{}, entry)
-						taggedEntry["clOrdId"] = *brokerId + this.Uuid16()
-						if brokerId != nil {
-							taggedEntry["tag"] = *brokerId
-						} else {
-							taggedEntry["tag"] = nil
+					var entry any = rows2[i]
+					if supportsExpTime {
+						var entryExpTime *string = this.SafeString(entry, "expTime")
+						if entryExpTime != nil {
+							if (expTime != nil) && ((expTime == nil) != (entryExpTime == nil) || (expTime != nil && entryExpTime != nil && *expTime != *entryExpTime)) {
+								panic(BadRequest(this.Id + " sign() requires the same expTime for every order in a batch request"))
+							}
+							expTime = entryExpTime
 						}
-						taggedOrders = append(taggedOrders, taggedEntry)
-					} else {
-						taggedOrders = append(taggedOrders, entry)
 					}
+					var tern4 map[string]any
+					if supportsExpTime {
+						v3, _ := this.Omit(entry, "expTime").(map[string]any)
+						tern4 = v3
+					} else {
+						tern4 = this.Extend(map[string]any{}, entry)
+					}
+					var order map[string]any = tern4
+					var clientOrderId *string = this.SafeString(entry, "clOrdId")
+					if (isPlacement) && (clientOrderId == nil) {
+						order["clOrdId"] = *brokerId + this.Uuid16()
+						if brokerId != nil {
+							order["tag"] = *brokerId
+						} else {
+							order["tag"] = nil
+						}
+					}
+					orders = append(orders, order)
 				}
-				batchBody = this.Json(taggedOrders)
+				jsonBody = this.Json(orders)
 			} else {
-				var clientOrderId *string = this.SafeString(params, "clOrdId")
-				if clientOrderId == nil {
-					var taggedOrder map[string]any = this.Extend(map[string]any{}, query)
-					taggedOrder["clOrdId"] = *brokerId + this.Uuid16()
-					if brokerId != nil {
-						taggedOrder["tag"] = *brokerId
-					} else {
-						taggedOrder["tag"] = nil
-					}
-					batchBody = this.Json(taggedOrder)
+				if supportsExpTime {
+					expTime = this.SafeString(params, "expTime")
 				}
+				var tern6 map[string]any
+				if supportsExpTime {
+					v5, _ := this.Omit(query, "expTime").(map[string]any)
+					tern6 = v5
+				} else {
+					tern6 = this.Extend(map[string]any{}, query)
+				}
+				var singleOrder map[string]any = tern6
+				var clientOrderId *string = this.SafeString(params, "clOrdId")
+				if (isPlacement) && (clientOrderId == nil) {
+					singleOrder["clOrdId"] = *brokerId + this.Uuid16()
+					if brokerId != nil {
+						singleOrder["tag"] = *brokerId
+					} else {
+						singleOrder["tag"] = nil
+					}
+				}
+				jsonBody = this.Json(singleOrder)
 			}
-		}
-		hasJsonBody = (method != "GET") && ((isArray) || (!(this.IsEmpty(query))))
-		if hasJsonBody {
+		} else if hasJsonBody {
 			jsonBody = this.Json(query)
-			if batchBody != "" {
-				jsonBody = batchBody
-			}
 		}
 		var timestamp *string = this.Iso8601(this.Nonce())
 		if timestamp == nil {
@@ -9624,6 +9705,13 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 			"OK-ACCESS-KEY":        this.ApiKey,
 			"OK-ACCESS-PASSPHRASE": this.Password,
 			"OK-ACCESS-TIMESTAMP":  timestamp,
+		}
+		if expTime != nil {
+			if expTime != nil {
+				privateHeaders["expTime"] = *expTime
+			} else {
+				privateHeaders["expTime"] = nil
+			}
 		}
 		var auth string = *timestamp + method + request
 		if method == "GET" {
@@ -9643,16 +9731,16 @@ func (this *Okx) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var requestBody *string = nil
 	if hasJsonBody {
-		var ptr3 string = jsonBody
-		requestBody = &ptr3
+		var ptr7 string = jsonBody
+		requestBody = &ptr7
 	}
-	var tern4 map[string]any
+	var tern8 map[string]any
 	if apiName == "private" {
-		tern4 = privateHeaders
+		tern8 = privateHeaders
 	} else {
-		tern4 = nil
+		tern8 = nil
 	}
-	var requestHeaders map[string]any = tern4
+	var requestHeaders map[string]any = tern8
 	return map[string]any{
 		"url":     url,
 		"method":  method,
@@ -13996,7 +14084,6 @@ func (this *Okx) CreateMarketSellOrderWithCost(symbol string, cost float64, opti
  * @name okx#createOrder
  * @description create a trade order
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-order
- * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit', or 'rpi' for a retail price improvement maker order
@@ -14022,6 +14109,7 @@ func (this *Okx) CreateMarketSellOrderWithCost(symbol string, cost float64, opti
  * @param {bool} [params.rpiTakerAccess] true to let a taker order match against retail price improvement liquidity
  * @param {bool} [params.rpiPxRound] *rpi orders only* true to round the price outward to the nearest placeable non-crossing level
  * @param {string} [params.selfTradePrevention] set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the order if the request arrives later, not supported for algo orders
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) CreateOrder(symbol string, typeVar string, side string, amount float64, options ...CreateOrderOptions) (Order, error) {
@@ -14054,6 +14142,7 @@ func (this *Okx) CreateOrderByMethod(method string, request map[string]any) (map
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-place-multiple-orders
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the orders if the request arrives later
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) CreateOrders(orders []OrderRequest, options ...CreateOrdersOptions) ([]Order, error) {
@@ -14100,6 +14189,7 @@ func (this *Okx) CreateOrders(orders []OrderRequest, options ...CreateOrdersOpti
  * @param {float} [params.takeProfit.price] used for take profit limit orders, not used for take profit market price orders
  * @param {string} [params.takeProfit.type] 'market' or 'limit' used to specify the take profit price type
  * @param {string} [params.newTpOrdKind] 'condition' or 'limit', the default is 'condition'
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendment if the request arrives later, not supported for algo orders
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) EditOrder(id string, symbol string, typeVar string, side string, options ...EditOrderOptions) (Order, error) {
@@ -14124,6 +14214,7 @@ func (this *Okx) EditOrder(id string, symbol string, typeVar string, side string
  * @see https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
  * @param {Array} orders list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expTime] request deadline as a unix timestamp in milliseconds, OKX discards the amendments if the request arrives later
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Okx) EditOrders(orders []OrderRequest, options ...EditOrdersOptions) ([]Order, error) {
@@ -14359,7 +14450,7 @@ func (this *Okx) FetchCanceledOrders(options ...FetchCanceledOrdersOptions) ([]O
  * @param {string} [params.algoId] Algo ID "'433845797218942976'"
  * @param {int} [params.until] timestamp in ms to fetch orders for
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
- * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive' or 'privateGetTradeOrdersAlgoHistory' default is 'privateGetTradeOrdersHistory'
+ * @param {string} [params.method] method to be used, either 'privateGetTradeOrdersHistory', 'privateGetTradeOrdersHistoryArchive', default is 'privateGetTradeOrdersHistory'
  * @param {boolean} [params.trailing] set to true if you want to fetch trailing orders
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */

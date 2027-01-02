@@ -1630,7 +1630,7 @@ func (this *Kucoin) Describe() map[string]any {
 			"timeframes": map[string]any{
 				"swap": map[string]any{
 					"1m":  1,
-					"3m":  nil,
+					"3m":  3,
 					"5m":  5,
 					"15m": 15,
 					"30m": 30,
@@ -1642,6 +1642,7 @@ func (this *Kucoin) Describe() map[string]any {
 					"12h": 720,
 					"1d":  1440,
 					"1w":  10080,
+					"1M":  43200,
 				},
 			},
 			// endpoint versions

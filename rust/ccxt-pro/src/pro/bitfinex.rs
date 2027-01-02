@@ -321,7 +321,8 @@ impl Bitfinex {
         let mut key: String = self.safe_string_k_opt(subscription, "key", &[]).unwrap_or_default();
         let mut keyParts: List = { let __t: &str = (key).as_str(); let __s: &str = ":"; let mut __parts: Vec<Value> = Vec::new(); if __s.is_empty() { for __c in __t.chars() { __parts.push(Value::from(__c.to_string())); } } else { for __p in __t.split(__s) { __parts.push(Value::from(__p)); } } Arc::new(__parts) };
         let mut interval: String = self.safe_string_opt(&(keyParts), &(1i64), &[]).unwrap_or_default();
-        let mut marketId: String = self.safe_string_opt(&(keyParts), &(2i64), &[]).unwrap_or_default();
+        // the id itself may have a colon: 'trade:1m:tBTCF0:USTF0', 'trade:1m:tLINK:USD'
+        let mut marketId: String = ((key).as_str()).replacen((format!("{}{}{}", "trade:", interval, ":")).as_str(), "", 1);
         let mut market: Market = self.safe_market(Some((marketId).as_str()), None::<&Market>, &[]);
         let mut timeframe: Option<String> = self.find_timeframe(Value::from((interval).as_str()), &[]);
         let mut symbol: String = self.safe_string_k_opt(&(market), "symbol", &[]).unwrap_or_default();

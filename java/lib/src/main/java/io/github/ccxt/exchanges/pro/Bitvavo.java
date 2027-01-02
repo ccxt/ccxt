@@ -572,6 +572,24 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo {
         return (this.unWatchChannels("ohlcv", channels, subMessageHashes, subscriptionArgs, params)).join();
     }
 
+    /**
+     * @description makes a stored orderbook wait for a new snapshot when its market is not subscribed on the current connection, because the updates sent while disconnected are lost
+     * @param {string} url the websocket url
+     * @param {string} messageHash the message hash of the orderbook subscription
+     */
+    public void restartOrderBook(String url, String messageHash, String symbol) {
+        Map<String, Object> subscriptions = new HashMap<String, Object>();
+        if (((this.clients) != null && (this.clients).containsKey(url))) {
+            Client client = this.client(url);
+            subscriptions = client.subscriptions;
+        }
+        if ((((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol)))) && (!((((subscriptions) != null && (subscriptions).containsKey(messageHash))))))) {
+            io.github.ccxt.ws.WsOrderBook stored = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
+            (stored).put("nonce", null);
+            (stored).put("cache", new ArrayList<Object>());
+        }
+    }
+
     /** @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data */
     public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, params));
@@ -602,6 +620,7 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo {
         subscription.put("limit", limit);
         subscription.put("params", params);
         Map<String, Object> message = this.extend(request, params);
+        this.restartOrderBook(url, messageHash, symbolValue);
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, message, messageHash, subscription)).join();
         return new OrderBook((orderbook).limit());
     }
@@ -644,6 +663,9 @@ public class Bitvavo extends io.github.ccxt.exchanges.Bitvavo {
         subscription.put("limit", limit);
         subscription.put("params", params);
         Map<String, Object> message = this.extend(request, params);
+        for (int i2 = 0; i2 < (int) ((long) (symbolsNormalized).size()); i2++) {
+            this.restartOrderBook(url, this.safeString(messageHashes, i2, ""), ((symbolsNormalized) == null || (i2) < 0 || (i2) >= (symbolsNormalized).size() ? null : (symbolsNormalized).get(i2)));
+        }
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watchMultiple(url, messageHashes, message, messageHashes, subscription)).join();
         return new OrderBook((orderbook).limit());
     }

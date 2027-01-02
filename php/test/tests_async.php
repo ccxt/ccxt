@@ -3571,11 +3571,10 @@ class testMainClass {
             } catch (\Throwable $e) {
                 $spot_order_request = json_parse($exchange->last_request_body);
             }
-            $spot_order = $exchange->safe_dict($spot_order_request, 0, array());
-            $client_order_id = $spot_order['clOrdId']; // returns order inside array
+            $client_order_id = $spot_order_request['clOrdId'];
             $id_string = ((string) $id);
             assert(str_starts_with($client_order_id, $id_string) === true, 'okx - spot clientOrderId: ' . $client_order_id . ' does not start with id: ' . $id_string);
-            $spot_tag = $spot_order['tag'];
+            $spot_tag = $spot_order_request['tag'];
             assert($spot_tag === $id, 'okx - id: ' . $id . ' different from spot tag: ' . $spot_tag);
             $swap_order_request = array();
             try {
@@ -3583,10 +3582,9 @@ class testMainClass {
             } catch (\Throwable $e) {
                 $swap_order_request = json_parse($exchange->last_request_body);
             }
-            $swap_order = $exchange->safe_dict($swap_order_request, 0, array());
-            $client_order_id_swap = $swap_order['clOrdId'];
+            $client_order_id_swap = $swap_order_request['clOrdId'];
             assert(str_starts_with($client_order_id_swap, $id_string) === true, 'okx - swap clientOrderId: ' . $client_order_id_swap . ' does not start with id: ' . $id_string);
-            $swap_tag = $swap_order['tag'];
+            $swap_tag = $swap_order_request['tag'];
             assert($swap_tag === $id, 'okx - id: ' . $id . ' different from swap tag: ' . $swap_tag);
             if (!is_sync()) {
                 Async\await(close($exchange));

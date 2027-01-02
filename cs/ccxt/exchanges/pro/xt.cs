@@ -523,7 +523,7 @@ public partial class xt : ccxt.xt
     * @param {string} symbol unified symbol of the market to fetch the order book for
     * @param {int} [limit] not used by xt watchOrderBook
     * @param {object} params extra parameters specific to the exchange API endpoint
-    * @param {int} [params.levels] 5, 10, 20, or 50
+    * @param {int} [params.levels] 5, 10, 20, or 50, every update is then a full book of that many levels, do not combine it with a subscription without levels for the same symbol
     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
     */
     public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -541,6 +541,27 @@ public partial class xt : ccxt.xt
         if ((levels != null))
         {
             name = ((("depth@" + marketId) + ",") + levels);
+        }
+        else
+        {
+            string tradeType = ((((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)) ? "spot" : "contract");
+            string tail = ((((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true)) ? "public" : "market");
+            string url = ((this.safeString((this.urlsApi?.TryGetValue("ws", out var _item4) == true ? _item4 : null), tradeType, "") + "/") + tail);
+            string messageHash = ((name + "::") + tradeType);
+            string symbolValue = ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null));
+            IDictionary<string, object> subscriptions = new Dictionary<string, object>() {};
+            if ((this.clients != null && url != null && this.clients.ContainsKey(url)))
+            {
+                WebSocketClient client = this.client(url);
+                subscriptions = client.subscriptions;
+            }
+            if ((((this.orderbooks != null && symbolValue != null && this.orderbooks.ContainsKey(symbolValue))) && !(((subscriptions != null && messageHash != null && subscriptions.ContainsKey(messageHash))))))
+            {
+                // the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                ccxt.pro.IOrderBook stored = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbolValue != null && this.orderbooks.ContainsKey(symbolValue) ? this.orderbooks[symbolValue] : null));
+                stored["nonce"] = null;
+                stored.cache = new List<object>() {};
+            }
         }
         ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>(name, "public", "watchOrderBook", market, null, paramsOmitted);
         return orderbook.limit().Copy();
@@ -685,7 +706,7 @@ public partial class xt : ccxt.xt
         {
             await this.loadMarkets();
         }
-        string url = (((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item4) == true ? _item4 : null)?.TryGetValue("contract", out var _item5) == true ? _item5 : null))) + "/") + "user");
+        string url = (((((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("contract", out var _item6) == true ? _item6 : null))) + "/") + "user");
         WebSocketClient client = this.client(url);
         this.setPositionsCache(client);
         bool? fetchPositionsSnapshot = this.handleOptionBool("watchPositions", "fetchPositionsSnapshot", true);
@@ -1136,14 +1157,14 @@ public partial class xt : ccxt.xt
             Dictionary<string, object> market = this.safeMarket(marketId, null, null, tradeType);
             string symbol = this.safeString(market, "symbol", "");
             IList<object> parsed = this.parseOHLCV(data, market);
-            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key7 && this.ohlcvs?.TryGetValue(_key7, out var _item6) == true ? _item6 : new Dictionary<string, object>() {});
+            IDictionary<string, object> symbolOhlcvs = ((symbol) is string _key8 && this.ohlcvs?.TryGetValue(_key8, out var _item7) == true ? _item7 : new Dictionary<string, object>() {});
             if (!(((symbolOhlcvs != null && timeframe != null && symbolOhlcvs.ContainsKey(timeframe)))))
             {
                 Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-                this.ohlcvs[symbol] = ((symbol) is string _key9 && this.ohlcvs?.TryGetValue(_key9, out var _item8) == true ? _item8 : new Dictionary<string, object>() {});
-                ((symbol) is string _key11 && this.ohlcvs?.TryGetValue(_key11, out var _item10) == true ? _item10 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
+                this.ohlcvs[symbol] = ((symbol) is string _key10 && this.ohlcvs?.TryGetValue(_key10, out var _item9) == true ? _item9 : new Dictionary<string, object>() {});
+                ((symbol) is string _key12 && this.ohlcvs?.TryGetValue(_key12, out var _item11) == true ? _item11 : null)[timeframe] = new ccxt.pro.ArrayCacheByTimestamp(limit);
             }
-            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key15 && ((symbol) is string _key13 && this.ohlcvs?.TryGetValue(_key13, out var _item12) == true ? _item12 : null)?.TryGetValue(_key15, out var _item14) == true && _item14 is ccxt.pro.ArrayCacheByTimestamp _found16 ? _found16 : null);
+            ccxt.pro.ArrayCacheByTimestamp stored = ((timeframe) is string _key16 && ((symbol) is string _key14 && this.ohlcvs?.TryGetValue(_key14, out var _item13) == true ? _item13 : null)?.TryGetValue(_key16, out var _item15) == true && _item15 is ccxt.pro.ArrayCacheByTimestamp _found17 ? _found17 : null);
             stored.append(parsed);
             string eventVar = this.safeString(message, "event");
             if ((eventVar != null))
@@ -1282,11 +1303,17 @@ public partial class xt : ccxt.xt
         string marketId = this.safeString(data, "s");
         if ((marketId != null))
         {
+            bool isLimitedDepth = (this.safeString(message, "topic") == "depth");
             string eventVar = this.safeString(message, "event", "");
-            List<object> splitEvent = new List<object>((eventVar).Split(new string[] { "," }, StringSplitOptions.None));
-            eventVar = this.safeString(splitEvent, 0, "");
+            if (!(isLimitedDepth))
+            {
+                // contract updates have a suffix that is not in the subscription: depth_update@btc_usdt,100ms
+                List<object> splitEvent = new List<object>((eventVar).Split(new string[] { "," }, StringSplitOptions.None));
+                eventVar = this.safeString(splitEvent, 0, "");
+            }
+            string contractUrl = this.safeString((this.urlsApi?.TryGetValue("ws", out var _item18) == true ? _item18 : null), "contract", "");
             string tradeType = "spot";
-            if ((((data != null)) && ((data != null && data.ContainsKey("fu")))))
+            if (((client.url).IndexOf(contractUrl) >= 0L))
             {
                 tradeType = "contract";
             }
@@ -1302,6 +1329,15 @@ public partial class xt : ccxt.xt
                 this.orderbooks[symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
             }
             ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
+            if (isLimitedDepth)
+            {
+                // every frame of the limited depth stream is the whole book of the subscribed levels
+                ccxt.OrderBook snapshot = this.parseOrderBook(data, symbol, this.safeInteger(data, "t"), "b", "a");
+                snapshot.nonce = this.safeIntegerN(data, new List<object>() { "i", "u", "id" });
+                orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
+                client.resolve(orderbook, messageHash);
+                return;
+            }
             Int64? nonce = this.safeInteger(orderbook, "nonce");
             if ((nonce == null))
             {

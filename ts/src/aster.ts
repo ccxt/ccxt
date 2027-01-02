@@ -1317,7 +1317,7 @@ export default class aster extends Exchange {
     /**
      * @method
      * @name aster#fetchTrades
-     * @description get the list of most recent trades for a particular symbol
+     * @description fetches recent trades or aggregate trades for a historical range
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
      * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
      * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#recent-trades-list
@@ -1326,6 +1326,8 @@ export default class aster extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest trade to fetch
+     * @param {int} [params.fromId] inclusive aggregate trade ID to start from
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
@@ -1333,25 +1335,22 @@ export default class aster extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let request: Dict = {
+        const request: Dict = {
             'symbol': market['id'],
         };
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 1000);
         }
-        const sinceDefined = since !== undefined;
-        const untilDefined = ('until' in params);
-        if (sinceDefined) {
+        if (since !== undefined) {
             request['startTime'] = since;
         }
-        let paramsUntil: Dict = params;
-        if (untilDefined) {
-            [ request, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
-        }
-        const query: Dict = this.extend (request, paramsUntil);
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
+        const query: Dict = this.extend (requestUntil, paramsUntil);
+        const hasTimeRange = (this.safeInteger2 (query, 'startTime', 'endTime') !== undefined);
+        const fromId = this.safeString (query, 'fromId');
         const swap = market['swap'];
         // use historical endpoint for targeted requests
-        if (sinceDefined) {
+        if (hasTimeRange || (fromId !== undefined)) {
             const trades: List = (swap) ? await this.fapiPublicGetV3AggTrades (query) : await this.sapiPublicGetV3AggTrades (query);
             //
             // both FAPI and SAPI have same response format
@@ -1959,7 +1958,7 @@ export default class aster extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest funding rate
+     * @param {int} [params.until] inclusive timestamp in ms of the latest funding rate, returns the last rates up to this time when since is omitted
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     override async fetchFundingRateHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<FundingRateHistory[]> {
@@ -1979,7 +1978,41 @@ export default class aster extends Exchange {
             request['limit'] = Math.min (limit, 1000);
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
-        const response = await this.fapiPublicGetV3FundingRate (this.extend (requestUntil, paramsUntil));
+        const query: Dict = this.extend (requestUntil, paramsUntil);
+        const startTime = this.safeInteger (query, 'startTime');
+        let endTime = this.numberToString (this.safeInteger (query, 'endTime'));
+        const resultLimit = Precise.stringMin (this.numberToString (this.safeInteger (query, 'limit', 100)), '1000');
+        if ((startTime === undefined) && Precise.stringGe (endTime, '0') && Precise.stringGt (resultLimit, '0')) {
+            // Aster returns the earliest rows in a bounded window. Scan windows backwards.
+            const eightHours = '28800000';
+            let window = Precise.stringMul (Precise.stringAdd (resultLimit, '1'), eightHours);
+            let rows: Dict[] = [];
+            // Aster treats endTime=0 as unbounded and would return the most recent rates.
+            while (Precise.stringGt (endTime, '0')) {
+                const windowStart = Precise.stringMax ('0', Precise.stringSub (endTime, window));
+                query['limit'] = 1000;
+                query['startTime'] = this.parseToInt (windowStart);
+                query['endTime'] = this.parseToInt (endTime);
+                const page: Dict[] = await this.fapiPublicGetV3FundingRate (query);
+                const pageLength = page.length;
+                if ((pageLength >= 1000) && Precise.stringLt (windowStart, endTime)) {
+                    // A capped page may omit later rows. Retry a smaller window at the same end.
+                    window = Precise.stringDiv (Precise.stringSub (endTime, windowStart), '2', 0);
+                } else {
+                    rows = this.arrayConcat (page, rows);
+                    const rowsLength = rows.length;
+                    const excess = Precise.stringSub (this.numberToString (rowsLength), resultLimit);
+                    if (Precise.stringGe (excess, '0')) {
+                        rows = this.arraySlice (rows, this.parseToInt (excess));
+                        break;
+                    }
+                    endTime = Precise.stringSub (windowStart, '1');
+                    window = Precise.stringMax ('1', Precise.stringMul (window, '2'));
+                }
+            }
+            return this.parseFundingRateHistories (rows, market);
+        }
+        const response = await this.fapiPublicGetV3FundingRate (query);
         //
         //     [
         //         {

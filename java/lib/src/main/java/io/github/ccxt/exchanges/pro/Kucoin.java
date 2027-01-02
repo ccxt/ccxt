@@ -1745,8 +1745,17 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin {
                 (this.orderbooks).put(symbol, this.orderBook());
             }
             Map<String, Object> storedBook = ((this.orderbooks) == null ? null : (this.orderbooks).get(symbol));
-            ((io.github.ccxt.ws.WsOrderBook) (storedBook)).reset(null);
-            (storedBook).put("symbol", this.safeSymbol(marketId, null, "-", null));
+            Long timestamp = this.safeIntegerProduct(data, "M", 0.000001);
+            if (((timestamp) == null)) {
+                timestamp = this.safeInteger2(data, "time", "timestamp");
+            }
+            Map<String, Object> changes = this.safeDict(data, "changes", null);
+            Map<String, Object> bookData = (((((changes) != null))) ? (changes) : (data));
+            Map<String, Object> snapshot = this.parseOrderBook(bookData, symbol, timestamp, null, null, null, null, null);
+            (snapshot).put("nonce", this.safeIntegerN(data, new ArrayList<String>(Arrays.asList("sequenceEnd", "sequence", "C")), timestamp));
+            ((io.github.ccxt.ws.WsOrderBook) (storedBook)).reset(snapshot);
+            (client).resolve(storedBook, messageHash);
+            return;
         } else {
             if (!((((this.orderbooks) != null && (this.orderbooks).containsKey(symbol))))) {
                 (this.orderbooks).put(symbol, this.orderBook());

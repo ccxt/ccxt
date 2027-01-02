@@ -2057,6 +2057,9 @@ class gate extends Exchange {
                 'swap' => array(
                     'linear' => array(
                         'extends' => 'forDerivatives',
+                        'fetchOHLCV' => array(
+                            'volume' => 'contracts',
+                        ),
                     ),
                     'inverse' => array(
                         'extends' => 'forDerivatives',

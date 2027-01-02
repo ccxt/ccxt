@@ -776,14 +776,14 @@
                         "fee": {
                             "currency": "USDT",
                             "cost": 0.081957,
-                            "rate": 0.045
+                            "rate": 0.00045
                         },
                         "order": "0x0101010503f70c4b000000007bb56832",
                         "fees": [
                             {
                                 "currency": "USDT",
                                 "cost": 0.081957,
-                                "rate": 0.045
+                                "rate": 0.00045
                             }
                         ]
                     },
@@ -827,14 +827,14 @@
                         "fee": {
                             "currency": "USDT",
                             "cost": 0.081626,
-                            "rate": 0.045
+                            "rate": 0.00045
                         },
                         "order": "0x01010105036980e2000000007bbb59cb",
                         "fees": [
                             {
                                 "currency": "USDT",
                                 "cost": 0.081626,
-                                "rate": 0.045
+                                "rate": 0.00045
                             }
                         ]
                     }
@@ -948,14 +948,14 @@
                         "fee": {
                             "currency": "USDT",
                             "cost": 0.081957,
-                            "rate": 0.045
+                            "rate": 0.00045
                         },
                         "order": "0x0101010503f70c4b000000007bb56832",
                         "fees": [
                             {
                                 "currency": "USDT",
                                 "cost": 0.081957,
-                                "rate": 0.045
+                                "rate": 0.00045
                             }
                         ]
                     },
@@ -999,14 +999,14 @@
                         "fee": {
                             "currency": "USDT",
                             "cost": 0.081626,
-                            "rate": 0.045
+                            "rate": 0.00045
                         },
                         "order": "0x01010105036980e2000000007bbb59cb",
                         "fees": [
                             {
                                 "currency": "USDT",
                                 "cost": 0.081626,
-                                "rate": 0.045
+                                "rate": 0.00045
                             }
                         ]
                     }

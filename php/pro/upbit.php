@@ -313,12 +313,19 @@ class upbit extends \ccxt\async\upbit {
                 $asksSnapshot[] = array($askPrice, $askSize);
             }
         }
-        $snapshot = $this->parse_order_book(array(
-            'bids' => $bidsSnapshot,
-            'asks' => $asksSnapshot,
-        ), $symbol, $timestamp);
-        $orderbook = $this->order_book($snapshot, $limit);
-        $this->orderbooks[$symbol] = $orderbook;
+        $snapshot = array(
+            'symbol' => $symbol,
+            'bids' => $this->sort_by($bidsSnapshot, 0, true),
+            'asks' => $this->sort_by($asksSnapshot, 0),
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'nonce' => null,
+        );
+        if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+            $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+        }
+        $orderbook = $this->orderbooks[$symbol];
+        $orderbook->reset($snapshot);
         $messageHash = 'orderbook:' . $symbol;
         $client->resolve($orderbook, $messageHash);
     }

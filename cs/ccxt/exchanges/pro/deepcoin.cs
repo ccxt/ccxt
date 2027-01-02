@@ -709,18 +709,15 @@ public partial class deepcoin : ccxt.deepcoin
         }
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(orderbooks != null && symbol != null && orderbooks.ContainsKey(symbol) ? orderbooks[symbol] : null));
         string type = this.safeString(message, "t");
-        if ((this.safeInteger(orderbook, "timestamp") == null))
+        if ((type == "f"))
         {
-            if ((type == "f"))
-            {
-                // snapshot
-                this.handleOrderBookSnapshot(client, message);
-            }
-            else
-            {
-                // cache the updates until the snapshot is received
-                orderbook.cache.Add(message);
-            }
+            // a snapshot replaces the book, also the one kept from before a reconnect
+            this.handleOrderBookSnapshot(client, message);
+        }
+        else if ((this.safeInteger(orderbook, "timestamp") == null))
+        {
+            // cache the updates until the snapshot is received
+            orderbook.cache.Add(message);
         }
         else
         {

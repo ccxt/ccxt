@@ -755,8 +755,7 @@ func (this *Pacifica) HandleOrderBook(client ccxt.ClientInterface, message map[s
 	}
 	var messageHash string = "orderbook:" + *symbol
 	if !(this.Orderbooks.Get(symbol) != nil) {
-		var ob ccxt.OrderBookInterface = this.OrderBook(snapshot)
-		this.Orderbooks.Store(symbol, ob)
+		this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}))
 	}
 	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 	orderbook.Reset(snapshot)

@@ -2088,7 +2088,9 @@ class htx(ccxt.async_support.htx):
         subscription = self.safe_dict(subscriptionsById, id)
         if subscription is not None:
             if 'method' in subscription:
-                self.handle_order_book_subscription(client, message, subscription)
+                # handleOrderBookSubscription for a subscribe ack, handleOrderBookSnapshot for a snapshot reply
+                method = subscription['method']
+                method(client, message, subscription)
             # clean up
             if id in client.subscriptions:
                 if id is not None:

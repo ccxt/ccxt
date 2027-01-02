@@ -271,6 +271,29 @@ public partial class BaseTest
         Assert(((noopDeltas.bids?.Count ?? 0) == 2));
         Assert(((noopDeltas.asks?.Count ?? 0) == 1));
         // --------------------------------------------------------------------------------------------------------------------
+        // reset () has to drop the ids together with the rows. a leftover id made
+        // python throw as soon as a second snapshot or a delta carried it again
+        IndexedOrderBook resetIndexed = new IndexedOrderBook(new Dictionary<string, object> {
+            ["bids"] = new List<object> {new List<object> {100, 1, "a"}, new List<object> {99, 2, "b"}},
+            ["asks"] = new List<object> {new List<object> {101, 1, "c"}, new List<object> {102, 2, "d"}},
+        });
+        resetIndexed.reset(new Dictionary<string, object> {
+            ["bids"] = new List<object> {new List<object> {100, 3, "a"}},
+            ["asks"] = new List<object> {new List<object> {103, 4, "c"}},
+        });
+        Assert(((resetIndexed.bids?.Count ?? 0) == 1));
+        Assert(((resetIndexed.asks?.Count ?? 0) == 1));
+        IOrderBookSide resetBids = resetIndexed.bids;
+        IOrderBookSide resetAsks = resetIndexed.asks;
+        resetBids.storeArray(new List<object> {98, 5, "b"});
+        resetAsks.storeArray(new List<object> {102, 6, "d"});
+        resetBids.storeArray(new List<object> {100, 0, "a"});
+        resetAsks.storeArray(new List<object> {103, 0, "c"});
+        Assert(((resetBids?.Count ?? 0) == 1));
+        Assert(((resetAsks?.Count ?? 0) == 1));
+        Assert(((resetBids?.Count > 0 ? resetBids[0] : null)?.ElementAtOrDefault(0) is 98 or 98L or 98.0 or 98m));
+        Assert(((resetAsks?.Count > 0 ? resetAsks[0] : null)?.ElementAtOrDefault(0) is 102 or 102L or 102.0 or 102m));
+        // --------------------------------------------------------------------------------------------------------------------
         CountedOrderBook countedOrderBook = new CountedOrderBook(countedOrderBookInput);
         CountedOrderBook limitedCountedOrderBook = new CountedOrderBook(countedOrderBookInput, 5);
         countedOrderBook.limit();

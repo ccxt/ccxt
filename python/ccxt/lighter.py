@@ -1554,8 +1554,9 @@ class lighter(Exchange, ImplicitAPI):
         https://apidocs.lighter.xyz/reference/orderbookorders
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return
+        :param int [limit]: maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.n_sig_figs]: 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if symbol is None:
@@ -1569,7 +1570,8 @@ class lighter(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = min(limit, 250)
-        response = self.publicGetOrderBookOrders(self.extend(request, params))
+        query = self.extend(request, params)
+        response = self.publicGetOrderBookOrders(query)
         #
         #     {
         #         "code": 200,
@@ -1599,8 +1601,49 @@ class lighter(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        result = self.parse_order_book(response, market['symbol'], None, 'bids', 'asks', 'price', 'remaining_base_amount')
+        requestedLimit = self.safe_integer(query, 'limit')
+        aggregated = {
+            'bids': self.aggregate_book_side(self.safe_list(response, 'bids', []), requestedLimit),
+            'asks': self.aggregate_book_side(self.safe_list(response, 'asks', []), requestedLimit),
+        }
+        result = self.parse_order_book(aggregated, market['symbol'], None, 'bids', 'asks', 'price', 'remaining_base_amount')
         return result
+
+    def aggregate_book_side(self, orders: list, requestedLimit: Int) -> list:
+        """
+        @ignore
+        sums the resting orders of one book side into unified price levels
+        :param dict[] orders: resting orders as returned by orderBookOrders
+        :param int requestedLimit: the number of orders the request asked for
+        :returns dict[]: one entry per price, holding the summed remaining amount
+        """
+        amountByPrice = {}
+        prices = []
+        for i in range(0, len(orders)):
+            price = self.safe_string(orders[i], 'price')
+            amount = self.safe_string(orders[i], 'remaining_base_amount')
+            if (price is None) or (amount is None):
+                continue
+            stored = self.safe_string(amountByPrice, price)
+            if stored is None:
+                amountByPrice[price] = amount
+                prices.append(price)
+            else:
+                amountByPrice[price] = Precise.string_add(stored, amount)
+        levels = []
+        for i in range(0, len(prices)):
+            price = prices[i]
+            levels.append({
+                'price': price,
+                'remaining_base_amount': self.safe_string(amountByPrice, price),
+            })
+        levelsLength = len(levels)
+        ordersLength = len(orders)
+        # the venue caps resting ORDERS, so a side that filled the quota is cut
+        # inside its deepest price and that level would report a partial size
+        if (requestedLimit is not None) and (ordersLength >= requestedLimit) and (levelsLength > 1):
+            return levels[0:levelsLength - 1]
+        return levels
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #

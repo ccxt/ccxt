@@ -274,6 +274,119 @@
                     }
                 ],
                 "output": { "market_symbol": "btcbrl", "side": "BUY", "type": "STOP_LIMIT", "stop_price": "329000", "quantity": "0.000005", "price": "330000" }
+            },
+            {
+                "description": "limit sell order with a trigger price is a stop limit order",
+                "method": "createOrder",
+                "url": "https://api.foxbit.com.br/rest/v3/orders",
+                "input": [
+                    "BTC/BRL",
+                    "limit",
+                    "sell",
+                    0.0001,
+                    330000,
+                    {
+                        "triggerPrice": 331000
+                    }
+                ],
+                "output": {
+                    "market_symbol": "btcbrl",
+                    "side": "SELL",
+                    "type": "STOP_LIMIT",
+                    "stop_price": "331000",
+                    "quantity": "0.0001",
+                    "price": "330000"
+                }
+            },
+            {
+                "description": "limit buy order with a trigger price is a stop limit order",
+                "method": "createOrder",
+                "url": "https://api.foxbit.com.br/rest/v3/orders",
+                "input": [
+                    "BTC/BRL",
+                    "limit",
+                    "buy",
+                    0.0001,
+                    330000,
+                    {
+                        "triggerPrice": 329000
+                    }
+                ],
+                "output": {
+                    "market_symbol": "btcbrl",
+                    "side": "BUY",
+                    "type": "STOP_LIMIT",
+                    "stop_price": "329000",
+                    "quantity": "0.0001",
+                    "price": "330000"
+                }
+            },
+            {
+                "description": "market sell order with a trigger price is a stop market order",
+                "method": "createOrder",
+                "url": "https://api.foxbit.com.br/rest/v3/orders",
+                "input": [
+                    "BTC/BRL",
+                    "market",
+                    "sell",
+                    0.0001,
+                    null,
+                    {
+                        "triggerPrice": 330000
+                    }
+                ],
+                "output": {
+                    "market_symbol": "btcbrl",
+                    "side": "SELL",
+                    "type": "STOP_MARKET",
+                    "stop_price": "330000",
+                    "quantity": "0.0001"
+                }
+            },
+            {
+                "description": "market buy order with a trigger price is a stop market order",
+                "method": "createOrder",
+                "url": "https://api.foxbit.com.br/rest/v3/orders",
+                "input": [
+                    "BTC/BRL",
+                    "market",
+                    "buy",
+                    0.0001,
+                    null,
+                    {
+                        "triggerPrice": 330000
+                    }
+                ],
+                "output": {
+                    "market_symbol": "btcbrl",
+                    "side": "BUY",
+                    "type": "STOP_MARKET",
+                    "stop_price": "330000",
+                    "quantity": "0.0001"
+                }
+            },
+            {
+                "description": "stopPrice is accepted as an alias of triggerPrice",
+                "method": "createOrder",
+                "url": "https://api.foxbit.com.br/rest/v3/orders",
+                "input": [
+                    "BTC/BRL",
+                    "limit",
+                    "sell",
+                    0.0001,
+                    330000,
+                    {
+                        "stopPrice": 331000
+                    }
+                ],
+                "output": {
+                    "market_symbol": "btcbrl",
+                    "side": "SELL",
+                    "type": "STOP_LIMIT",
+                    "stop_price": "331000",
+                    "quantity": "0.0001",
+                    "price": "330000"
+                }
             }
         ],
         "createOrders": [
@@ -300,6 +413,120 @@
                     ]
                 ],
                 "output": { "data": [ { "market_symbol": "btcbrl", "side": "BUY", "type": "LIMIT", "quantity": "0.1", "price": "50" }, { "market_symbol": "btcbrl", "side": "SELL", "type": "LIMIT", "quantity": "0.11", "price": "70" } ] }
+            },
+            {
+                "description": "limit and market orders with a trigger price are stop orders, the ones without it are not",
+                "method": "createOrders",
+                "url": "https://api.foxbit.com.br/rest/v3/orders/batch",
+                "input": [
+                    [
+                        {
+                            "symbol": "BTC/BRL",
+                            "amount": 0.0001,
+                            "side": "sell",
+                            "type": "limit",
+                            "price": 330000,
+                            "params": {
+                                "triggerPrice": 331000
+                            }
+                        },
+                        {
+                            "symbol": "BTC/BRL",
+                            "amount": 0.0001,
+                            "side": "buy",
+                            "type": "market",
+                            "params": {
+                                "triggerPrice": 350000
+                            }
+                        },
+                        {
+                            "symbol": "BTC/BRL",
+                            "amount": 0.0001,
+                            "side": "buy",
+                            "type": "limit",
+                            "price": 300000
+                        }
+                    ]
+                ],
+                "output": {
+                    "data": [
+                        {
+                            "market_symbol": "btcbrl",
+                            "side": "SELL",
+                            "type": "STOP_LIMIT",
+                            "stop_price": "331000",
+                            "quantity": "0.0001",
+                            "price": "330000"
+                        },
+                        {
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "STOP_MARKET",
+                            "stop_price": "350000",
+                            "quantity": "0.0001"
+                        },
+                        {
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "quantity": "0.0001",
+                            "price": "300000"
+                        }
+                    ]
+                }
+            },
+            {
+                "description": "clientOrderId, timeInForce and postOnly of each order are sent as the exchange params",
+                "method": "createOrders",
+                "url": "https://api.foxbit.com.br/rest/v3/orders/batch",
+                "input": [
+                    [
+                        {
+                            "symbol": "BTC/BRL",
+                            "amount": 0.0001,
+                            "side": "buy",
+                            "type": "limit",
+                            "price": 300000,
+                            "params": {
+                                "clientOrderId": "1234",
+                                "timeInForce": "IOC"
+                            }
+                        },
+                        {
+                            "symbol": "BTC/BRL",
+                            "amount": 0.0001,
+                            "side": "buy",
+                            "type": "limit",
+                            "price": 300000,
+                            "params": {
+                                "clientOrderId": "1235",
+                                "postOnly": true
+                            }
+                        }
+                    ]
+                ],
+                "output": {
+                    "data": [
+                        {
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "time_in_force": "IOC",
+                            "quantity": "0.0001",
+                            "price": "300000",
+                            "client_order_id": "1234"
+                        },
+                        {
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "post_only": true,
+                            "quantity": "0.0001",
+                            "price": "300000",
+                            "client_order_id": "1235"
+                        }
+                    ]
+                }
             }
         ],
         "cancelOrder": [

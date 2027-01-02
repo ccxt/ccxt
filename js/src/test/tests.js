@@ -3262,11 +3262,10 @@ class testMainClass {
         catch (e) {
             spotOrderRequest = jsonParse(exchange.last_request_body);
         }
-        const spotOrder = exchange.safeDict(spotOrderRequest, 0, {});
-        const clientOrderId = spotOrder['clOrdId']; // returns order inside array
+        const clientOrderId = spotOrderRequest['clOrdId'];
         const idString = id.toString();
         assert(clientOrderId.startsWith(idString) === true, 'okx - spot clientOrderId: ' + clientOrderId + ' does not start with id: ' + idString);
-        const spotTag = spotOrder['tag'];
+        const spotTag = spotOrderRequest['tag'];
         assert(spotTag === id, 'okx - id: ' + id + ' different from spot tag: ' + spotTag);
         let swapOrderRequest = {};
         try {
@@ -3275,10 +3274,9 @@ class testMainClass {
         catch (e) {
             swapOrderRequest = jsonParse(exchange.last_request_body);
         }
-        const swapOrder = exchange.safeDict(swapOrderRequest, 0, {});
-        const clientOrderIdSwap = swapOrder['clOrdId'];
+        const clientOrderIdSwap = swapOrderRequest['clOrdId'];
         assert(clientOrderIdSwap.startsWith(idString) === true, 'okx - swap clientOrderId: ' + clientOrderIdSwap + ' does not start with id: ' + idString);
-        const swapTag = swapOrder['tag'];
+        const swapTag = swapOrderRequest['tag'];
         assert(swapTag === id, 'okx - id: ' + id + ' different from swap tag: ' + swapTag);
         if (!isSync()) {
             await close(exchange);

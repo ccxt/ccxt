@@ -1712,6 +1712,7 @@ public class Htx extends HtxApi {
      * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-kline-data
      * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {int} [params.until] timestamp in ms of the latest candle to fetch on endpoints that support a time range
      * @param {string} [params.useHistoricalEndpointForSpot] true/false - whether use the historical candles endpoint for spot markets or default klines endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -1742,29 +1743,36 @@ public class Htx extends HtxApi {
         if (((until) != null)) {
             untilSeconds = this.parseToInt((java.util.Objects.requireNonNullElse(until, 0L).doubleValue() / 1000.0));
         }
-        Boolean isContract = (java.util.Objects.equals(((market) == null ? null : (market).get("contract")), true));
-        Long contractLimit = (((((limit) != null))) ? (limit) : (Long.valueOf(2000L)));
         Long rangeLimit = limit;
-        if (Boolean.TRUE.equals(isContract)) {
+        if (Boolean.TRUE.equals(((market) == null ? null : (market).get("contract")))) {
+            // HTX refuses ranges wider than 2000 candles
+            Long contractLimit = Long.valueOf((((((limit) != null))) ? (Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 2000L)) : (2000L)));
             rangeLimit = contractLimit;
-        }
-        if (Boolean.TRUE.equals(isContract)) {
-            if (((limit) != null)) {
-                (request).put("size", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 2000L));
-            }
             if (((priceType) == null)) {
+                // from & to set the range alone: with size as well, the exchange ignores them and returns the latest candles
+                // https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
                 Long duration = Long.valueOf(this.parseTimeframe(timeframe));
-                Long calcualtedEnd = null;
+                Long span = Long.valueOf((java.util.Objects.requireNonNullElse(duration, 0L).longValue() * ((java.util.Objects.requireNonNullElse(contractLimit, 0L).longValue() - 1L))));
                 if (((since) == null)) {
-                    Long now = this.seconds();
-                    (request).put("from", (java.util.Objects.requireNonNullElse(now, 0L).longValue() - (java.util.Objects.requireNonNullElse(duration, 0L).longValue() * ((java.util.Objects.requireNonNullElse(contractLimit, 0L).longValue() - 1L)))));
-                    calcualtedEnd = now;
+                    Long rangeEnd = (((((untilSeconds) != null))) ? (untilSeconds) : (this.seconds()));
+                    (request).put("from", (java.util.Objects.requireNonNullElse(rangeEnd, 0L).longValue() - java.util.Objects.requireNonNullElse(span, 0L).longValue()));
+                    (request).put("to", rangeEnd);
                 } else {
                     Long start = this.parseToInt((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / 1000.0));
+                    // HTX rounds from down, losing one candle to the since filter. Daily and longer candles use calendar boundaries in UTC+8.
+                    if (((duration) != null && ((duration).longValue() < (86400L)))) {
+                        start = Long.valueOf((java.util.Objects.requireNonNullElse(this.parseToInt((long) Math.ceil((java.util.Objects.requireNonNullElse(since, 0L).doubleValue() / (double) (((java.util.Objects.requireNonNullElse(duration, 0L).longValue() * 1000L)))))), 0L).longValue() * java.util.Objects.requireNonNullElse(duration, 0L).longValue()));
+                    }
+                    if ((((((untilSeconds) != null))) && ((((start) != null && (untilSeconds) != null && ((start).longValue() > (untilSeconds).longValue())))))) {
+                        return BaseExchange.toArray(new ArrayList<Object>(), OHLCV.class, OHLCV::new);
+                    }
+                    // Pagination passes the same until to every page, so it can shorten but not extend this page.
+                    Long endByLimit = this.sum(start, span);
                     (request).put("from", start);
-                    calcualtedEnd = this.sum(start, Long.valueOf((java.util.Objects.requireNonNullElse(duration, 0L).longValue() * ((java.util.Objects.requireNonNullElse(contractLimit, 0L).longValue() - 1L)))));
+                    (request).put("to", (((((untilSeconds) != null))) ? (Long.valueOf(Math.min(java.util.Objects.requireNonNullElse(endByLimit, 0L).longValue(), java.util.Objects.requireNonNullElse(untilSeconds, 0L).longValue()))) : (endByLimit)));
                 }
-                (request).put("to", (((((untilSeconds) != null))) ? (untilSeconds) : (calcualtedEnd)));
+            } else if (((limit) != null)) {
+                (request).put("size", contractLimit);
             }
         }
         Map<String, Object> response = (this.fetchOHLCVResponse(market, request, priceType, since, untilSeconds, limit, paramsUntil)).join();

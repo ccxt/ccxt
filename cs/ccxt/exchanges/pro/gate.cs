@@ -1703,14 +1703,29 @@ public partial class gate : ccxt.gate
         bool? awaitPositionsSnapshot = this.handleOptionBool("watchPositions", "awaitPositionsSnapshot", true);
         if (((((fetchPositionsSnapshot == true)) && ((awaitPositionsSnapshot == true))) && !(((this.positionsByType != null && type != null && this.positionsByType.ContainsKey(type))))))
         {
-            return ccxt.BaseExchange.ToPositionList(await client.future((type + ":fetchPositionsSnapshot")));
+            ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future((type + ":fetchPositionsSnapshot")));
+            return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true));
         }
-        object positions = await this.subscribePrivate<object>(url, messageHash, payload, channel, query, true);
+        IList<object> newPositions = await this.subscribePrivate<IList<object>>(url, messageHash, payload, channel, query, true);
+        // One socket read can carry several pushes, but only the first resolves the future.
+        ccxt.pro.ArrayCache cache = ((((this.positionsByType != null && type != null && this.positionsByType.ContainsKey(type)))) ? (this.positionsByType != null && type != null && this.positionsByType.ContainsKey(type) ? this.positionsByType[type] : null) : null);
         if (this.newUpdates)
         {
-            return ccxt.BaseExchange.ToPositionList(positions);
+            if ((((cache == null)) || this.isEmpty(newPositions)))
+            {
+                // An empty push leaves the previous update count in the cache.
+                return ccxt.BaseExchange.ToPositionList(newPositions);
+            }
+            // The update count spans every symbol, so take the new rows before the symbol filter.
+            Int64? newRowsCount = cache.getLimit(null, null);
+            List<object> newRows = this.filterBySinceLimit(cache, null, newRowsCount, "timestamp", true);
+            if (this.isEmpty(symbolsNormalized))
+            {
+                return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(newRows, since, limit, "timestamp", true));
+            }
+            IList<object> symbolRows = ((IList<object>)this.filterByArray(newRows, "symbol", symbolsNormalized, false));
+            return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(symbolRows, since, limit, "timestamp", true));
         }
-        ccxt.pro.ArrayCache cache = ((((this.positionsByType != null && type != null && this.positionsByType.ContainsKey(type)))) ? (this.positionsByType != null && type != null && this.positionsByType.ContainsKey(type) ? this.positionsByType[type] : null) : null);
         return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true));
     }
 
@@ -1749,6 +1764,11 @@ public partial class gate : ccxt.gate
             {
                 cache.append(position);
             }
+        }
+        if (this.newUpdates)
+        {
+            // Count only subsequent pushes, even when the caller did not await the snapshot.
+            cache.getLimit(null, null);
         }
         // don't remove the future from the .futures cache
         if ((client.futures != null && messageHash != null && client.futures.ContainsKey(messageHash)))

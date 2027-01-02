@@ -8,7 +8,7 @@ public partial class cex : ccxt.cex
 {
     public override Dictionary<string, object> describe()
     {
-        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchTrades", true }, { "watchTradesForSymbols", false }, { "watchMyTrades", true }, { "watchOrders", true }, { "watchOrderBook", true }, { "watchOHLCV", true }, { "watchPosition", null }, { "createOrderWs", true }, { "editOrderWs", true }, { "cancelOrderWs", true }, { "cancelOrdersWs", true }, { "fetchOrderWs", true }, { "fetchOpenOrdersWs", true }, { "fetchTickerWs", true }, { "fetchBalanceWs", true } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", "wss://ws.cex.io/ws" } } } } }, { "options", new Dictionary<string, object>() { { "orderbook", new Dictionary<string, object>() {} }, { "watchTrades", new Dictionary<string, object>() { { "symbol", null } } } } }, { "streaming", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() {} } });
+        return this.deepExtend(base.describe(), new Dictionary<string, object>() { { "has", new Dictionary<string, object>() { { "ws", true }, { "watchBalance", true }, { "watchTicker", true }, { "watchTickers", true }, { "watchTrades", true }, { "watchTradesForSymbols", false }, { "unWatchTrades", true }, { "watchMyTrades", true }, { "watchOrders", true }, { "watchOrderBook", true }, { "watchOHLCV", true }, { "watchPosition", null }, { "createOrderWs", true }, { "editOrderWs", true }, { "cancelOrderWs", true }, { "cancelOrdersWs", true }, { "fetchOrderWs", true }, { "fetchOpenOrdersWs", true }, { "fetchTickerWs", true }, { "fetchBalanceWs", true } } }, { "urls", new Dictionary<string, object>() { { "api", new Dictionary<string, object>() { { "ws", "wss://ws.cex.io/ws" } } } } }, { "options", new Dictionary<string, object>() { { "orderbook", new Dictionary<string, object>() {} }, { "watchTrades", new Dictionary<string, object>() { { "symbol", null } } } } }, { "streaming", new Dictionary<string, object>() {} }, { "exceptions", new Dictionary<string, object>() {} } });
     }
 
     public virtual Int64 requestId()
@@ -150,6 +150,61 @@ public partial class cex : ccxt.cex
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limit, "timestamp", true));
     }
 
+    /**
+    * @method
+    * @name cex#unWatchTrades
+    * @description unWatches the list of most recent trades for a particular symbol
+    * @see https://cex.io/websocket-api#old-pair-room
+    * @param {string} symbol unified symbol of the market to unwatch the trades for
+    * @param {object} [params] extra parameters specific to the exchange API endpoint
+    * @returns {boolean} true once the unsubscribe request has been sent (cex does not acknowledge it)
+    */
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string symbolValue = this.safeString(market, "symbol", "");
+        string url = this.safeString(this.urlsApi, "ws", "");
+        WebSocketClient client = this.client(url);
+        string subscriptionHash = ("old:" + symbolValue);
+        if ((client.subscriptions != null && subscriptionHash != null && client.subscriptions.ContainsKey(subscriptionHash)))
+        {
+            // leaves the same room watchTrades joined
+            string baseId = this.safeString(market, "base", "");
+            string quoteId = this.safeString(market, "quote", "");
+            Dictionary<string, object> message = new Dictionary<string, object>() { { "e", "unsubscribe" }, { "rooms", new List<object>() { ((("pair-" + baseId) + "-") + quoteId) } } };
+            try
+            {
+                // use the same connection and throttle as watchTrades so we cannot overtake a queued subscribe
+                await this.sendWsMessage(url, this.deepExtend(message, parameters));
+            }
+            catch (Exception e)
+            {
+                throw new NetworkError(((this.id + " could not unsubscribe ") + subscriptionHash));
+            }
+        }
+        // cex does not acknowledge an unsubscribe, it just stops sending the room's messages,
+        // so the subscription is cleaned up as soon as the request is sent
+        string currentSymbol = this.safeString((this.options != null && this.options.ContainsKey("watchTrades") ? this.options["watchTrades"] : null), "symbol");
+        if ((currentSymbol == symbol))
+        {
+            // one symbol is watched at a time, its trades resolve the shared 'trades' hash
+            Dictionary<string, object> watchTradesDict = this.extend(new Dictionary<string, object>() {}, this.safeDict(this.options, "watchTrades", new Dictionary<string, object>() {}));
+            watchTradesDict["symbol"] = null;
+            this.options["watchTrades"] = watchTradesDict;
+            this.cleanUnsubscription(client, "trades", "unsubscribe:trades");
+        }
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topic", "trades" }, { "symbols", new List<object>() { symbol } } };
+        this.cleanCache(subscription);
+        string unsubHash = ("unsubscribe:" + subscriptionHash);
+        this.cleanUnsubscription(client, subscriptionHash, unsubHash);
+        return true;
+    }
+
     public virtual void handleTradesSnapshot(WebSocketClient client, IDictionary<string, object> message)
     {
         //
@@ -198,6 +253,13 @@ public partial class cex : ccxt.cex
         //         ]
         //     }
         //
+        string symbol = this.safeString((this.options != null && this.options.ContainsKey("watchTrades") ? this.options["watchTrades"] : null), "symbol");
+        if ((((symbol == null)) || !(((this.trades != null && symbol != null && this.trades.ContainsKey(symbol))))))
+        {
+            // the room sends its history snapshot first, an update before it is a late frame of
+            // a room left by unWatchTrades, which cex does not acknowledge (trade frames carry no pair)
+            return;
+        }
         this.handleTradesInner(client, message);
     }
 

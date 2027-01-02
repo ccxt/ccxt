@@ -242,7 +242,8 @@ public class Bitfinex extends io.github.ccxt.exchanges.Bitfinex {
         String key = this.safeString(subscription, "key", "");
         List<String> keyParts = new ArrayList<String>(Arrays.asList((key).split(java.util.regex.Pattern.quote(":"), -1)));
         String interval = this.safeString(keyParts, 1L, "");
-        String marketId = this.safeString(keyParts, 2L, "");
+        // the id itself may have a colon: 'trade:1m:tBTCF0:USTF0', 'trade:1m:tLINK:USD'
+        String marketId = (key).replaceFirst(java.util.regex.Pattern.quote((("trade:" + interval) + ":")), java.util.regex.Matcher.quoteReplacement(""));
         Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         String timeframe = this.findTimeframe(interval, null);
         String symbol = this.safeString(market, "symbol", "");

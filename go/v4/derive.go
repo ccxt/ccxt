@@ -1638,7 +1638,7 @@ func (this *Derive) ParseOption(chain map[string]any, optionalArgs ...any) Optio
 		"change":            nil,
 		"percentage":        this.ParseNumber(percentage),
 		"baseVolume":        this.SafeNumber(stats, "c"),
-		"quoteVolume":       this.SafeNumber(stats, "v"),
+		"quoteVolume":       this.SafeNumber(stats, "pr"),
 	})
 }
 
@@ -1884,7 +1884,7 @@ func (this *Derive) ParseTicker(ticker map[string]any, optionalArgs ...any) Tick
 		"percentage":    percentage,
 		"average":       nil,
 		"baseVolume":    this.SafeString(stats, "c"),
-		"quoteVolume":   this.SafeString(stats, "v"),
+		"quoteVolume":   this.SafeString(stats, "pr"),
 		"indexPrice":    this.SafeString(ticker, "I"),
 		"markPrice":     this.SafeString(ticker, "M"),
 		"info":          ticker,

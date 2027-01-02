@@ -235,7 +235,8 @@ class bitfinex(ccxt.async_support.bitfinex):
         key = self.safe_string(subscription, 'key', '')
         keyParts = key.split(':')
         interval = self.safe_string(keyParts, 1, '')
-        marketId = self.safe_string(keyParts, 2, '')
+        # the id itself may have a colon: 'trade:1m:tBTCF0:USTF0', 'trade:1m:tLINK:USD'
+        marketId = key.replace('trade:' + interval + ':', '')
         market = self.safe_market(marketId)
         timeframe = self.find_timeframe(interval)
         symbol = self.safe_string(market, 'symbol', '')

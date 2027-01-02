@@ -774,7 +774,7 @@ func (this *Xt) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string,
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] not used by xt watchOrderBook
  * @param {object} params extra parameters specific to the exchange API endpoint
- * @param {int} [params.levels] 5, 10, 20, or 50
+ * @param {int} [params.levels] 5, 10, 20, or 50, every update is then a full book of that many levels, do not combine it with a subscription without levels for the same symbol
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Xt) WatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.OrderBookInterface] {
@@ -799,13 +799,48 @@ func (this *Xt) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInterf
 	var name string = "depth_update@" + *marketId
 	if levels != nil {
 		name = "depth@" + *marketId + "," + *levels
+	} else {
+		var tern1 string
+		if *this.SafeBool(market, "spot", false) {
+			tern1 = "spot"
+		} else {
+			tern1 = "contract"
+		}
+		var tradeType string = tern1
+		var tern2 string
+		if *this.SafeBool(market, "spot", false) {
+			tern2 = "public"
+		} else {
+			tern2 = "market"
+		}
+		var tail string = tern2
+		var url string = *this.SafeString(this.UrlsApi["ws"], tradeType, "") + "/" + tail
+		var messageHash string = name + "::" + tradeType
+		var symbolValue string = *this.SafeString(market, "symbol", "")
+		var subscriptions map[string]any = map[string]any{}
+		_, ok3 := this.Clients[url]
+		if ok3 {
+			var client ccxt.ClientInterface = this.Client(url)
+			subscriptions = client.SubscriptionsSnapshot()
+		}
+		cond5 := false
+		if this.Orderbooks.Get(symbolValue) != nil {
+			_, ok4 := subscriptions[messageHash]
+			cond5 = !(ok4)
+		}
+		if cond5 {
+			// the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+			var stored ccxt.OrderBookInterface = this.Orderbooks.Get(symbolValue)
+			stored.ClearNonce()
+			stored.SetCache([]any{})
+		}
 	}
 	r1 := <-this.SubscribeAsync(name, "public", "watchOrderBook", market, nil, paramsOmitted)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	v1, _ := r1.Value.(ccxt.OrderBookInterface)
-	var orderbook ccxt.OrderBookInterface = v1
+	v6, _ := r1.Value.(ccxt.OrderBookInterface)
+	var orderbook ccxt.OrderBookInterface = v6
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
 }
 
@@ -1662,16 +1697,17 @@ func (this *Xt) HandleOrderBook(client ccxt.ClientInterface, message map[string]
 	}
 	var marketId *string = this.SafeString(data, "s")
 	if marketId != nil {
+		cmp1 := this.SafeString(message, "topic")
+		var isLimitedDepth bool = (cmp1 != nil && *cmp1 == "depth")
 		var event string = *this.SafeString(message, "event", "")
-		var splitEvent []string = strings.Split(event, ",")
-		event = *this.SafeString(splitEvent, 0, "")
-		var tradeType string = "spot"
-		cond2 := false
-		if data != nil {
-			_, ok1 := data["fu"]
-			cond2 = ok1
+		if !(isLimitedDepth) {
+			// contract updates have a suffix that is not in the subscription: depth_update@btc_usdt,100ms
+			var splitEvent []string = strings.Split(event, ",")
+			event = *this.SafeString(splitEvent, 0, "")
 		}
-		if cond2 {
+		var contractUrl *string = this.SafeString(this.UrlsApi["ws"], "contract", "")
+		var tradeType string = "spot"
+		if int64(strings.Index(client.GetUrl(), *contractUrl)) >= 0 {
 			tradeType = "contract"
 		}
 		var market map[string]any = this.SafeMarket(marketId, nil, nil, tradeType)
@@ -1680,15 +1716,23 @@ func (this *Xt) HandleOrderBook(client ccxt.ClientInterface, message map[string]
 		obBids, _ := data["b"].([]any)
 		var messageHash string = event + "::" + tradeType
 		if !(this.Orderbooks.Get(symbol) != nil) {
-			sub3 := client.SubscriptionDict(messageHash)
-			if sub3 == nil {
-				sub3 = map[string]any{}
+			sub2 := client.SubscriptionDict(messageHash)
+			if sub2 == nil {
+				sub2 = map[string]any{}
 			}
-			var subscription map[string]any = sub3
+			var subscription map[string]any = sub2
 			var limit *int64 = this.SafeInteger(subscription, "limit")
 			this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}, limit))
 		}
 		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
+		if isLimitedDepth {
+			// every frame of the limited depth stream is the whole book of the subscribed levels
+			var snapshot map[string]any = this.ParseOrderBook(data, symbol, this.SafeInteger(data, "t"), "b", "a")
+			snapshot["nonce"] = this.SafeIntegerN(data, []any{"i", "u", "id"})
+			orderbook.Reset(snapshot)
+			client.Resolve(orderbook, messageHash)
+			return
+		}
 		var nonce *int64 = this.SafeInteger(orderbook, "nonce")
 		if nonce == nil {
 			var cache []any = orderbook.GetCache()
@@ -2442,7 +2486,7 @@ func (this *Xt) UnWatchTrades(symbol string, options ...ccxt.UnWatchTradesOption
  * @param {string} symbol unified symbol of the market to fetch the order book for
  * @param {int} [limit] not used by xt watchOrderBook
  * @param {object} params extra parameters specific to the exchange API endpoint
- * @param {int} [params.levels] 5, 10, 20, or 50
+ * @param {int} [params.levels] 5, 10, 20, or 50, every update is then a full book of that many levels, do not combine it with a subscription without levels for the same symbol
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Xt) WatchOrderBook(symbol string, options ...ccxt.WatchOrderBookOptions) (ccxt.OrderBook, error) {

@@ -987,6 +987,11 @@ class backpack(ccxt.async_support.backpack):
         symbolsNormalized = self.market_symbols(symbols, None, False)
         messageHashes = []
         topics = []
+        url = self.urls['api']['ws']['public']
+        subscriptions = {}
+        if url in self.clients:
+            client = self.client(url)
+            subscriptions = client.subscriptions
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             messageHashes.append('orderbook:' + symbol)
@@ -995,6 +1000,11 @@ class backpack(ccxt.async_support.backpack):
             topics.append('depth.' + self.safe_string(market, 'id', ''))
             if not (symbol in self.orderbooks):
                 self.orderbooks[symbol] = self.order_book({}, limit)
+            elif not (('orderbook:' + symbol) in subscriptions):
+                # the updates sent while disconnected are lost, buffer the new ones until a fresh snapshot
+                stored = self.orderbooks[symbol]
+                stored['nonce'] = None
+                stored.cache = []
         orderbook = await self.watch_public(topics, messageHashes, self.omit(query, ['stock', 'source']))
         return orderbook.limit()
 

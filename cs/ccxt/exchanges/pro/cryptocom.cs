@@ -260,18 +260,15 @@ public partial class cryptocom : ccxt.cryptocom
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
         string channel = this.safeString(message, "channel");
         Int64? nonce = this.safeInteger2(data, "u", "s");
-        IDictionary<string, object> books = data;
         if ((channel == "book"))
         {
-            orderbook.reset(new Dictionary<string, object>() {});
-            orderbook["symbol"] = symbol;
-            orderbook["timestamp"] = timestamp;
-            orderbook["datetime"] = this.iso8601(timestamp);
-            orderbook["nonce"] = nonce;
+            ccxt.OrderBook snapshot = this.parseOrderBook(data, symbol, timestamp);
+            snapshot.nonce = nonce;
+            orderbook.reset(ccxt.BaseExchange.FromOrderBook(snapshot));
         }
         else
         {
-            books = this.safeDict(data, "update", new Dictionary<string, object>() {});
+            IDictionary<string, object> books = this.safeDict(data, "update", new Dictionary<string, object>() {});
             Int64? previousNonce = this.safeInteger(data, "pu");
             Int64? currentNonce = this.safeInteger(orderbook, "nonce");
             if ((currentNonce != previousNonce))
@@ -282,11 +279,10 @@ public partial class cryptocom : ccxt.cryptocom
                     throw new ChecksumError(((this.id + " ") + this.orderbookChecksumMessage(symbol)));
                 }
             }
+            this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbook["asks"]), this.safeList(books, "asks", new List<object>() {}));
+            this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbook["bids"]), this.safeList(books, "bids", new List<object>() {}));
+            orderbook["nonce"] = nonce;
         }
-        this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbook["asks"]), this.safeList(books, "asks", new List<object>() {}));
-        this.handleDeltas(((ccxt.pro.IOrderBookSide)orderbook["bids"]), this.safeList(books, "bids", new List<object>() {}));
-        orderbook["nonce"] = nonce;
-        this.orderbooks[symbol] = orderbook;
         string messageHash = ("orderbook:" + symbol);
         client.resolve(orderbook, messageHash);
     }

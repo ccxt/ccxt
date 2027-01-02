@@ -367,7 +367,8 @@ public partial class mexc : ccxt.mexc
         }
         string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item5) == true ? _item5 : null)?.TryGetValue("spot", out var _item6) == true ? _item6 : null));
         Dictionary<string, object> request = new Dictionary<string, object>() { { "method", "SUBSCRIPTION" }, { "params", topics } };
-        IDictionary<string, object> ticker = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, paramsMarketType), messageHashes);
+        Dictionary<string, object> subscription = new Dictionary<string, object>() { { "topics", topics } };
+        IDictionary<string, object> ticker = await this.watchMultiple<IDictionary<string, object>>(url, messageHashes, this.extend(request, paramsMarketType), messageHashes, subscription);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -1749,8 +1750,20 @@ public partial class mexc : ccxt.mexc
         string messageHash = ("unsubscribe:ticker:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
         if (((market != null && market.ContainsKey("spot") ? market["spot"] : null) is true))
         {
-            string channel = ("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", ""));
-            await this.sendSpotUnsubscription(new List<object>() { channel }, new List<object>() { messageHash }, parameters);
+            string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item30) == true ? _item30 : null)?.TryGetValue("spot", out var _item31) == true ? _item31 : null));
+            WebSocketClient client = this.client(url);
+            string bidsAsksHash = ("bidask:" + ((string)(market != null && market.ContainsKey("symbol") ? market["symbol"] : null)));
+            IDictionary<string, object> bidsAsksSubscription = this.safeDict(client.subscriptions, bidsAsksHash);
+            if ((bidsAsksSubscription == null))
+            {
+                string channel = ("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", ""));
+                await this.sendSpotUnsubscription(new List<object>() { channel }, new List<object>() { messageHash }, parameters);
+            }
+            else
+            {
+                // watchBidsAsks still needs the shared bookTicker channel
+                this.handleUnsubscriptions(client, new List<object>() { messageHash });
+            }
         }
         else
         {
@@ -1826,13 +1839,30 @@ public partial class mexc : ccxt.mexc
         }
         List<object> messageHashes = new List<object>();
         List<object> topics = new List<object>();
+        string url = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item32) == true ? _item32 : null)?.TryGetValue("spot", out var _item33) == true ? _item33 : null));
+        WebSocketClient client = this.client(url);
         for (int i = 0; i < ((symbolsNormalized)?.Count ?? 0); i++)
         {
-            Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
-            topics.Add(("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", "")));
-            messageHashes.Add(("unsubscribe:bidask:" + ((string)symbolsNormalized[i])));
+            string messageHash = ("unsubscribe:bidask:" + ((string)symbolsNormalized[i]));
+            string tickerHash = ("ticker:" + ((string)symbolsNormalized[i]));
+            IDictionary<string, object> tickerSubscription = this.safeDict(client.subscriptions, tickerHash);
+            if ((tickerSubscription == null))
+            {
+                Dictionary<string, object> market = this.market(((string)symbolsNormalized[i]));
+                topics.Add(("spot@public.aggre.bookTicker.v3.api.pb@100ms@" + this.safeString(market, "id", "")));
+                messageHashes.Add(messageHash);
+            }
+            else
+            {
+                // watchTicker still needs the shared bookTicker channel
+                this.handleUnsubscriptions(client, new List<object>() { messageHash });
+            }
         }
-        await this.sendSpotUnsubscription(topics, messageHashes, paramsMarketType);
+        Int64 topicsLength = (topics).Count;
+        if ((topicsLength > 0L))
+        {
+            await this.sendSpotUnsubscription(topics, messageHashes, paramsMarketType);
+        }
         return null;
     }
 
@@ -2022,7 +2052,7 @@ public partial class mexc : ccxt.mexc
         // spot ws client - the first caller fetches the listenKey, concurrent
         // callers wait on the future and resume when the listenKey is ready,
         // otherwise the user-data subscriptions would be split across two connections
-        string spotUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item30) == true ? _item30 : null)?.TryGetValue("spot", out var _item31) == true ? _item31 : null));
+        string spotUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item34) == true ? _item34 : null)?.TryGetValue("spot", out var _item35) == true ? _item35 : null));
         WebSocketClient client = this.client(spotUrl);
         string messageHash = "authenticate:listenKey";
         bool? isFetching = this.safeBool(this.options, "listenKeyFetching", false);
@@ -2073,7 +2103,7 @@ public partial class mexc : ccxt.mexc
         }
         catch (Exception error)
         {
-            string wsUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item32) == true ? _item32 : null)?.TryGetValue("spot", out var _item33) == true ? _item33 : null));
+            string wsUrl = ((string)((this.urlsApiSections?.TryGetValue("ws", out var _item36) == true ? _item36 : null)?.TryGetValue("spot", out var _item37) == true ? _item37 : null));
             if ((wsUrl == null))
             {
                 throw new ExchangeError((this.id + " keepAliveListenKey() has no spot websocket url"));

@@ -2070,7 +2070,7 @@ class hitbtc(Exchange, ImplicitAPI):
             request['from'] = self.iso8601(since)
         if limit is not None:
             request['limit'] = min(limit, 1000)
-        requestUntil, paramsUntil = self.handle_until_option('until', request, paramsPaginate)
+        requestUntil, paramsUntil = self.handle_until_option('till', request, paramsPaginate)
         price = self.safe_string(paramsUntil, 'price')
         paramsOmitted = self.omit(paramsUntil, 'price')
         response = self.fetch_candles_by_price(price, self.extend(requestUntil, paramsOmitted))

@@ -46,6 +46,12 @@ func TestFetchOHLCVAsync(exchange ccxt.ICoreExchange, skippedProperties map[stri
 				HelperFetchOHLCVChecker(exchange, skippedProperties, symbol, ohlcvs, chosenTimeframeKey, sinceCurrent, limit)
 			}
 		}
+		if exchange.InArray("1d", timeframeKeys) {
+			outcome7 := <-HelperFetchOHLCVVolumeNotionalAsync(exchange, skippedProperties, symbol)
+			if outcome7.Err != nil {
+				panic(outcome7.Err)
+			}
+		}
 		ch <- ccxt.AsyncResult[any]{Value: true}
 		return
 	}()
@@ -112,4 +118,112 @@ func HelperFetchOHLCVChecker(exchange ccxt.ICoreExchange, skippedProperties map[
 			}
 		}
 	}
+}
+
+func HelperFetchOHLCVVolumeNotionalAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
+	ch := make(chan ccxt.AsyncResult[any], 1)
+	go func() {
+		defer close(ch)
+		defer ReturnPanicError(ch)
+		method := "fetchOHLCV"
+		if !IsEqual(exchange.GetHas()["fetchTicker"], true) {
+			ch <- ccxt.AsyncResult[any]{Value: true}
+			return
+		}
+		_, found1 := skippedProperties["ohlcvVolumeNotional"]
+		if found1 {
+			ch <- ccxt.AsyncResult[any]{Value: true}
+			return
+		}
+		var arg2 string = symbol
+		market := exchange.Market(&arg2)
+		methods := exchange.SafeDict(exchange.GetFeatures(), market["type"])
+		subType := exchange.SafeString(market, "subType")
+		if subType != nil {
+			methods = exchange.SafeDict(methods, subType)
+		}
+		features := exchange.SafeDict(methods, method)
+		volumeUnit := exchange.SafeString(features, "volume")
+		allowedVolumeUnits := []string{"base", "quote", "contracts"}
+		if !exchange.InArray(volumeUnit, allowedVolumeUnits) {
+			ch <- ccxt.AsyncResult[any]{Value: true}
+			return
+		}
+		if DerefScalar(market["inverse"]) == true {
+			ch <- ccxt.AsyncResult[any]{Value: true}
+			return
+		}
+		candleLimit := 100
+		maxLimit := exchange.SafeInteger(features, "limit")
+		if (maxLimit != nil) && (*maxLimit < int64(candleLimit)) {
+			candleLimit = int(*maxLimit)
+		}
+		outcome3 := <-exchange.(ccxt.IFetchTicker).FetchTickerAsync(symbol)
+		if outcome3.Err != nil {
+			panic(outcome3.Err)
+		}
+		ticker := ccxt.StructResultMap(outcome3.Value, ccxt.TickerToMap)
+		var arg4 string = "1d"
+		var arg5 int64 = int64(candleLimit)
+		outcome6 := <-exchange.(ccxt.IFetchOHLCV).FetchOHLCVAsync(symbol, &arg4, nil, &arg5, map[string]any{})
+		if outcome6.Err != nil {
+			panic(outcome6.Err)
+		}
+		dailyCandles := ccxt.OHLCVsToList(outcome6.Value)
+		nowMs := exchange.Milliseconds()
+		oneDay := 86400000
+		wholeDays := exchange.ParseToInt(float64(nowMs) / float64(oneDay))
+		utcDayStart := wholeDays * int64(oneDay)
+		var closedCandle any
+		var closedTimestamp any
+		candlesLength := len(dailyCandles)
+		for i := 0; i < candlesLength; i++ {
+			candle := dailyCandles[i]
+			candleTimestamp := exchange.SafeInteger(candle, 0)
+			if (candleTimestamp != nil) && (*candleTimestamp < utcDayStart) {
+				if IsEqual(closedTimestamp, nil) || (float64(*candleTimestamp) > *exchange.ParseNumber(closedTimestamp)) {
+					closedCandle = candle
+					closedTimestamp = DerefScalar(candleTimestamp)
+				}
+			}
+		}
+		if IsEqual(closedCandle, nil) {
+			ch <- ccxt.AsyncResult[any]{Value: true}
+			return
+		}
+		close := exchange.OmitZero(exchange.SafeString(closedCandle, 4))
+		candleVolume := exchange.OmitZero(exchange.SafeString(closedCandle, 5))
+		quoteVolume := exchange.OmitZero(exchange.SafeString(ticker, "quoteVolume"))
+		if (close == nil) || (candleVolume == nil) || (quoteVolume == nil) {
+			ch <- ccxt.AsyncResult[any]{Value: true}
+			return
+		}
+		contractSize := exchange.SafeString(market, "contractSize")
+		if contractSize == nil {
+			var arg7 string = "1"
+			contractSize = &arg7
+		}
+		notional := candleVolume
+		if (volumeUnit != nil) && (*volumeUnit == "quote") {
+			notional = candleVolume
+		} else {
+			multiplier := "1"
+			if (volumeUnit != nil) && (*volumeUnit == "contracts") {
+				multiplier = *contractSize
+			}
+			notional = ccxt.Precise.StringMul(ccxt.Precise.StringMul(candleVolume, multiplier), close)
+		}
+		larger := notional
+		smaller := quoteVolume
+		if ccxt.Precise.StringGt(quoteVolume, notional) {
+			larger = quoteVolume
+			smaller = notional
+		}
+		threshold := ccxt.Precise.StringMul(smaller, "10")
+		logText := LogTemplate(exchange, method, closedCandle)
+		Assert(ccxt.Precise.StringLt(larger, threshold), exchange.GetId()+" "+symbol+" "+method+" candle notional "+StringValue(notional)+" ("+StringValue(volumeUnit)+") is not within 10x of ticker quoteVolume "+StringValue(quoteVolume)+logText)
+		ch <- ccxt.AsyncResult[any]{Value: true}
+		return
+	}()
+	return ch
 }

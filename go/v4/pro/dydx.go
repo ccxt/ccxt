@@ -336,11 +336,18 @@ func (this *Dydx) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 		orderbook = this.OrderBook()
 	}
 	var orderbookDict ccxt.OrderBookInterface = orderbook
+	cmp1 := this.SafeString(message, "type")
+	if cmp1 != nil && *cmp1 == "subscribed" {
+		// A subscription snapshot replaces any levels kept across a reconnect.
+		var snapshot map[string]any = this.ParseOrderBook(content, symbol, nil, "bids", "asks", "price", "size")
+		orderbook.Reset(snapshot)
+	} else {
+		asks, _ := content["asks"].([]any)
+		bids, _ := content["bids"].([]any)
+		this.HandleDeltas(orderbookDict.GetAsks(), asks)
+		this.HandleDeltas(orderbookDict.GetBids(), bids)
+	}
 	orderbookDict.SetSymbol(symbol)
-	asks, _ := content["asks"].([]any)
-	bids, _ := content["bids"].([]any)
-	this.HandleDeltas(orderbookDict.GetAsks(), asks)
-	this.HandleDeltas(orderbookDict.GetBids(), bids)
 	orderbookDict.SetNonce(this.SafeInteger(message, "message_id"))
 	var messageHash string = "orderbook:" + *symbol
 	this.Orderbooks.Store(symbol, orderbook)

@@ -682,25 +682,22 @@ impl Aster {
                 let _ = IntoRaw::into_raw(self.load_markets(false, Params::none()).await);
             }
             let mut market: Market = match self.market((symbol).as_str()) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) };
-            let mut request: Dict = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); Arc::new(__m) };
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("symbol".to_string(), Value::from(((market).id).as_deref())); __m };
             if (limit).is_some() {
-                { let __key = ("limit").to_string(); let __item = Value::from(((limit).unwrap_or(0)).min(1000i64)); Arc::make_mut(&mut request).insert(__key, __item); }
+                { let __key = ("limit").to_string(); let __item = Value::from(((limit).unwrap_or(0)).min(1000i64)); request.insert(__key, __item); }
             }
-            let sinceDefined: bool = (since).is_some();
-            let untilDefined: bool = ((params).contains_key("until"));
-            if sinceDefined {
-                { let __key = ("startTime").to_string(); let __item = Value::from(since); Arc::make_mut(&mut request).insert(__key, __item); }
+            if (since).is_some() {
+                { let __key = ("startTime").to_string(); let __item = Value::from(since); request.insert(__key, __item); }
             }
-            let mut paramsUntil: Dict = Arc::clone(&(params));
-            if untilDefined {
-                let (__d0_1, __d1_2) = self.handle_until_option(Value::from("endTime"), request, params, &[]);
-                request = __d0_1;
-                paramsUntil = __d1_2;
-            }
-            let mut query: Dict = self.extend_t(request, &[&(paramsUntil)]);
+            let (__d0_1, __d1_2) = self.handle_until_option(Value::from("endTime"), Arc::new(request), params, &[]);
+            let mut requestUntil: Dict = __d0_1;
+            let mut paramsUntil: Dict = __d1_2;
+            let mut query: Dict = self.extend_t(requestUntil, &[&(paramsUntil)]);
+            let hasTimeRange: bool = ((self.safe_integer2_i64(&(query), Value::from("startTime"), Value::from("endTime"))).is_some());
+            let mut fromId: Option<String> = self.safe_string_k_opt(&(query), "fromId", &[]);
             let swap: bool = (market).swap;
             // use historical endpoint for targeted requests
-            if sinceDefined {
+            if ((hasTimeRange) || ((fromId).is_some())) {
                 let mut trades: List = ((if swap { { let __a0 = Value::Dict(query); self.call_method_owned_as::<crate::value::List>("fapi_public_get_v3_agg_trades", __a0).await } } else { { let __a0 = Value::Dict(query); self.call_method_owned_as::<crate::value::List>("sapi_public_get_v3_agg_trades", __a0).await } })).unwrap_or_default();
                 //
                 // both FAPI and SAPI have same response format
@@ -1245,7 +1242,41 @@ impl Aster {
             let (__d0_1, __d1_2) = self.handle_until_option(Value::from("endTime"), Arc::new(request), params, &[]);
             let mut requestUntil: Dict = __d0_1;
             let mut paramsUntil: Dict = __d1_2;
-            let mut response: List = ({ let __a0 = Value::Dict(self.extend_t(requestUntil, &[&(paramsUntil)])); self.call_method_owned_as::<crate::value::List>("fapi_public_get_v3_funding_rate", __a0).await }).unwrap_or_default();
+            let mut query: Dict = self.extend_t(requestUntil, &[&(paramsUntil)]);
+            let startTime: Option<i64> = self.safe_integer_k_i64(&(query), "startTime");
+            let mut endTime: Option<String> = self.number_to_string(&(self.safe_integer_k_i64(&(query), "endTime")));
+            let mut resultLimit: Option<String> = (if let Value::Str(__s) = Precise::stringMin(&(self.number_to_string(&(self.safe_integer_k_i64(&(query), "limit").unwrap_or(100i64)))), "1000") { Some(__s.into_owned()) } else { None });
+            if (((((startTime).is_none()) && ((Precise::stringGe(&(endTime), "0")).as_bool().unwrap_or(false)))) && ((Precise::stringGt(&(resultLimit), "0")).as_bool().unwrap_or(false))) {
+                // Aster returns the earliest rows in a bounded window. Scan windows backwards.
+                let mut eightHours: String = ("28800000").to_string();
+                let mut window: Option<String> = (if let Value::Str(__s) = Precise::stringMul(&((if let Value::Str(__s) = Precise::stringAdd(&(resultLimit), "1") { Some(__s.into_owned()) } else { None })), &(eightHours)) { Some(__s.into_owned()) } else { None });
+                let mut rows: List = List::default();
+                // Aster treats endTime=0 as unbounded and would return the most recent rates.
+                while (Precise::stringGt(&(endTime), "0")).as_bool().unwrap_or(false) {
+                    let mut windowStart: Option<String> = (if let Value::Str(__s) = Precise::stringMax("0", &((if let Value::Str(__s) = Precise::stringSub(&(endTime), &(window)) { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None });
+                    { let __key = ("limit").to_string(); let __item = Value::from(1000i64); Arc::make_mut(&mut query).insert(__key, __item); }
+                    { let __key = ("startTime").to_string(); let __item = Value::from(self.parse_to_int(&(windowStart))); Arc::make_mut(&mut query).insert(__key, __item); }
+                    { let __key = ("endTime").to_string(); let __item = Value::from(self.parse_to_int(&(endTime))); Arc::make_mut(&mut query).insert(__key, __item); }
+                    let mut page: List = ({ let __a0 = Value::from(&(query)); self.call_method_owned_as::<crate::value::List>("fapi_public_get_v3_funding_rate", __a0).await }).unwrap_or_default();
+                    let pageLength: i64 = ((page).len() as i64);
+                    if ((((pageLength) >= (1000i64))) && ((Precise::stringLt(&(windowStart), &(endTime))).as_bool().unwrap_or(false))) {
+                        // A capped page may omit later rows. Retry a smaller window at the same end.
+                        window = (if let Value::Str(__s) = Precise::stringDivPrec(&((if let Value::Str(__s) = Precise::stringSub(&(endTime), &(windowStart)) { Some(__s.into_owned()) } else { None })), "2", &(Value::from(0i64))) { Some(__s.into_owned()) } else { None });
+                    } else {
+                        rows = self.array_concat_t(Value::Arr(page), &(rows));
+                        let rowsLength: i64 = ((rows).len() as i64);
+                        let mut excess: Option<String> = (if let Value::Str(__s) = Precise::stringSub(&(self.number_to_string(&(rowsLength))), &(resultLimit)) { Some(__s.into_owned()) } else { None });
+                        if (Precise::stringGe(&(excess), "0")).as_bool().unwrap_or(false) {
+                            rows = self.array_slice(&(rows), Value::from(self.parse_to_int(&(excess))), &[]);
+                            break;
+                        }
+                        endTime = (if let Value::Str(__s) = Precise::stringSub(&(windowStart), "1") { Some(__s.into_owned()) } else { None });
+                        window = (if let Value::Str(__s) = Precise::stringMax("1", &((if let Value::Str(__s) = Precise::stringMul(&(window), "2") { Some(__s.into_owned()) } else { None }))) { Some(__s.into_owned()) } else { None });
+                    }
+                }
+                return self.parse_funding_rate_histories(Value::Arr(rows), (market).as_ref(), &[]);
+            }
+            let mut response: List = ({ let __a0 = Value::Dict(query); self.call_method_owned_as::<crate::value::List>("fapi_public_get_v3_funding_rate", __a0).await }).unwrap_or_default();
             //
             //     [
             //         {

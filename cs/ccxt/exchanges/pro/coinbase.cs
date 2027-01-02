@@ -1015,6 +1015,7 @@ public partial class coinbase : ccxt.coinbase
             return;
         }
         string datetime = this.safeString(message, "timestamp");
+        Int64? timestamp = this.parse8601(datetime);
         for (int i = 0; i < ((events)?.Count ?? 0); i++)
         {
             IDictionary<string, object> eventVar = this.safeDict(events, i);
@@ -1042,13 +1043,46 @@ public partial class coinbase : ccxt.coinbase
             ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)(this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol) ? this.orderbooks[symbol] : null));
             if ((type == "snapshot"))
             {
+                List<object> bids = new List<object>();
+                List<object> asks = new List<object>();
+                for (int j = 0; j < (updates).Count; j++)
+                {
+                    IDictionary<string, object> trade = this.safeDict(updates, j);
+                    string sideId = this.safeString(trade, "side");
+                    string side = this.safeString((this.options != null && this.options.ContainsKey("sides") ? this.options["sides"] : null), sideId);
+                    double? price = this.safeNumber(trade, "price_level");
+                    double? amount = this.safeNumber(trade, "new_quantity");
+                    if ((side == "asks"))
+                    {
+                        if ((((price != null)) && ((amount != null))))
+                        {
+                            asks.Add(new List<object>() { price, amount });
+                        }
+                    }
+                    else if ((side == "bids"))
+                    {
+                        if ((((price != null)) && ((amount != null))))
+                        {
+                            bids.Add(new List<object>() { price, amount });
+                        }
+                    }
+                    else
+                    {
+                        throw new ExchangeError((this.id + " invalid order book side"));
+                    }
+                }
+                Dictionary<string, object> snapshot = new Dictionary<string, object>() { { "symbol", symbol }, { "bids", this.sortBy(bids, 0, true) }, { "asks", this.sortBy(asks, 0) }, { "timestamp", timestamp }, { "datetime", datetime }, { "nonce", null } };
                 // reset in place so consumers holding a reference keep receiving updates after a resync
-                orderbook.reset(new Dictionary<string, object>() {});
+                orderbook.reset(snapshot);
+                orderbook["datetime"] = datetime;
             }
-            this.handleOrderBookHelper(orderbook, updates);
-            orderbook["timestamp"] = this.parse8601(datetime);
-            orderbook["datetime"] = datetime;
-            orderbook["symbol"] = symbol;
+            else
+            {
+                this.handleOrderBookHelper(orderbook, updates);
+                orderbook["timestamp"] = timestamp;
+                orderbook["datetime"] = datetime;
+                orderbook["symbol"] = symbol;
+            }
             client.resolve(orderbook, messageHash);
             this.tryResolveUsdc(client, messageHash, orderbook);
         }

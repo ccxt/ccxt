@@ -35,6 +35,10 @@ func (this *Hashkey) Describe() map[string]any {
 			"watchTrades":           true,
 			"watchTradesForSymbols": false,
 			"watchPositions":        false,
+			"unWatchOHLCV":          true,
+			"unWatchOrderBook":      true,
+			"unWatchTicker":         true,
+			"unWatchTrades":         true,
 		},
 		"urls": map[string]any{
 			"api": map[string]any{
@@ -85,6 +89,75 @@ func (this *Hashkey) wathPublicBody(ch chan ccxt.AsyncResult[any], market map[st
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
+}
+
+/**
+ * @ignore
+ * @method
+ * @name hashkey#unSubscribePublic
+ * @description sends a cancel request for a public topic and drops the subscription and its cache
+ * @param {object} market the market to unsubscribe from
+ * @param {string} topic exchange topic name the subscription was opened with
+ * @param {string} subHash the messageHash the watch method subscribed with
+ * @param {object} subscription the cache to clean, see cleanCache
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Hashkey) UnSubscribePublicAsync(market map[string]any, topic string, subHash string, subscription map[string]any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unSubscribePublicBody(ch, market, topic, subHash, subscription, optionalArgs...)
+	return ch
+}
+func (this *Hashkey) unSubscribePublicBody(ch chan ccxt.AsyncResult[bool], market map[string]any, topic string, subHash string, subscription map[string]any, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	v1, _ := this.UrlsApiSections["ws"]["public"].(string)
+	var url string = v1
+	var client ccxt.ClientInterface = this.Client(url)
+	var isSubscribed bool = (client.SubscriptionHas(subHash))
+	var request map[string]any = map[string]any{
+		"symbol": market["id"],
+		"topic":  topic,
+		"event":  "cancel",
+	}
+	var message map[string]any = this.DeepExtend(request, params)
+	var caughtErr2 any
+	func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				caughtErr2 = rec
+			}
+		}()
+		if isSubscribed {
+			// Queue behind any subscribe still waiting for the connection or throttle.
+			r := <-this.SendWsMessageAsync(url, message)
+			if r.Err != nil {
+				panic(r.Err)
+			}
+		} else {
+			// Best effort only: do not open a new connection just to cancel.
+			r1 := <-client.SendAsync(message)
+			if r1.Err != nil {
+				panic(r1.Err)
+			}
+		}
+	}()
+	if caughtErr2 != nil {
+		e := caughtErr2
+		_ = e
+		if isSubscribed {
+			panic(ccxt.NetworkError(this.Id + " could not unsubscribe " + subHash))
+		}
+	}
+	// HashKey does not acknowledge cancels. Clean up after the write, but do not
+	// remove a new watch started during a best-effort cancel.
+	if (isSubscribed) || (!(client.SubscriptionHas(subHash))) {
+		this.CleanCache(subscription)
+		var unsubHash string = "unsubscribe:" + subHash
+		this.CleanUnsubscription(ccxt.AsClient(client), &subHash, &unsubHash, false)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: true}
 }
 
 func (this *Hashkey) WatchPrivateAsync(messageHash string) <-chan ccxt.AsyncResult[[]any] {
@@ -164,6 +237,48 @@ func (this *Hashkey) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symb
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(ohlcv, since, limitResolved, 0, true))}
 }
 
+/**
+ * @method
+ * @name hashkey#unWatchOHLCV
+ * @description stops watching candlesticks for a market and timeframe
+ * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+ * @param {string} symbol unified symbol of the market to unwatch OHLCV data for
+ * @param {string} timeframe the length of time each candle represents
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Hashkey) UnWatchOHLCVAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOHLCVBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Hashkey) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var timeframe string = ccxt.GetArgString(optionalArgs, 0, "1m")
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var market map[string]any = this.Market(&symbol)
+	var symbolValue string = *this.SafeString(market, "symbol", "")
+	var interval *string = this.SafeString(this.Timeframes, timeframe, timeframe)
+	var topic string = "kline_" + *interval
+	var subHash string = "ohlcv:" + symbolValue + ":" + timeframe
+	var subscription map[string]any = map[string]any{
+		"topic":                "ohlcv",
+		"symbolsAndTimeframes": []any{[]string{symbolValue, timeframe}},
+	}
+	r1 := <-this.UnSubscribePublicAsync(market, topic, subHash, subscription, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
+}
+
 func (this *Hashkey) HandleOHLCV(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//     {
@@ -200,6 +315,11 @@ func (this *Hashkey) HandleOHLCV(client ccxt.ClientInterface, message map[string
 	if timeframe == nil {
 		return
 	}
+	var messageHash string = "ohlcv:" + *symbol + ":" + *timeframe
+	if !(client.SubscriptionHas(messageHash)) {
+		// Ignore candles still in flight after cancellation.
+		return
+	}
 	ohlcvMap1 := maps.Clone(this.Ohlcvs.Get(symbol))
 	if ohlcvMap1 == nil {
 		ohlcvMap1 = map[string]any{}
@@ -222,7 +342,6 @@ func (this *Hashkey) HandleOHLCV(client ccxt.ClientInterface, message map[string
 		var parsed []any = ccxt.OHLCVToList(this.ParseWsOHLCV(candle, market))
 		stored.Append(parsed)
 	}
-	var messageHash string = "ohlcv:" + *symbol + ":" + *timeframe
 	client.Resolve(stored, messageHash)
 }
 
@@ -278,6 +397,44 @@ func (this *Hashkey) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symb
 	ch <- ccxt.AsyncResult[ccxt.Ticker]{Value: ccxt.TickerFromMap(r1.Value)}
 }
 
+/**
+ * @method
+ * @name hashkey#unWatchTicker
+ * @description stops watching the ticker for a market
+ * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+ * @param {string} symbol unified symbol of the market to unwatch the ticker for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Hashkey) UnWatchTickerAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTickerBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Hashkey) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var market map[string]any = this.Market(&symbol)
+	var symbolValue string = *this.SafeString(market, "symbol", "")
+	var subHash string = "ticker:" + symbolValue
+	var subscription map[string]any = map[string]any{
+		"topic":   "ticker",
+		"symbols": []any{symbolValue},
+	}
+	r1 := <-this.UnSubscribePublicAsync(market, "realtimes", subHash, subscription, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
+}
+
 func (this *Hashkey) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//     {
@@ -322,6 +479,10 @@ func (this *Hashkey) HandleTicker(client ccxt.ClientInterface, message map[strin
 	}
 	var symbol *string = field2
 	var messageHash string = "ticker:" + *symbol
+	if !(client.SubscriptionHas(messageHash)) {
+		// a ticker hashkey pushed before it processed an unWatchTicker, which it does not acknowledge
+		return
+	}
 	this.Tickers.Store((symbol), ticker)
 	client.Resolve(ccxt.TickerToMap(ticker), messageHash)
 }
@@ -371,6 +532,44 @@ func (this *Hashkey) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySinceLimit(trades, since, limitResolved, "timestamp", true))}
 }
 
+/**
+ * @method
+ * @name hashkey#unWatchTrades
+ * @description stops watching trades for a market
+ * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+ * @param {string} symbol unified market symbol of the market trades were made in
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Hashkey) UnWatchTradesAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTradesBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Hashkey) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var market map[string]any = this.Market(&symbol)
+	var symbolValue string = *this.SafeString(market, "symbol", "")
+	var subHash string = "trades:" + symbolValue
+	var subscription map[string]any = map[string]any{
+		"topic":   "trades",
+		"symbols": []any{symbolValue},
+	}
+	r1 := <-this.UnSubscribePublicAsync(market, "trade", subHash, subscription, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
+}
+
 func (this *Hashkey) HandleTrades(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//     {
@@ -399,6 +598,11 @@ func (this *Hashkey) HandleTrades(client ccxt.ClientInterface, message map[strin
 	var marketId *string = this.SafeString(message, "symbol")
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol *string = this.SafeString(market, "symbol", "")
+	var messageHash string = "trades:" + *symbol
+	if !(client.SubscriptionHas(messageHash)) {
+		// Ignore trades still in flight after cancellation.
+		return
+	}
 	if !(this.Trades.Get(symbol) != nil) {
 		var limit int64 = *this.SafeInteger(this.Options, "tradesLimit", 1000)
 		this.Trades.Store(symbol, ccxt.NewArrayCache(limit))
@@ -414,7 +618,6 @@ func (this *Hashkey) HandleTrades(client ccxt.ClientInterface, message map[strin
 			stored.Append(parsed)
 		}
 	}
-	var messageHash string = "trades" + ":" + *symbol
 	client.Resolve(stored, messageHash)
 }
 
@@ -456,6 +659,44 @@ func (this *Hashkey) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
 }
 
+/**
+ * @method
+ * @name hashkey#unWatchOrderBook
+ * @description stops watching the order book for a market
+ * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+ * @param {string} symbol unified symbol of the market to unwatch the order book for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Hashkey) UnWatchOrderBookAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchOrderBookBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Hashkey) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	if ccxt.SafeMapIsNil(this.Markets) {
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var market map[string]any = this.Market(&symbol)
+	var symbolValue string = *this.SafeString(market, "symbol", "")
+	var subHash string = "orderbook:" + symbolValue
+	var subscription map[string]any = map[string]any{
+		"topic":   "orderbook",
+		"symbols": []any{symbolValue},
+	}
+	r1 := <-this.UnSubscribePublicAsync(market, "depth", subHash, subscription, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r1.Value}
+}
+
 func (this *Hashkey) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//     {
@@ -489,6 +730,10 @@ func (this *Hashkey) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	var marketId *string = this.SafeString(message, "symbol")
 	var symbol *string = this.SafeSymbol(marketId)
 	var messageHash string = "orderbook:" + *symbol
+	if !(client.SubscriptionHas(messageHash)) {
+		// Ignore snapshots still in flight after cancellation.
+		return
+	}
 	if !(this.Orderbooks.Get(symbol) != nil) {
 		this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}))
 	}
@@ -1314,6 +1559,30 @@ func (this *Hashkey) WatchOHLCV(symbol string, options ...ccxt.WatchOHLCVOptions
 
 /**
  * @method
+ * @name hashkey#unWatchOHLCV
+ * @description stops watching candlesticks for a market and timeframe
+ * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+ * @param {string} symbol unified symbol of the market to unwatch OHLCV data for
+ * @param {string} timeframe the length of time each candle represents
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Hashkey) UnWatchOHLCV(symbol string, options ...ccxt.UnWatchOHLCVOptions) (any, error) {
+
+	opts := ccxt.UnWatchOHLCVOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOHLCVAsync(symbol, opts.Timeframe, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
  * @name hashkey#watchTicker
  * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
  * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
@@ -1335,6 +1604,29 @@ func (this *Hashkey) WatchTicker(symbol string, options ...ccxt.WatchTickerOptio
 	}
 	var res ccxt.Ticker = r.Value
 	return res, nil
+}
+
+/**
+ * @method
+ * @name hashkey#unWatchTicker
+ * @description stops watching the ticker for a market
+ * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+ * @param {string} symbol unified symbol of the market to unwatch the ticker for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Hashkey) UnWatchTicker(symbol string, options ...ccxt.UnWatchTickerOptions) (any, error) {
+
+	opts := ccxt.UnWatchTickerOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTickerAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**
@@ -1366,6 +1658,29 @@ func (this *Hashkey) WatchTrades(symbol string, options ...ccxt.WatchTradesOptio
 
 /**
  * @method
+ * @name hashkey#unWatchTrades
+ * @description stops watching trades for a market
+ * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+ * @param {string} symbol unified market symbol of the market trades were made in
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Hashkey) UnWatchTrades(symbol string, options ...ccxt.UnWatchTradesOptions) (any, error) {
+
+	opts := ccxt.UnWatchTradesOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTradesAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
  * @name hashkey#watchOrderBook
  * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
  * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
@@ -1387,6 +1702,29 @@ func (this *Hashkey) WatchOrderBook(symbol string, options ...ccxt.WatchOrderBoo
 	}
 	var res ccxt.OrderBook = ccxt.NewOrderBookFromWs(r.Value)
 	return res, nil
+}
+
+/**
+ * @method
+ * @name hashkey#unWatchOrderBook
+ * @description stops watching the order book for a market
+ * @see https://hashkeyglobal-apidoc.readme.io/reference/websocket-api#public-stream
+ * @param {string} symbol unified symbol of the market to unwatch the order book for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {boolean} true
+ */
+func (this *Hashkey) UnWatchOrderBook(symbol string, options ...ccxt.UnWatchOrderBookOptions) (any, error) {
+
+	opts := ccxt.UnWatchOrderBookOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchOrderBookAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**

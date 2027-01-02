@@ -198,19 +198,26 @@ impl Phemex {
         let timestamp: Option<i64> = self.safe_integer_product_k_i64(ticker, "timestamp", Value::from(0.000001f64));
         let mut lastString: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "close", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) };
         let last: Option<f64> = self.parse_number_f64(&(lastString));
-        let quoteVolume: Option<f64> = { let __arg_1: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "turnover", &[]); self.parent.from_ev(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_1)) };
-        let baseVolume: Option<f64> = { let __arg_2: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "volume", &[]); self.parent.from_ev(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_2)) };
+        let mut turnover: Option<String> = self.safe_string_k_opt(ticker, "turnover", &[]);
+        let mut volume: Option<String> = self.safe_string_k_opt(ticker, "volume", &[]);
+        let mut quoteVolume: Option<f64> = { let __arg_1: Option<String> = self.parent.from_ev((turnover).as_deref(), Some(marketValue)); self.parse_number_f64(&(__arg_1)) };
+        let mut baseVolume: Option<f64> = { let __arg_2: Option<String> = self.parent.from_ev((volume).as_deref(), Some(marketValue)); self.parse_number_f64(&(__arg_2)) };
+        if self.safe_bool_k_opt(marketValue, "inverse", &[]).unwrap_or(false) {
+            // inverse contracts have the volume in contracts and the turnover in the base currency
+            baseVolume = { let __arg_3: Option<String> = self.parent.from_er((turnover).as_deref(), Some(marketValue)); self.parse_number_f64(&(__arg_3)) };
+            quoteVolume = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringMul(&(volume), &(self.safe_string_k_opt(marketValue, "contractSize", &[]))) { Some(__s.into_owned()) } else { None })));
+        }
         let mut change: Option<f64> = None;
         let mut percentage: Option<f64> = None;
         let mut average: Option<f64> = None;
-        let mut openString: Option<String> = { let __arg_3: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "open", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.omit_zero(Value::from(__arg_3)) };
+        let mut openString: Option<String> = { let __arg_4: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "open", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.omit_zero(Value::from(__arg_4)) };
         let open: Option<f64> = self.parse_number_f64(&(openString));
         if (((openString).is_some()) && ((lastString).is_some())) {
             change = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub(&(lastString), &(openString)) { Some(__s.into_owned()) } else { None })));
             average = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringAdd(&(lastString), &(openString)) { Some(__s.into_owned()) } else { None })), "2") { Some(__s.into_owned()) } else { None })));
             percentage = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringMul(&((if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringDiv(&(lastString), &(openString)) { Some(__s.into_owned()) } else { None })), "1") { Some(__s.into_owned()) } else { None })), "100") { Some(__s.into_owned()) } else { None })));
         }
-        return { let __arg_8: Dict = { let mut __m = IndexMap::with_capacity(22); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("high".to_string(), Value::from({ let __arg_4: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "high", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_4)) })); __m.insert("low".to_string(), Value::from({ let __arg_5: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "low", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_5)) })); __m.insert("bid".to_string(), Value::Null); __m.insert("bidVolume".to_string(), Value::Null); __m.insert("ask".to_string(), Value::Null); __m.insert("askVolume".to_string(), Value::Null); __m.insert("vwap".to_string(), Value::Null); __m.insert("open".to_string(), Value::from(open)); __m.insert("close".to_string(), Value::from(last)); __m.insert("last".to_string(), Value::from(last)); __m.insert("previousClose".to_string(), Value::Null); __m.insert("change".to_string(), Value::from(change)); __m.insert("percentage".to_string(), Value::from(percentage)); __m.insert("average".to_string(), Value::from(average)); __m.insert("baseVolume".to_string(), Value::from(baseVolume)); __m.insert("quoteVolume".to_string(), Value::from(quoteVolume)); __m.insert("markPrice".to_string(), Value::from({ let __arg_6: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "markPrice", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_6)) })); __m.insert("indexPrice".to_string(), Value::from({ let __arg_7: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "indexPrice", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_7)) })); __m.insert("info".to_string(), Value::from(ticker)); Arc::new(__m) }; self.safe_ticker(Value::Dict(__arg_8), None::<&Market>) };
+        return { let __arg_9: Dict = { let mut __m = IndexMap::with_capacity(22); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::from(timestamp)); __m.insert("datetime".to_string(), self.iso8601(&(timestamp))); __m.insert("high".to_string(), Value::from({ let __arg_5: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "high", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_5)) })); __m.insert("low".to_string(), Value::from({ let __arg_6: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "low", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_6)) })); __m.insert("bid".to_string(), Value::Null); __m.insert("bidVolume".to_string(), Value::Null); __m.insert("ask".to_string(), Value::Null); __m.insert("askVolume".to_string(), Value::Null); __m.insert("vwap".to_string(), Value::Null); __m.insert("open".to_string(), Value::from(open)); __m.insert("close".to_string(), Value::from(last)); __m.insert("last".to_string(), Value::from(last)); __m.insert("previousClose".to_string(), Value::Null); __m.insert("change".to_string(), Value::from(change)); __m.insert("percentage".to_string(), Value::from(percentage)); __m.insert("average".to_string(), Value::from(average)); __m.insert("baseVolume".to_string(), Value::from(baseVolume)); __m.insert("quoteVolume".to_string(), Value::from(quoteVolume)); __m.insert("markPrice".to_string(), Value::from({ let __arg_7: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "markPrice", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_7)) })); __m.insert("indexPrice".to_string(), Value::from({ let __arg_8: Option<String> = { let __ca0 = self.safe_string_k_opt(ticker, "indexPrice", &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_8)) })); __m.insert("info".to_string(), Value::from(ticker)); Arc::new(__m) }; self.safe_ticker(Value::Dict(__arg_9), None::<&Market>) };
     }
 
     pub fn parse_perpetual_ticker(&mut self, ticker: &List, market: Option<&Market>) -> Dict {
@@ -236,19 +243,19 @@ impl Phemex {
         let mut symbol: Option<String> = self.safe_string_k_opt(&(marketResolved), "symbol", &[]);
         let mut lastString: Option<String> = { let __ca0 = self.safe_string_opt(ticker, &(4i64), &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) };
         let last: Option<f64> = self.parse_number_f64(&(lastString));
-        let quoteVolume: Option<f64> = { let __arg_1: Option<String> = { let __ca0 = self.safe_string_opt(ticker, &(6i64), &[]); self.parent.from_ev(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_1)) };
-        let baseVolume: Option<f64> = { let __arg_2: Option<String> = { let __ca0 = self.safe_string_opt(ticker, &(5i64), &[]); self.parent.from_ev(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_2)) };
+        let quoteVolume: Option<f64> = self.safe_number_f64(ticker, Value::from(6i64));
+        let baseVolume: Option<f64> = self.safe_number_f64(ticker, Value::from(5i64));
         let mut change: Option<f64> = None;
         let mut percentage: Option<f64> = None;
         let mut average: Option<f64> = None;
-        let mut openString: Option<String> = { let __arg_3: Option<String> = { let __ca0 = self.safe_string_opt(ticker, &(1i64), &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.omit_zero(Value::from(__arg_3)) };
+        let mut openString: Option<String> = { let __arg_1: Option<String> = { let __ca0 = self.safe_string_opt(ticker, &(1i64), &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.omit_zero(Value::from(__arg_1)) };
         let open: Option<f64> = self.parse_number_f64(&(openString));
         if (((openString).is_some()) && ((lastString).is_some())) {
             change = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringSub(&(lastString), &(openString)) { Some(__s.into_owned()) } else { None })));
             average = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringDiv(&((if let Value::Str(__s) = Precise::stringAdd(&(lastString), &(openString)) { Some(__s.into_owned()) } else { None })), "2") { Some(__s.into_owned()) } else { None })));
             percentage = self.parse_number_f64(&((if let Value::Str(__s) = Precise::stringMul(&((if let Value::Str(__s) = Precise::stringSub(&((if let Value::Str(__s) = Precise::stringDiv(&(lastString), &(openString)) { Some(__s.into_owned()) } else { None })), "1") { Some(__s.into_owned()) } else { None })), "100") { Some(__s.into_owned()) } else { None })));
         }
-        return { let __arg_6: Dict = { let mut __m = IndexMap::with_capacity(20); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("high".to_string(), Value::from({ let __arg_4: Option<String> = { let __ca0 = self.safe_string_opt(ticker, &(2i64), &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_4)) })); __m.insert("low".to_string(), Value::from({ let __arg_5: Option<String> = { let __ca0 = self.safe_string_opt(ticker, &(3i64), &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_5)) })); __m.insert("bid".to_string(), Value::Null); __m.insert("bidVolume".to_string(), Value::Null); __m.insert("ask".to_string(), Value::Null); __m.insert("askVolume".to_string(), Value::Null); __m.insert("vwap".to_string(), Value::Null); __m.insert("open".to_string(), Value::from(open)); __m.insert("close".to_string(), Value::from(last)); __m.insert("last".to_string(), Value::from(last)); __m.insert("previousClose".to_string(), Value::Null); __m.insert("change".to_string(), Value::from(change)); __m.insert("percentage".to_string(), Value::from(percentage)); __m.insert("average".to_string(), Value::from(average)); __m.insert("baseVolume".to_string(), Value::from(baseVolume)); __m.insert("quoteVolume".to_string(), Value::from(quoteVolume)); __m.insert("info".to_string(), Value::from(ticker)); Arc::new(__m) }; self.safe_ticker(Value::Dict(__arg_6), None::<&Market>) };
+        return { let __arg_4: Dict = { let mut __m = IndexMap::with_capacity(20); __m.insert("symbol".to_string(), Value::from(symbol)); __m.insert("timestamp".to_string(), Value::Null); __m.insert("datetime".to_string(), Value::Null); __m.insert("high".to_string(), Value::from({ let __arg_2: Option<String> = { let __ca0 = self.safe_string_opt(ticker, &(2i64), &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_2)) })); __m.insert("low".to_string(), Value::from({ let __arg_3: Option<String> = { let __ca0 = self.safe_string_opt(ticker, &(3i64), &[]); self.parent.from_ep(__ca0.as_deref(), Some(marketValue)) }; self.parse_number_f64(&(__arg_3)) })); __m.insert("bid".to_string(), Value::Null); __m.insert("bidVolume".to_string(), Value::Null); __m.insert("ask".to_string(), Value::Null); __m.insert("askVolume".to_string(), Value::Null); __m.insert("vwap".to_string(), Value::Null); __m.insert("open".to_string(), Value::from(open)); __m.insert("close".to_string(), Value::from(last)); __m.insert("last".to_string(), Value::from(last)); __m.insert("previousClose".to_string(), Value::Null); __m.insert("change".to_string(), Value::from(change)); __m.insert("percentage".to_string(), Value::from(percentage)); __m.insert("average".to_string(), Value::from(average)); __m.insert("baseVolume".to_string(), Value::from(baseVolume)); __m.insert("quoteVolume".to_string(), Value::from(quoteVolume)); __m.insert("info".to_string(), Value::from(ticker)); Arc::new(__m) }; self.safe_ticker(Value::Dict(__arg_4), None::<&Market>) };
     }
 
     pub fn handle_ticker(&mut self, client: &ClientHandle, message: &Dict) {
@@ -1747,7 +1754,10 @@ impl Phemex {
         let mut status: Option<String> = self.safe_string_k_opt(&(result), "status", &[]);
         let mut messageHash: String = ("authenticated").to_string();
         if (((status).as_deref()) == Some("success")) {
-            { (client).resolve(message, Some((messageHash).as_str())); };
+            if (client).has_future(Some((messageHash).as_str())) {
+                let mut future: Flight = (client).get_future(Some((messageHash).as_str()));
+                { (future).resolve(true, None::<&str>); };
+            }
         } else {
             let mut error: ExchangeError = authentication_error(format!("{}{}{}", { let __v = &(self.id); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }, " ", { let __v = &(self.json(message)); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } }));
             { (client).reject(error, Some((messageHash).as_str())); };
@@ -1783,32 +1793,24 @@ impl Phemex {
         let _ = self.check_required_credentials(&[]);
         let mut url: String = { let __v = &(KeyRead::key_read(&(self.urls.get("api").unwrap_or(&NULL)), "ws")); if let Value::Bool(__b) = __v { __b.to_string() } else { __v.as_text().as_deref().unwrap_or("").to_string() } };
         let mut client: ClientHandle = ClientHandle::from_value(&(self.client(Some((url).as_str()))));
-        let requestId: i64 = self.request_id();
         let mut messageHash: String = ("authenticated").to_string();
+        let mut future: Flight = (client).reusable_future((messageHash).as_str());
         let mut subscriptions: Dict = Arc::clone(&((client).subscriptions));
-        if (subscriptions).contains_key((messageHash).as_str()) {
-            let mut existingFuture: Value = ((subscriptions).get((messageHash).as_str()).unwrap_or(&NULL)).clone();
-            if !matches!(&(existingFuture), Value::Null) {
-                return existingFuture;
-            }
-        }
-        let expiryDelta: i64 = self.safe_integer_k_i64(&(self.options), "expires").unwrap_or(120i64);
-        let expiration: i64 = ((self.seconds()) + (expiryDelta));
-        let mut payload: String = format!("{}{}", (self.apiKey).as_deref().unwrap_or(""), (expiration).to_string());
-        let mut signature: String = self.hmac(self.encode(&(payload)), self.encode(&(self.secret)), "sha256", &[]);
-        let mut method: String = ("user.auth").to_string();
-        let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Arr(Arc::new(vec![Value::from("API"), Value::from((self.apiKey).as_deref()), Value::from(signature), Value::from(expiration)]))); __m.insert("id".to_string(), Value::from(requestId)); __m };
-        let mut subscriptionHash: String = (requestId).to_string();
-        let mut message: Dict = self.extend_t(Value::Map(request), &[params]);
         if !((subscriptions).contains_key((messageHash).as_str())) {
+            let requestId: i64 = self.request_id();
+            let expiryDelta: i64 = self.safe_integer_k_i64(&(self.options), "expires").unwrap_or(120i64);
+            let expiration: i64 = ((self.seconds()) + (expiryDelta));
+            let mut payload: String = format!("{}{}", (self.apiKey).as_deref().unwrap_or(""), (expiration).to_string());
+            let mut signature: String = self.hmac(self.encode(&(payload)), self.encode(&(self.secret)), "sha256", &[]);
+            let mut method: String = ("user.auth").to_string();
+            let mut request: IndexMap<String, Value> = { let mut __m = IndexMap::new(); __m.insert("method".to_string(), Value::from(method)); __m.insert("params".to_string(), Value::Arr(Arc::new(vec![Value::from("API"), Value::from((self.apiKey).as_deref()), Value::from(signature), Value::from(expiration)]))); __m.insert("id".to_string(), Value::from(requestId)); __m };
+            let mut subscriptionHash: String = (requestId).to_string();
+            let mut message: Dict = self.extend_t(Value::Map(request), &[params]);
             { let __key = subscriptionHash; let __item = Value::from("handle_authenticate"); Arc::make_mut(&mut subscriptions).insert(__key, __item); }
             { let __nd = subscriptions; let __old = client.subscriptions.clone(); for __ok in __old.keys() { if !__nd.contains_key(__ok) { client.remove_subscription(__ok.as_str()); } } for (__nk, __nv) in __nd.iter() { if __old.get(__nk) != Some(__nv) { client.add_subscription(__nk.as_str(), __nv.clone()); } } }
+            let _ = self.watch(Some((url).as_str()), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
         }
-        let mut future: Value = self.watch(Some((url).as_str()), Some((messageHash).as_str()), message, Some((messageHash).as_str()), Value::Null).await;
-        let mut updatedSubscriptions: Dict = Arc::clone(&((client).subscriptions));
-        { let __key = messageHash; let __item = (future).clone(); Arc::make_mut(&mut updatedSubscriptions).insert(__key, __item); }
-        { let __nd = updatedSubscriptions; let __old = client.subscriptions.clone(); for __ok in __old.keys() { if !__nd.contains_key(__ok) { client.remove_subscription(__ok.as_str()); } } for (__nk, __nv) in __nd.iter() { if __old.get(__nk) != Some(__nv) { client.add_subscription(__nk.as_str(), __nv.clone()); } } }
-        return future;
+        return ws_await_flight(future).await;
     }
 
 }

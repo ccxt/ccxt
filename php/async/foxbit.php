@@ -8,8 +8,8 @@ namespace ccxt\async;
 use Exception; // a common import
 use ccxt\async\abstract\foxbit as Exchange;
 use ccxt\BadRequest;
-use ccxt\InvalidOrder;
 use ccxt\ArgumentsRequired;
+use ccxt\InvalidOrder;
 use ccxt\ExchangeError;
 use ccxt\Precise;
 use React\Async;
@@ -1065,50 +1065,49 @@ class foxbit extends Exchange {
         return $this->parse_orders($data);
     }
 
-    public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_create_order(...))($symbol, $type, $side, $amount, $price, $params);
-    }
-
-    private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
+    public function create_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         /**
-         * Create an order with the specified characteristics
-         *
-         * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
-         *
+         * @ignore
+         * helper function to build the request of an order
          * @param {string} $symbol unified symbol of the market to create an order in
          * @param {string} $type 'market', 'limit', 'stop_market', 'stop_limit', 'instant'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much you want to trade in units of the base currency
          * @param {float} [$price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params.timeInForce] "GTC", "FOK", "IOC", "PO"
-         * @param {float} [$params.triggerPrice] The time in force for the order. One of GTC, FOK, IOC, PO. See .features or foxbit's doc to see more details.
-         * @param {bool} [$params.postOnly] true or false whether the order is post-only
-         * @param {string} [$params.clientOrderId] a unique identifier for the order
-         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
+         * @return {array} request to be sent to the exchange
          */
-        if ($this->markets === null) {
-            Async\await($this->load_markets());
+        if ($type === null) {
+            throw new ArgumentsRequired($this->id . ' createOrder() requires a type argument');
+        }
+        if ($side === null) {
+            throw new ArgumentsRequired($this->id . ' createOrder() requires a side argument');
         }
         $market = $this->market($symbol);
-        $typeValue = strtoupper($type);
-        if ($typeValue !== 'LIMIT' && $typeValue !== 'MARKET' && $typeValue !== 'STOP_MARKET' && $typeValue !== 'STOP_LIMIT' && $typeValue !== 'INSTANT') {
-            throw new InvalidOrder('Invalid order type: ' . $typeValue . '. Must be one of: limit, market, stop_market, stop_limit, instant.');
-        }
         $timeInForce = $this->safe_string_upper($params, 'timeInForce');
         $postOnly = $this->safe_bool($params, 'postOnly', false);
-        $triggerPrice = $this->safe_number($params, 'triggerPrice');
-        $this->check_required_argument('createOrder', $side, 'side');
+        $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'stopPrice');
+        $uppercaseType = strtoupper($type);
+        if ($uppercaseType !== 'LIMIT' && $uppercaseType !== 'MARKET' && $uppercaseType !== 'STOP_MARKET' && $uppercaseType !== 'STOP_LIMIT' && $uppercaseType !== 'INSTANT') {
+            throw new InvalidOrder($this->id . ' createOrder() does not support ' . $type . ' orders, the type must be one of limit, market, stop_market, stop_limit, instant');
+        }
+        if ($triggerPrice !== null) {
+            if ($uppercaseType === 'INSTANT') {
+                throw new InvalidOrder($this->id . ' createOrder() does not support a triggerPrice parameter for ' . $type . ' orders');
+            }
+            if ($uppercaseType === 'LIMIT') {
+                $uppercaseType = 'STOP_LIMIT';
+            } elseif ($uppercaseType === 'MARKET') {
+                $uppercaseType = 'STOP_MARKET';
+            }
+        } elseif ($uppercaseType === 'STOP_MARKET' || $uppercaseType === 'STOP_LIMIT') {
+            throw new InvalidOrder($this->id . ' createOrder() requires a triggerPrice parameter for ' . $type . ' orders');
+        }
         $request = array(
             'market_symbol' => $market['id'],
             'side' => strtoupper($side),
-            'type' => $typeValue,
+            'type' => $uppercaseType,
         );
-        if ($typeValue === 'STOP_MARKET' || $typeValue === 'STOP_LIMIT') {
-            if ($triggerPrice === null) {
-                throw new InvalidOrder('Invalid order type: ' . $typeValue . '. Must have triggerPrice.');
-            }
-        }
         if ($timeInForce !== null) {
             if ($timeInForce === 'PO') {
                 $request['post_only'] = true;
@@ -1122,20 +1121,50 @@ class foxbit extends Exchange {
         if ($triggerPrice !== null) {
             $request['stop_price'] = $this->price_to_precision($symbol, $triggerPrice);
         }
-        if ($typeValue === 'INSTANT') {
+        if ($uppercaseType === 'INSTANT') {
             $request['amount'] = $this->price_to_precision($symbol, $amount);
         } else {
             $request['quantity'] = $this->amount_to_precision($symbol, $amount);
         }
-        if ($typeValue === 'LIMIT' || $typeValue === 'STOP_LIMIT') {
+        if ($uppercaseType === 'LIMIT' || $uppercaseType === 'STOP_LIMIT') {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
         }
-        $paramsOmitted = $this->omit($params, array('timeInForce', 'postOnly', 'triggerPrice', 'clientOrderId'));
-        $response = Async\await($this->v3PrivatePostOrders($this->extend($request, $paramsOmitted)));
+        $paramsOmitted = $this->omit($params, array('timeInForce', 'postOnly', 'triggerPrice', 'stopPrice', 'clientOrderId'));
+        return $this->extend($request, $paramsOmitted);
+    }
+
+    public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_create_order(...))($symbol, $type, $side, $amount, $price, $params);
+    }
+
+    private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
+        /**
+         * Create an order with the specified characteristics
+         *
+         * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_create
+         *
+         * @param {string} $symbol unified symbol of the market to create an order in
+         * @param {string} $type 'market', 'limit', 'stop_market', 'stop_limit', 'instant', a 'market' or 'limit' order with params.triggerPrice is sent as a stop order
+         * @param {string} $side 'buy' or 'sell'
+         * @param {float} $amount how much you want to trade in units of the base currency
+         * @param {float} [$price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params.timeInForce] "GTC", "FOK", "IOC", "PO"
+         * @param {float} [$params.triggerPrice] the price at which a stop order is triggered, required for 'stop_market' and 'stop_limit', not supported for 'instant'
+         * @param {bool} [$params.postOnly] true or false whether the order is post-only
+         * @param {string} [$params.clientOrderId] a unique identifier for the order
+         * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
+        $response = Async\await($this->v3PrivatePostOrders($request));
         // {
         //     "id": 1234567890,
         //     "sn": "OKMAKSDHRVVREK",
@@ -1165,50 +1194,13 @@ class foxbit extends Exchange {
         for ($i = 0; $i < count($orders); $i++) {
             $order = $this->safe_dict($orders, $i);
             $symbol = $this->safe_string($order, 'symbol');
-            $market = $this->market($symbol);
-            $type = $this->safe_string_upper($order, 'type', '');
+            $type = $this->safe_string($order, 'type');
+            $side = $this->safe_string($order, 'side');
+            $amount = $this->safe_number($order, 'amount');
+            $price = $this->safe_number($order, 'price');
             $orderParams = $this->safe_dict($order, 'params', array());
-            if ($type !== 'LIMIT' && $type !== 'MARKET' && $type !== 'STOP_MARKET' && $type !== 'STOP_LIMIT' && $type !== 'INSTANT') {
-                throw new InvalidOrder('Invalid order type: ' . $type . '. Must be one of: limit, market, stop_market, stop_limit, instant.');
-            }
-            $timeInForce = $this->safe_string_upper($orderParams, 'timeInForce');
-            $postOnly = $this->safe_bool($orderParams, 'postOnly', false);
-            $triggerPrice = $this->safe_number($orderParams, 'triggerPrice');
-            $request = array(
-                'market_symbol' => $market['id'],
-                'side' => $this->safe_string_upper($order, 'side'),
-                'type' => $type,
-            );
-            if ($type === 'STOP_MARKET' || $type === 'STOP_LIMIT') {
-                if ($triggerPrice === null) {
-                    throw new InvalidOrder('Invalid order type: ' . $type . '. Must have triggerPrice.');
-                }
-            }
-            if ($timeInForce !== null) {
-                if ($timeInForce === 'PO') {
-                    $request['post_only'] = true;
-                } else {
-                    $request['time_in_force'] = $timeInForce;
-                }
-                $orderParams = $this->omit($orderParams, 'timeInForce');
-            }
-            if ($postOnly) {
-                $request['post_only'] = true;
-                $orderParams = $this->omit($orderParams, 'postOnly');
-            }
-            if ($triggerPrice !== null) {
-                $request['stop_price'] = $this->price_to_precision($symbol, $triggerPrice);
-                $orderParams = $this->omit($orderParams, 'triggerPrice');
-            }
-            if ($type === 'INSTANT') {
-                $request['amount'] = $this->price_to_precision($symbol, $this->safe_string($order, 'amount'));
-            } else {
-                $request['quantity'] = $this->amount_to_precision($symbol, $this->safe_string($order, 'amount'));
-            }
-            if ($type === 'LIMIT' || $type === 'STOP_LIMIT') {
-                $request['price'] = $this->price_to_precision($symbol, $this->safe_string($order, 'price'));
-            }
-            $ordersRequests[] = $this->extend($request, $orderParams);
+            $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $orderParams);
+            $ordersRequests[] = $orderRequest;
         }
         $createOrdersRequest = array(
             'data' => $ordersRequests,
@@ -2049,6 +2041,22 @@ class foxbit extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
+    public function parse_order_type(?string $orderType): ?string {
+        if ($orderType === null) {
+            return null;
+        }
+        $lowercaseType = strtolower($orderType);
+        $types = array(
+            'instant' => 'market',
+            'stop_limit' => 'limit',
+            'stop_market' => 'market',
+            'trailing_stop_limit' => 'limit',
+            'trailing_stop_market' => 'market',
+            'oco' => 'limit',
+        );
+        return $this->safe_string($types, $lowercaseType, $lowercaseType);
+    }
+
     public function parse_order(array $order, ?array $market = null): array {
         $symbol = $this->safe_string($order, 'market_symbol');
         $marketResolved = $market;
@@ -2082,7 +2090,7 @@ class foxbit extends Exchange {
             'lastTradeTimestamp' => null,
             'status' => $this->parse_order_status($this->safe_string($order, 'state')),
             'symbol' => $this->safe_string($marketResolved, 'symbol'),
-            'type' => $this->safe_string_lower($order, 'type'),
+            'type' => $this->parse_order_type($this->safe_string($order, 'type')),
             'timeInForce' => $this->safe_string($order, 'time_in_force'),
             'postOnly' => $this->safe_bool($order, 'post_only'),
             'reduceOnly' => null,

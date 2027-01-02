@@ -137,36 +137,52 @@ class kraken(Exchange, ImplicitAPI):
                 },
                 'www': 'https://www.kraken.com',
                 'doc': 'https://docs.kraken.com/api-reference/',
-                'fees': 'https://www.kraken.com/en-us/features/fee-schedule',
+                'fees': 'https://www.kraken.com/pro/fees',
             },
             'fees': {
                 'trading': {
                     'tierBased': True,
                     'percentage': True,
-                    'taker': self.parse_number('0.0026'),
-                    'maker': self.parse_number('0.0016'),
+                    'taker': self.parse_number('0.008'),
+                    'maker': self.parse_number('0.004'),
                     'tiers': {
                         'taker': [
-                            [self.parse_number('0'), self.parse_number('0.0026')],
-                            [self.parse_number('50000'), self.parse_number('0.0024')],
-                            [self.parse_number('100000'), self.parse_number('0.0022')],
-                            [self.parse_number('250000'), self.parse_number('0.0020')],
-                            [self.parse_number('500000'), self.parse_number('0.0018')],
-                            [self.parse_number('1000000'), self.parse_number('0.0016')],
-                            [self.parse_number('2500000'), self.parse_number('0.0014')],
+                            [self.parse_number('0'), self.parse_number('0.008')],
+                            [self.parse_number('2500'), self.parse_number('0.006')],
+                            [self.parse_number('10000'), self.parse_number('0.0038')],
+                            [self.parse_number('25000'), self.parse_number('0.0035')],
+                            [self.parse_number('50000'), self.parse_number('0.003')],
+                            [self.parse_number('100000'), self.parse_number('0.0025')],
+                            [self.parse_number('250000'), self.parse_number('0.0022')],
+                            [self.parse_number('500000'), self.parse_number('0.002')],
+                            [self.parse_number('1000000'), self.parse_number('0.0018')],
+                            [self.parse_number('2500000'), self.parse_number('0.0015')],
                             [self.parse_number('5000000'), self.parse_number('0.0012')],
-                            [self.parse_number('10000000'), self.parse_number('0.0001')],
+                            [self.parse_number('10000000'), self.parse_number('0.001')],
+                            [self.parse_number('50000000'), self.parse_number('0.0009')],
+                            [self.parse_number('100000000'), self.parse_number('0.0008')],
+                            [self.parse_number('250000000'), self.parse_number('0.0007')],
+                            [self.parse_number('400000000'), self.parse_number('0.0006')],
+                            [self.parse_number('500000000'), self.parse_number('0.0005')],
                         ],
                         'maker': [
-                            [self.parse_number('0'), self.parse_number('0.0016')],
-                            [self.parse_number('50000'), self.parse_number('0.0014')],
+                            [self.parse_number('0'), self.parse_number('0.004')],
+                            [self.parse_number('2500'), self.parse_number('0.003')],
+                            [self.parse_number('10000'), self.parse_number('0.0022')],
+                            [self.parse_number('25000'), self.parse_number('0.002')],
+                            [self.parse_number('50000'), self.parse_number('0.0015')],
                             [self.parse_number('100000'), self.parse_number('0.0012')],
-                            [self.parse_number('250000'), self.parse_number('0.0010')],
+                            [self.parse_number('250000'), self.parse_number('0.001')],
                             [self.parse_number('500000'), self.parse_number('0.0008')],
                             [self.parse_number('1000000'), self.parse_number('0.0006')],
                             [self.parse_number('2500000'), self.parse_number('0.0004')],
                             [self.parse_number('5000000'), self.parse_number('0.0002')],
-                            [self.parse_number('10000000'), self.parse_number('0.0')],
+                            [self.parse_number('10000000'), self.parse_number('0')],
+                            [self.parse_number('50000000'), self.parse_number('0')],
+                            [self.parse_number('100000000'), self.parse_number('0')],
+                            [self.parse_number('250000000'), self.parse_number('0')],
+                            [self.parse_number('400000000'), self.parse_number('0')],
+                            [self.parse_number('500000000'), self.parse_number('0')],
                         ],
                     },
                 },
@@ -792,6 +808,76 @@ class kraken(Exchange, ImplicitAPI):
         marketPrecision = self.safe_dict(market, 'precision', {})
         return self.decimal_to_precision(fee, TRUNCATE, marketPrecision['amount'], self.precisionMode)
 
+    def spot_market_fee_defaults(self, base: str, quote: str) -> dict:
+        # https://www.kraken.com/pro/fees
+        # https://support.kraken.com/articles/360039299431-how-do-stablecoin-fx-fees-work-
+        if (base == 'USDE') or (quote == 'USDE'):
+            return {
+                'maker': self.parse_number('0'),
+                'taker': self.parse_number('0'),
+            }
+        if base == 'USDG':
+            return {
+                'maker': self.parse_number('0'),
+                'taker': self.parse_number('0.0001'),
+            }
+        stablecoins = [
+            'APXUSD',
+            'AUDX',
+            'AUSD',
+            'BRL1',
+            'CASH',
+            'DAI',
+            'EURC',
+            'EURCV',
+            'EUROP',
+            'EURQ',
+            'EURR',
+            'EURT',
+            'FIDD',
+            'FRNT',
+            'MXNB',
+            'OUSD',
+            'PYUSD',
+            'QCAD',
+            'RLUSD',
+            'SOFID',
+            'TGBP',
+            'TUSD',
+            'USD1',
+            'USAT',
+            'USDC',
+            'USDD',
+            'USDGO',
+            'USDPT',
+            'USDQ',
+            'USDR',
+            'USDS',
+            'USDSUI',
+            'USDT',
+            'USDSM',
+            'USTABLES',
+            'ZCHF',
+        ]
+        fiatCurrencies = [
+            'AED',
+            'AUD',
+            'CAD',
+            'CHF',
+            'EUR',
+            'GBP',
+            'JPY',
+            'USD',
+        ]
+        fxPair = (base in fiatCurrencies) and (quote in fiatCurrencies)
+        peggedPair = (quote == 'BTC') and ((base == 'TBTC') or (base == 'WBTC'))
+        if (base in stablecoins) or fxPair or peggedPair:
+            return {
+                'maker': self.parse_number('0.002'),
+                'taker': self.parse_number('0.002'),
+            }
+        return self.fees['trading']
+
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
         retrieves data on all markets for kraken
@@ -872,16 +958,18 @@ class kraken(Exchange, ImplicitAPI):
             quote = quoteId
             if (base is None) or (quote is None):
                 continue
+            # Use the public fee schedule when AssetPairs returns empty fee arrays.
+            feeDefaults = self.spot_market_fee_defaults(base, quote)
             makerFees = self.safe_list(market, 'fees_maker', [])
             firstMakerFee = self.safe_list(makerFees, 0, [])
             firstMakerFeeRate = self.safe_string(firstMakerFee, 1)
-            maker = None
+            maker = self.safe_number(feeDefaults, 'maker')
             if firstMakerFeeRate is not None:
                 maker = self.parse_number(Precise.string_div(firstMakerFeeRate, '100'))
             takerFees = self.safe_list(market, 'fees', [])
             firstTakerFee = self.safe_list(takerFees, 0, [])
             firstTakerFeeRate = self.safe_string(firstTakerFee, 1)
-            taker = None
+            taker = self.safe_number(feeDefaults, 'taker')
             if firstTakerFeeRate is not None:
                 taker = self.parse_number(Precise.string_div(firstTakerFeeRate, '100'))
             leverageBuy = self.safe_list(market, 'leverage_buy', [])

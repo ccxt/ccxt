@@ -1118,7 +1118,9 @@ public class Bingx extends BingxApi {
      * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
      * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch (max 1000)
      * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate backwards from params.until (or the latest record) using funding timestamps, independently of the settlement interval
+     * @param {int} [params.paginationCalls] maximum number of requests when paginating (default 10); without since, pagination can use the full budget even when limit is small
+     * @param {string} [params.paginationDirection] ignored, funding rate history always paginates backwards
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> params) {
         return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, params));
@@ -1140,7 +1142,18 @@ public class Bingx extends BingxApi {
         Boolean paginate = _arr0.first();
         Map<String, Object> paramsPaginate = _arr0.second();
         if (Boolean.TRUE.equals(paginate)) {
-            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, null)).join()), FundingRateHistory.class, FundingRateHistory::new);
+            // The endpoint returns the latest records in a range; settlement intervals can change over time.
+            Long until = this.safeIntegerN(paramsPaginate, new ArrayList<String>(Arrays.asList("endTime", "until", "untill", "till")));
+            Map<String, Object> paramsOmitted = this.omit(paramsPaginate, new ArrayList<String>(Arrays.asList("endTime", "until", "untill", "till")));
+            Map<String, Object> _m1 = new HashMap<String, Object>();
+            _m1.put("paginationDirection", "backward");
+            Map<String, Object> paramsDynamic = this.extend(paramsOmitted, _m1);
+            if (((until) != null)) {
+                Map<String, Object> _m2 = new HashMap<String, Object>();
+                _m2.put("until", until);
+                paramsDynamic = this.extend(paramsDynamic, _m2);
+            }
+            return BaseExchange.toArray((List<Object>) ((this.fetchPaginatedCallDynamic("fetchFundingRateHistory", this::fetchFundingRateHistory, symbol, since, limit, paramsDynamic, 1000L, true)).join()), FundingRateHistory.class, FundingRateHistory::new);
         }
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("symbol", ((market) == null ? null : (market).get("id")));
@@ -1150,9 +1163,9 @@ public class Bingx extends BingxApi {
         if (((limit) != null)) {
             (request).put("limit", Math.min(java.util.Objects.requireNonNullElse(limit, 0L).longValue(), 1000L));
         }
-        Pair<Map<String, Object>, Map<String, Object>> _arr1 = this.handleUntilOption("endTime", request, paramsPaginate, 1.0);
-        Map<String, Object> requestUntil = _arr1.first();
-        Map<String, Object> paramsUntil = _arr1.second();
+        Pair<Map<String, Object>, Map<String, Object>> _arr3 = this.handleUntilOption("endTime", request, paramsPaginate, 1.0);
+        Map<String, Object> requestUntil = _arr3.first();
+        Map<String, Object> paramsUntil = _arr3.second();
         Map<String, Object> response = (this.swapV2PublicGetQuoteFundingRate(this.extend(requestUntil, paramsUntil))).join();
         //
         //    {

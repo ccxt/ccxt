@@ -273,11 +273,17 @@ class dydx extends \ccxt\async\dydx {
             $orderbook = $this->order_book();
         }
         $orderbookDict = $orderbook;
+        if ($this->safe_string($message, 'type') === 'subscribed') {
+            // A subscription snapshot replaces any levels kept across a reconnect.
+            $snapshot = $this->parse_order_book($content, $symbol, null, 'bids', 'asks', 'price', 'size');
+            $orderbook->reset($snapshot);
+        } else {
+            $asks = $this->safe_list($content, 'asks', array());
+            $bids = $this->safe_list($content, 'bids', array());
+            $this->handle_deltas($orderbookDict['asks'], $asks);
+            $this->handle_deltas($orderbookDict['bids'], $bids);
+        }
         $orderbookDict['symbol'] = $symbol;
-        $asks = $this->safe_list($content, 'asks', array());
-        $bids = $this->safe_list($content, 'bids', array());
-        $this->handle_deltas($orderbookDict['asks'], $asks);
-        $this->handle_deltas($orderbookDict['bids'], $bids);
         $orderbookDict['nonce'] = $this->safe_integer($message, 'message_id');
         $messageHash = 'orderbook:' . $symbol;
         $orderbooks[$symbol] = $orderbook;

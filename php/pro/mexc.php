@@ -445,7 +445,10 @@ class mexc extends \ccxt\async\mexc {
             'method' => 'SUBSCRIPTION',
             'params' => $topics,
         );
-        $ticker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsMarketType), $messageHashes));
+        $subscription = array(
+            'topics' => $topics,
+        );
+        $ticker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $paramsMarketType), $messageHashes, $subscription));
         if ($this->newUpdates) {
             $tickers = array();
             $tickerSymbol = $this->safe_string($ticker, 'symbol');
@@ -1869,8 +1872,17 @@ class mexc extends \ccxt\async\mexc {
         $market = $this->market($symbol);
         $messageHash = 'unsubscribe:ticker:' . $market['symbol'];
         if ($market['spot']) {
-            $channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
-            Async\await($this->send_spot_unsubscription(array($channel), array($messageHash), $params));
+            $url = $this->urls['api']['ws']['spot'];
+            $client = $this->client($url);
+            $bidsAsksHash = 'bidask:' . $market['symbol'];
+            $bidsAsksSubscription = $this->safe_dict($client->subscriptions, $bidsAsksHash);
+            if ($bidsAsksSubscription === null) {
+                $channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
+                Async\await($this->send_spot_unsubscription(array($channel), array($messageHash), $params));
+            } else {
+                // watchBidsAsks still needs the shared bookTicker channel
+                $this->handle_unsubscriptions($client, array($messageHash));
+            }
         } else {
             $request = array(
                 'method' => 'unsub.ticker',
@@ -1945,12 +1957,25 @@ class mexc extends \ccxt\async\mexc {
         }
         $messageHashes = array();
         $topics = array();
+        $url = $this->urls['api']['ws']['spot'];
+        $client = $this->client($url);
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
-            $market = $this->market($symbolsNormalized[$i]);
-            $topics[] = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
-            $messageHashes[] = 'unsubscribe:bidask:' . $symbolsNormalized[$i];
+            $messageHash = 'unsubscribe:bidask:' . $symbolsNormalized[$i];
+            $tickerHash = 'ticker:' . $symbolsNormalized[$i];
+            $tickerSubscription = $this->safe_dict($client->subscriptions, $tickerHash);
+            if ($tickerSubscription === null) {
+                $market = $this->market($symbolsNormalized[$i]);
+                $topics[] = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' . $this->safe_string($market, 'id', '');
+                $messageHashes[] = $messageHash;
+            } else {
+                // watchTicker still needs the shared bookTicker channel
+                $this->handle_unsubscriptions($client, array($messageHash));
+            }
         }
-        Async\await($this->send_spot_unsubscription($topics, $messageHashes, $paramsMarketType));
+        $topicsLength = count($topics);
+        if ($topicsLength > 0) {
+            Async\await($this->send_spot_unsubscription($topics, $messageHashes, $paramsMarketType));
+        }
         return null;
     }
 

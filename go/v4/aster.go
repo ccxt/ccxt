@@ -1848,7 +1848,7 @@ func (this *Aster) ParseTrade(trade any, optionalArgs ...any) Trade {
 /**
  * @method
  * @name aster#fetchTrades
- * @description get the list of most recent trades for a particular symbol
+ * @description fetches recent trades or aggregate trades for a historical range
  * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
  * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
  * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#recent-trades-list
@@ -1857,6 +1857,8 @@ func (this *Aster) ParseTrade(trade any, optionalArgs ...any) Trade {
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
  * @param {int} [limit] the maximum amount of trades to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.until] timestamp in ms of the latest trade to fetch
+ * @param {int} [params.fromId] inclusive aggregate trade ID to start from
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
 func (this *Aster) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
@@ -1883,39 +1885,31 @@ func (this *Aster) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, 
 	if limit != nil {
 		request["limit"] = min(*limit, 1000)
 	}
-	var sinceDefined bool = since != nil
-	_, ok1 := params["until"]
-	var untilDefined bool = (ok1)
-	if sinceDefined {
-		if since != nil {
-			request["startTime"] = *since
-		} else {
-			request["startTime"] = nil
-		}
+	if since != nil {
+		request["startTime"] = *since
 	}
-	var paramsUntil map[string]any = params
-	if untilDefined {
-		request, paramsUntil = this.HandleUntilOption("endTime", request, params)
-	}
-	var query map[string]any = this.Extend(request, paramsUntil)
+	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, params)
+	var query map[string]any = this.Extend(requestUntil, paramsUntil)
+	var hasTimeRange bool = (this.SafeInteger2(query, "startTime", "endTime") != nil)
+	var fromId *string = this.SafeString(query, "fromId")
 	var swap bool = *this.SafeBool(market, "swap", false)
 	// use historical endpoint for targeted requests
-	if sinceDefined {
-		var tern2 []any
+	if (hasTimeRange) || (fromId != nil) {
+		var tern1 []any
 		if swap {
 			r1 := <-this.FapiPublicGetV3AggTrades(query)
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			tern2 = r1.Value
+			tern1 = r1.Value
 		} else {
 			r2 := <-this.SapiPublicGetV3AggTrades(query)
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			tern2 = r2.Value
+			tern1 = r2.Value
 		}
-		var trades []any = tern2
+		var trades []any = tern1
 		//
 		// both FAPI and SAPI have same response format
 		//
@@ -1934,21 +1928,21 @@ func (this *Aster) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, 
 		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
 		return
 	} else {
-		var tern3 []any
+		var tern2 []any
 		if swap {
 			r3 := <-this.FapiPublicGetV3Trades(query)
 			if r3.Err != nil {
 				panic(r3.Err)
 			}
-			tern3 = r3.Value
+			tern2 = r3.Value
 		} else {
 			r4 := <-this.SapiPublicGetV3Trades(query)
 			if r4.Err != nil {
 				panic(r4.Err)
 			}
-			tern3 = r4.Value
+			tern2 = r4.Value
 		}
-		var trades []any = tern3
+		var trades []any = tern2
 		//
 		// SAPI & FAPI have only one field difference
 		//
@@ -2760,7 +2754,7 @@ func (this *Aster) fetchFundingIntervalsBody(ch chan AsyncResult[map[string]Fund
  * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
  * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest funding rate
+ * @param {int} [params.until] inclusive timestamp in ms of the latest funding rate, returns the last rates up to this time when since is omitted
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
 func (this *Aster) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingRateHistory] {
@@ -2794,11 +2788,54 @@ func (this *Aster) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRate
 		request["limit"] = min(*limit, 1000)
 	}
 	requestUntil, paramsUntil := this.HandleUntilOption("endTime", request, params)
-	r1 := <-this.FapiPublicGetV3FundingRate(this.Extend(requestUntil, paramsUntil))
-	if r1.Err != nil {
-		panic(r1.Err)
+	var query map[string]any = this.Extend(requestUntil, paramsUntil)
+	var startTime *int64 = this.SafeInteger(query, "startTime")
+	var endTime *string = this.NumberToString(this.SafeInteger(query, "endTime"))
+	var resultLimit *string = Precise.StringMin(this.NumberToString(this.SafeInteger(query, "limit", 100)), "1000")
+	if ((startTime == nil) && (Precise.StringGe(endTime, "0"))) && (Precise.StringGt(resultLimit, "0")) {
+		// Aster returns the earliest rows in a bounded window. Scan windows backwards.
+		var eightHours string = "28800000"
+		var window *string = Precise.StringMul(Precise.StringAdd(resultLimit, "1"), eightHours)
+		var rows []any = []any{}
+		// Aster treats endTime=0 as unbounded and would return the most recent rates.
+		for Precise.StringGt(endTime, "0") {
+			var windowStart *string = Precise.StringMax("0", Precise.StringSub(endTime, window))
+			query["limit"] = 1000
+			query["startTime"] = this.ParseToInt(windowStart)
+			query["endTime"] = this.ParseToInt(endTime)
+			r1 := <-this.FapiPublicGetV3FundingRate(query)
+			if r1.Err != nil {
+				panic(r1.Err)
+			}
+			var page []any = r1.Value
+			var pageLength int64 = int64(len(page))
+			if (pageLength >= 1000) && (Precise.StringLt(windowStart, endTime)) {
+				// A capped page may omit later rows. Retry a smaller window at the same end.
+				window = Precise.StringDiv(Precise.StringSub(endTime, windowStart), "2", 0)
+			} else {
+				rows = this.ArrayConcat(page, rows)
+				var rowsLength int64 = int64(len(rows))
+				var excess *string = Precise.StringSub(this.NumberToString(rowsLength), resultLimit)
+				if Precise.StringGe(excess, "0") {
+					var pos1 int64 = this.ParseToInt(excess)
+					if pos1 < 0 {
+						pos1 = max(0, int64(len(rows))+pos1)
+					}
+					rows = append([]any{}, rows[min(pos1, int64(len(rows))):]...)
+					break
+				}
+				endTime = Precise.StringSub(windowStart, "1")
+				window = Precise.StringMax("1", Precise.StringMul(window, "2"))
+			}
+		}
+		ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.ParseFundingRateHistories(rows, market))}
+		return
 	}
-	var response []any = r1.Value
+	r2 := <-this.FapiPublicGetV3FundingRate(query)
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	var response []any = r2.Value
 	//
 	//     [
 	//         {
@@ -6271,7 +6308,7 @@ func (this *Aster) FetchKlinesByPrice(market map[string]any, price *string, requ
 /**
  * @method
  * @name aster#fetchTrades
- * @description get the list of most recent trades for a particular symbol
+ * @description fetches recent trades or aggregate trades for a historical range
  * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-list
  * @see https://asterdex.github.io/aster-api-website/spot-v3/market-data/#recent-trades-aggregated
  * @see https://asterdex.github.io/aster-api-website/futures-v3/market-data/#recent-trades-list
@@ -6280,6 +6317,8 @@ func (this *Aster) FetchKlinesByPrice(market map[string]any, price *string, requ
  * @param {int} [since] timestamp in ms of the earliest trade to fetch
  * @param {int} [limit] the maximum amount of trades to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.until] timestamp in ms of the latest trade to fetch
+ * @param {int} [params.fromId] inclusive aggregate trade ID to start from
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
 func (this *Aster) FetchTrades(symbol string, options ...FetchTradesOptions) ([]Trade, error) {
@@ -6544,7 +6583,7 @@ func (this *Aster) FetchFundingIntervals(options ...FetchFundingIntervalsOptions
  * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
  * @param {int} [limit] the maximum amount of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure} to fetch
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.until] timestamp in ms of the latest funding rate
+ * @param {int} [params.until] inclusive timestamp in ms of the latest funding rate, returns the last rates up to this time when since is omitted
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
 func (this *Aster) FetchFundingRateHistory(options ...FetchFundingRateHistoryOptions) ([]FundingRateHistory, error) {

@@ -370,6 +370,7 @@ class coinmate extends Exchange {
                 ),
             ),
             'options' => array(
+                'createMarketBuyOrderRequiresPrice' => true,
                 'withdraw' => array(
                     'fillResponsefromRequest' => true,
                     'methods' => array(
@@ -405,8 +406,8 @@ class coinmate extends Exchange {
                         'hedged' => false,
                         'trailing' => true,
                         'leverage' => false,
-                        'marketBuyByCost' => false,
-                        'marketBuyRequiresPrice' => false,
+                        'marketBuyByCost' => true,
+                        'marketBuyRequiresPrice' => true,
                         'selfTradePrevention' => false,
                         'iceberg' => true,
                     ),
@@ -1377,8 +1378,10 @@ class coinmate extends Exchange {
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [$price] the price at which the order is to be fulfilled, in units of the quote currency, for market buy orders it is only used to calculate the cost (amount * price)
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {float} [$params.cost] *market buy only* the amount of quote currency to spend, used instead of amount * price
+         * @param {boolean} [$params.createMarketBuyOrderRequiresPrice] *market buy only* default is true, set to false to pass the cost to spend in the amount argument
          * @return {array} an {@link https://docs.ccxt.com/?id=order-structure order structure}
          */
         if ($this->markets === null) {
@@ -1389,11 +1392,26 @@ class coinmate extends Exchange {
         $request = array(
             'currencyPair' => $market['id'],
         );
+        $paramsRemaining = $params;
         if ($type === 'market') {
             if ($side === 'buy') {
-                $request['total'] = $this->amount_to_precision($symbol, $amount); // amount in fiat
+                // buyInstant takes the total amount of quote currency to spend
+                $createMarketBuyOrderRequiresPrice = true;
+                list($createMarketBuyOrderRequiresPrice, $paramsRemaining) = $this->handle_option_bool_and_params($params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+                $cost = $this->safe_string($paramsRemaining, 'cost');
+                $paramsRemaining = $this->omit($paramsRemaining, 'cost');
+                $quoteAmount = $this->number_to_string($amount);
+                if ($cost !== null) {
+                    $quoteAmount = $cost;
+                } elseif ($createMarketBuyOrderRequiresPrice) {
+                    if ($price === null) {
+                        throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively pass the cost param, or set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
+                    }
+                    $quoteAmount = Precise::string_mul($quoteAmount, $this->number_to_string($price));
+                }
+                $request['total'] = $this->cost_to_precision($symbol, $quoteAmount);
             } else {
-                $request['amount'] = $this->amount_to_precision($symbol, $amount); // amount in fiat
+                $request['amount'] = $this->amount_to_precision($symbol, $amount); // amount in crypto
             }
             $method .= 'Instant';
         } else {
@@ -1401,7 +1419,7 @@ class coinmate extends Exchange {
             $request['price'] = $this->price_to_precision($symbol, $price);
             $method .= $this->capitalize($type);
         }
-        $response = Async\await($this->create_order_by_method($method, $type, $this->extend($request, $params)));
+        $response = Async\await($this->create_order_by_method($method, $type, $this->extend($request, $paramsRemaining)));
         $id = $this->safe_string($response, 'data');
         return $this->safe_order(array(
             'info' => $response,

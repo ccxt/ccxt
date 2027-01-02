@@ -2229,8 +2229,9 @@ func (this *Lighter) ParseCurrency(rawCurrency any) map[string]any {
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
  * @see https://apidocs.lighter.xyz/reference/orderbookorders
  * @param {string} symbol unified symbol of the market to fetch the order book for
- * @param {int} [limit] the maximum amount of order book entries to return
+ * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Lighter) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBook] {
@@ -2260,7 +2261,8 @@ func (this *Lighter) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	if limit != nil {
 		request["limit"] = min(*limit, 250)
 	}
-	r1 := <-this.PublicGetOrderBookOrders(this.Extend(request, params))
+	var query map[string]any = this.Extend(request, params)
+	r1 := <-this.PublicGetOrderBookOrders(query)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2294,8 +2296,69 @@ func (this *Lighter) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	//         ]
 	//     }
 	//
-	var result map[string]any = this.ParseOrderBook(response, market["symbol"], nil, "bids", "asks", "price", "remaining_base_amount")
+	var requestedLimit *int64 = this.SafeInteger(query, "limit")
+	rows1, _ := response["bids"].([]any)
+	if rows1 == nil {
+		rows1 = []any{}
+	}
+	rows2, _ := response["asks"].([]any)
+	if rows2 == nil {
+		rows2 = []any{}
+	}
+	var aggregated map[string]any = map[string]any{
+		"bids": this.AggregateBookSide(rows1, requestedLimit),
+		"asks": this.AggregateBookSide(rows2, requestedLimit),
+	}
+	var result map[string]any = this.ParseOrderBook(aggregated, market["symbol"], nil, "bids", "asks", "price", "remaining_base_amount")
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(result)}
+}
+
+/**
+ * @method
+ * @ignore
+ * @name lighter#aggregateBookSide
+ * @description sums the resting orders of one book side into unified price levels
+ * @param {object[]} orders resting orders as returned by orderBookOrders
+ * @param {int} requestedLimit the number of orders the request asked for
+ * @returns {object[]} one entry per price, holding the summed remaining amount
+ */
+func (this *Lighter) AggregateBookSide(orders []any, requestedLimit *int64) []any {
+	var amountByPrice map[string]any = map[string]any{}
+	var prices []any = []any{}
+	for i := int64(0); i < int64(len(orders)); i++ {
+		var price *string = this.SafeString(orders[i], "price")
+		var amount *string = this.SafeString(orders[i], "remaining_base_amount")
+		if (price == nil) || (amount == nil) {
+			continue
+		}
+		var stored *string = this.SafeString(amountByPrice, price)
+		if stored == nil {
+			amountByPrice[*price] = *amount
+			prices = append(prices, price)
+		} else {
+			amountByPrice[*price] = Precise.StringAdd(stored, amount)
+		}
+	}
+	var levels []any = []any{}
+	for i := int64(0); i < int64(len(prices)); i++ {
+		var price any = prices[i]
+		levels = append(levels, map[string]any{
+			"price":                 price,
+			"remaining_base_amount": this.SafeString(amountByPrice, price),
+		})
+	}
+	var levelsLength int64 = int64(len(levels))
+	var ordersLength int64 = int64(len(orders))
+	// the venue caps resting ORDERS, so a side that filled the quota is cut
+	// inside its deepest price and that level would report a partial size
+	if ((requestedLimit != nil) && (ordersLength >= *requestedLimit)) && (levelsLength > 1) {
+		var pos1 int64 = levelsLength - 1
+		if pos1 < 0 {
+			pos1 = max(0, int64(len(levels))+pos1)
+		}
+		return append([]any{}, levels[:min(pos1, int64(len(levels)))]...)
+	}
+	return levels
 }
 
 func (this *Lighter) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
@@ -5378,8 +5441,9 @@ func (this *Lighter) FetchCurrencies(params ...any) (Currencies, error) {
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
  * @see https://apidocs.lighter.xyz/reference/orderbookorders
  * @param {string} symbol unified symbol of the market to fetch the order book for
- * @param {int} [limit] the maximum amount of order book entries to return
+ * @param {int} [limit] maximum number of resting orders per side (default 100, max 250), not price levels. when a side reaches the requested limit, its deepest level may be partial and is omitted unless it is the only level
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.n_sig_figs] 2 to 6, makes the venue also return its own top 20 levels rounded to that many significant figures, under ask_levels and bid_levels, which ccxt does not parse
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
 func (this *Lighter) FetchOrderBook(symbol string, options ...FetchOrderBookOptions) (OrderBook, error) {
